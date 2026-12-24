@@ -1,133 +1,29 @@
-# Gurzant Singh — Visual Designer Portfolio
+# Gurzant Singh — Creative Studio / Portfolio V3
 
-## 🚀 Quick Start
+Multi-page portfolio and business site for Gurzant Singh, built with native HTML, CSS and JavaScript.
 
-### Step 1: Install Node.js
-Download LTS from https://nodejs.org and install it.
+## Pages
+- / — editorial homepage
+- /work/ — filterable work index
+- /projects/briefvora/ — independent product study, official live link: https://briefvora.pages.dev/
+- /projects/haldirams/ — product storytelling
+- /projects/28-black/ — campaign system
+- /projects/act-ii/ — digital commerce
+- /projects/havells/ — product imagery
+- /projects/everyuth/ — retail communication
+- /about/ — personal story and timeline
+- /services/ — creative business offerings
+- /contact/ — contact actions
 
-### Step 2: Open in VS Code
-1. Open VS Code
-2. `File → Open Folder` → select this portfolio folder
-3. Open Terminal: `Ctrl + `` ` ``
+## Notes
+- No Apoorva material is included.
+- All sample numerical UI values in the Briefvora illustration are fictitious illustrative placeholders, not actual Briefvora analytics.
+- Original client creative works shown here are examples of selected finished visual artwork; confirm usage rights for public portfolio.
+- User-owned source repo: gurzantsingherereee/gurzant-portfolio; deployment: Cloudflare Pages gurzant-portfolio.
+- The old Figma site is a historical portfolio reference, not a source of current employment details.
 
-### Step 3: Install Dependencies
-```bash
-npm install
-```
+## Local preview
+Run `python3 -m http.server 5173` inside this directory and open http://localhost:5173.
 
-### Step 4: Start Dev Server
-
-**Option A — Live Server (Easiest)**
-1. Install "Live Server" extension in VS Code
-2. Right-click `index.html`
-3. Click "Open with Live Server"
-4. Opens at http://127.0.0.1:5500
-
-**Option B — Vite**
-```bash
-npm run dev
-```
-Opens at http://localhost:5173 (auto-reloads on save)
-
----
-
-## 📝 Personalization Checklist
-
-Find and replace these in `index.html`:
-
-1. **Email** (line ~725)
-   - Find: `gurzant@bestorindia.com`
-   - Replace with: `gurzantsinghere@gmail.com`
-
-2. **Social Links** (search for `href="#"`)
-   - Behance: `https://www.behance.net/YOUR_USERNAME`
-   - LinkedIn: `https://linkedin.com/in/YOUR_USERNAME`
-   - Instagram: `https://instagram.com/YOUR_USERNAME`
-
-3. **CV Download**
-   - Place your CV as `cv.pdf` in the portfolio root
-   - Update button: `onclick="window.open('cv.pdf')"`
-
-4. **Contact Info** (update all instances)
-   - Name: Gurzant Singh
-   - Company: Bestor India Pvt. Ltd.
-   - Location: Delhi, India
-   - Role: Lead Visual Designer
-
----
-
-## 🖼️ Image Setup
-
-Add your images to these folders using **exact filenames**:
-
-- `images/hero/gurzant-photo.jpg` — Profile photo
-- `images/work/` — Cover images for projects
-- `images/bestor/` — Bestor project images
-- `images/urban/` — Urban Squad project images
-- `images/noise/` — Noise Rebranding project images
-- `images/threed/` — 3D Experiments images
-- `images/threed/motion-reel.mp4` — Optional video (motion section)
-
-**Image Specs for Best Performance:**
-| Type | Format | Max Size | Dimensions |
-|---|---|---|---|
-| Covers | JPG | 200KB | 1920×1080px |
-| Gallery | JPG | 150KB | 1200×900px |
-| Squares | JPG | 150KB | 1000×1000px |
-| Tall (9:16) | JPG | 150KB | 900×1600px |
-| Logos | PNG | 100KB | 1200×900px |
-
-Use https://squoosh.app for fast compression.
-
----
-
-## 🌐 Deploy Online (Free)
-
-### Netlify
-1. Go to https://netlify.com
-2. Sign up free
-3. Drag your portfolio folder into Netlify
-4. Live in 30 seconds
-
-### GitHub Pages
-```bash
-git init
-git add .
-git commit -m "Portfolio launch"
-# Push to GitHub, enable Pages in repo Settings
-```
-
----
-
-## 🔧 VS Code Shortcuts
-
-| Action | Shortcut |
-|---|---|
-| Find & Replace | `Ctrl + H` |
-| Search All Files | `Ctrl + Shift + F` |
-| Format HTML | `Shift + Alt + F` |
-| Toggle Terminal | `Ctrl + `` ` `` |
-
----
-
-## ✅ Project Structure
-
-```
-Portfolio/
-├── index.html
-├── package.json
-├── vite.config.js
-├── cv.pdf (your CV file)
-├── images/
-│   ├── hero/
-│   ├── work/
-│   ├── bestor/
-│   ├── urban/
-│   ├── noise/
-│   └── threed/
-└── dist/ (created after `npm run build`)
-```
-
----
-
-**Ready? Start with Step 3 above!** 🔥
+- `projects/khoob/`: skincare PDP/art-direction case study using 11 full-artwork frames supplied from the user’s connected work archive.
+- Client material should be displayed publicly only when user has approval to share it.

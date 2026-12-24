@@ -1,14 +1,19 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-
 export default defineConfig({
   base: './',
-  server: { port: 5173, host: true, open: false },
-  build: {
-    outDir: 'dist',
-    minify: 'terser',
-    rollupOptions: {
-      input: { portfolio: resolve(import.meta.dirname, 'index.html'), dashboard: resolve(import.meta.dirname, 'admin.html') }
-    }
-  }
+  build:{outDir:'dist',rollupOptions:{input:{
+    home:resolve(import.meta.dirname,'index.html'),
+    work:resolve(import.meta.dirname,'work/index.html'),
+    about:resolve(import.meta.dirname,'about/index.html'),
+    services:resolve(import.meta.dirname,'services/index.html'),
+    contact:resolve(import.meta.dirname,'contact/index.html'),
+    briefvora:resolve(import.meta.dirname,'projects/briefvora/index.html'),
+    haldirams:resolve(import.meta.dirname,'projects/haldirams/index.html'),
+    black:resolve(import.meta.dirname,'projects/28-black/index.html'),
+    actii:resolve(import.meta.dirname,'projects/act-ii/index.html'),
+    havells:resolve(import.meta.dirname,'projects/havells/index.html'),
+    everyuth:resolve(import.meta.dirname,'projects/everyuth/index.html'),
+    khoob:resolve(import.meta.dirname,'projects/khoob/index.html')
+  }}}
 });
