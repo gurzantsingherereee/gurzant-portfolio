@@ -25,3 +25,42 @@
 
 /* Keep content visible even when animation scripts fail. */
 .reveal{opacity:1!important;transform:none!important;visibility:visible!important}.hero-name-line>span{opacity:1!important;transform:none!important}.project-tile[hidden]{display:none!important}
+
+/* Journal and studio soundtrack */
+.journal-grid { display: grid; gap: 1rem; margin-block: 2rem; }
+.journal-entry { border: 1px solid var(--line); background: #eeede7; }
+.journal-entry summary { position: relative; display: grid; gap: .5rem; padding: clamp(1.25rem, 4vw, 2.25rem) 3.5rem clamp(1.25rem, 4vw, 2.25rem) clamp(1.25rem, 4vw, 2.25rem); cursor: pointer; list-style: none; }
+.journal-entry summary::-webkit-details-marker { display: none; }
+.journal-entry summary::after { content: "+"; position: absolute; right: 1.25rem; top: 1.25rem; font-size: 1.6rem; }
+.journal-entry[open] summary::after { content: "−"; }
+.journal-entry strong { font: 750 clamp(1.5rem, 3vw, 2.7rem)/1.08 Manrope, sans-serif; letter-spacing: -.035em; }
+.journal-copy { max-width: 74ch; padding: 0 clamp(1.25rem, 4vw, 2.25rem) 2rem; }
+.journal-copy p + p { margin-top: 1rem; }
+.journal-copy .text-link { display: inline-block; margin-top: 1rem; }
+.track-shelf { padding: clamp(1.25rem, 4vw, 3rem); background: #181822; color: #f5f4ef; border-radius: 1rem; }
+.track-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1.25rem; }
+.track-header h2 { font: 750 clamp(2.1rem, 5vw, 4.4rem)/1 Manrope, sans-serif; letter-spacing: -.065em; }
+.track-header .eyebrow { color: #b9b6ff; display: block; margin-bottom: .7rem; }
+.track-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem 1.1rem; }
+.track-shuffle { border: 1px solid #b9b6ff; background: #b9b6ff; color: #181822; border-radius: 2rem; padding: .65rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+.track-profile { color: inherit; text-decoration: underline; text-underline-offset: .25em; }
+.track-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr)); gap: .75rem; margin-top: 1.5rem; }
+.track-card { display: grid; align-content: start; gap: .5rem; min-width: 0; padding: 1.15rem; color: #fff; background: #272735; border: 1px solid #505064; border-radius: .6rem; overflow-wrap: anywhere; }
+.track-card:hover, .track-card:focus-visible { border-color: #b9b6ff; }
+.track-card strong { font: 750 clamp(1.15rem, 2vw, 1.65rem)/1.15 Manrope, sans-serif; }
+.track-artist { color: #d7d5e2; }
+.track-action { color: #c7c3ff; font-size: .85rem; margin-top: .35rem; }
+.track-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.asset-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.asset-gallery figure { margin: 0; }
+.asset-gallery img, .asset-gallery video { display: block; width: 100%; height: auto; border-radius: .5rem; }
+.asset-gallery figcaption { margin-top: .55rem; }
+.brand-mark { display: block; width: min(100%, 60rem); height: auto; margin-block: 1.25rem; }
+.project-stage.brand-stage { display: grid; place-items: center; background: #222020; min-height: 15rem; }
+.project-stage.brand-stage img { position: static; width: min(92%, 34rem); height: auto; object-fit: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  .track-card, .track-shuffle { transition: border-color .2s, background-color .2s; }
+  .track-shuffle:hover { background: #dcd9ff; }
+}
+
+.project-info .project-categories { margin-top: .5rem; font-size: .75rem; opacity: .78; }
