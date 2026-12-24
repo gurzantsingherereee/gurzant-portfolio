@@ -13,14 +13,9 @@ export default defineConfig({
     haldirams:resolve(import.meta.dirname,'projects/haldirams/index.html'),
     black:resolve(import.meta.dirname,'projects/28-black/index.html'),
     actii:resolve(import.meta.dirname,'projects/act-ii/index.html'),
-    havells:resolve(import.meta.dirname,'projects/havells/index.html'),
-    everyuth:resolve(import.meta.dirname,'projects/everyuth/index.html'),
     newatoms:resolve(import.meta.dirname,'projects/newatoms/index.html'),
     mutantishere:resolve(import.meta.dirname,'projects/mutantishere/index.html'),
-    urbanest:resolve(import.meta.dirname,'projects/urbanest/index.html'),
     'nat-habit':resolve(import.meta.dirname,'projects/nat-habit/index.html'),
-    'lloyd':resolve(import.meta.dirname,'projects/lloyd/index.html'),
-    'zydus':resolve(import.meta.dirname,'projects/zydus/index.html'),
     khoob:resolve(import.meta.dirname,'projects/khoob/index.html')
   }}}
 });
