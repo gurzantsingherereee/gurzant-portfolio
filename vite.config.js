@@ -14,6 +14,8 @@ export default defineConfig({
     actii:resolve(import.meta.dirname,'projects/act-ii/index.html'),
     havells:resolve(import.meta.dirname,'projects/havells/index.html'),
     everyuth:resolve(import.meta.dirname,'projects/everyuth/index.html'),
+    newatoms:resolve(import.meta.dirname,'projects/newatoms/index.html'),
+    mutantishere:resolve(import.meta.dirname,'projects/mutantishere/index.html'),
     urbanest:resolve(import.meta.dirname,'projects/urbanest/index.html'),
     khoob:resolve(import.meta.dirname,'projects/khoob/index.html')
   }}}
