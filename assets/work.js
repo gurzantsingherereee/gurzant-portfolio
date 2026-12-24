@@ -10,7 +10,7 @@ const projects = cards.map(card => {
   categories.className = 'project-categories';
   categories.textContent = tags.map(tag => labels.get(tag)).join(' · ');
   card.querySelector('.project-info > div').append(categories);
-  return { card, tags, text: card.textContent.toLowerCase() };
+  return { card, tags, text: [card.textContent, card.dataset.keywords || ''].join(' ').toLowerCase() };
 });
 
 let category = 'all';

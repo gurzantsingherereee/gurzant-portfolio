@@ -18,6 +18,9 @@ export default defineConfig({
     newatoms:resolve(import.meta.dirname,'projects/newatoms/index.html'),
     mutantishere:resolve(import.meta.dirname,'projects/mutantishere/index.html'),
     urbanest:resolve(import.meta.dirname,'projects/urbanest/index.html'),
+    'nat-habit':resolve(import.meta.dirname,'projects/nat-habit/index.html'),
+    'lloyd':resolve(import.meta.dirname,'projects/lloyd/index.html'),
+    'zydus':resolve(import.meta.dirname,'projects/zydus/index.html'),
     khoob:resolve(import.meta.dirname,'projects/khoob/index.html')
   }}}
 });
