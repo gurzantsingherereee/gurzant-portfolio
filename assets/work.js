@@ -42,3 +42,27 @@ search.addEventListener('input',()=>render());
 reset.addEventListener('click',()=>{category='all';search.value='';render();buttons[0].focus({preventScroll:true});});
 window.addEventListener('pageshow',restore);
 restore();
+
+// Reflow the filtered gallery from the previous card positions.
+let previous = new Map();
+const remember = () => {
+  previous = new Map(projects.filter(({card})=>!card.hidden).map(({card})=>[card,card.getBoundingClientRect()]));
+};
+function reflow(){
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const {card} of projects) {
+      if (card.hidden || !card.animate) continue;
+      const old = previous.get(card);
+      const to = card.getBoundingClientRect();
+      const from = old ? 'translate('+(old.x-to.x)+'px,'+(old.y-to.y)+'px)' : 'translateY(15px)';
+      if (to.top>innerHeight || to.bottom<0) continue;
+      card.animate([{transform:from,opacity:old?.width ? .83 : .36},{transform:'none',opacity:1}],
+        {duration:390,easing:'cubic-bezier(.2,.8,.24,1)'});
+    }
+  }
+}
+for(const btn of [...buttons,reset]) btn.addEventListener('click',remember,true);
+search.addEventListener('input',remember,true);
+for(const btn of [...buttons,reset]) btn.addEventListener('click',reflow);
+search.addEventListener('input',reflow);
+

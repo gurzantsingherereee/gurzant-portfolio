@@ -55,6 +55,7 @@
     const current = one('.meter b',deck);
     let active = 0;
     const select = step => {
+      deck.classList.add("touched");
       active = (active + step + prints.length) % prints.length;
       const front = prints[active];
       const movedFocus = prints.includes(document.activeElement);
@@ -189,5 +190,197 @@
   for (const audio of list('.track-card audio')) {
     audio.addEventListener('play',()=>music?.classList.add('playing'));
     audio.addEventListener('pause',()=>music?.classList.remove('playing'));
+  }
+})();
+
+// Motion is a progressive enhancement. Visible stills, native playback and
+// the project links remain usable when animation or autoplay is disabled.
+(() => {
+  const all = (query, root = document) => Array.from(root.querySelectorAll(query));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const limited = () => reduced.matches || !!navigator.connection?.saveData;
+  const observerOK = typeof IntersectionObserver === 'function';
+  const symbol = playing => '<svg viewBox="0 0 24 24" aria-hidden="true" width="21" height="21"><path fill="currentColor" d="' +
+    (playing ? 'M6 4h4v16H6zm8 0h4v16h-4z' : 'M6 3 L21 12 6 21 Z') + '"/></svg>';
+
+  const track = document.querySelector('.type-track');
+  if (track) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    const update = () => {
+      const moving = !track.classList.contains('still');
+      toggle.innerHTML = symbol(moving);
+      toggle.setAttribute('aria-label', moving ? 'Pause scrolling titles' : 'Resume scrolling titles');
+    };
+    toggle.addEventListener('click', () => {
+      track.classList.toggle('still');
+      update();
+    });
+    update();
+    track.append(toggle);
+  }
+
+  const films = all('.motion-film');
+  const onScreen = new Set(), idle = new WeakSet(), pausedByViewer = new WeakSet();
+  const play = film => {
+    film.muted = true;
+    pausedByViewer.delete(film);
+    // The browser can block inline autoplay. Keep controls and poster available.
+    try { film.play()?.catch(() => {}); } catch {}
+  };
+  function stop(film) {
+    if (film.paused) return;
+    idle.add(film);
+    film.pause();
+  }
+  function sync(film) {
+    const visible = !document.hidden && onScreen.has(film) && !film.closest('[hidden]');
+    if (!visible) stop(film);
+    else if (!limited() && !pausedByViewer.has(film) && film.paused) play(film);
+  }
+  for (const film of films) {
+    film.muted = true;
+    film.addEventListener('pause', () => {
+      if (!idle.delete(film)) pausedByViewer.add(film);
+    });
+    film.addEventListener('play', () => pausedByViewer.delete(film));
+  }
+  if (observerOK && films.length) {
+    const visibility = new IntersectionObserver(entries => {
+      for (const {target,isIntersecting,intersectionRatio} of entries) {
+        if (isIntersecting && intersectionRatio >= .19) onScreen.add(target);
+        else onScreen.delete(target);
+        sync(target);
+      }
+    }, {threshold:[0,.19]});
+    films.forEach(film => visibility.observe(film));
+    document.addEventListener('visibilitychange',() => films.forEach(sync));
+    reduced.addEventListener?.('change',() => films.forEach(limited() ? stop : sync));
+  }
+  const choices = all('.take-choice');
+  const takes = all('.take');
+  function choose(index) {
+    takes.forEach((take,i) => {
+      const film = take.querySelector('video');
+      choices[i].setAttribute('aria-pressed',String(i===index));
+      if (index !== i) {
+        stop(film);
+        take.hidden = true;
+      } else {
+        take.hidden = false;
+        play(film);
+      }
+    });
+  }
+  choices.forEach((choice,index) => {
+    choice.addEventListener('click',() => choose(index));
+    choice.addEventListener('keydown',event=>{
+      const step = {ArrowLeft:-1,ArrowUp:-1,ArrowDown:1,ArrowRight:1}[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = (index + step + choices.length) % choices.length;
+      choices[next].focus({preventScroll:true});
+      choose(next);
+    });
+  });
+
+  for (const view of all('.turn-view')) {
+    const film = view.querySelector('video');
+    const panel = view.querySelector('.turn-controls');
+    const range = panel.querySelector('input');
+    const out = panel.querySelector('output');
+    const toggle = panel.querySelector('button');
+    const title = film.getAttribute('aria-label');
+    const updateToggle = () => {
+      toggle.innerHTML = symbol(!film.paused);
+      toggle.setAttribute('aria-label',(film.paused ? 'Play ' : 'Pause ')+title+' rotation');
+    };
+    const paint = degree => {
+      out.textContent = degree + '°';
+      range.value = String(degree);
+      range.setAttribute('aria-valuetext',degree+' degrees');
+    };
+    let pending = null, dragging = null;
+    function seek(value) {
+      const degrees = Math.round((value%360+360)%360)%360;
+      pausedByViewer.add(film);
+      film.pause();
+      paint(degrees);
+      if (!Number.isFinite(film.duration) || film.duration <= 0) {
+        if (pending===null) {
+          film.preload = 'auto';
+          film.load();
+        }
+        pending = degrees;
+        return;
+      }
+      pending = null;
+      film.currentTime = degrees/360 * film.duration;
+    }
+    film.addEventListener('loadedmetadata', () => {
+      if (pending!==null) seek(pending);
+    });
+    film.addEventListener('timeupdate', () => {
+      if (dragging || pending!==null || !film.duration || film.paused) return;
+      paint(Math.min(359,Math.floor(film.currentTime / film.duration * 360)));
+    });
+    film.addEventListener('play',updateToggle);
+    film.addEventListener('pause',updateToggle);
+    film.addEventListener('error',() => {
+      view.classList.remove('enhanced');
+      film.controls = true;
+      panel.hidden = true;
+    });
+    toggle.addEventListener('click',()=>{
+      if (!film.paused) film.pause();
+      else { pending=null; play(film); }
+    });
+    range.addEventListener('input',() => seek(range.valueAsNumber));
+    film.addEventListener('pointerdown',event=>{
+      if (event.button !== 0 || !event.isPrimary) return;
+      dragging={x:event.clientX,degree:range.valueAsNumber,id:event.pointerId};
+      film.setPointerCapture?.(event.pointerId);
+    });
+    film.addEventListener('pointermove',event=>{
+      if (dragging?.id!==event.pointerId) return;
+      const dx=event.clientX-dragging.x;
+      if (Math.abs(dx)<3) return;
+      seek(dragging.degree+dx/Math.max(1,film.clientWidth)*360);
+    });
+    for(const type of ['pointercancel','pointerup','lostpointercapture']){
+      film.addEventListener(type,()=>{dragging=null;});
+    }
+    updateToggle();
+    view.classList.add('enhanced');
+    film.controls=false;
+    panel.hidden=false;
+  }
+
+  if (observerOK && typeof Element.prototype.animate==='function' && !limited()) {
+    const appear = new IntersectionObserver(entries=>{
+      for (const item of entries) {
+        if(!item.isIntersecting) continue;
+        const el=item.target;
+        appear.unobserve(el);
+        if (limited()) continue;
+        const offset = el.matches('.project-tile:nth-child(even),.gallery figure:nth-child(even)') ? 70 : 0;
+        el.animate([{opacity:.45,transform:'translateY(28px)'},{opacity:1,transform:'translateY(0)'}],
+          {duration:740,delay:offset,easing:'cubic-bezier(.15,.8,.25,1)',fill:'backwards'});
+      }
+    },{threshold:0,rootMargin:'0px 0px -4% 0px'});
+    all('.project-tile,.section-title,.gallery figure,.recognition,.note-link,.service,.case-note,.jobs li,.take-choice').forEach(el=>appear.observe(el));
+    if(matchMedia('(hover:hover) and (pointer:fine)').matches) {
+      for(const tile of all('.project-tile')) {
+        const stage=tile.querySelector('.project-stage');
+        tile.addEventListener('pointermove',event=>{
+          if(reduced.matches||event.pointerType!=='mouse')return;
+          const box=tile.getBoundingClientRect();
+          const x=(event.clientX-box.left)/box.width-.5;
+          const y=(event.clientY-box.top)/box.height-.5;
+          stage.style.transform='perspective(1150px) rotateX('+(-y*4)+'deg) rotateY('+(x*5)+'deg) translateY(-3px)';
+        });
+        tile.addEventListener('pointerleave',()=>stage.style.removeProperty('transform'));
+      }
+    }
   }
 })();

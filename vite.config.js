@@ -7,6 +7,12 @@ export default defineConfig({
     copyFileSync(resolve(import.meta.dirname, 'assets/portrait.webp'), resolve(dir, 'share.webp'));
   }}],
   build:{outDir:'dist',rollupOptions:{input:{
+    'bestor':resolve(import.meta.dirname,'projects/bestor/index.html'),
+    'haldirams-motion':resolve(import.meta.dirname,'projects/haldirams-motion/index.html'),
+    'havells':resolve(import.meta.dirname,'projects/havells/index.html'),
+    'everyuth':resolve(import.meta.dirname,'projects/everyuth/index.html'),
+    'gan-charger':resolve(import.meta.dirname,'projects/gan-charger/index.html'),
+    'studies':resolve(import.meta.dirname,'projects/studies/index.html'),
     home:resolve(import.meta.dirname,'index.html'),
     work:resolve(import.meta.dirname,'work/index.html'),
     blog:resolve(import.meta.dirname,'blog/index.html'),
