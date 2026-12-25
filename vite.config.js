@@ -1,7 +1,11 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { copyFileSync } from 'node:fs';
 export default defineConfig({
   base: './',
+  plugins: [{ name: 'social-preview', apply: 'build', writeBundle({dir}) {
+    copyFileSync(resolve(import.meta.dirname, 'assets/portrait.webp'), resolve(dir, 'share.webp'));
+  }}],
   build:{outDir:'dist',rollupOptions:{input:{
     home:resolve(import.meta.dirname,'index.html'),
     work:resolve(import.meta.dirname,'work/index.html'),

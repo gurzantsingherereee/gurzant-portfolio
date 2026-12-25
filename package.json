@@ -1,1 +1,1 @@
-{"name":"gurzant-portfolio-v3","private":true,"type":"module","version":"3.0.0","scripts":{"dev":"vite --host 0.0.0.0","build":"vite build","preview":"vite preview"},"devDependencies":{"vite":"^5.4.0"}}
+{"name":"gurzant-portfolio-v3","private":true,"type":"module","version":"3.0.0","scripts":{"dev":"vite --host 0.0.0.0","build":"vite build","preview":"vite preview"},"devDependencies":{"vite":"^5.4.0"},"dependencies":{"@fontsource-variable/bricolage-grotesque":"^6.0.0","@fontsource-variable/dm-sans":"^6.0.0"}}
