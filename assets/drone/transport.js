@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {aabb} from './collision.js';
 import {roadRibbon,gradedRoadRibbon} from './road-ribbon.js';
-import {districtStreetRoutes,downtownHighway,originalDowntownHighway,roadRoutes,railRoutes,nearestPathPoint,samplePath,slicePath,HIGHWAY_DECK,HIGHWAY_DEPTH,HIGHWAY_WIDTH,HIGHWAY_MEDIAN,HIGHWAY_LANES,RAMP_WIDTH} from './traffic-paths.js';
+import {districtStreetRoutes,downtownHighway,originalDowntownHighway,roadRoutes,railRoutes,nearestPathPoint,samplePath,slicePath,HIGHWAY_DECK,HIGHWAY_DEPTH,HIGHWAY_WIDTH,HIGHWAY_MEDIAN,HIGHWAY_LANES,RAMP_WIDTH,streetWidthAt} from './traffic-paths.js';
 // The Blender source batches by material. Identify its old flyover's actual height bands and path;
 // do not discard building materials or unrelated ground surfaces.
 export function removeLegacyHighway(mesh,district){
@@ -13,8 +13,9 @@ export function removeLegacyHighway(mesh,district){
  const near=(i)=>{if(cached.has(i))return cached.get(i);const y=pos.getY(i),x=district.x+pos.getX(i),z=district.z+pos.getZ(i),hit=nearestPathPoint({x,z},originalDowntownHighway),v={y,d:hit.distance};cached.set(i,v);return v};
  for(let i=0;i<idx.length;i+=3){
   const ids=[idx[i],idx[i+1],idx[i+2]],p=ids.map(near),strip=p.every(v=>v.y>=a-.012&&v.y<=b+.012&&v.d<width);
+  const oldCross=m==='weathered asphalt'&&ids.every(j=>{const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);return (Math.abs(x+45)<.015||Math.abs(x-19)<.015)&&Math.abs(Math.abs(z)-5)<.015&&y>=.21&&y<=.27});
   const pier=m==='warm limestone'&&p.every(v=>(Math.abs(v.y-.06)<.012||Math.abs(v.y-2.14)<.015)&&v.d<2.1);
-  if(strip||pier)removed++;else keep.push(...ids)
+  if(strip||pier||oldCross)removed++;else keep.push(...ids)
  }
  if(removed){g.setIndex(keep);g.computeBoundingBox();g.computeBoundingSphere()}return removed;
 }
@@ -54,8 +55,8 @@ export function makeTransportInfrastructure(root,materials,colliders,lite=false)
   }
  }
  // Continuous collision deck and median: remain out of the driving lanes and preserve ground clearance.
- for(const [p,width,isMain] of [[downtownHighway,HIGHWAY_WIDTH,true],...rampRoutes.map(r=>[r.path,RAMP_WIDTH,false])]){
-  for(let d=.45;d<p.length;d+=.9){const q=samplePath(p,d);if(q.y>.82){const b=deckBounds(q,width,.99,HIGHWAY_DEPTH);b.kind='transport-deck';colliders.push(b);slabs.push(b)}
+ for(const [p,width,isMain,street] of [[downtownHighway,HIGHWAY_WIDTH,true,null],...rampRoutes.map(r=>[r.path,RAMP_WIDTH,false,r])]){
+  for(let d=.45;d<p.length;d+=.9){const q=samplePath(p,d);if(q.y>.82){const b=deckBounds(q,street?streetWidthAt(street,d):width,.99,HIGHWAY_DEPTH);b.kind='transport-deck';colliders.push(b);slabs.push(b)}
    if(isMain||d>8&&d<p.length-8){let b=deckBounds({...q,y:q.y+.26},HIGHWAY_MEDIAN,.98,.25);b.kind='transport-median';colliders.push(b);barriers.push(b)}
    if(isMain){for(const side of [-1,1]){const off=side*(width/2-.2),r={...q,x:q.x+q.dz*off,z:q.z-q.dx*off,y:q.y+.65};const b=deckBounds(r,.20,.99,.62);colliders.push(b);barriers.push(b)}}
   }

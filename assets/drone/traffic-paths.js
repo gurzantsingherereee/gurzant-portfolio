@@ -118,9 +118,9 @@ let localStreets;export function districtStreetRoutes(){
  add('downtown-north-boulevard',[[109,-141],[109,-132,.01]],9,{a:'tech-north',b:'tech-boulevard-north'});
  add('downtown-main-north',[[109,-132,.01],[109,-90,.01]],10,{authored:true,traffic:false,a:'tech-boulevard-north',b:'tech-main'});
  add('downtown-main-south',[[109,-90,.01],[109,-48,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-boulevard-south'});
- add('downtown-main-west',[[109,-90,.01],[68,-90,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-boulevard-west'});
+ add('downtown-main-west',[[109,-90,.01],[76,-90,.01],[72,-90,.01],[68,-90,.01]],10,{authored:false,traffic:false,sidewalk:0,a:'tech-main',b:'tech-boulevard-west'});
  add('downtown-west-tie',[[68,-90,.01],[45,-90,.058]],5.6,{sidewalk:.2,a:'tech-boulevard-west',b:'tech-west-mid'});
- add('downtown-main-east',[[109,-90,.01],[130,-90,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-river-west'});
+ add('downtown-main-east',[[109,-90,.01],[130,-90,.01]],10,{authored:false,traffic:false,sidewalk:0,a:'tech-main',b:'tech-river-west'});
  // A genuinely continuous stone deck across the existing river; approach ramps stay on the original road.
  add('downtown-river-bridge',[[130,-90,.01],[133,-90,.42],[161.5,-90,.42],[169,-90,.058],[174,-90,.058]],7.2,{graded:true,a:'tech-river-west',b:'tech-river-east'});
  add('downtown-east-bank',[[174,-141],[174,-90]],7.2,{a:'tech-east-north',b:'tech-river-east'});
@@ -134,9 +134,16 @@ let localStreets;export function districtStreetRoutes(){
  add('downtown-east-ramp-tie',[[109,-151],[109,-141]],7.2,{a:'tech-east-ramp',b:'tech-north'});
  localStreets=routes;return routes;
 }
+export function streetWidthAt(street,along){
+ if(street.id==='downtown-flyover-west-ramp'||street.id==='downtown-flyover-east-ramp'){
+  const d=street.id.includes('west')?street.path.length-along:along;return RAMP_WIDTH+(HIGHWAY_WIDTH-RAMP_WIDTH)*Math.max(0,Math.min(1,1-d/13));
+ }
+ if(street.id==='downtown-main-west'){const x=samplePath(street.path,along).x;return 6.0+4*Math.max(0,Math.min(1,(x-72)/4))}
+ return street.width;
+}
 export function localStreetFloor(x,z,priorY=null){
  let best=null;for(const s of districtStreetRoutes()){
-  const h=nearestPathPoint({x,z},s.path),road=h.distance<=s.width/2+.06,side=!road&&h.distance<=s.width/2+s.sidewalk;
+  const h=nearestPathPoint({x,z},s.path),width=streetWidthAt(s,h.along),road=h.distance<=width/2+.06,side=!road&&h.distance<=width/2+s.sidewalk;
   if(!road&&!side)continue;
   if(priorY!==null&&Math.abs(h.y-priorY)>.48)continue;
   const y=h.y+(side?.095:0),score=priorY===null?(road?0:1):Math.abs(y-priorY)+(side?.01:0);
@@ -219,7 +226,7 @@ export function trainMotion(route,t,offset=0){
 export function nearestRailRide(from,to,progress){return metroRide(from,to,progress)}
 let cachedDriveLanes;export function driveLanes(){
  // Player navigation uses entire paved approaches; autonomous traffic still stops short of landing pads.
- return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...districtStreetRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*Math.min(LANE_OFFSET,r.width*.25))))),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
+ return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...districtStreetRoutes().flatMap(r=>[-1,1].map(s=>{const pts=offsetPath(r.path.points,s);return path(pts.map((p,i)=>{const c=r.path.points[i],off=Math.min(LANE_OFFSET,streetWidthAt(r,r.path.cumulative[i])*.25);return{x:c.x+(p.x-c.x)*off,y:p.y,z:c.z+(p.z-c.z)*off}}))})),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
 }
 export function closestRoad(p){
  let best=null;const groundLevel=Number.isFinite(p.y)&&(p.levelAware||p.y>=-.25&&p.y<3.1)?p.y-.10:null;for(const route of driveLanes()){const hit=nearestPathPoint(p,route);if(!hit)continue;if(groundLevel!==null&&Math.abs(hit.y-groundLevel)>.65)continue;if(!best||hit.distance<best.distance)best=hit}return best;

@@ -8,9 +8,10 @@ import {createCityLife} from './city-life.js';
 import {aabb} from './collision.js';
 import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import {createDowntown,downtownColliders,loadDowntownHDR} from './downtown.js';
-import {roadSegment,roadRoutes,districtStreetRoutes,samplePath,slicePath,distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess,junctionApproach,JUNCTION_RADIUS,closestRoad} from './traffic-paths.js';
+import {roadSegment,roadRoutes,districtStreetRoutes,streetWidthAt,samplePath,slicePath,nearestPathPoint,distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess,junctionApproach,JUNCTION_RADIUS,closestRoad} from './traffic-paths.js';
+import {decorationSpans,isDecorationAllowed,streetJunctions} from './street-junctions.js';
 import {makeTransportInfrastructure} from './transport.js';
-import {roadRibbon,roadStrip,gradedRoadRibbon} from './road-ribbon.js';
+import {roadRibbon,roadStrip,gradedRoadRibbon,profiledRoadRibbon} from './road-ribbon.js';
 import {createCityInfill} from './city-infill.js';
 import {planInfillBuilding} from './infill-layout.js';
 import {AVENUE,isAvenueRoad,inAvenueFootprint,toLocal,toWorld,LAMP_PLACEMENTS} from './avenue/layout.js';
@@ -160,31 +161,31 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  // One geographic road network. Continuous world-coordinate ribbons use the exact shared route source.
  function ribbon(geometry,material){if(!geometry)return null;return mesh(geometry,material,staticRoot,0,0,0,false)}
  function bridge(a,b,width=13.5){
-   const route=roadSegment(a,b);if(!route)return;const p=route.path,l=p.length,approach=junctionApproach(route),from=approach.start,to=l-approach.end;
+   const route=roadSegment(a,b);if(!route)return;const p=route.path,l=p.length,approach=junctionApproach(route),from=approach.start,oldBazaarJoin=a.id==='launch'&&b.id==='food'?nearestPathPoint({x:0,z:-85.5},p).along:l,to=Math.min(oldBazaarJoin,l-approach.end);
    if(isAvenueRoad(a,b)){
     // Retain Palm Avenue's exact 39m PBR section and the unaltered connector centreline.
     const breakAt=a.id==='tech'?AVENUE.length:l-AVENUE.length;
     ribbon(roadStrip(p,0,breakAt,width,0,.058,.035),a.id==='tech'?avenueRoad.material:asphalt);
     ribbon(roadStrip(p,breakAt,l,width,0,.058,.035),a.id==='tech'?asphalt:avenueRoad.material);
-   }else ribbon(roadRibbon(p,width,0,.058,.035),asphalt);
+   }else if(oldBazaarJoin<l-.1)ribbon(roadStrip(p,0,oldBazaarJoin,width,0,.058,.035),asphalt);else ribbon(roadRibbon(p,width,0,.058,.035),asphalt);
    for(const side of [-1,1]){
-    ribbon(roadStrip(p,from,to,2.05,side*(width/2+1.12),.153,.13),concrete);
-    ribbon(roadStrip(p,from,to,.18,side*(width/2+.04),.183,.13),stone);
+    for(const [start,end] of decorationSpans(route,from,to,side*(width/2+1.12),2.05))ribbon(roadStrip(p,start,end,2.05,side*(width/2+1.12),.153,.13),concrete);
+    for(const [start,end] of decorationSpans(route,from,to,side*(width/2+.04),.18))ribbon(roadStrip(p,start,end,.18,side*(width/2+.04),.183,.13),stone);
    }
    const inAvenue=d=>isAvenueRoad(a,b)&&(a.id==='tech'?d<AVENUE.length:d>l-AVENUE.length);
    for(let d=Math.max(from+2,4);d<to-3;d+=7){
-    if(inAvenue(d))continue;ribbon(roadStrip(p,d-1.5,d+1.5,.14,0,.079,.018),white)
+    if(inAvenue(d)||!isDecorationAllowed(route,d,0,.14,true))continue;ribbon(roadStrip(p,d-1.5,d+1.5,.14,0,.079,.018),white)
    }
    // Crosswalks outside the shared approach apron, before autonomous cars enter their reserved lanes.
    for(const d of [route.trimStart===0?22.5:null,route.trimEnd===0?l-22.5:null]){
-    if(d===null||d<1.2||d>l-1.2||inAvenue(d))continue;
+    if(d===null||d<1.2||d>l-1.2||inAvenue(d)||!isDecorationAllowed(route,d,0,1.8,true))continue;
     for(let side=-5;side<=5;side+=1.1)ribbon(roadStrip(p,d-.9,d+.9,.6,side,.082,0),white)
    }
    for(let d=Math.max(from+1,14);d<to-2;d+=24){
     if(inAvenue(d))continue;
     const q=samplePath(p,d),yaw=Math.atan2(q.dx,q.dz);
     for(const side of [-1,1]){
-     const offset=side*(width/2+1.2),x=q.x+q.dz*offset,z=q.z-q.dx*offset;
+     const offset=side*(width/2+1.2),x=q.x+q.dz*offset,z=q.z-q.dx*offset;if(!isDecorationAllowed(route,d,offset,.3))continue;
      box(.13,3,.13,steel,staticRoot,x,1.57,z);const lamp=box(.45,.10,.26,lit,staticRoot,x,3.12,z);lamp.rotation.y=yaw;streetLightPositions.push({x,y:3.12,z});
      colliders.push(aabb(x,1.5,z,.16,3,.16))
     }
@@ -192,16 +193,17 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  }
  ROAD_LINKS.forEach(([a,b])=>bridge(a,b));
  // Local connectors are built before infill and share the same geometry used by steering, walking and map.
- for(const street of districtStreetRoutes()){
+ let streetIndex=0;for(const street of districtStreetRoutes()){
   if(street.authored||street.id.startsWith('downtown-flyover-'))continue;
-  const p=street.path,w=street.width,deck=street.graded,depth=deck?.30:.055;
+  const p=street.path,w=street.width,deck=street.graded,depth=deck?.30:.055,raise=.006+(++streetIndex)*.00085;
   // Main north frontage already has the full-width interdistrict road; only its tiny west tie is additional.
-  const road=p,id=street.id;
-  ribbon(gradedRoadRibbon(road,w,0,.006,depth),asphalt);
-  for(let d=3;d<road.length-2;d+=6)ribbon(gradedRoadRibbon(slicePath(road,d-1.15,d+1.15),.12,0,.021,0),white);
+  const road=street.id==='downtown-north-west'?slicePath(p,0,10):street.id==='bazaar-launch-tie'?slicePath(p,p.length-1,p.length):p,id=street.id;
+  if(id==='downtown-main-west')ribbon(profiledRoadRibbon(road,w,d=>streetWidthAt(street,d),0,.005,depth),asphalt);
+  else ribbon(gradedRoadRibbon(road,w,0,id==='downtown-main-east'?.005:raise,depth),asphalt);
+  for(let d=3;!id.startsWith('downtown-main-')&&d<road.length-2;d+=6)if(isDecorationAllowed(street,d,0,.12,true))ribbon(gradedRoadRibbon(slicePath(road,d-1.15,d+1.15),.12,0,raise+.017,0),white);
   const from=Math.min(4,road.length*.18),to=road.length-from;
   for(const side of [-1,1]){
-   if(to>from+.5)ribbon(gradedRoadRibbon(slicePath(road,from,to),street.sidewalk,side*(w/2+street.sidewalk/2),.10,.13),concrete);
+   if(to>from+.5&&street.sidewalk>0)for(const [lo,hi] of decorationSpans(street,from,to,side*(w/2+street.sidewalk/2),street.sidewalk))ribbon(gradedRoadRibbon(slicePath(road,lo,hi),street.sidewalk,side*(w/2+street.sidewalk/2),.10,.13),concrete);
    if(deck){
     // Guardrails follow grade; keep the roadway center clear, and make the over-water deck physically solid.
     const r=slicePath(road,from,to);
@@ -214,6 +216,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   }
  }
 
+ for(const j of streetJunctions())cyl(j.radius,j.radius,.014,asphalt,staticRoot,j.x,j.y-.007,j.z,32);
  const transport=makeTransportInfrastructure(staticRoot,{asphalt,stone,concrete,white,steel},colliders,lite);
  // Shared paved junction aprons suppress overlapping road surfaces and keep sidewalks/kerbs out of vehicle approach paths.
  for(const d of [LAUNCH,...DISTRICTS,CONTACT])if(d.id!=='food'&&d.id!=='tech')cyl(JUNCTION_RADIUS,JUNCTION_RADIUS,.014,asphalt,staticRoot,d.x,.063,d.z,48);

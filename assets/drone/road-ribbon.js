@@ -28,3 +28,11 @@ export function gradedRoadRibbon(route,width,offset=0,raise=0,depth=.035){
  for(let i=0;i<pos.count;i++){const row=Math.floor((i%(n*2))/2);pos.setY(i,pos.getY(i)+route.points[row].y+raise)}
  pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return g;
 }
+
+// Apply a source-defined width profile to each cross-section; keeps top and edge vertices aligned.
+export function profiledRoadRibbon(route,width,widthAt,offset=0,raise=0,depth=.035){
+ const g=gradedRoadRibbon(route,width,offset,raise,depth);if(!g)return null;
+ const pos=g.attributes.position,n=route.points.length;
+ for(let i=0;i<pos.count;i++){const j=Math.floor((i%(n*2))/2),c=route.points[j],ratio=widthAt(route.cumulative[j])/width;pos.setX(i,c.x+(pos.getX(i)-c.x)*ratio);pos.setZ(i,c.z+(pos.getZ(i)-c.z)*ratio)}
+ pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return g;
+}
