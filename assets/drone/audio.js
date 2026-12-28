@@ -1,37 +1,27 @@
-// Synthesized mechanical sound effects only; no recorded music is loaded.
-export function createFlightAudio() {
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return null;
-  let ctx, output, hum, humGain, muted = false, volume = .3, audible = true;
-  try {
-    ctx = new AudioContext();
-    output = ctx.createGain(); output.gain.value = volume * .16; output.connect(ctx.destination);
-    hum = ctx.createOscillator(); hum.type = 'triangle'; hum.frequency.value = 46;
-    humGain = ctx.createGain(); humGain.gain.value = 0;
-    hum.connect(humGain); humGain.connect(output); hum.start();
-    ctx.resume().catch(() => {});
-  } catch { ctx?.close().catch(() => {}); return null; }
-  function apply() { output.gain.setTargetAtTime(muted || !audible ? 0 : volume * .16, ctx.currentTime, .05); }
-  return {
-    mute(v) { muted = v; apply(); },
-    volume(v) { volume = v; apply(); },
-    visible(v) { audible = v; apply(); if (!v) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); },
-    motor(speed, running) {
-      hum.frequency.setTargetAtTime(45 + 4.5 * speed, ctx.currentTime, .08);
-      humGain.gain.setTargetAtTime(running ? .7 : 0, ctx.currentTime, .1);
-    },
-    effect(type) {
-      if (muted || !audible) return;
-      const osc = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
-      osc.type = 'sine';
-      const start = type === 'takeoff' ? 75 : type === 'land' ? 180 : 370;
-      const end = type === 'takeoff' ? 180 : type === 'land' ? 50 : 630;
-      osc.frequency.setValueAtTime(start, now); osc.frequency.exponentialRampToValueAtTime(end, now + .24);
-      gain.gain.setValueAtTime(.001, now); gain.gain.exponentialRampToValueAtTime(.7, now + .035);
-      gain.gain.exponentialRampToValueAtTime(.001, now + .34);
-      osc.connect(gain); gain.connect(output); osc.start(now); osc.stop(now + .35);
-      osc.onended = () => {osc.disconnect(); gain.disconnect();};
-    },
-    close() { if (ctx.state !== 'closed') { output.gain.value = 0; hum.stop(); ctx.close().catch(() => {}); } }
-  };
+// Original synthetic sound design, created locally for AIR. No external recordings.
+export function createFlightAudio(){
+ const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return null;
+ let ctx,output,hum,humGain,muted=false,volume=.3,audible=true,waterGain,trafficGain,trainGain,clubGain,buffers=[],ambientSources=[],beat=0,lastBeat=0,lastBark=0;
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ try{
+  ctx=new AudioContext();output=ctx.createGain();output.gain.value=volume*.18;output.connect(ctx.destination);hum=ctx.createOscillator();hum.type='triangle';hum.frequency.value=46;humGain=ctx.createGain();humGain.gain.value=0;hum.connect(humGain);humGain.connect(output);hum.start();
+  const noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=noise.getChannelData(0);let seed=24;for(let i=0;i<data.length;i++){seed=(seed*1664525+1013904223)>>>0;data[i]=(seed/4294967295)*2-1}buffers.push(noise);
+  function layer(freq,type){const s=ctx.createBufferSource();s.buffer=noise;s.loop=true;const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=.55;const g=ctx.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(output);s.start();ambientSources.push(s);return g}
+  waterGain=layer(340,'lowpass');trafficGain=layer(140,'bandpass');trainGain=layer(78,'lowpass');clubGain=ctx.createGain();clubGain.gain.value=0;clubGain.connect(output);ctx.resume().catch(()=>{});
+ }catch{ctx?.close().catch(()=>{});return null}
+ function apply(){output.gain.setTargetAtTime(muted||!audible?0:volume*.18,ctx.currentTime,.05)}
+ function tone(start,end,dur,level,type='sine',dest=output,at=ctx.currentTime){if(ctx.state==='closed')return;const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(start,at);osc.frequency.exponentialRampToValueAtTime(Math.max(1,end),at+dur*.85);g.gain.setValueAtTime(.001,at);g.gain.exponentialRampToValueAtTime(Math.max(.002,level),at+.018);g.gain.exponentialRampToValueAtTime(.001,at+dur);osc.connect(g);g.connect(dest);osc.start(at);osc.stop(at+dur+.02);osc.onended=()=>{osc.disconnect();g.disconnect()}}
+ return {
+  mute(v){muted=v;apply()},volume(v){volume=v;apply()},visible(v){audible=v;apply();if(!v)ctx.suspend().catch(()=>{});else ctx.resume().catch(()=>{})},
+  motor(speed,running){if(ctx.state==='closed')return;hum.frequency.setTargetAtTime(45+4.5*speed,ctx.currentTime,.08);humGain.gain.setTargetAtTime(running?.7:0,ctx.currentTime,.1)},
+  ambient({water=0,traffic=0,train=0,dogs=0,club=0,rain=0}={}){
+   if(ctx.state==='closed'||!audible)return;const now=ctx.currentTime;
+   waterGain.gain.setTargetAtTime(.22*clamp(water+rain*.5,0,1),now,.2);trafficGain.gain.setTargetAtTime(.32*traffic,now,.18);trainGain.gain.setTargetAtTime(.38*train,now,.25);clubGain.gain.setTargetAtTime(.6*club,now,.35);
+   if(!muted&&dogs>.45&&now-lastBark>5.2){lastBark=now;tone(140,61,.18,.3*dogs,'sawtooth');tone(180,70,.13,.13*dogs,'triangle',output,now+.23)}
+   // Original sparse four-beat loop, no copied melody. The rhythm runs only near nightlife.
+   if(club>.06&&!muted&&now-lastBeat>=.48){lastBeat=now;const bar=beat++%8;tone(88,36,.14,.75,'sine',clubGain);if(bar%2===1)tone(260,100,.06,.15,'triangle',clubGain);const pitches=[55,55,65.41,49,55,73.42,65.41,49];tone(pitches[bar],pitches[bar]*.99,.29,.22,'triangle',clubGain,now+.18)}
+  },
+  effect(type){if(muted||!audible)return;const start=type==='takeoff'?75:type==='land'?180:370,end=type==='takeoff'?180:type==='land'?50:630;tone(start,end,.34,.56,'sine')},
+  close(){if(ctx.state!=='closed'){output.gain.value=0;hum.stop();ambientSources.forEach(o=>o.stop());ctx.close().catch(()=>{})}}
+ };
 }

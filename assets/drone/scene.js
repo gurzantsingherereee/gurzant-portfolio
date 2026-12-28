@@ -183,9 +183,9 @@ export function buildScene(renderer,textures,logo,lite){
  // Camera-relative rain. Zero rain particles are drawn in clear weather.
  const nRain=lite?300:1100,arr=new Float32Array(nRain*6);const rainG=new T.BufferGeometry();rainG.setAttribute('position',new T.BufferAttribute(arr,3));
  const rain=new T.LineSegments(rainG,new T.LineBasicMaterial({color:'#c3e5f7',transparent:true,opacity:.37,depthWrite:false}));rain.frustumCulled=false;rain.visible=false;scene.add(rain);
- let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity;
+ let cityDetails=null;let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity;
  function environment(t,w){
-  time=t;weather=w;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
+  time=t;weather=w;cityDetails?.environment(t,w);asphalt.roughness=w==='rain'?.25:.72;concrete.roughness=w==='rain'?.38:.72;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
   const sun=V(...p.dir).normalize();skyUniform.sun.value.copy(sun);skyUniform.top.value.set(p.sky);skyUniform.horizon.value.set(p.horizon);skyUniform.night.value=t==='night'?1:0;skyUniform.weather.value=storm;
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
   key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.009:w==='rain'?.004:.0018;
@@ -194,7 +194,7 @@ export function buildScene(renderer,textures,logo,lite){
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
- const cityDetails=createCityDetails(scene,textures,logo,lite),cityLife=createCityLife(scene,lite);
+ cityDetails=createCityDetails(scene,textures,logo,lite);const cityLife=createCityLife(scene,lite);
  function update(s,elapsed,cam){
   cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));

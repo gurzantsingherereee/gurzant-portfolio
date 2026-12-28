@@ -3,7 +3,7 @@ import * as T from 'three';
 import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
 export function createCityDetails(scene,textures,logo,lite){
- const mats=new Map(),textTex=[],chunks=new Map(),moving=[];
+ const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[];let night=false,wet=false;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
  const mesh=(g,m,p,x,y,z)=>{const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);o.castShadow=!lite;o.receiveShadow=!lite;p.add(o);return o};
@@ -39,7 +39,7 @@ export function createCityDetails(scene,textures,logo,lite){
   }
   if(d.id==='beauty'){cyl(p,0,10,-39,3.3,3.7,20,'#24252d',24);cyl(p,0,20.5,-39,3.2,3.2,1.2,'#d7ab54',24);billboard(p,items[0],0,12,-35.6,5,8);sign(p,'KAJAL',0,23,-35,5,1.3);for(let s of [-1,1]){cyl(p,s*49,-.2,-10,8,9,1.4,'#d5c9b5');cyl(p,s*49,5,-10,2.5,3.4,10,'#fff2ce');boat(p,s*62,3)}}
   if(d.id==='tech'){for(let i=0;i<3;i++){box(p,-16+i*12,9,-39,7,18,6,i%2?'#819aaf':'#bac2be');box(p,-16+i*12,9,-35.88,.24,15,.13,'#303b45');billboard(p,items[i],-16+i*12,12,-35.7,6,8)}cyl(p,29,6,-23,.35,.45,12,'#b48d53');cyl(p,29,12.4,-23,1.4,5,2.5,'#f1cc7e',24);ball(p,29,11.2,-23,1.1,mat('#ffe293',true));tower(p,-37,-11,6,20,6,'#c7ad8e');sign(p,'CLOCK / AIR',-37,17,-7.85,5,1.6);box(p,36,4,18,5,8,3,'#263137');for(let y of [2,5.5]){const o=cyl(p,36,y,19.55,1.4,1.4,.2,'#728694',24);o.rotation.x=Math.PI/2}}
-  if(d.id==='drinks'){for(let i=0;i<2;i++){cyl(p,-9+i*18,9,-39,4,4.4,18,i?'#452d5c':'#282335',24);cyl(p,-9+i*18,18.2,-39,4,4,.45,'#bec6c8',24);billboard(p,items[i],-9+i*18,10,-34.6,6.5,9)}const pole=box(p,0,3,16,10,6,.5,'#242536');mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:logo,transparent:true}),p,0,4,16.3);lights(p,[-34,12],[34,12]);sign(p,'NEON PLAZA',0,7,16.5,8,1.3)}
+  if(d.id==='drinks'){shop(p,20,-8,'DISCO / AIR','#643e73');shop(p,-22,0,'CHAI CAFE','#a86642');for(let i=0;i<2;i++){cyl(p,-9+i*18,9,-39,4,4.4,18,i?'#452d5c':'#282335',24);cyl(p,-9+i*18,18.2,-39,4,4,.45,'#bec6c8',24);billboard(p,items[i],-9+i*18,10,-34.6,6.5,9)}const pole=box(p,0,3,16,10,6,.5,'#242536');mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:logo,transparent:true}),p,0,4,16.3);lights(p,[-34,12],[34,12]);sign(p,'NEON PLAZA',0,7,16.5,8,1.3)}
   if(d.id==='studio'){shop(p,0,-37,'CREATIVE STUDIO','#566f6c');for(let i=0;i<4;i++){tower(p,-32+i*21,18,7,7+i*2,8,palette[i]);sign(p,['MOTION','3D','DESIGN','LAB'][i],-32+i*21,8+i*2,22.1,6,1.3)}}
   if(d.id==='village'){
    for(let k=0;k<5;k++){box(p,-22+k*11,.08,-29,10,.14,16,'#77943e');for(let j=0;j<8;j++)for(let i=0;i<(lite?4:7);i++){const x=-26+k*11+i*1.25,z=-35+j*1.75;box(p,x,.44,z,.095,.76,.10,'#708641');ball(p,x,.86,z,.19,'#f2d53c',5)}}
@@ -47,13 +47,18 @@ export function createCityDetails(scene,textures,logo,lite){
    const tractor=truck(p,-27,8,'#bc3827');cyl(tractor,0,1,-1.5,.74,.74,.8,'#cbc47b');cyl(p,25,.9,-28,.4,.5,1.8,'#6da6a3');box(p,27,.2,-28,4,.22,.5,'#487e83');sign(p,'TUBEWELL',26,2.2,-27.6,4,1.1);
    for(let i=0;i<4;i++){const k=new T.Mesh(new T.PlaneGeometry(1.8,1.8),new T.MeshBasicMaterial({color:palette[i],side:T.DoubleSide}));k.rotation.z=Math.PI/4;k.position.set(-12+i*9,10+i%2*2,-10);p.add(k);moving.push({g:k,baseX:k.position.x,baseZ:k.position.z,kite:true})}
   }
-  if(d.id==='contact'){cyl(p,0,-1,-26,28,34,3.6,'#8b9271',20);box(p,0,.65,-25,19,1.3,12,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
+  if(d.id==='contact'){shop(p,-24,-5,'ROOFTOP CAFE','#b98355');cyl(p,0,-1,-26,28,34,3.6,'#8b9271',20);box(p,0,.65,-25,19,1.3,12,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
   // Original landmarks outside the central district: stadium, funfair, airport respectively.
   if(d.id==='tech'){cyl(p,45,.2,-30,12,12,.42,'#567b4d',32);const stand=mesh(new T.TorusGeometry(11,.8,6,40),'#e7d9c1',p,45,.8,-30);stand.rotation.x=Math.PI/2;sign(p,'STADIUM',45,2,-18,7,1.3)}
   if(d.id==='drinks'){const ring=mesh(new T.TorusGeometry(7,.13,8,40),'#e9ad68',p,39,8,-21);moving.push({g:ring,wheel:true});for(let i=0;i<12;i++){const a=i*Math.PI/6;box(p,39+Math.cos(a)*7,8+Math.sin(a)*7,-21,1.1,.85,1.2,palette[i%6])}box(p,39,3,-21,.35,6,.35,'#dde2d5');sign(p,'FUNFAIR',39,2,-18,6,1.3)}
   if(d.id==='studio'){box(p,-43,.6,0,12,.4,40,'#364449');for(let i=-3;i<=3;i++)box(p,-43,.83,i*5,.3,.025,2.5,'#f6dcb0');tower(p,-51,-17,3,8,3,'#b7bfc0');sign(p,'AIRPORT',-43,2,21,7,1.2)}
+  // Seasonal lanterns; slow glow rather than flashes. A small scenic concert stage.
+  if(d.id==='village'||d.id==='contact'){for(let i=0;i<12;i++){const o=ball(p,-26+(i%6)*10,7+Math.floor(i/6)*2,-18+(i%3)*3,.31,mat('#ffc77d',true));lanterns.push({o,y:o.position.y,i})}}
+  if(d.id==='contact'){box(p,23,1,-21,12,2,8,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
+    for(let j=0;j<3;j++){const g=new T.Group();g.position.set(-18+j*17,24+j*3,-31);p.add(g);for(let k=0;k<42;k++){const phi=k*2.399963,the=Math.acos(1-2*(k+.5)/42),r=2;ball(g,Math.cos(phi)*Math.sin(the)*r,Math.cos(the)*r,Math.sin(phi)*Math.sin(the)*r,.07,mat(j%2?'#ff905c':'#ffe09f',true),6)}fireworks.push({g,j})}}
   return p;
  }
- function update(s,t){for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);if(dist<380&&!chunks.has(d.id))build(d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,chunks,dispose(){textTex.forEach(t=>t.dispose())}};
+ function environment(time,weather){night=time==='night';wet=weather==='rain';}
+ function update(s,t){for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);if(dist<380&&!chunks.has(d.id))build(d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const l of lanterns){l.o.visible=night;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
+ return {update,environment,chunks,dispose(){textTex.forEach(t=>t.dispose())}};
 }
