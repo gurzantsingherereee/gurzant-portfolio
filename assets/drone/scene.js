@@ -9,6 +9,8 @@ import {aabb} from './collision.js';
 import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import {createDowntown,downtownColliders,loadDowntownHDR} from './downtown.js';
 import {roadSegment} from './traffic-paths.js';
+import {AVENUE,isAvenueRoad,inAvenueFootprint,toLocal} from './avenue/layout.js';
+import {createPalmAvenue,createAvenueRoad} from './palm-avenue.js';
 import {citySurface} from './surface-shaders.js';
 import logoUrl from '../identity/category-all-dark.svg';
 const SUNS={sunset:{dir:[-.82,.30,-.55],sky:'#4083a5',horizon:'#ffc6a1',fog:'#e8b4a1',light:'#ffd0a0',power:3.2,ambient:1.55,ocean:'#176275',env:1},day:{dir:[-.46,.82,-.33],sky:'#467dbb',horizon:'#c1ecf6',fog:'#aad4dc',light:'#ffedd3',power:3.6,ambient:2,ocean:'#127d95',env:1},night:{dir:[-.45,.42,-.78],sky:'#071327',horizon:'#465476',fog:'#293955',light:'#9fbdff',power:.65,ambient:.65,ocean:'#091e36',env:.72}};
@@ -56,7 +58,8 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const cityWet={value:0};if(!lite){citySurface(asphalt,'road',cityWet);citySurface(concrete,'concrete',cityWet);citySurface(glass,'glass',cityWet)}
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
- const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null,oldBazaar=null,downtown=null,downtownHDR=null,closed=false;const frontageInstances=[];
+ const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null,oldBazaar=null,downtown=null,closed=false;const frontageInstances=[],hdrPresets=new Map(),hdrLoading=new Set();
+ const avenueRoad=createAvenueRoad(lite,cityWet);const avenue=createPalmAvenue(scene,lite,colliders);
  const staticRoot=new T.Group();scene.add(staticRoot);
  const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;const groundCtx=terrainCanvas.getContext('2d');groundCtx.fillStyle='#a6a083';groundCtx.fillRect(0,0,512,512);for(let i=0;i<3200;i++){groundCtx.fillStyle=i%3?'#77735718':'#d9cc991e';groundCtx.fillRect(rnd(i+31)*512,rnd(i+104)*512,2+rnd(i+302)*7,1+rnd(i+99)*4)}const groundTex=new T.CanvasTexture(terrainCanvas);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(40,40);extraTextures.push(groundTex);
  const continuousGround=new T.Mesh(new T.PlaneGeometry(1450,1450),new T.MeshStandardMaterial({map:groundTex,roughness:.96,color:'#d0c7a2'}));continuousGround.rotation.x=-Math.PI/2;continuousGround.position.y=-.10;continuousGround.receiveShadow=!lite;scene.add(continuousGround);
@@ -150,17 +153,22 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  // Roads and raised bridges connect the waterfront districts.
  function bridge(a,b,width=13.5){
    const route=roadSegment(a,b);if(!route)return;const {start,end,len:l}=route,p=new T.Group();p.position.set((start.x+end.x)/2,.018,(start.z+end.z)/2);p.rotation.y=Math.atan2(end.x-start.x,end.z-start.z);staticRoot.add(p);
-   box(width,.035,l+.3,asphalt,p,0,.022,0);
+   if(isAvenueRoad(a,b)){
+    // Split the existing road along its actual centreline, no second asphalt mesh or z fighting.
+    const length=AVENUE.length,offset=isAvenueRoad(a,b)&&a.id==='tech'?-l/2+length/2:l/2-length/2;
+    box(width,.035,length,avenueRoad.material,p,0,.022,offset);
+    const rem=l-length;if(rem>.01)box(width,.035,rem,asphalt,p,0,.022,offset+(a.id==='tech'?1:-1)*(length+rem)/2);
+   }else box(width,.035,l+.3,asphalt,p,0,.022,0);
    for(const side of [-1,1]){box(2.05,.13,l+.3,concrete,p,side*(width/2+1.12),.07,0);box(.18,.13,l+.3,stone,p,side*(width/2+.04),.10,0)}
-   for(let z=-l/2+4;z<l/2-4;z+=7)box(.14,.018,3.1,white,p,0,.052,z);
-   for(let z=-l/2+14;z<l/2-12;z+=24)for(const side of [-1,1]){box(.13,3.0,.13,steel,p,side*(width/2+1.2),1.55,z);box(.45,.10,.26,lit,p,side*(width/2+1.2),3.08,z)}
+   for(let z=-l/2+4;z<l/2-4;z+=7){if(isAvenueRoad(a,b)&&(a.id==='tech'?z<-l/2+AVENUE.length:z>l/2-AVENUE.length))continue;box(.14,.018,3.1,white,p,0,.052,z);}
+   for(let z=-l/2+14;z<l/2-12;z+=24)for(const side of [-1,1]){if(isAvenueRoad(a,b)&&(a.id==='tech'?z<-l/2+AVENUE.length:z>l/2-AVENUE.length))continue;box(.13,3.0,.13,steel,p,side*(width/2+1.2),1.55,z);box(.45,.10,.26,lit,p,side*(width/2+1.2),3.08,z)}
  }
  ROAD_LINKS.forEach(([a,b])=>bridge(a,b));
  // Infill urban blocks on spare corners plus a perimeter skyline; no outer sea visible.
  const buildingData=[],windowData=[],treeData=[],stallData=[];
  const zones=[LAUNCH,...DISTRICTS,CONTACT];
  const nearRoad=(x,z)=>ROAD_LINKS.some(([a,b])=>roadDistance({x,z},a,b)<19);
- const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
+ const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!inAvenueFootprint(x,z,10)&&!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
  for(let x=-205;x<=205;x+=24)for(let z=-205;z<=205;z+=24){
    if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*6,w=8+rnd(n+17)*7,d=8+rnd(n+21)*7;
    buildingData.push([x,z,w,h,d,Math.floor(rnd(n)*3)]);colliders.push(aabb(x,h/2,z,w,h,d));
@@ -227,23 +235,22 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const rain=new T.LineSegments(rainG,new T.LineBasicMaterial({color:'#c3e5f7',transparent:true,opacity:.37,depthWrite:false}));rain.frustumCulled=false;rain.visible=false;scene.add(rain);
  let cityDetails=null;let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity;
  function environment(t,w){
-  time=t;weather=w;cityWet.value=w==='rain'?1:0;skyUniform.hdrMix.value=t==='sunset'&&downtownHDR&&hdrEnabled&&w==='clear'?.88:0;cityDetails?.environment(t,w);asphalt.roughness=w==='rain'?.25:.72;concrete.roughness=w==='rain'?.38:.72;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
+  time=t;weather=w;cityWet.value=w==='rain'?1:0;skyUniform.hdrMix.value=0;cityDetails?.environment(t,w);avenue.environment(t);asphalt.roughness=w==='rain'?.25:.72;concrete.roughness=w==='rain'?.38:.72;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
   const sun=V(...p.dir).normalize();skyUniform.sun.value.copy(sun);skyUniform.top.value.set(p.sky);skyUniform.horizon.value.set(p.horizon);skyUniform.night.value=t==='night'?1:0;skyUniform.weather.value=storm;
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
   key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.012:w==='rain'?.006:.0035;
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
-  if(renderer&&hdrEnabled){if(t==='sunset'&&downtownHDR){scene.environment=downtownHDR.target.texture;}else {if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;}}scene.environmentIntensity=p.env*(1-storm*.25);
+  if(renderer&&hdrEnabled){const actual=hdrPresets.get(t);if(actual)scene.environment=actual.target.texture;else {if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;if((t==='sunset'||t==='night')&&!hdrLoading.has(t)){hdrLoading.add(t);loadDowntownHDR(renderer,t).then(h=>{if(!h)return;if(closed){h.dispose();return;}hdrPresets.set(t,h);if(time===t&&hdrEnabled)environment(time,weather)}).catch(e=>console.warn('HDRI fallback:',e?.message));}}}scene.environmentIntensity=p.env*(1-storm*.25);
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
- loadDowntownHDR(renderer).then(h=>{if(!h)return;if(closed){h.dispose();return;}downtownHDR=h;skyUniform.hdrSky.value=h.source;if(time==='sunset'&&hdrEnabled)environment(time,weather)}).catch(e=>console.warn('HDRI fallback:',e?.message));
  district(dd,51);cityDetails=createCityDetails(scene,textures,logo,lite,colliders);const cityLife=createCityLife(scene,lite,textures);
  function update(s,elapsed,cam){
-  streamBase(s);if(downtown)downtown.root.visible=distanceToPad(s,dd)<240;if(oldBazaar){oldBazaar.root.visible=distanceToPad(s,DISTRICTS[0])<230;if(oldBazaar.root.visible)oldBazaar.update(s,elapsed,weather,time)}cityDetails.update(s,elapsed,weather,time);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  streamBase(s);avenue.update(s);if(downtown)downtown.root.visible=distanceToPad(s,dd)<240;if(oldBazaar){oldBazaar.root.visible=distanceToPad(s,DISTRICTS[0])<230;if(oldBazaar.root.visible)oldBazaar.update(s,elapsed,weather,time)}cityDetails.update(s,elapsed,weather,time);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
   const over=islands.some(i=>distanceToPad(s,i)<i.r-.4);droneShadow.visible=over;droneShadow.position.set(s.x,.19,s.z);droneShadow.scale.setScalar(1+s.y*.10);droneShadow.material.opacity=Math.max(.07,.46-s.y*.028);
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;downtown?.dispose();downtownHDR?.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,avenue,avenueRoad,walkSurface:avenue.walkSurface,interactionPoints:avenue.interactionPoints,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;downtown?.dispose();hdrPresets.forEach(h=>h.dispose());avenue.dispose();avenueRoad.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

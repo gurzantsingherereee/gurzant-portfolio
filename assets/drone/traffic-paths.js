@@ -10,7 +10,7 @@ export function segment(a,b,minimum=0,offset=0,y=0){
  return{a,b,n,len,start,end,offset,y};
 }
 export function roadSegment(a,b){return segment(a,b,0,0,.058)}
-export function railSegment(a,b){return segment(a,b,26,RAIL_OFFSET,RAIL_SURFACE)}
+export function railSegment(a,b){const offset=a.id==='tech'&&b.id==='studio'?28:a.id==='studio'&&b.id==='tech'?-28:RAIL_OFFSET;return segment(a,b,26,offset,RAIL_SURFACE)}
 export function path(points){
  const cumulative=[0];for(let i=1;i<points.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(points[i].x-points[i-1].x,points[i].z-points[i-1].z,points[i].y-points[i-1].y));
  return{points,cumulative,length:cumulative.at(-1)}

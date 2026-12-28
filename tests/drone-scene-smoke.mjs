@@ -23,6 +23,11 @@ try{
  assert.equal(model.rotors.length,4);
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
+ const ave=await model.avenue.ready;assert(ave,'real hero villa and CC0 lamp/barrier models load');assert.equal(model.avenue.root.userData.villaInstances,8);
+ let avenueMeshCount=0;model.avenue.root.traverse(x=>{if(x.isInstancedMesh)avenueMeshCount++});assert(avenueMeshCount>=12);assert.equal(model.interactionPoints.filter(p=>p.type==='gate').length,8);
+ assert(await model.avenueRoad.ready,'actual road PBR maps decoded');assert(model.avenueRoad.material.map&&model.avenueRoad.material.normalMap&&model.avenueRoad.material.aoMap&&model.avenueRoad.material.roughnessMap);
+ console.log('Palm Avenue actual villa/lamp/barrier GLBs, instancing, 8 gate interactions and road PBR map decoding passed (CPU only).');
+
  const {createOldBazaar}=await server.ssrLoadModule('/assets/drone/old-bazaar.js');const manual=new T.Scene(),bazaar=createOldBazaar(manual,textures,true,DISTRICTS[0]);const resolved=await bazaar.ready;assert(resolved,'original GLB assets parse');assert(bazaar.colliders.length>=35);let instanced=0;bazaar.root.traverse(x=>{if(x.isInstancedMesh)instanced++});assert(instanced>20);bazaar.update({x:0,z:0,y:4},2,'rain','night');bazaar.dispose();console.log('Actual authored GLB parse, instancing, rain and colliders passed (CPU)');
  const {createDowntown,downtownColliders}=await server.ssrLoadModule('/assets/drone/downtown.js');const dt=createDowntown(new T.Scene(),textures,true,DISTRICTS[2],null);const loaded=await dt.ready;assert(loaded,'coastal authored gzip GLB parses');let meshes=0;dt.root.traverse(o=>{if(o.isMesh)meshes++});assert(meshes>=25);assert(downtownColliders(DISTRICTS[2]).length>=20);dt.dispose();console.log('Downtown authored gzip GLB decode, mesh/collider checks passed (CPU only)');
  model.environment('night','rain');model.setStars(5);model.update({x:CONTACT.x,y:8,z:CONTACT.z},25,model.camera);

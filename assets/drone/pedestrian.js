@@ -3,6 +3,7 @@
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
 import {roadSegment,downtownHighway,ROAD_WIDTH,railRoutes} from './traffic-paths.js';
 import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
+import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
 const pads=[LAUNCH,...DISTRICTS,CONTACT],R=.34,HEIGHT=1.72;
 const roadPaths=ROAD_LINKS.map(([a,b])=>roadSegment(a,b)).filter(Boolean);
@@ -115,6 +116,7 @@ export function makeCityMap(doc){
  svg.append(create('rect',{x:tech.x+19.5,y:tech.z-44,width:29,height:88,rx:1,fill:'#366273',opacity:.68}));
  svg.append(create('ellipse',{cx:beauty.x-27,cy:beauty.z+21,rx:20,ry:14,fill:'#366273',opacity:.68}));
  for(const road of roadPaths){svg.append(create('line',{x1:road.start.x,y1:road.start.z,x2:road.end.x,y2:road.end.z,stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round'}))}
+ svg.append(create('line',{x1:AVENUE.start.x,y1:AVENUE.start.z,x2:AVENUE.end.x,y2:AVENUE.end.z,stroke:'#f1c897','stroke-width':5,'stroke-linecap':'round'}));
  svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
  for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));
  svg.append(create('path',{d:'M -205 -193 L -205 -212 L -214 -202 M -205 -212 L -196 -202',stroke:'#e7ede9','stroke-width':2,fill:'none'}));

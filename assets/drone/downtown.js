@@ -4,7 +4,8 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import modelUrl from './downtown/downtown.glb.bin?url';
-import hdriUrl from './downtown/sunset.hdr?url';
+import sunsetUrl from './avenue/sunset_512.hdr?url';
+import moonlightUrl from './avenue/moonlight_512.hdr?url';
 import layout from './downtown/layout.json';
 import {districtProjects} from './projects.js';
 import {citySurface} from './surface-shaders.js';
@@ -29,8 +30,8 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
  })();
  return{root,ready,dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose())}};
 }
-export async function loadDowntownHDR(renderer){
+export async function loadDowntownHDR(renderer,preset='sunset'){
  if(!renderer?.capabilities?.isWebGL2)return null;
- const source=await new RGBELoader().loadAsync(hdriUrl);source.mapping=T.EquirectangularReflectionMapping;
+ const source=await new RGBELoader().loadAsync(preset==='night'?moonlightUrl:sunsetUrl);source.mapping=T.EquirectangularReflectionMapping;
  const gen=new T.PMREMGenerator(renderer),target=gen.fromEquirectangular(source);gen.dispose();return{target,source,dispose(){target.dispose();source.dispose()}};
 }

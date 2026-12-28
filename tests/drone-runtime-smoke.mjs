@@ -58,6 +58,8 @@ try{
  change('[data-district]','food');click('[data-route]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);assert(!visible('.fast-travel'));assert(visible('[data-land]'));console.log('Fast district flight / skip and arrival passed');
  click('[data-walk]');steps(3);assert(visible('[data-interact]'),'pad context prompt from on foot');click('[data-interact]');assert(visible('.flight-panel'));assert(document.querySelector('[data-takeoff]').textContent.includes('Return to street'));click('[data-takeoff]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);
  console.log('Walk controls, street return, true map marker, and contextual district interaction passed');
+ click('[data-avenue]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);assert(document.querySelector('[data-zone]').textContent.includes('Palm Avenue'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);console.log('Palm Avenue direct review route and actual walkable surface passed');
+
 
  for(const d of [...DISTRICTS,CONTACT]){
    click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',d.id);
