@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="208" viewBox="0 0 360 208">
+<defs>
+ <linearGradient id="shell" x1="0" x2=".65" y1="0" y2="1"><stop stop-color="#c8c9c3"/><stop offset=".48" stop-color="#777f80"/><stop offset="1" stop-color="#32393a"/></linearGradient>
+ <linearGradient id="arm" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#929b9a"/><stop offset="1" stop-color="#252b2b"/></linearGradient>
+ <linearGradient id="orange" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ffad60"/><stop offset=".55" stop-color="#ff5b26"/><stop offset="1" stop-color="#a02a13"/></linearGradient>
+ <radialGradient id="lens"><stop stop-color="#b8e8ff"/><stop offset=".25" stop-color="#4f8d9d"/><stop offset=".55" stop-color="#163d49"/><stop offset=".8" stop-color="#101519"/><stop offset="1" stop-color="#020405"/></radialGradient>
+ <radialGradient id="blur"><stop stop-color="#e6efe6" stop-opacity=".35"/><stop offset=".25" stop-color="#969f9f" stop-opacity=".19"/><stop offset=".85" stop-color="#c9d9d6" stop-opacity=".08"/><stop offset="1" stop-color="#d7ece7" stop-opacity=".4"/></radialGradient>
+</defs>
+<!-- Rear booms, perspective and motor housings. -->
+<path d="M146 85 91 52 66 54 65 72 140 121Z M214 85 269 52 294 54 295 72 220 121Z" fill="url(#arm)" stroke="#141b1c" stroke-width="2.5"/>
+<g fill="#232c2c" stroke="#a3aaa4" stroke-width="1.4"><ellipse cx="67" cy="62" rx="13" ry="9"/><ellipse cx="293" cy="62" rx="13" ry="9"/></g>
+<g fill="url(#blur)" stroke="#acc2bd" stroke-opacity=".45" stroke-width="1"><ellipse cx="67" cy="48" rx="49" ry="12" transform="rotate(-7 67 48)"/><ellipse cx="293" cy="48" rx="49" ry="12" transform="rotate(7 293 48)"/></g>
+<g fill="#e4e9de" opacity=".32"><path d="M17 48 66 44 115 48 66 52Z"/><path d="M245 48 293 44 343 48 293 52Z"/></g>
+<!-- Front arms with landing legs. -->
+<path d="M149 97 108 104 47 121 47 138 80 143 151 124Z M211 97 252 104 313 121 313 138 280 143 209 124Z" fill="url(#arm)" stroke="#192020" stroke-width="2.5"/>
+<path d="M62 137 58 158 68 161 77 142Z M298 137 302 158 292 161 283 142Z" fill="#222827"/>
+<g fill="#2a3231" stroke="#acb3a9" stroke-width="1.6"><ellipse cx="49" cy="129" rx="16" ry="11"/><ellipse cx="311" cy="129" rx="16" ry="11"/></g>
+<g fill="url(#blur)" stroke="#c3d4cf" stroke-opacity=".45"><ellipse cx="49" cy="114" rx="47" ry="14" transform="rotate(-7 49 114)"/><ellipse cx="311" cy="114" rx="47" ry="14" transform="rotate(7 311 114)"/></g>
+<path d="M3 114 49 110 97 114 49 118Z M263 114 311 110 357 114 311 118Z" fill="#edf0e6" opacity=".44"/>
+<g fill="#f7f3dc"><circle cx="49" cy="114" r="4"/><circle cx="311" cy="114" r="4"/><circle cx="67" cy="48" r="3"/><circle cx="293" cy="48" r="3"/></g>
+<!-- Sculpted central body with orange signature fold. -->
+<path d="M132 81 151 62 207 62 229 81 235 119 222 145 209 156 151 156 138 145 125 119Z" fill="url(#shell)" stroke="#1e2829" stroke-width="2.6"/>
+<path d="M132 81 151 62 207 62 228 81 221 98 139 98Z" fill="#afb5b0"/>
+<path d="M189 68 207 68 222 82 214 96 181 96 194 83 181 83Z" fill="url(#orange)"/>
+<path d="M145 71 160 68 172 68 179 75 169 75 164 72 155 75 149 82 149 89 156 94 165 94 161 98 151 98 142 90 142 80Z" fill="#202728"/>
+<path d="M139 101H221L227 119 218 133H142L133 119Z" fill="#313a3b"/>
+<path d="M139 103 151 105 149 110 140 109Z M221 103 209 105 211 110 220 109Z" fill="#ff5b26"/>
+<rect x="163" y="130" width="34" height="15" rx="4" fill="#202728"/>
+<path d="M163 139Q180 129 197 139L199 159Q197 177 180 177Q164 177 161 159Z" fill="#485657" stroke="#151b1b" stroke-width="2.4"/>
+<circle cx="180" cy="158" r="15" fill="#171e20" stroke="#959b93" stroke-width="2"/><circle cx="180" cy="158" r="10" fill="url(#lens)"/><circle cx="176" cy="153" r="3" fill="#e6f1e8" opacity=".9"/>
+<g fill="#ff5b26"><rect x="44" y="137" width="11" height="3" rx="1.5"/><rect x="305" y="137" width="11" height="3" rx="1.5"/></g>
+</svg>
