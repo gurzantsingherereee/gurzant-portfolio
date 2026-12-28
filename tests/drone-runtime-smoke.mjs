@@ -47,7 +47,18 @@ try{
  click('[data-mute]');assert(muted);click('[data-mute]');assert(!muted);click('[data-camera]');assert.equal(document.querySelector('[data-camera]').textContent,'Close');click('[data-map]');assert(!visible('.flight-map'));click('[data-map]');assert(visible('.flight-map'));
  change('[data-radio]','coast');assert.equal(document.querySelector('[data-radio]').value,'coast');
  console.log('Launch, takeoff, skip, HUD, mute, camera, map, and radio controls passed');
+ // Walk from actual street terrain, step via W/S and turn A/D, then context-open the district from on foot.
+ assert(document.querySelector('.flight-city-map'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
+ const walkMarker=document.querySelector('.flight-marker'),beginTop=walkMarker.style.top;
+ function key(type,k){document.querySelector('.flight-canvas').dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true}))}
+ key('keydown','w');steps(12);key('keyup','w');steps(4);assert.notEqual(walkMarker.style.top,beginTop,'walk W moves map marker');
+ const beforeHeading=walkMarker.style.transform;key('keydown','a');steps(5);key('keyup','a');steps(2);assert.notEqual(walkMarker.style.transform,beforeHeading,'walk A rotates heading');
+ click('[data-camera]');click('[data-camera]');steps(3);click('[data-walk]');steps(3);assert(!document.querySelector('.drone-interface').classList.contains('air-walking'));
+
  change('[data-district]','food');click('[data-route]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);assert(!visible('.fast-travel'));assert(visible('[data-land]'));console.log('Fast district flight / skip and arrival passed');
+ click('[data-walk]');steps(3);assert(visible('[data-interact]'),'pad context prompt from on foot');click('[data-interact]');assert(visible('.flight-panel'));assert(document.querySelector('[data-takeoff]').textContent.includes('Return to street'));click('[data-takeoff]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);
+ console.log('Walk controls, street return, true map marker, and contextual district interaction passed');
+
  for(const d of [...DISTRICTS,CONTACT]){
    click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',d.id);
    const board=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Board metro');assert(board);board.click();assert(visible('.metro-window'));click('[data-train-arrive]');steps(2);if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);

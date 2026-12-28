@@ -96,12 +96,12 @@ export function trafficOverlap(a,b,fa,fb){
  }
  return true;
 }
-export function tickFleet(fleet,dt,time){
+export function tickFleet(fleet,dt,time,pedestrian=null){
  // A reserved footprint cannot be occupied by another vehicle in the next frame.
  // When a junction is occupied the approaching car stays in its previous lane position.
  for(const v of fleet){v.clock??=time;v.footprint??=vehicleFootprint(v.type)}
  const reserved=fleet.map(v=>v.pose||null);
- for(let i=0;i<fleet.length;i++){const v=fleet[i],next=vehicleMotion(v.route,v.clock+dt,v.index,v.count);let blocked=false;
+ for(let i=0;i<fleet.length;i++){const v=fleet[i],next=vehicleMotion(v.route,v.clock+dt,v.index,v.count);let blocked=pedestrian&&trafficOverlap(next,{x:pedestrian.x,y:pedestrian.y,z:pedestrian.z,yaw:pedestrian.yaw||0,visible:true},v.footprint,{w:.92,l:.92});
   for(let j=0;j<reserved.length;j++){if(i!==j&&trafficOverlap(next,reserved[j],v.footprint,fleet[j].footprint)){blocked=true;break}}
   if(blocked){v.pose=v.pose?{...v.pose,velocity:0}:{...next,visible:false,velocity:0};if(!v.pose.visible)v.clock+=dt;}
   else{v.clock+=dt;v.pose=next}

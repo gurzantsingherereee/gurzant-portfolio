@@ -1,0 +1,123 @@
+// Street locomotion and context helpers for the fictional portfolio city.
+// Coordinates match the existing authored geometry. No procedural street geometry is added.
+import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
+import {roadSegment,downtownHighway,ROAD_WIDTH,railRoutes} from './traffic-paths.js';
+import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
+const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
+const pads=[LAUNCH,...DISTRICTS,CONTACT],R=.34,HEIGHT=1.72;
+const roadPaths=ROAD_LINKS.map(([a,b])=>roadSegment(a,b)).filter(Boolean);
+function nearSegment(x,z,a,b){
+ const dx=b.x-a.x,dz=b.z-a.z,n=dx*dx+dz*dz||1;
+ const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/n,0,1);
+ const xx=a.x+dx*f,zz=a.z+dz*f;return {x:xx,z:zz,y:a.y+(b.y-a.y)*f,d:Math.hypot(x-xx,z-zz)};
+}
+export function distanceToPath(x,z,points){
+ let hit=null;for(let i=1;i<points.length;i++){const q=nearSegment(x,z,points[i-1],points[i]);if(!hit||q.d<hit.d)hit=q}return hit;
+}
+export function walkSurface(x,z,{priorY=null}={}){
+ if(x<-LIMITS.x+R||x>LIMITS.x-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
+ // Actual Downtown flyover is at Y=2.45. At ground level the same XY is UNDER the deck, not atop it.
+ const high=distanceToPath(x,z,downtownHighway.points);
+ if(high&&high.d<=4.95&&(priorY===null||priorY>1.75))return {y:2.45,kind:'flyover'};
+ const tx=x-tech.x,tz=z-tech.z;
+ // Waterfront's river rectangle is x=19.5..48.5 in local model and z +/- 44.
+ if(tx>19.65&&tx<48.35&&Math.abs(tz)<44.15)return null;
+ // Lake surface matches the existing ellipse in scene.js.
+ if(((x-(beauty.x-27))/20.2)**2+((z-(beauty.z+21))/14.2)**2<1)return null;
+ if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};
+ for(const p of roadPaths){
+  const hit=nearSegment(x,z,p.start,p.end);
+  if(hit.d<ROAD_WIDTH/2+.08)return{y:.058,kind:'road'};
+  if(hit.d<ROAD_WIDTH/2+2.07)return{y:.153,kind:'sidewalk'};
+ }
+ if(Math.abs(x-food.x)<7.9&&Math.abs(z-food.z)<57.5)return {y:Math.abs(x-food.x)<6.24?.004:.129,kind:Math.abs(x-food.x)<6.24?'road':'sidewalk'};
+ if(Math.abs(tx+4)<4.9&&Math.abs(tz)<37||Math.abs(tz)<4.9&&tx>-38&&tx<18)return {y:.01,kind:'road'};
+ // Continuous terrain is genuinely present under the rest of the city. District plazas are slightly raised.
+ const raised=pads.some(p=>p===LAUNCH?Math.abs(x-p.x)<23.45&&Math.abs(z-p.z)<23.45:p!==food&&p!==tech&&Math.abs(x-p.x)<41.9&&Math.abs(z-p.z)<41.9);
+ return{y:raised?.015:-.10,kind:raised?'plaza':'ground'};
+}
+export function pedestrianClear(p,obstacles=[],r=R){
+ return !obstacles.some(b=>p.x>b.minX-r&&p.x<b.maxX+r&&p.z>b.minZ-r&&p.z<b.maxZ+r&&p.y+.10<b.maxY&&p.y+HEIGHT>b.minY);
+}
+export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42){
+ const accept=(x,z)=>{
+  const flat=surface(x,z,{priorY:s.walking?s.y:null});if(!flat)return null;
+  const p={x,z,y:flat.y+.025,kind:flat.kind};return pedestrianClear(p,obstacles)?p:null;
+ };
+ // Preserve position when stepping off above solid ground; otherwise find nearby dry, unoccupied pavement.
+ let result=accept(s.x,s.z);if(result)return result;
+ for(let radius=.8;radius<=maxDistance;radius+=.8){
+  let best=null;for(let i=0;i<Math.max(12,Math.ceil(radius*6));i++){
+   const angle=i*Math.PI*2/Math.max(12,Math.ceil(radius*6));
+   const p=accept(s.x+Math.cos(angle)*radius,s.z+Math.sin(angle)*radius);
+   if(p&&(!best||((p.kind==='sidewalk'||p.kind==='plaza')&&best.kind==='road')))best=p;
+  }if(best)return best;
+ }
+ return null;
+}
+export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface){
+ dt=clamp(dt,0,.13);
+ s.yaw=(s.yaw||0)+(input.turn||0)*dt*2.35+(input.swipeYaw||0);
+ const f=forwardVector(s.yaw),r=rightVector(s.yaw),a=input.forward||0,b=input.strafe||0,n=Math.max(1,Math.hypot(a,b));
+ const speed=input.sprint?4.5:2.8,blend=1-Math.exp(-10*dt);
+ s.vx+=(speed*(a*f.x+b*r.x)/n-s.vx)*blend;s.vz+=(speed*(a*f.z+b*r.z)/n-s.vz)*blend;
+ const dx=s.vx*dt,dz=s.vz*dt;
+ const tryAt=(x,z)=>{
+  const surf=surface(x,z,{priorY:s.y});
+  if(!surf||Math.abs(s.y-(surf.y+.025))>.43)return false;
+  const p={x,z,y:surf.y+.025};if(!pedestrianClear(p,obstacles))return false;
+  Object.assign(s,p);return true;
+ };
+ // Substeps keep collision stable even at a low frame rate. Slide along blocked walls.
+ const oldX=s.x,oldZ=s.z,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
+ for(let i=0;i<steps;i++){
+  if(!tryAt(s.x+dx/steps,s.z+dz/steps)){
+   if(!tryAt(s.x+dx/steps,s.z))s.vx=0;
+   if(!tryAt(s.x,s.z+dz/steps))s.vz=0;
+  }
+ }
+ // Actual walked velocity drives leg animation (no moonwalk while stopped against a wall).
+ if(dt>0){s.vx=(s.x-oldX)/dt;s.vz=(s.z-oldZ)/dt}
+ s.height=4.4;s.roll=0;s.pitch=0;s.walking=true;return s;
+}
+export function walkCameraPose(s,mode=0,lookYaw=0,lookPitch=0){
+ const f=forwardVector((s.yaw||0)+lookYaw),r=rightVector((s.yaw||0)+lookYaw);
+ const eye=s.y+1.60;if(mode===2)return{position:[s.x+f.x*.28,eye,s.z+f.z*.28],target:[s.x+f.x*14,eye+Math.tan(lookPitch)*7,s.z+f.z*14]};
+ const back=mode===1?2.6:4.6,shoulder=mode===1?.67:.45;
+ return {position:[s.x-f.x*back+r.x*shoulder,s.y+2.05+Math.sin(lookPitch)*1.3,s.z-f.z*back+r.z*shoulder],target:[s.x+f.x*3.8,eye+Math.tan(lookPitch)*2.8,s.z+f.z*3.8]};
+}
+export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:destinations=pads}={}){
+ const list=[];
+ const add=(kind,label,p,radius,value)=>{if(!p||Math.abs((p.y||0)-s.y)>3.6)return;const distance=Math.hypot(s.x-p.x,s.z-p.z);if(distance<radius)list.push({kind,label,distance,value})};
+ if(npc?.distance<5.5)list.push({kind:'npc',label:'Talk to '+npc.name,distance:npc.distance,value:npc});
+ for(const v of vehicles){const p=v.pose;if(!p?.visible)continue;const name=v.special?'Sports car':v.type==='bus'?'Bus':v.type==='cycle'?'Bicycle':v.type==='compact'?'Compact car':'City vehicle';add('vehicle','Inspect '+name,p,4.5,{...v,name})}
+ for(const shop of shops)add('shop','Inspect '+shop.name,shop,5.7,shop);
+ for(const station of stations)add('metro','Metro / '+station.name,station,5,station);
+ for(const p of destinations)add('district','Explore '+p.name,p,5.2,p);
+ // At a landing pad, prioritize the authored district/portal over incidental vehicles.
+ return list.sort((a,b)=>a.distance-b.distance)[0]||null;
+}
+// Context records use actual authored storefront signs, prop placements and elevated station endpoints.
+export const bazaarContexts=OLD_BAZAAR_LAYOUT.signs.map(s=>({name:s.secondary,zone:food.id,x:food.x+s.x-Math.sign(s.x)*1.8,z:food.z+s.z,y:.13}))
+ .concat(OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','TeaCart','Rickshaw','ScooterRed','ScooterBlue'].includes(p.model)).map(p=>({name:{MarketStall:'Market stall',TeaCart:'Chai cart',Rickshaw:'Rickshaw',ScooterRed:'Scooter',ScooterBlue:'Scooter'}[p.model],zone:food.id,x:food.x+p.x,z:food.z+p.z,y:p.y})));
+export const bazaarPropBounds=OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','TeaCart','Rickshaw','ScooterRed','ScooterBlue','Tree','StreetLamp','Crates','Sacks'].includes(p.model)).map(p=>{
+ const dims={MarketStall:[1.7,2.1,1.3],TeaCart:[1.45,1.75,.95],Rickshaw:[1.4,1.5,2.6],ScooterRed:[.75,1.3,1.8],ScooterBlue:[.75,1.3,1.8],Tree:[.35,3.3,.35],StreetLamp:[.28,3,.28],Crates:[.65,.5,.65],Sacks:[.65,.5,.65]}[p.model],scale=p.scale||1;
+ const c=Math.abs(Math.cos(p.yaw||0)),q=Math.abs(Math.sin(p.yaw||0)),w=(dims[0]*c+dims[2]*q)*scale,d=(dims[0]*q+dims[2]*c)*scale;
+ return {minX:food.x+p.x-w/2,maxX:food.x+p.x+w/2,minY:p.y||0,maxY:(p.y||0)+dims[1]*scale,minZ:food.z+p.z-d/2,maxZ:food.z+p.z+d/2}
+});
+export const stationContexts=railRoutes().flatMap(r=>{const dx=r.end.x-r.start.x,dz=r.end.z-r.start.z,n=Math.hypot(dx,dz)||1,u={x:dx/n,z:dz/n},side={x:u.z,z:-u.x};return [[r.start,r.a,1],[r.end,r.b,-1]].map(([p,zone,dir])=>({name:zone.name,zone:zone.id,x:p.x+u.x*5.8*dir+side.x*2.62,z:p.z+u.z*5.8*dir+side.z*2.62,y:0}))});
+export const MAP_MARGIN=22,MAP_SPAN=LIMITS.x*2+MAP_MARGIN*2;
+export function mapPercent(x,z){return {left:100*(x+LIMITS.x+MAP_MARGIN)/MAP_SPAN,top:100*(z-LIMITS.far+MAP_MARGIN)/(LIMITS.near-LIMITS.far+2*MAP_MARGIN)}}
+export function makeCityMap(doc){
+ const ns='http://www.w3.org/2000/svg',create=(tag,attrs={})=>{const el=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
+ const svg=create('svg',{viewBox:`${-LIMITS.x-MAP_MARGIN} ${LIMITS.far-MAP_MARGIN} ${MAP_SPAN} ${LIMITS.near-LIMITS.far+2*MAP_MARGIN}`,class:'flight-city-map','aria-hidden':'true'});
+ // Real current road segments (including trimmed entrances and exact curved flyover) and water surfaces.
+ svg.append(create('rect',{x:tech.x+19.5,y:tech.z-44,width:29,height:88,rx:1,fill:'#366273',opacity:.68}));
+ svg.append(create('ellipse',{cx:beauty.x-27,cy:beauty.z+21,rx:20,ry:14,fill:'#366273',opacity:.68}));
+ for(const road of roadPaths){svg.append(create('line',{x1:road.start.x,y1:road.start.z,x2:road.end.x,y2:road.end.z,stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round'}))}
+ svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
+ for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));
+ svg.append(create('path',{d:'M -205 -193 L -205 -212 L -214 -202 M -205 -212 L -196 -202',stroke:'#e7ede9','stroke-width':2,fill:'none'}));
+ const route=create('line',{stroke:'#ffc781','stroke-width':3,'stroke-dasharray':'7 7',opacity:.9,'stroke-linecap':'round'});svg.append(route);
+ return{svg,guide(s,destination){route.setAttribute('x1',s.x);route.setAttribute('y1',s.z);route.setAttribute('x2',destination?.x??s.x);route.setAttribute('y2',destination?.z??s.z)}};
+}

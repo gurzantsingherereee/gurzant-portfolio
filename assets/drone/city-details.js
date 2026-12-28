@@ -6,7 +6,7 @@ import { districtProjects } from './projects.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
 export function createCityDetails(scene,textures,logo,lite,colliders=[]){
- const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],placementRegistry=new Map();let night=false,wet=false,starCount=0;
+ const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],placementRegistry=new Map();let night=false,wet=false,starCount=0;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
  const mesh=(g,m,p,x,y,z)=>{const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);o.castShadow=!lite;o.receiveShadow=!lite;p.add(o);return o};
@@ -21,9 +21,9 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  function shop(p,x,z,name,c,i=0){
   const placements=placementRegistry.get(p)||[];const model=['House_2','House_3','House_4'][i%3];placements.push({model,x,y:0,z,yaw:0,scale:1});placementRegistry.set(p,placements);
   colliders.push(aabb(p.position.x+x,5.1,p.position.z+z,8.95,10.2,8.4));
-  sign(p,name,x,2.9,z+3.4,6.9,.55,i%2?'#854937':'#2e5254');
+  sign(p,name,x,2.9,z+3.4,6.9,.55,i%2?'#854937':'#2e5254');interactionPoints.push({name,zone:p.name.replace('streamed-',''),x:p.position.x+x,z:p.position.z+z+4.8,y:0});
  }
- function streetProp(p,model,x,z,yaw=0){const placements=placementRegistry.get(p)||[];placements.push({model,x,y:.04,z,yaw,scale:1});placementRegistry.set(p,placements)}
+ function streetProp(p,model,x,z,yaw=0){const placements=placementRegistry.get(p)||[];placements.push({model,x,y:.04,z,yaw,scale:1});placementRegistry.set(p,placements);const sizes={Rickshaw:[1.45,1.65,2.6],ScooterRed:[.8,1.25,1.9],TeaCart:[1.7,1.8,1.05],MarketStall:[1.9,2.25,1.4]},d=sizes[model];if(d){const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw));colliders.push(aabb(p.position.x+x,d[1]/2+.04,p.position.z+z,d[0]*c+d[2]*s,d[1],d[2]*c+d[0]*s));interactionPoints.push({name:{Rickshaw:'Rickshaw',ScooterRed:'Scooter',TeaCart:'Chai cart',MarketStall:'Market stall'}[model]||model,zone:p.name.replace('streamed-',''),x:p.position.x+x,z:p.position.z+z,y:0})}}
  function lights(p,a,b){for(let i=0;i<12;i++){const t=i/11,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t);ball(p,x,6.2-Math.sin(Math.PI*t)*.7,z,.115,mat(i%3?'#ffd796':'#ff9d66',true),8)}}
  function truck(p,x,z,c='#c24a36'){const g=new T.Group();p.add(g);g.position.set(x,0,z);box(g,0,1.1,0,2.2,2.1,5,c);box(g,0,1.8,1.35,2.2,1.1,2,'#f1c96e');box(g,0,1.9,2.38,1.7,.65,.12,'#274750');for(let i=-1;i<=1;i++)box(g,i*.65,1.65,-2.54,.45,.7,.13,palette[(i+3)%palette.length]);for(let s of [-1,1])for(let dz of [-1.55,1.5]){let o=cyl(g,s*1.09,.5,dz,.49,.49,.23,'#252827');o.rotation.z=Math.PI/2}return g}
  function boat(p,x,z){const g=new T.Group();p.add(g);g.position.set(x,.16,z);box(g,0,0,0,2.7,.55,6.3,'#b16d38');box(g,0,.3,0,2.35,.16,5.7,'#f5d49b');box(g,0,1.1,0,.12,1.8,.12,'#e7c995');mesh(new T.ConeGeometry(1.65,2.7,3), '#f2e8ce',g,0,1.4,0);moving.push({g,baseX:x,baseZ:z,boat:true});return g}
@@ -75,5 +75,5 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  function environment(time,weather){night=time==='night';wet=weather==='rain';}
  function setStars(count){starCount=count}
  function update(s,t){const pending=[LAUNCH,...DISTRICTS,CONTACT].filter(d=>!chunks.has(d.id)&&distanceToPad(s,d)<380).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(pending)build(pending);for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.kind==='baraat'?-12+Math.sin(t*.11)*10:15}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,setStars,chunks,dispose(){frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
+ return {update,environment,setStars,chunks,interactionPoints,dispose(){frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
 }
