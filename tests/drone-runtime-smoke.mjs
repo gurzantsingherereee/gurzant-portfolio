@@ -62,6 +62,24 @@ try{
  click('[data-photo]');assert(visible('[data-dialog]'));assert(document.querySelector('[data-dialog-content] select'));click('[data-dialog-close]');
  click('[data-ride]');assert(visible('[data-dialog]'));click('[data-dialog-close]');
  console.log('Phone, fictional messages, games menu, rewards, photo lab and switch ride passed');
+ // Story is optional and reaches original interiors by the same travel / landing path used by visitors.
+ click('[data-story]');assert(visible('[data-dialog]'));assert(document.querySelector('[data-dialog-content]').textContent.includes('Where it begins'));
+ const storyBtn=txt=>[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent===txt);
+ assert(storyBtn('Start career storyline'));storyBtn('Start career storyline').click();
+ const {CAREER_CHAPTERS}=await server.ssrLoadModule('/assets/drone/career-story.js');
+ for(const c of CAREER_CHAPTERS){
+  assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);click('[data-land]');steps(15);
+  const room=[...document.querySelectorAll('.flight-projects article.flight-contact button')].find(b=>b.textContent===c.place);assert(room,c.place);room.click();
+  assert(visible('.interior-hud'));assert(visible('[data-story-archive]'));steps(2);click('[data-story-archive]');
+  assert(document.querySelector('[data-dialog-content]').textContent.includes('VERIFIED PORTFOLIO TIMELINE'));
+  assert(storyBtn('Complete chapter'));storyBtn('Complete chapter').click();
+  const next=CAREER_CHAPTERS[CAREER_CHAPTERS.indexOf(c)+1];if(next){const route=storyBtn('Route to '+next.place);assert(route);route.click()}
+ }
+ assert(document.querySelector('[data-dialog-content]').textContent.includes('Career route complete'));
+ assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).career.completed.length,5);
+ click('[data-dialog-close]');click('[data-room-exit]');click('[data-takeoff]');steps(12);
+ console.log('Five career routes / real timeline archives / original offices / progress persistence passed');
+
  click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,1);assert(!document.querySelector('main').inert);
  await start();assert(visible('.flight-hud'));click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,2);
  await start({...runtime,createRenderer:()=>{throw Error('simulated renderer failure')}});assert(visible('.flight-error'));click('.flight-error [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,3);

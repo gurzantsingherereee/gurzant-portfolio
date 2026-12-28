@@ -1,13 +1,16 @@
 import * as T from 'three';
 import portrait from '../portrait.webp';
 import { projects } from './projects.js';
+import {OFFICE_INTERIORS} from './career-story.js';
+import {buildCareerOffice} from './career-interiors.js';
 export const INTERIORS=[
  {id:'house',name:"Gurzant’s house",description:'Original scenic house interpretation. Personal decor illustrative, not a claim about the real home.'},
  {id:'studio',name:'Creative studio',description:'Screening room, rotating product forms and artwork from the portfolio.'},
  {id:'gallery',name:'Street photography gallery',description:'Placeholder frames: verified Gurzant street-photography originals needed.'},
  {id:'music',name:'Record & music shop',description:'Original fictional shop. No unlicensed recordings or album artwork added.'},
  {id:'disco',name:'Night District disco',description:'Original neon scene, slow floor lights, DJ and motion screening.'},
- {id:'cafe',name:'Creative café',description:'Chai counter, rooftop fairy lights and journal menu.'}
+ {id:'cafe',name:'Creative café',description:'Chai counter, rooftop fairy lights and journal menu.'},
+ ...OFFICE_INTERIORS
 ];
 export function buildInterior(type,textures,logo){
  const scene=new T.Scene();scene.background=new T.Color('#2b2929');const camera=new T.PerspectiveCamera(52,1,.1,60);camera.position.set(0,3.2,10);camera.lookAt(0,1.6,-3);
@@ -20,7 +23,8 @@ export function buildInterior(type,textures,logo){
  const hemi=new T.HemisphereLight('#fff1d0','#ac8f74',2.4),light=new T.DirectionalLight('#ffa971',3);light.position.set(-5,7,4);scene.add(hemi,light);
  box(0,-.25,-2,16,.5,17,'#8d7761');box(0,3,-10,16,6,.35,'#d5c0a5');box(-8,3,-2,.3,6,16,'#ae947d');box(8,3,-2,.3,6,16,'#9a9a8c');
  for(let x=-6;x<=6;x+=3)box(x,5.55,-5,.13,.1,6,'#f7d39e');
- if(type==='house'){
+ if(type.startsWith('office-')){buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures,own})
+ }else if(type==='house'){
   label('GURZANT SINGH',0,5,-9.77,6,1.2);box(-3,1.12,-5,5,.22,2,'#8d5334');for(let s of [-1,1])box(-3+s*2, .5,-5,.32,1,.35,'#78492e');
   box(-3,1.58,-5.2,.95,.7,.2,'#20262b');box(-2,1.3,-4.65,.65,.24,.58,'#222628');cyl(-2,1.52,-4.39,.17,.19,'#3c4c54');const ring=mesh(new T.TorusGeometry(.42,.08,8,24),'#161c20',-4.35,1.55,-4.7);
   box(4,1.2,-8.8,2.7,2.4,.7,'#745333');const award=mesh(new T.PlaneGeometry(1.7,1.7),new T.MeshBasicMaterial({map:logo,transparent:true}),4,2.9,-8.37);label('EMPLOYEE OF THE MONTH',4,1.7,-8.35,2.25,.58);

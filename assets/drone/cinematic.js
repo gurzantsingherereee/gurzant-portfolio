@@ -1,6 +1,8 @@
+import {mountSportsCar} from './vehicle-assets.js';
+import {closestRoad} from './traffic-paths.js';
 import * as T from 'three';
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,distanceToPad,clamp} from './flight.js';
-export const RIDES=['drone','car','cycle','walk'];
+export const RIDES=['drone','car','bike','cycle','walk'];
 export function stars(progress){return Math.min(5,Math.ceil((progress.reviewed||[]).length/3))}
 export function missionFor(project,groups){
  const d=DISTRICTS.find(x=>(groups[x.id]||[]).some(p=>p.id===project.id));
@@ -19,8 +21,12 @@ export function createRides(scene,lite){
  function head(g,x,y,z,r){const o=new T.Mesh(new T.SphereGeometry(r,12,8),mat('#b4825c'));o.position.set(x,y,z);g.add(o)}
  const car=new T.Group();box(car,0,.75,0,1.82,.72,3.8,'#eb632f');box(car,0,1.32,-.12,1.53,.65,1.95,'#82959d');box(car,0,1.7,-.1,1.62,.11,2,'#eb632f');for(let x of [-.9,.9])for(let z of [-1.22,1.22])wheel(car,x,.4,z,.4);for(let x of [-.65,.65])box(car,x,.82,-1.95,.45,.21,.05,'#fff0b0');
  const cycle=new T.Group();wheel(cycle,0,.42,-.93,.42);wheel(cycle,0,.42,.93,.42);box(cycle,0,.76,0,.09,.12,1.7,'#ff752f');box(cycle,0,1,.25,.29,.1,.36,'#181f24');box(cycle,0,.9,-.72,.92,.09,.1,'#3a4949');head(cycle,0,2,0,.2);box(cycle,0,1.53,0,.42,.63,.27,'#667d6e');
+ const bike=new T.Group();wheel(bike,0,.42,-.91,.42);wheel(bike,0,.42,.91,.42);box(bike,0,.62,0,.29,.28,1.55,'#23292e');box(bike,0,.94,-.19,.49,.40,.76,'#c86d36');box(bike,0,.95,.53,.39,.15,.62,'#1a242a');box(bike,0,.6,.91,.25,.12,.23,'#a1b2b5');box(bike,0,1.2,-.78,.86,.075,.10,'#41494d');box(bike,0,1.05,-.95,.28,.24,.12,'#ffe8b6');head(bike,0,2.0,.15,.21);box(bike,0,1.52,.18,.43,.68,.29,'#344b57');for(let x of [-.25,.25]){box(bike,x,.93,.38,.16,.54,.22,'#293943');box(bike,x,1.45,-.20,.14,.35,.45,'#445a68')}
  const walk=new T.Group();head(walk,0,1.59,0,.23);box(walk,0,1.07,0,.46,.74,.34,'#e66d39');const a=box(walk,-.13,.38,0,.17,.75,.2,'#37444e'),b=box(walk,.13,.38,0,.17,.75,.2,'#37444e');for(let i of [-1,1])box(walk,i*.32,1.05,0,.13,.57,.17,'#b4825c');
- const models={car,cycle,walk};Object.values(models).forEach(g=>{scene.add(g);g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}})});
- function update(s,mode,t){for(const [k,g] of Object.entries(models)){g.visible=mode===k;if(g.visible){g.position.set(s.x,.26,s.z);if(Math.hypot(s.vx,s.vz)>.1)g.rotation.y=Math.atan2(-s.vx,-s.vz);if(k==='walk'){a.rotation.x=Math.sin(t*8)*.35;b.rotation.x=-a.rotation.x}}}}
- return {update}
+ let sports=null,loadingSports=false,spin=0,lastTime=null,active=true;const fallbackCarParts=car.children.slice();const models={car,bike,cycle,walk};Object.values(models).forEach(g=>{scene.add(g);g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}})});
+ function update(s,mode,t){const dt=lastTime===null?0:Math.max(0,Math.min(.14,t-lastTime));lastTime=t;
+  if(mode==='car'&&!sports&&!loadingSports){loadingSports=true;mountSportsCar(car,lite).then(result=>{if(!active){result.root.removeFromParent();return;}sports=result;fallbackCarParts.forEach(o=>o.visible=false)}).catch(e=>console.warn('Licensed car fallback:',e?.message))}
+  if(sports&&mode==='car'){spin+=Math.hypot(s.vx||0,s.vz||0)*dt/.34;for(const w of sports.wheels)w.rotation.x=spin}
+  for(const [k,g] of Object.entries(models)){g.visible=mode===k;if(g.visible){g.position.set(s.x,k==='walk'?.06:Math.max(0,s.y-.10),s.z);g.rotation.y=s.yaw||0;if(k==='walk'){a.rotation.x=Math.sin(t*8)*.35;b.rotation.x=-a.rotation.x}}}}
+ return {update,dispose(){active=false;Object.values(models).forEach(g=>g.removeFromParent())}}
 }

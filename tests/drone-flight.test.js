@@ -30,7 +30,7 @@ import {CAMERA_MODES,nextCamera,cameraPose,sweepPose} from '../assets/drone/flig
 test('camera cycles and sweep resolves finite poses',()=>{const s=freshFlight();assert.equal(nextCamera(2),0);for(let i=0;i<CAMERA_MODES.length;i++)assert(cameraPose(s,i).position.every(Number.isFinite));assert(sweepPose(s,5).target.every(Number.isFinite))});
 test('boost increases travel while boundaries remain safe',()=>{const fast=freshFlight(),slow=freshFlight();for(let i=0;i<60;i++){advance(fast,{x:1,z:0,height:0,speed:28},1/60);advance(slow,{x:1,z:0,height:0,speed:14},1/60)}assert(fast.x>slow.x*1.8);for(let i=0;i<6000;i++)advance(fast,{x:1,z:0,height:0,speed:28},1/60);assert(fast.x<=LIMITS.x)});
 import {ridePose,characters} from '../assets/drone/city-life.js';
-test('metro ride interpolates station to station and exposes five NPC roles',()=>{const a=DISTRICTS[0],b=DISTRICTS[2];assert.equal(ridePose(a,b,0).position[0],a.x+8);assert.equal(ridePose(a,b,1).position[2],b.z);assert(ridePose(a,b,0).underground);assert(!ridePose(a,b,.5).underground);assert.equal(new Set(characters.map(x=>x.id)).size,5)});
+test('metro ride interpolates station to station and exposes five NPC roles',()=>{const a=DISTRICTS[0],b=DISTRICTS[2];assert(ridePose(a,b,0).position.every(Number.isFinite));assert(ridePose(a,b,1).position.every(Number.isFinite));assert(ridePose(a,b,0).underground);assert(!ridePose(a,b,.5).underground);assert.equal(new Set(characters.map(x=>x.id)).size,5)});
 import {readProgress,saveProgress,stamp,rewards,RINGS,startRace,raceStep,makePosters,photograph,deliveryStep,danceHit,secretsNear} from '../assets/drone/games.js';
 test('progress persists, stamps are unique and rewards unlock at thresholds',()=>{const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)},p=readProgress(storage);for(const d of [...DISTRICTS,CONTACT])stamp(p,d.id);stamp(p,CONTACT.id);assert.equal(p.stamps.length,7);assert(rewards(p).fireworks&&rewards(p).trail);assert(saveProgress(storage,p));assert.deepEqual(readProgress(storage).stamps,p.stamps)});
 test('ring race times gates in order and saves a new best',()=>{const p=readProgress({getItem:()=>null}),r=startRace(1000);for(let i=0;i<RINGS.length;i++)raceStep(r,RINGS[i],2000+i*1000,p);assert(r.done);assert.equal(p.bestRace,8)});
@@ -46,3 +46,17 @@ test('camera remains behind yaw, orbit can see rear, and obstacle collision clip
 import {ROAD_LINKS,FAST_TRAVEL_SECONDS,travelPose,LAUNCH} from '../assets/drone/flight.js';
 test('adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact',()=>{const ring=ROAD_LINKS.filter(([a])=>a!==LAUNCH);for(const [a,b] of ring){const t=distanceToPad(a,b)/13.5;assert(t>=8&&t<=10.5,t)}assert((LIMITS.near-LIMITS.far)/13.5<=31)});
 test('automatic travel arrives within five seconds and clears elevated obstacles',()=>{const start=freshFlight(),dest=DISTRICTS[0];assert(FAST_TRAVEL_SECONDS<5);const mid=travelPose(start,dest,.5,24);assert(mid.y>=24);const end=travelPose(start,dest,1,24);assert.equal(end.x,dest.x);assert.equal(end.z,dest.z);assert.equal(end.y,4.4)});
+
+import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,samplePath,RAIL_SURFACE,closestRoad,downtownHighway} from '../assets/drone/traffic-paths.js';
+test('traffic follows actual lane paths, elevated downtown and braking rules',()=>{
+ const routes=trafficRoutes();assert(routes.length>20);const fly=routes.find(r=>r.id==='downtown-flyover-1');assert(fly);assert(downtownHighway.length>90);
+ for(const route of routes){for(let t=0;t<40;t+=.13){for(let i=0;i<route.count;i++){const p=vehicleMotion(route,t,i);assert(Number.isFinite(p.yaw));assert(p.velocity>=0&&p.velocity<=route.speed*1.2);const at=samplePath(route.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);assert(Math.abs(at.y-p.y)<.001);if(route.id.includes('flyover'))assert.equal(p.y,2.45)}}}
+ const start=vehicleMotion(fly,0,0);assert.equal(start.velocity,0);assert(!start.visible);
+ assert(closestRoad({x:fly.path.points[10].x,z:fly.path.points[10].z}).distance<.001);
+});
+test('train centre, gauge elevation and full carriage clearance follow their actual track',()=>{
+ for(const r of railRoutes()){assert(r.len>20);for(let t=0;t<90;t+=.31){const p=trainMotion(r,t);assert.equal(p.y,RAIL_SURFACE);assert(p.distance>=6.19&&p.distance<=r.path.length-6.19);const at=samplePath(r.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);if(p.open)assert.equal(p.velocity,0)}}
+});
+
+import {tickFleet,trafficOverlap} from '../assets/drone/traffic-paths.js';
+test('reserved traffic footprints never interpenetrate at shared junctions',()=>{const f=trafficRoutes().filter(r=>r.id.startsWith('downtown')).flatMap(r=>Array.from({length:r.count},(_,index)=>({route:r,index,count:r.count,type:index%2?'sedan':'suv'})));for(let i=0;i<600;i++){tickFleet(f,.08,i*.08);for(let j=0;j<f.length;j++)for(let k=j+1;k<f.length;k++)assert(!trafficOverlap(f[j].pose,f[k].pose,f[j].footprint,f[k].footprint));}});

@@ -151,12 +151,7 @@ def car(x,y,ang,z=.27,i=0):
   for si in [-1,1]:
    xx=x+math.cos(ang)*si*.48-math.sin(ang)*sy*1.77;yy=y+math.sin(ang)*si*.48+math.cos(ang)*sy*1.77
    rect(ma,xx,yy,z+.22,.35,.12,.15,ang,.025)
-for i,y in enumerate(range(-34,38,8)):
- if abs(y)>6:car(-6.1 if i%2 else -1.8,y,0 if i%2 else math.pi,i=i)
-for i,x in enumerate(range(-37,15,9)):
- if abs(x+4)>7:car(x,2.7 if i%2 else -2.7,math.pi/2 if i%2 else -math.pi/2,i=i+2)
-for i in range(6,len(P),10):
- x,y=P[i];a=P[i-1];b=P[min(i+1,len(P)-1)];ang=-math.atan2(b[0]-a[0],b[1]-a[1]);car(x+math.cos(ang)*2.1,y+math.sin(ang)*2.1,ang,2.75,i)
+# Vehicles now follow the shared runtime lane simulation; no baked vehicles.
 for y in [-25,-3,22]:
  x=30+R.random()*9;rect(boat,x,y,.26,2,5.4,.45,ch=.8);rect(charcoal,x,y,.71,1.3,2.7,.48,ch=.3);rect(boat,x,y,1.19,1.5,2.75,.13,ch=.2)
  for k in range(3):rect(ivory,x,y-3-k*.72,.25,1.0+k*.55,.045,.015)
@@ -185,6 +180,8 @@ for n,(vs,fs) in batches.items():
 # Nearby geometry only: the existing world surrounds it in flight.
 # export before offline-only campaigns, so existing runtime texture stream remains authoritative.
 bpy.ops.export_scene.gltf(filepath=str(p/'downtown.glb'),export_format='GLB',export_yup=True)
+import sys
+if '--mesh-only' in sys.argv: sys.exit(0)
 (p/'layout.json').write_text(json.dumps({'colliders':coll,'billboards':bills},indent=2))
 # add campaign planes, preserving original aspect using image dimensions.
 for (id,x,z,y,w,h),src in zip(bills,[b[-1] for b in billboards]):

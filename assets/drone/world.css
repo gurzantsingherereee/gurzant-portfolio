@@ -172,3 +172,13 @@
 .flight-hud .flight-controls{display:block;max-width:min(245px,50vw);font-size:10px}
 .flight-hud .flight-bottom{pointer-events:none}.flight-hud .flight-bottom>*{pointer-events:auto}
 @media(max-width:760px),(pointer:coarse){.flight-hud .flight-map{width:95px}.flight-hud .flight-map-plot{width:83px;height:83px}.flight-hud .flight-controls{display:none}.flight-hud .flight-tools{max-height:55vh}.flight-quick button{padding:5px 12px;min-height:34px}.flight-hud .flight-readout{top:10px;left:10px}}
+
+/* Optional campaign-style career route; original visual language, not a copied game interface. */
+[data-story-status]{font-size:11px!important;color:#ffd1a2!important;border-color:#c07749!important}
+.career-story-menu progress{display:block;width:100%;height:6px;accent-color:#e37639;margin:12px 0 4px}
+.career-story-menu .career-progress-label{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#ffb27e;margin:0 0 12px}
+.career-chapter-row{border-top:1px solid #c5e6e032;padding:11px 0}
+.career-chapter-row h3,.career-archive h3{font-size:18px!important;line-height:1.1;margin:4px 0;font-weight:700}
+.career-chapter-row p{font-size:12px!important;line-height:1.4;margin:4px 0!important;color:#d8e7e7}
+.career-fact{padding:10px;border-left:2px solid #ec8d53;background:#0f1c26;color:#fff2d8}
+[data-story-archive],.career-destination{border:1px solid #ed9b66!important;background:#5d3c2c!important;color:white!important}
