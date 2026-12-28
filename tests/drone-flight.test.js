@@ -9,7 +9,7 @@ test('flight remains inside the map and height range', () => {
  for(let i=0;i<15000;i++) advance(s,{x:1,z:-1,height:1},1/60);
  assert.equal(s.x,LIMITS.x);assert.equal(s.z,LIMITS.far);assert.equal(s.height,LIMITS.high);
  for(let i=0;i<15000;i++) advance(s,{x:-1,z:1,height:-1},1/60);
- assert.equal(s.x,-LIMITS.x);assert.equal(s.z,LIMITS.near);assert.equal(s.height,LIMITS.low);
+ assert.equal(s.x,LIMITS.minX);assert.equal(s.z,LIMITS.near);assert.equal(s.height,LIMITS.low);
 });
 test('landing requires proximity to the Food pad', () => {
  assert(canLand({x:PAD.x,z:PAD.z}));assert(!canLand(freshFlight()));

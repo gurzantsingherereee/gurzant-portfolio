@@ -1,0 +1,46 @@
+// Original V3 geography in playable world coordinates (meters). Pure; graph and renderer share these exact constraints.
+export const WEST_COAST=[[-330,-230],[-280,-258],[-265,-263],[-200,-258],[-135,-247],[-75,-253],[-8,-263],[52,-255],[85,-244],[125,-233],[175,-213],[220,-193],[280,-163],[330,-140],[550,-90],[900,-50]];
+export const SOUTH_COAST=[[-400,420],[-200,370],[-100,350],[35,330],[100,315],[160,286],[205,257],[245,235],[285,216],[325,202],[380,190],[500,180],[900,160]];
+export const NORTH_CHANNEL=[[147,-134,14.5],[148,-151,14.5],[154,-169,14],[171,-191,15],[193,-210,16],[225,-238,18],[251,-262,19],[285,-290,21],[320,-325,24],[430,-420,30]];
+export const SOUTH_CHANNEL=[[147,-46,14.5],[155,-43,9],[170,-37,9],[190,-28,10],[203,-7,11],[213,26,12],[225,65,13],[246,105,14],[258,148,15],[271,188,16],[293,235,19],[325,275,24]];
+export const MARINA={minX:-271,maxX:-229,minZ:67,maxZ:96,entrance:[-272,81],piers:[[{x:-246,z:70},{x:-268,z:70}],[{x:-240,z:82},{x:-261,z:82}],[{x:-234,z:94},{x:-266,z:94}]]};
+export const GREENBELT={minX:76,maxX:223,minZ:140,maxZ:236};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+function catmull(a,b,c,d,t){const t2=t*t,t3=t2*t;return .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);}
+function smoothTable(table,x){
+ const a=table[0],z=table.at(-1);if(x<=a[0])return a[1];if(x>=z[0])return z[1];
+ let i=1;while(i<table.length&&table[i][0]<x)i++;const p=table[Math.max(0,i-2)],q=table[i-1],r=table[i],s=table[Math.min(table.length-1,i+1)];
+ const u=(x-q[0])/(r[0]-q[0]);return catmull(p[1],q[1],r[1],s[1],u);
+}
+export const coastX=z=>smoothTable(WEST_COAST,z);
+export const coastZ=x=>smoothTable(SOUTH_COAST,x);
+export const seaSigned=(x,z)=>Math.min(x-coastX(z),coastZ(x)-z);
+// Use exact sampled spline for channel water mesh, signed mask and road/parcel audit.
+export function sampleChannel(points){
+ const result=[];
+ for(let i=1;i<points.length;i++){
+  const p=points[Math.max(0,i-2)],a=points[i-1],b=points[i],q=points[Math.min(points.length-1,i+1)],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.5);
+  for(let j=0;j<n;j++){const t=j/n;result.push([catmull(p[0],a[0],b[0],q[0],t),catmull(p[1],a[1],b[1],q[1],t),lerp(a[2],b[2],t)]);}
+ }
+ result.push(points.at(-1));return result;
+}
+export const NORTH_SAMPLES=sampleChannel(NORTH_CHANNEL),SOUTH_SAMPLES=sampleChannel(SOUTH_CHANNEL);
+export function channelBanks(samples){
+ const left=[],right=[];
+ for(let i=0;i<samples.length;i++){
+  const p=samples[Math.max(0,i-1)],q=samples[i],r=samples[Math.min(samples.length-1,i+1)],dx=r[0]-p[0],dz=r[1]-p[1],len=Math.hypot(dx,dz)||1,ux=-dz/len,uz=dx/len;
+  // Downtown mouth edges stay exact, perpendicular to existing north/south rectangular river.
+  const nx=i===0?1:ux,nz=i===0?0:uz;
+  left.push([q[0]+nx*q[2],q[1]+nz*q[2]]);right.push([q[0]-nx*q[2],q[1]-nz*q[2]]);
+ }
+ // Orient first sample relative to second to avoid a twist at southern river mouth.
+ if(Math.hypot(left[0][0]-left[1][0],left[0][1]-left[1][1])>Math.hypot(right[0][0]-left[1][0],right[0][1]-left[1][1])){[left[0],right[0]]=[right[0],left[0]];}
+ return {left,right,polygon:[...left,...right.slice().reverse()]};
+}
+export const NORTH_BANK=channelBanks(NORTH_SAMPLES),SOUTH_BANK=channelBanks(SOUTH_SAMPLES);
+export const riverLevel=z=>-.04-.31*clamp((z-98)/137,0,1);
+export const WEST_COAST_SAMPLES=Array.from({length:486},(_,i)=>{const z=-450+i*2;return [coastX(z),z];});
+export const SOUTH_COAST_SAMPLES=Array.from({length:486},(_,i)=>{const x=-450+i*2;return [x,coastZ(x)];});
+export const MARINA_DECKS=MARINA.piers.map(p=>({z:p[0].z,minX:coastX(p[0].z)-11,maxX:coastX(p[0].z)+2,width:2.1,y:.08}));
+export const geographySpec={version:3,westCoast:WEST_COAST,southCoast:SOUTH_COAST,westCoastSamples:WEST_COAST_SAMPLES,southCoastSamples:SOUTH_COAST_SAMPLES,marinaDecks:MARINA_DECKS,northChannel:NORTH_CHANNEL,southChannel:SOUTH_CHANNEL,northPolygon:NORTH_BANK.polygon,southPolygon:SOUTH_BANK.polygon,marina:MARINA,greenbelt:GREENBELT,seaLevel:-.35,riverLevelAtDowntown:-.04,notes:['Do not route ordinary road or parcel footprint into water; reserve actual bridge decks at every crossing.','Marina pier footprint reserved; no boat model unless licensed.','Existing authored Downtown rectangular river and Palm quay retain coordinates.']};

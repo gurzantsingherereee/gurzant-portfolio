@@ -34,7 +34,7 @@ function baySurface(p,priorY){
 }
 export function organicRuntimeFloor(x,z,opts={}){
  const priorY=opts.priorY??null,p={x,z};
- if(profile?.waterAt(x,z,opts.radius||.34)){const floor=profile.surfaceAt(x,z,opts);return floor?.kind==='bridge'||floor?.kind==='raised road'?floor:null}
+ if(profile?.waterAt(x,z,opts.radius||.34)){const floor=profile.surfaceAt(x,z,opts);return floor?.kind==='bridge'||floor?.kind==='raised road'||floor?.kind==='marina pier'?floor:null}
  const bay=baySurface(p,priorY);if(bay)return bay;
  for(const link of METRO_ACCESS_PATHS){
   if(priorY!==null&&Math.abs(priorY-.12)>.47)continue;

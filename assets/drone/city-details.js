@@ -6,14 +6,15 @@ import { districtProjects } from './projects.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
 import {activeTerrain} from './planning/organic-runtime.js';
+import {ORGANIC_CITY} from './planning/organic-plan.js';
 import architecture from './planning/organic-architecture-data.json' with {type:'json'};
 // Coordinates below are surveyed against the physical organic lanes, metro, fixed parcels and retained lake.
 // These are existing landmarks, not new districts or gameplay.
 export const ORGANIC_LANDMARKS={
  lakeIslands:[[-148,-72],[-132,-72]],lakeBoats:[[-145,-62.5],[-135,-62.5]],
- hill:{x:63,z:105,footRadius:15,topRadius:12.3},concert:{x:-120,z:40,w:9,d:5},
+ hill:{x:63,z:106,footRadius:8.6,topRadius:7.8,depthScale:.64},concert:{x:-133,z:43,w:9,d:5},
  farmBeds:[
-  [[-81.4,96.8],[-73.5,95.2],[-71.6,104.1],[-78.9,105.5]],
+  [[-77.5,101.1],[-73.5,99.4],[-72.5,104.0],[-76.5,105.8]],
   [[-72.3,95.1],[-63.5,94.8],[-62.5,105.4],[-70.2,104.3]],
   [[-62.2,95],[-53.1,96.0],[-52.3,106.5],[-61.2,105.6]],
   [[-51.8,96.2],[-45.1,97.8],[-45.8,107.1],[-51.1,106.7]]
@@ -21,14 +22,112 @@ export const ORGANIC_LANDMARKS={
  farmPath:[[-79.2,106.6],[-70.8,105.2],[-61,106.6],[-52,107.6],[-45,108.0],[-41.4,105.6],[-37.0,102.7],[-32.7,101.6],[-30.3,100.45]],
  tractor:{x:-90,z:139},pump:{x:-40.2,z:104.5},dhaba:{x:-49,z:121},studioLab:{x:174.3,z:50},charpoys:[[-49.6,126.4],[-45.9,126.4]],baraat:{x:-73,z:147}
 };
-const originalAspect={haldirams:1,'act-ii':1,zydus:1360/800,khoob:1122/1402,'nat-habit':1,everyuth:1350/760,lloyd:1,havells:1200/742,bestor:1,mutantishere:1700/956,'28-black':970/600,newatoms:1.5,'haldirams-motion':1,'gan-charger':1,studies:1600/656};
-const vDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function facadeFaces(l){const q=l.building.corners,f=l.frontage;return q.map((a,i)=>{const b=q[(i+1)%q.length],x=(a.x+b.x)/2,z=(a.z+b.z)/2,len=vDistance(a,b),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;let nx=dz,nz=-dx;if((f.x-x)*nx+(f.z-z)*nz<0){nx=-nx;nz=-nz}const d=Math.hypot(f.x-x,f.z-z),facing=((f.x-x)*nx+(f.z-z)*nz)/(d||1);return{x,z,len,nx,nz,d,facing};}).sort((a,b)=>a.d-b.d)[0]}
-function blockedSight(from,to,box){let lo=0,hi=1;for(const [f,t,mi,ma] of [[from.x,to.x,box.minX,box.maxX],[from.y,to.y,box.minY??0,box.maxY??12],[from.z,to.z,box.minZ,box.maxZ]]){const d=t-f;if(Math.abs(d)<1e-7){if(f<mi||f>ma)return false;continue}const u=(mi-f)/d,v=(ma-f)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)return false}return hi>.02&&lo<.98}
-export function chooseArtworkFacades(zone,projects,obstacles=[]){const candidates=architecture.lots.filter(l=>l.zone===zone.id).map(l=>{const f=facadeFaces(l),b=l.building,y=b.y+Math.min(5.1,b.h*.55);return{lot:l.id,zone:zone.id,road:l.road,model:b.model,x:f.x+f.nx*.38,z:f.z+f.nz*.38,y,nx:f.nx,nz:f.nz,eye:{x:l.frontage.x,y:b.y+1.7,z:l.frontage.z},maxW:Math.min(8.7,f.len*.86),maxH:Math.min(5.05,b.h*.47),d:f.d,facing:f.facing,score:Math.hypot(f.x-zone.x,f.z-zone.z)+f.d*.6-f.len*.55};}).filter(f=>f.facing>.65&&f.d<30&&f.maxW>3.2&&f.maxH>2.4&&![...architecture.colliders,...architecture.fixed,...obstacles].some(b=>b.id!==f.lot&&blockedSight(f.eye,f,b))).sort((a,b)=>a.score-b.score||a.lot.localeCompare(b.lot));const out=[];for(const item of projects.filter(x=>x.image)){const idx=candidates.findIndex(c=>out.every(p=>vDistance(p,c)>8));if(idx<0)break;out.push({...candidates.splice(idx,1)[0],item});}return out}
+// Native dimensions of the *existing* checked-in campaign exports. The proof test reads
+// the WebP headers independently. A case with no image is never given substitute artwork.
+export const CAMPAIGN_SOURCE_PIXELS=Object.freeze({
+ 'haldirams':[1200,1200],'act-ii':[1200,1200],zydus:[1360,800],khoob:[1122,1402],
+ 'nat-habit':[1080,1080],everyuth:[1350,760],lloyd:[880,880],havells:[1200,742],
+ bestor:[800,800],mutantishere:[1700,956],'28-black':[970,600],newatoms:[1536,1024],
+ 'haldirams-motion':[640,640],'gan-charger':[1200,1200],studies:[1600,656]
+});
+const distanceXZ=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const isWorldPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
+const projectAspect=p=>{const raw=CAMPAIGN_SOURCE_PIXELS[p.id]||p.imageSize;return raw?.[0]>0&&raw?.[1]>0?raw[0]/raw[1]:null;};
+function boxBlocksView(from,to,b){
+ if(!b||![b.minX,b.maxX,b.minZ,b.maxZ].every(Number.isFinite))return false;
+ let enter=0,leave=1;
+ for(const [a,z,lo,hi] of [[from.x,to.x,b.minX,b.maxX],[from.y,to.y,b.minY??-1,b.maxY??12],[from.z,to.z,b.minZ,b.maxZ]]){
+  const dir=z-a;if(Math.abs(dir)<1e-8){if(a<lo||a>hi)return false;continue}
+  const u=(lo-a)/dir,v=(hi-a)/dir;enter=Math.max(enter,Math.min(u,v));leave=Math.min(leave,Math.max(u,v));if(enter>leave)return false;
+ }
+ return leave>.012&&enter<.982;
+}
+function roadEye(road,point){
+ const ps=road?.path?.points||road?.points;if(!ps?.length||!isWorldPoint(point))return null;
+ let best=null,along=0;
+ for(let i=1;i<ps.length;i++){
+  const a=ps[i-1],b=ps[i],dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+  if(length<1e-7)continue;
+  const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/(length*length)));
+  const x=a.x+dx*t,z=a.z+dz*t,distance=Math.hypot(point.x-x,point.z-z);
+  if(!best||distance<best.distance){const ay=Number.isFinite(a.y)?a.y:0,by=Number.isFinite(b.y)?b.y:ay;
+   best={x,z,y:ay+(by-ay)*t,along:along+t*length,distance};}
+  along+=length;
+ }
+ return best;
+}
+function bestFacadeEdge(corners,street){
+ let best=null;
+ for(let i=0;i<corners.length;i++){
+  const a=corners[i],b=corners[(i+1)%corners.length],len=distanceXZ(a,b);if(len<.1)continue;
+  const x=(a.x+b.x)/2,z=(a.z+b.z)/2,dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
+  let nx=dz,nz=-dx;if((street.x-x)*nx+(street.z-z)*nz<0){nx=-nx;nz=-nz}
+  const d=Math.hypot(street.x-x,street.z-z),facing=((street.x-x)*nx+(street.z-z)*nz)/(d||1);
+  if(!best||d<best.d)best={x,z,len,nx,nz,d,facing};
+ }
+ return best;
+}
+// Portable contract: inject the graph actually rendered and surveyed *front-row* lots.
+// A lot supplies id, zone, road, frontage, world-space measured exterior corners
+// (building.corners or lot.corners), and building.y/h. Rear lots and flyovers never qualify.
+// No V2 district coordinates or road names are referenced by this planner.
+export function createCampaignFacadePlanner({graph,lots,fixed=[],colliders=[]}){
+ if(!Array.isArray(graph?.roads)||!Array.isArray(lots))throw new TypeError('A campaign survey needs its rendered road graph and measured lots.');
+ const roads=new Map(graph.roads.filter(r=>r?.id&&!(r.kind==='walk'||r.kind==='expressway')).map(r=>[r.id,r]));
+ const anchors=new Map((graph.anchors||[]).map(z=>[z.id,z]));
+ const reservations=[...fixed,...colliders],byZone=new Map();
+ for(const lot of lots){
+  if(!lot?.id||(lot.row??0)!==0||lot.kind==='backlot'||lot.id.startsWith('backlot-'))continue;
+  const b=lot.building||lot,zoneId=lot.zone??lot.district??b.district,road=roads.get(lot.road??lot.roadId);
+  const corners=b.corners||lot.corners||b.footprint||lot.footprint;
+  if(!zoneId||!road||!Array.isArray(corners)||corners.length<3||!corners.every(isWorldPoint))continue;
+  const middle={x:corners.reduce((s,p)=>s+p.x,0)/corners.length,z:corners.reduce((s,p)=>s+p.z,0)/corners.length};
+  const street=roadEye(road,isWorldPoint(lot.frontage)?lot.frontage:middle),base=b.y??lot.baseY,h=b.h??lot.height;
+  if(!street||!Number.isFinite(base)||!Number.isFinite(h)||h<4||Math.abs(street.y-base)>1.6)continue;
+  const f=bestFacadeEdge(corners,street);if(!f||f.facing<=.64||f.d>=30||f.d<2.1)continue;
+  const candidate={lot:lot.id,zone:zoneId,road:road.id,model:b.model,hostPose:{x:b.x??middle.x,y:base,z:b.z??middle.z},along:street.along,
+   x:f.x+.38*f.nx,z:f.z+.38*f.nz,y:base+Math.min(5.1,h*.55),nx:f.nx,nz:f.nz,
+   eye:{x:street.x,y:street.y+1.72,z:street.z},maxW:Math.min(8.7,f.len*.86),maxH:Math.min(5.05,h*.47),
+   d:f.d,facing:f.facing,edgeWidth:f.len,
+   // Bounds often include forward balconies and awnings, not the load-bearing wall.
+   // Two pairs of slim rear cantilevers span the measured recess and anchor the sign.
+   mountDepth:Math.min(3.45,Math.max(2.15,.38+corners.reduce((v,p)=>Math.max(v,(f.x-p.x)*f.nx+(f.z-p.z)*f.nz),0)*.36)),
+   hostCollider:lot.colliderId||lot.id};
+  if(candidate.maxW<=3.2||candidate.maxH<=2.4)continue;
+  const blocked=reservations.some(ob=>ob?.id!==candidate.hostCollider&&ob?.id!==lot.id&&boxBlocksView(candidate.eye,candidate,ob));
+  if(blocked)continue;
+  if(!byZone.has(zoneId))byZone.set(zoneId,[]);byZone.get(zoneId).push(candidate);
+ }
+ function select(zone,projects,extraObstacles=[]){
+  const id=typeof zone==='string'?zone:zone.id,anchor=anchors.get(id)||zone,used=[],missing=[];
+  const items=projects.filter(p=>p.image); // unchanged originals only; never synthesize a replacement or project
+  const candidates=(byZone.get(id)||[]).filter(c=>!extraObstacles.some(ob=>ob?.id!==c.lot&&ob?.id!==c.hostCollider&&boxBlocksView(c.eye,c,ob))).map(c=>({
+   ...c,score:(isWorldPoint(anchor)?distanceXZ(c,anchor):0)+c.d*.6-c.edgeWidth*.55
+  })).sort((a,b)=>a.score-b.score||a.lot.localeCompare(b.lot));
+  for(const item of items){
+   const a=projectAspect(item);if(!a){missing.push({id:item.id,reason:'verified native dimensions missing'});continue}
+   const viable=c=>{const w=Math.min(c.maxW,c.maxH*a),h=w/a;return w>=1.85&&h>=1.20;};
+   // Prefer separated street-fronts; even a compact block may use distinct,
+   // unobstructed hosts rather than silently dropping a real campaign.
+   let which=-1;for(const sep of [8,4,0]){which=candidates.findIndex(c=>viable(c)&&used.every(prev=>distanceXZ(prev,c)>sep));if(which>=0)break;}
+   if(which<0){missing.push({id:item.id,reason:'no measured unobstructed frontage in district'});continue}
+   const choice=candidates.splice(which,1)[0];used.push({...choice,item});
+  }
+  return{mounts:used,missing};
+ }
+ return{graph,select};
+}
+const legacySurvey={graph:ORGANIC_CITY,lots:architecture.lots,fixed:architecture.fixed,colliders:architecture.colliders};
+// Backwards-compatible helper for older call sites / audits. Supplying layout replaces all
+// default geometry inputs as a unit; old obstacles are not leaked into a moved city.
+export function chooseArtworkFacades(zone,projects,obstacles=[],layout=legacySurvey){
+ return createCampaignFacadePlanner(layout).select(zone,projects,obstacles).mounts;
+}
+
 
 import {distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess} from './traffic-paths.js';
-export function createCityDetails(scene,textures,logo,lite,colliders=[]){
+export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkLayout=legacySurvey){
+ const campaignPlanner=createCampaignFacadePlanner(artworkLayout),campaignGaps=[];
  const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],genericSites=[],placementRegistry=new Map();let night=false,wet=false,starCount=0,closed=false;const campaignMounts=[],nativeArt=new Set();
  const ground=(x,z)=>activeTerrain()?.heightAt(x,z)??-.1;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
@@ -60,9 +159,13 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  function streetBillboard(p,item,x,y,z,w,h){const q=roadsidePlacement(p,x,z,w+.5,.6,y-h/2,y+h/2+.3);if(q)billboard(p,item,q.x,y,q.z,w,h);}
  function streetProp(p,model,x,z,yaw=0){const sizes={Rickshaw:[1.45,1.65,2.6],ScooterRed:[.8,1.25,1.9],TeaCart:[1.7,1.8,1.05],MarketStall:[1.9,2.25,1.4]},d=sizes[model];if(d){const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),q=roadsidePlacement(p,x,z,d[0]*c+d[2]*s,d[2]*c+d[0]*s,0,d[1]);if(!q)return;x=q.x;z=q.z;const placements=placementRegistry.get(p)||[];placements.push({model,x,y:.04,z,yaw,scale:1});placementRegistry.set(p,placements);colliders.push(aabb(p.position.x+x,d[1]/2+.04,p.position.z+z,d[0]*c+d[2]*s,d[1],d[2]*c+d[0]*s));interactionPoints.push({name:{Rickshaw:'Rickshaw',ScooterRed:'Scooter',TeaCart:'Chai cart',MarketStall:'Market stall'}[model]||model,zone:p.name.replace('streamed-',''),x:p.position.x+x,z:p.position.z+z,y:0})}}
  function lights(p,a,b){for(let i=0;i<12;i++){const t=i/11,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t);ball(p,x,6.2-Math.sin(Math.PI*t)*.7,z,.115,mat(i%3?'#ffd796':'#ff9d66',true),8)}}
- function campaignFacade(p,f){const item=f.item,tex=textures.get(item.id);if(!tex)return;const a=originalAspect[item.id]||1,w=Math.min(f.maxW,f.maxH*a),h=w/a,holder=new T.Group();holder.name='Campaign facade '+item.id;holder.position.set(f.x-p.position.x,f.y,f.z-p.position.z);holder.rotation.y=Math.atan2(f.nx,f.nz);p.add(holder);
+ function campaignFacade(p,f){const item=f.item,tex=textures.get(item.id);if(!tex){campaignGaps.push({id:item.id,reason:'real artwork texture unavailable'});return;}const a=projectAspect(item),w=Math.min(f.maxW,f.maxH*a),h=w/a,holder=new T.Group();holder.name='Campaign facade '+item.id;holder.position.set(f.x-p.position.x,f.y,f.z-p.position.z);holder.rotation.y=Math.atan2(f.nx,f.nz);p.add(holder);
   // Thin frame flush with the measured front façade, not a freestanding blank rectangular billboard.
   box(holder,0,0,0,w+.19,h+.19,.16,'#5f5140');box(holder,0,h/2+.12,.06,w+.28,.08,.24,'#ab8d63');
+  for(const u of [-.34,.34]){
+   box(holder,u*w,0,-.10,.11,h*.69,.09,'#5f5140');
+   for(const v of [-.31,.31])box(holder,u*w,v*h,-f.mountDepth*.5,.11,.13,f.mountDepth,'#5f5140');
+  }
   const material=new T.MeshBasicMaterial({map:tex,side:T.FrontSide,toneMapped:false,fog:false}),geo=new T.PlaneGeometry(w,h);const face=mesh(geo,material,holder,0,0,.096);face.name='Campaign artwork '+item.id;
   const squareStream=tex.isCanvasTexture&&tex.image?.width===tex.image?.height;
   if(squareStream){const uv=geo.getAttribute('uv'),uw=Math.min(1,a),vh=Math.min(1,1/a);for(let i=0;i<uv.count;i++)uv.setXY(i,(1-uw)/2+uv.getX(i)*uw,(1-vh)/2+uv.getY(i)*vh);uv.needsUpdate=true;}
@@ -89,8 +192,9 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
    for(const o of removes){o.removeFromParent();o.geometry.dispose()}
    for(const entry of groups.values()){const merged=mergeGeometries(entry.geoms,false);entry.geoms.forEach(g=>g.dispose());if(merged){const m=new T.Mesh(merged,entry.material);m.castShadow=entry.cast;m.receiveShadow=entry.receive;p.add(m)}}
  }
+ function mountDistrictCampaigns(group,zone){const survey=campaignPlanner.select(zone,districtProjects[zone.id]||[],colliders);campaignGaps.push(...survey.missing);for(const f of survey.mounts)campaignFacade(group,f);}
  function build(d){
-  const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);if(d.id==='food'||d.id==='tech')return p;
+  const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);mountDistrictCampaigns(p,d);if(d.id==='food'||d.id==='tech'){batchChunk(p);return p;}
   if(d.id==='launch'){for(let i=-2;i<=2;i++){box(p,i*10,.67,-23,8,1.34,4.2,'#6c8792');sign(p,'AIR',i*10,1.78,-20.84,3.4,1.02)}batchChunk(p);return p}
   // Repeated architecture is deliberately shared and sparse in Low.
   const reserved={drinks:[[32,7]],studio:[[5,-40],[-1,23]],village:[[22,12]],contact:[[-24,12]]}[d.id]||[];
@@ -105,7 +209,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
    if(location){generic.push(location);genericSites.push({x:d.x+location.x,z:d.z+location.z});shop(p,location.x,location.z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}
   }
   lights(p,[-23,-25],[23,-25]);lights(p,[-23,25],[23,25]);streetProp(p,'Rickshaw',-16,12);streetProp(p,'ScooterRed',17,15);streetProp(p,'TeaCart',-18,10,.3);streetProp(p,'MarketStall',18,8,-.3);
-  const items=districtProjects[d.id]||[];for(const f of chooseArtworkFacades(d,items,colliders))campaignFacade(p,f);
+  const items=districtProjects[d.id]||[];
   if(d.id==='food'){
    shop(p,-26,-8,'MITHAI', '#bc5434');shop(p,26,-8,'POPCORN','#e3b15c');
    box(p,0,9,-39,10,18,4,'#efb85a');billboard(p,items[0],0,10,-36.8,8,11);
@@ -122,7 +226,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
    const {x:wx,z:wz}=ORGANIC_LANDMARKS.pump,x=wx-d.x,z=wz-d.z,y=ground(wx,wz);cyl(p,x,y+.62,z,.29,.38,1.24,'#71908a',14);box(p,x+1.1,y+.18,z,2.4,.20,.4,'#4e7775');sign(p,'TUBEWELL',x+.6,y+1.92,z+.28,2.6,.65);
    for(let i=0;i<4;i++){const k=new T.Mesh(new T.PlaneGeometry(1.8,1.8),new T.MeshBasicMaterial({color:palette[i],side:T.DoubleSide}));k.rotation.z=Math.PI/4;k.position.set(-12+i*9,10+i%2*2,-10);p.add(k);moving.push({g:k,baseX:k.position.x,baseZ:k.position.z,kite:true})}
   }
-  if(d.id==='contact'){shop(p,-24,12,'ROOFTOP CAFE','#b98355');cyl(p,0,-.92,-26,ORGANIC_LANDMARKS.hill.topRadius,ORGANIC_LANDMARKS.hill.footRadius,3.1,'#8b9271',28);box(p,0,.65,-25,19,1.3,12,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
+  if(d.id==='contact'){shop(p,-24,12,'ROOFTOP CAFE','#b98355');const H=ORGANIC_LANDMARKS.hill,hill=cyl(p,H.x-d.x,-.92,H.z-d.z,H.topRadius,H.footRadius,3.1,'#8b9271',28);hill.scale.z=H.depthScale;box(p,0,.65,-25,19,1.3,12,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
   // Original landmarks outside the central district: stadium, funfair, airport respectively.
   if(d.id==='tech'){cyl(p,45,.2,-30,12,12,.42,'#567b4d',32);const stand=mesh(new T.TorusGeometry(11,.8,6,40),'#e7d9c1',p,45,.8,-30);stand.rotation.x=Math.PI/2;sign(p,'STADIUM',45,2,-18,7,1.3)}
   if(d.id==='drinks'){const ring=mesh(new T.TorusGeometry(7,.13,8,40),'#e9ad68',p,39,8,-21);moving.push({g:ring,wheel:true});for(let i=0;i<12;i++){const a=i*Math.PI/6;box(p,39+Math.cos(a)*7,8+Math.sin(a)*7,-21,1.1,.85,1.2,palette[i%6])}box(p,39,3,-21,.35,6,.35,'#dde2d5');sign(p,'FUNFAIR',39,2,-18,6,1.3)}
@@ -138,5 +242,5 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  function environment(time,weather){night=time==='night';wet=weather==='rain';}
  function setStars(count){starCount=count}
  function update(s,t){upgradeNearArt(s);const pending=[LAUNCH,...DISTRICTS,CONTACT].filter(d=>!chunks.has(d.id)&&distanceToPad(s,d)<380).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(pending)build(pending);for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.baseX+(e.kind==='baraat'?Math.sin(t*.11)*.65:0)}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,setStars,chunks,interactionPoints,genericSites,campaignMounts,dispose(){closed=true;nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
+ return {update,environment,setStars,chunks,interactionPoints,genericSites,campaignMounts,campaignGaps,campaignPlanner,dispose(){closed=true;nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
 }

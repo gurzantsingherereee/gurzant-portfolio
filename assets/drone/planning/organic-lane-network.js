@@ -89,10 +89,49 @@ function buildTurn(a,b,node,paved){const p=sampleLane(a.path,a.path.length),q=sa
 function strongComponents(lanes,turns,type=null){const by=new Map(lanes.map(l=>[l.id,[]])),back=new Map(lanes.map(l=>[l.id,[]]));for(const t of turns){if(type&&!t.types.includes(type))continue;by.get(t.fromLane)?.push(t.toLane);back.get(t.toLane)?.push(t.fromLane)}
  const seen=new Set(),order=[];function dfs(x){if(seen.has(x))return;seen.add(x);for(const y of by.get(x)||[])dfs(y);order.push(x)}for(const l of lanes)dfs(l.id);seen.clear();const sizes=[],components=[];function rev(x,c){if(seen.has(x))return;seen.add(x);c.push(x);for(const y of back.get(x)||[])rev(y,c)}for(const x of order.reverse())if(!seen.has(x)){const c=[];rev(x,c);components.push(c)}return components.sort((a,b)=>b.length-a.length);
 }
-export function buildOrganicLaneNetwork(graph,{widthAt=widthForRoad,isPaved=null,busBays=[]}={}){
+// Bump schema whenever lane/turn/vehicle/grade-validation algorithms change.
+export const LANE_CACHE_SCHEMA=2;
+function hashText(s){let a=2166136261,b=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^(c+i),2246822519);}return(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')}
+export function organicLaneFingerprint(graph,{widthAt=widthForRoad,isPaved=null,busBays=[],cacheValidation=null}={}){
+ // Exact ordered source records, explicit terrain configuration and empirical width/
+ // wet validation probes. A caller without explicit predicate context cannot use a cache.
+ const source=hashText(JSON.stringify([LANE_CACHE_SCHEMA,graph,busBays,cacheValidation]));
+ const samples=[];for(const r of graph.roads){const path=r.path;if(!path?.points?.length)continue;for(let i=0;i<path.points.length;i++){
+  const p=path.points[i],d=path.cumulative[i],w=widthAt(r,d);samples.push(w);
+  if(isPaved){const a=path.points[Math.max(0,i-1)],b=path.points[Math.min(path.points.length-1,i+1)],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz)||1;
+   for(const off of [0,w*.42,-w*.42]){const q={x:p.x+dz/L*off,y:p.y,z:p.z-dx/L*off};samples.push(isPaved(q,{margin:0,levelTolerance:.45})!==false?1:0);}
+  }
+ }}return source+hashText(JSON.stringify(samples))+(isPaved?'w':'d');
+}
+export function serializeOrganicLaneNetwork(net,fingerprint){
+ const values=[];function packPath(path){const start=values.length;for(let i=0;i<path.points.length;i++){const q=path.points[i];values.push(q.x,q.y,q.z,path.cumulative[i]);}return[start,path.points.length,path.length];}
+ function packMeta(meta,path){const start=values.length,shared=meta.length===path.points.length&&meta.every((m,i)=>m.x===path.points[i].x&&m.y===path.points[i].y&&m.z===path.points[i].z);for(const m of meta){if(shared)values.push(m.along,m.laneWidth,m.offset);else values.push(m.along,m.x,m.y,m.z,m.laneWidth,m.offset);}return[start,meta.length,shared?3:6]}
+ const segments=net.segments.map(({a,b,...s})=>({...s,a:a.id,b:b.id})),lanes=net.lanes.map(({road,path,meta,...l})=>({...l,path:packPath(path),meta:packMeta(meta,path)})),turns=net.turns.map(({path,...t})=>({...t,path:packPath(path)})),bays=net.bays.map(({path,...b})=>({...b,path:packPath(path)}));
+ const bytes=new Uint8Array(values.length*8),scratch=new Uint8Array(8),view=new DataView(scratch.buffer);for(let i=0;i<values.length;i++){view.setFloat64(0,values[i],true);for(let b=0;b<8;b++)bytes[b*values.length+i]=scratch[b];}
+ // Avoid spread on multi-megabyte arrays in browser; generator also runs in Node.
+ let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));const payload=btoa(binary);
+ const records={schema:LANE_CACHE_SCHEMA,fingerprint,nodes:net.nodes,segments,lanes,turns,bays,audit:net.audit,payload};return{...records,checksum:hashText(JSON.stringify(records))};
+}
+function hydrateOrganicLaneNetwork(cache,roads,paved){
+ const {checksum,...records}=cache;if(!cache.payload||hashText(JSON.stringify(records))!==checksum)throw Error('lane cache checksum');
+ const binary=atob(cache.payload),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ const size=bytes.length/8;if(!Number.isInteger(size))throw Error('invalid lane cache bytes');const unshuffled=new Uint8Array(bytes.length);for(let b=0;b<8;b++)for(let i=0;i<size;i++)unshuffled[i*8+b]=bytes[b*size+i];const view=new DataView(unshuffled.buffer),read=i=>view.getFloat64(i*8,true);
+ function unpackPath([start,n,length]){if(n<2||!Number.isFinite(length)||start<0||(start+n*4)*8>bytes.length)throw Error('invalid lane cache path');const points=[],cumulative=[];for(let i=0;i<n;i++){const j=start+i*4;points.push({x:read(j),y:read(j+1),z:read(j+2)});cumulative.push(read(j+3));}return{points,cumulative,length};}
+ function unpackMeta([start,n,stride],path){if(n<2||start<0||![3,6].includes(stride)||(start+n*stride)*8>bytes.length||stride===3&&n!==path.points.length)throw Error('invalid lane cache meta');const out=[];for(let i=0;i<n;i++){const j=start+i*stride;out.push(stride===3?{along:read(j),...path.points[i],laneWidth:read(j+1),offset:read(j+2)}:{along:read(j),x:read(j+1),y:read(j+2),z:read(j+3),laneWidth:read(j+4),offset:read(j+5)});}return out;}
+ const byRoad=new Map(roads.map(r=>[r.id,r])),nodes=cache.nodes.map(n=>({...n,incoming:[...n.incoming],outgoing:[...n.outgoing]})),byNode=new Map(nodes.map(n=>[n.id,n]));
+ const segments=cache.segments.map(s=>({...s,a:byNode.get(s.a),b:byNode.get(s.b)})),lanes=cache.lanes.map(l=>{const path=unpackPath(l.path);return{...l,road:byRoad.get(l.roadId),path,meta:unpackMeta(l.meta,path),types:[...l.types],next:[...l.next],spawnTypes:[...l.spawnTypes]}}),turns=cache.turns.map(t=>({...t,path:unpackPath(t.path),types:[...t.types]})),bays=cache.bays.map(b=>({...b,path:unpackPath(b.path)}));
+ if(nodes.length!==cache.audit.nodes||segments.length!==cache.audit.segments||lanes.length!==cache.audit.laneCount||turns.length!==cache.audit.turnCount||bays.length!==cache.audit.busBays||segments.some(s=>!s.a||!s.b)||lanes.some(l=>!l.road||!byNode.has(l.from)||!byNode.has(l.to)))throw Error('invalid lane cache topology');
+ const laneMap=new Map(lanes.map(l=>[l.id,l])),turnMap=new Map(turns.map(t=>[t.id,t])),allArcs=new Map([...laneMap,...turnMap]);if(turns.some(t=>!laneMap.has(t.fromLane)||!laneMap.has(t.toLane)||!byNode.has(t.junction)))throw Error('invalid cached connectors');
+ return attachClosestLane({roads,nodes,segments,lanes,turns,routes:lanes,laneMap,turnMap,allArcs,bays,paved,audit:JSON.parse(JSON.stringify(cache.audit)),cacheHit:true});
+}
+function attachClosestLane(network){
+ const {lanes}=network;network.closestLane=(p,{levelAware=true,maxDistance=Infinity}={})=>{let best=null;for(const l of lanes){const q=project(p,l.path);if(q.distance>maxDistance||levelAware&&Number.isFinite(p.y)&&Math.abs(q.y-p.y)>.65)continue;if(!best||q.distance<best.distance)best={...q,lane:l,yaw:sampleLane(l.path,q.along).yaw}}return best};return network;
+}
+export function buildOrganicLaneNetwork(graph,{widthAt=widthForRoad,isPaved=null,busBays=[],cache=null,cacheValidation=null}={}){
  if(!graph?.roads?.length)throw Error('Organic roads missing');
  const roads=graph.roads.map(r=>({...r,path:r.path?.cumulative?r.path:pathFrom(r.path?.points||r.points)})).filter(r=>r.path.length>.2);
  const spatial=spatialRoads(roads,widthAt),paved=(p,margin=0,levelTolerance=.45)=>spatial.paved(p,margin,levelTolerance)&&(!isPaved||isPaved(p,{margin,levelTolerance})!==false);
+ if(cache&&cacheValidation!==null&&cache.schema===LANE_CACHE_SCHEMA){try{if(cache.fingerprint===organicLaneFingerprint(graph,{widthAt,isPaved,busBays,cacheValidation}))return hydrateOrganicLaneNetwork(cache,roads,paved);}catch{/* Untrusted/stale/truncated cache never bypasses normal validation. */}}
  const {nodes,cuts,joins,separated}=buildNodes(roads,graph,spatial),segments=[],lanes=[],rejected=[];
  for(const r of roads){const cs=cuts.get(r.id).sort((a,b)=>a.d-b.d);for(let k=1;k<cs.length;k++){
   const a=cs[k-1],b=cs[k],len=b.d-a.d;if(len<.5||a.node.id===b.node.id)continue;
@@ -114,8 +153,7 @@ export function buildOrganicLaneNetwork(graph,{widthAt=widthForRoad,isPaved=null
  const turnMap=new Map(turns.map(t=>[t.id,t])),allArcs=new Map([...laneMap,...turnMap]);
  const bays=prepareBusBays(busBays,lanes,paved,widthAt);
  const network={roads,nodes,segments,lanes,turns,routes:lanes,laneMap,turnMap,allArcs,bays,paved,audit:{sourceRoads:roads.length,joined:joins,gradeSeparated:separated,nodes:nodes.length,segments:segments.length,laneCount:lanes.length,turnCount:turns.length,components:components.map(c=>c.length),spawnable:main.size,rejected,deadLanes:lanes.filter(l=>!l.next.length).map(l=>l.id),busBays:bays.length,typeCoverage:Object.fromEntries(Object.entries(typesBySCC).map(([k,v])=>[k,v.size]))}};
- network.closestLane=(p,{levelAware=true,maxDistance=Infinity}={})=>{let best=null;for(const l of lanes){const q=project(p,l.path);if(q.distance>maxDistance||levelAware&&Number.isFinite(p.y)&&Math.abs(q.y-p.y)>.65)continue;if(!best||q.distance<best.distance)best={...q,lane:l,yaw:sampleLane(l.path,q.along).yaw}}return best};
- return network;
+ network.cacheHit=false;return attachClosestLane(network);
 }
 function polygonPaved(p,polygon,margin=0,levelTolerance=.45){
  if(!Array.isArray(polygon)||polygon.length<3)return false;let inside=false,near=Infinity;
@@ -124,7 +162,7 @@ function polygonPaved(p,polygon,margin=0,levelTolerance=.45){
  const dx=b.x-a.x,dz=b.z-a.z,ll=dx*dx+dz*dz,t=ll?clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/ll,0,1):0;near=Math.min(near,Math.hypot(p.x-a.x-t*dx,p.z-a.z-t*dz));}
  return inside?near>=margin-.03:near<=Math.max(0,-margin+.03);
 }
-function prepareBusBays(raw,lanes,paved,widthAt){
+export function prepareBusBays(raw,lanes,paved,widthAt){
  const bays=[];for(const b of raw||[]){if(!b?.roadId||!Number.isFinite(b.along)||!Number.isFinite(b.side)||b.paved!==true)continue;
   const l=lanes.find(l=>l.roadId===b.roadId&&l.direction===b.side&&l.index===l.lanesPerDirection-1&&l.types.includes('bus')&&b.along>Math.min(l.meta[0].along,l.meta.at(-1).along)+5&&b.along<Math.max(l.meta[0].along,l.meta.at(-1).along)-5);
   if(!l||(!b.path?.points&&!Array.isArray(b.points)))continue;
@@ -159,7 +197,11 @@ export function createJunctionSignals(network,reservations){
  function configure(placements=[]){
   controls.clear();heads.clear();const candidates=new Map();
   for(const p of placements){if(p.kind!=='signal'||!p.junction||!p.road)continue;
-   const incoming=network.lanes.filter(l=>l.roadId===p.road&&l.direction===p.side&&(l.direction===1?l.road.b:l.road.a)===p.junction);
+   const incoming=network.lanes.filter(l=>{if(l.roadId!==p.road||l.direction!==p.side||(l.direction===1?l.road.b:l.road.a)!==p.junction)return false;
+    // Dense graphs split an original road at intermediate true junctions.
+    // A pole for the authored endpoint must govern only the last actual lane segment.
+    const endpoint=l.direction===1?l.road.path.points.at(-1):l.road.path.points[0],node=network.nodes.find(n=>n.id===l.to);
+    return !!node&&dist(node,endpoint)<.55&&Math.abs(node.y-endpoint.y)<.24;});
    if(!incoming.length)continue;
    const l=incoming[0],j=network.nodes.find(n=>n.id===l.to);
    if(!j||j.incoming.length<3||Math.abs(j.y-p.y)>.65)continue;

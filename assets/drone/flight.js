@@ -1,3 +1,4 @@
+import graphData from './planning/organic-city-graph.json' with {type:'json'};
 export const DISTRICTS=[
  {id:'food',name:'Old Bazaar',x:0,z:-145,color:'#ffb76c',letter:'F',description:'Food campaigns, product pages and retail creative.'},
  {id:'beauty',name:'Lakefront',x:-113,z:-90,color:'#ff9cba',letter:'B',description:'Beauty art direction, skincare and product stories.'},
@@ -9,7 +10,7 @@ export const DISTRICTS=[
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
 export const PAD=DISTRICTS[0];
-export const LIMITS={x:232,near:232,far:-252,low:2.6,high:60};
+export const LIMITS={x:graphData.bounds.maxX,minX:graphData.bounds.minX,maxX:graphData.bounds.maxX,near:graphData.bounds.maxZ,far:graphData.bounds.minZ,low:2.6,high:60};
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const forwardVector=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});
@@ -27,8 +28,8 @@ export function advance(s,input,dt){
  const len=Math.max(1,Math.hypot(x,z)),blend=1-Math.exp(-4.7*dt),speed=input.speed||13.5;
  s.vx+=(x/len*speed-s.vx)*blend;s.vz+=(z/len*speed-s.vz)*blend;
  s.height=clamp(s.height+(input.height||0)*dt*4,LIMITS.low,LIMITS.high);
- s.x=clamp(s.x+s.vx*dt,-LIMITS.x,LIMITS.x);s.z=clamp(s.z+s.vz*dt,LIMITS.far,LIMITS.near);s.y+=(s.height-s.y)*blend;
- if(Math.abs(s.x)===LIMITS.x)s.vx*=-.16;
+ s.x=clamp(s.x+s.vx*dt,LIMITS.minX,LIMITS.maxX);s.z=clamp(s.z+s.vz*dt,LIMITS.far,LIMITS.near);s.y+=(s.height-s.y)*blend;
+ if(s.x===LIMITS.minX||s.x===LIMITS.maxX)s.vx*=-.16;
  if([LIMITS.far,LIMITS.near].includes(s.z))s.vz*=-.16;
  const strafe=s.vx*r.x+s.vz*r.z,forward=s.vx*f.x+s.vz*f.z;s.roll+=(-strafe*.012+(input.turn||0)*.13-s.roll)*blend;s.pitch+=(-forward*.014-s.pitch)*blend;return s;
 }

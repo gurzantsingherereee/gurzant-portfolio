@@ -12,12 +12,12 @@ function fixture(aliases){
   const p=graph.nodes[alias],j=network.nodes.find(n=>Math.hypot(n.x-p.x,n.z-p.z)<.25&&Math.abs(n.y-p.y)<.2);
   const keys=new Set();
   for(const id of j.incoming){const l=network.laneMap.get(id);if(!l.spawnable||!l.next.length)continue;const k=l.roadId+':'+l.direction;if(keys.has(k))continue;keys.add(k);
-   heads.push({kind:'signal',id:'test-'+alias+'-'+k,junction:alias,road:l.roadId,side:l.direction,y:j.y+.1});}
+   heads.push({kind:'signal',id:'test-'+alias+'-'+k,junction:(l.direction===1?l.road.b:l.road.a),road:l.roadId,side:l.direction,y:j.y+.1});}
  }
  return heads;
 }
 test('complete physical approaches synchronize; incomplete heads remain dark, clearance interlocked',()=>{
- const heads=fixture(['marketSouth']),reservations=new Map(),signals=createJunctionSignals(network,reservations);
+ const heads=fixture(['plazaNW']),reservations=new Map(),signals=createJunctionSignals(network,reservations);
  assert.equal(signals.configure(heads.slice(1)).heads,0);
  assert.ok(heads.slice(1).every(h=>signals.signalState(h)===null));
  assert.equal(signals.configure(heads).heads,heads.length);
@@ -33,7 +33,7 @@ test('complete physical approaches synchronize; incomplete heads remain dark, cl
  assert.equal(signals.allow({junction:c.id},incoming),false);
 });
 test('moving fleet enters controlled true junction only on matching green, no OBB overlaps',()=>{
- const heads=fixture(['marketSouth','villageSouth']),partial=fixture(['plazaSW']).slice(0,1);
+ const heads=fixture(['plazaNW','plazaNE']),partial=fixture(['plazaSW']).slice(0,1);
  const sim=createOrganicTraffic(network,{maxVehicles:30,seed:17}),coverage=sim.configureSignals([...heads,...partial]);
  assert.equal(coverage.heads,heads.length);assert.equal(coverage.unpowered,partial.length);
  const colors=new Set();let entered=0;

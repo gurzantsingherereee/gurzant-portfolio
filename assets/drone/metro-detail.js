@@ -45,12 +45,22 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
  for(const support of METRO_SUPPORTS){
   const p=metroSample(METRO_LOOP,support.along),offs=support.feet.map(f=>(f.x-p.x)*p.dz-(f.z-p.z)*p.dx),H=h-.7;
   for(const f of support.feet){
-   const shaft=rounded(root,f.x,H/2,f.z,1.08,H,1.08,.10,M.concrete,lite);shaft.rotation.y=p.yaw;
-   const plinth=box(root,f.x,.13,f.z,1.08,.26,1.08,M.edge);plinth.rotation.y=p.yaw;
-   railPillars.push(aabb(f.x,H/2,f.z,1.08,H,1.08));stats.piers++;
+   const baseY=f.y??0,shaftH=H-baseY,midY=baseY+shaftH/2,shaftW=support.kind==='water-column'?1.35:support.kind==='portal'?1.24:1.08;
+   const shaft=rounded(root,f.x,midY,f.z,shaftW,shaftH,shaftW,.10,M.concrete,lite);shaft.rotation.y=p.yaw;
+   const plinth=box(root,f.x,baseY+.13,f.z,shaftW+.18,.26,shaftW+.18,M.edge);plinth.rotation.y=p.yaw;
+   railPillars.push(aabb(f.x,midY,f.z,shaftW,shaftH,shaftW));stats.piers++;
   }
   const lo=Math.min(-3.45,...offs.map(x=>x-.65)),hi=Math.max(3.45,...offs.map(x=>x+.65)),mid=(lo+hi)/2;
-  const cross=rounded(root,p.x+p.dz*mid,h-.82,p.z-p.dx*mid,hi-lo,.32,1.3,.11,M.concrete,lite);cross.rotation.y=p.yaw;
+  const beamW=hi-lo,cross=rounded(root,p.x+p.dz*mid,h-.82,p.z-p.dx*mid,beamW,beamW>12?.65:.32,1.3,.10,beamW>12?M.steel:M.concrete,lite);cross.rotation.y=p.yaw;
+  // Long portal headers are steel braced girders, not thin floating concrete strips.
+  if(beamW>14){
+   const rows=Math.ceil(beamW/2.5),at=(o,y,k)=>[p.x+p.dz*o+p.dx*k,y,p.z-p.dx*o+p.dz*k];
+   for(const k of [-.48,.48]){
+    beam(root,at(lo,h-.95,k),at(hi,h-.95,k),.15,.14,M.steel);
+    beam(root,at(lo,h-1.36,k),at(hi,h-1.36,k),.15,.14,M.steel);
+    for(let j=0;j<rows;j++){const o=lo+beamW*j/rows,e=lo+beamW*(j+1)/rows;beam(root,at(o,h-.95,k),at(e,h-1.36,k),.09,.10,M.steel);if(!lite)beam(root,at(o,h-1.36,k),at(e,h-.95,k),.075,.085,M.steel);}
+   }
+  }
   for(const side of [-1,1]){const x=p.x+p.dz*side*1.68,z=p.z-p.dx*side*1.68,b=box(root,x,h-.65,z,1.85,.13,.74,M.black);b.rotation.y=p.yaw}
  }
  for(const link of METRO_ACCESS_PATHS)if(link.path.length>.15)strip(root,link.path,link.width,0,.12,.05,M.platform);

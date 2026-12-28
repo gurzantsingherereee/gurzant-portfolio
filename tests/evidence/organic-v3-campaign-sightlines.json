@@ -1,0 +1,1171 @@
+{
+  "inputs": {
+    "graphSha256": "114f2f623628ade67ed18c2f564df7faa7e59b974db1112e0d89b0ede4093772",
+    "parcelsSha256": "39b4c75ef08b04d1c4203e47364984e8f74db9b0f5a4bedaf3a7fc1bc43d3a2b"
+  },
+  "test": "Native WEBP headers; actual Three mesh/GLB triangle rays toward centre and all four artwork quarters (including parked street objects, tree GLBs and foliage); four reverse bracket rays to the assigned wall at street-eye views, not a browser render or FPS measurement.",
+  "catalog": [
+    {
+      "id": "haldirams",
+      "file": "/assets/portfolio-exports/dilruba-detail.webp",
+      "pixels": [
+        1200,
+        1200
+      ]
+    },
+    {
+      "id": "act-ii",
+      "file": "/assets/portfolio-exports/act-lohri.webp",
+      "pixels": [
+        1200,
+        1200
+      ]
+    },
+    {
+      "id": "zydus",
+      "file": "/assets/showcase/complan.webp",
+      "pixels": [
+        1360,
+        800
+      ]
+    },
+    {
+      "id": "khoob",
+      "file": "/assets/khoob-campaign-02.webp",
+      "pixels": [
+        1122,
+        1402
+      ]
+    },
+    {
+      "id": "nat-habit",
+      "file": "/assets/portfolio-exports/nat-habit-rosemary.webp",
+      "pixels": [
+        1080,
+        1080
+      ]
+    },
+    {
+      "id": "everyuth",
+      "file": "/assets/motion/everyuth2.webp",
+      "pixels": [
+        1350,
+        760
+      ]
+    },
+    {
+      "id": "lloyd",
+      "file": "/assets/showcase/wine-pack.webp",
+      "pixels": [
+        880,
+        880
+      ]
+    },
+    {
+      "id": "havells",
+      "file": "/assets/portfolio-exports/havells-pendant.webp",
+      "pixels": [
+        1200,
+        742
+      ]
+    },
+    {
+      "id": "bestor",
+      "file": "/assets/motion/six-hub.webp",
+      "pixels": [
+        800,
+        800
+      ]
+    },
+    {
+      "id": "mutantishere",
+      "file": "/assets/motion/wavex-campaign.webp",
+      "pixels": [
+        1700,
+        956
+      ]
+    },
+    {
+      "id": "28-black",
+      "file": "/assets/motion/black-lifestyle.webp",
+      "pixels": [
+        970,
+        600
+      ]
+    },
+    {
+      "id": "newatoms",
+      "file": "/assets/newatoms-system.webp",
+      "pixels": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "id": "haldirams-motion",
+      "file": "/assets/motion/bhujia.webp",
+      "pixels": [
+        640,
+        640
+      ]
+    },
+    {
+      "id": "gan-charger",
+      "file": "/assets/motion/charger-gan.webp",
+      "pixels": [
+        1200,
+        1200
+      ]
+    },
+    {
+      "id": "studies",
+      "file": "/assets/motion/aplus-beauty-wide.webp",
+      "pixels": [
+        1600,
+        656
+      ]
+    }
+  ],
+  "portability": "PASS: independent moved and rotated V3-shaped survey; street normals follow host; rear, elevated, occluded, no-image and scarce-parcel cases.",
+  "tiers": [
+    {
+      "tier": "Low",
+      "existingImages": 15,
+      "mounts": 15,
+      "unobstructedStaticStreetSightlines": 15,
+      "results": [
+        {
+          "id": "haldirams",
+          "zone": "food",
+          "host": "v3-existing-bazaar-perimeter-north--1:19.60:1:0",
+          "road": "existing-bazaar-perimeter-north--1",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            -41.62,
+            5,
+            -143.16
+          ],
+          "backingDepths": [
+            1.45,
+            1.45,
+            1.45,
+            1.45
+          ],
+          "cantileverReach": 3.12,
+          "sight": {
+            "eye": [
+              -37,
+              1.78,
+              -143.16
+            ],
+            "distance": 5.64,
+            "facing": 0.82,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "act-ii",
+          "zone": "food",
+          "host": "v3-existing-bazaar-perimeter-north--1:9.20:1:0",
+          "road": "existing-bazaar-perimeter-north--1",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            -41.62,
+            5,
+            -132.76
+          ],
+          "backingDepths": [
+            0.48,
+            1.48,
+            0.48,
+            1.48
+          ],
+          "cantileverReach": 3.2,
+          "sight": {
+            "eye": [
+              -37,
+              1.78,
+              -132.76
+            ],
+            "distance": 5.64,
+            "facing": 0.82,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "zydus",
+          "zone": "food",
+          "host": "v3-existing-bazaar-south-cross-1:24.80:1:0",
+          "road": "existing-bazaar-south-cross-1",
+          "displayMetres": [
+            7.81,
+            4.6
+          ],
+          "target": [
+            12.2,
+            5,
+            -80.68
+          ],
+          "backingDepths": [
+            1.69,
+            1.69,
+            1.69,
+            1.69
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              12.2,
+              1.78,
+              -85.5
+            ],
+            "distance": 5.8,
+            "facing": 0.83,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "khoob",
+          "zone": "beauty",
+          "host": "v3-lake-edge-north:14.40:-1:0",
+          "road": "lake-edge-north",
+          "displayMetres": [
+            3.87,
+            4.83
+          ],
+          "target": [
+            -93.91,
+            5,
+            -96.51
+          ],
+          "backingDepths": [
+            1.74,
+            1.74,
+            1.74,
+            1.74
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -87.79,
+              1.78,
+              -97.64
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "nat-habit",
+          "zone": "beauty",
+          "host": "v3-v3-local-014-027:4.00:-1:0",
+          "road": "v3-local-014-027",
+          "displayMetres": [
+            4.55,
+            4.55
+          ],
+          "target": [
+            -102.99,
+            5,
+            -60.03
+          ],
+          "backingDepths": [
+            1.57,
+            1.57,
+            1.57,
+            1.57
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -96.06,
+              1.78,
+              -57.09
+            ],
+            "distance": 8.18,
+            "facing": 0.92,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "everyuth",
+          "zone": "beauty",
+          "host": "v3-v3-local-006-008:4.00:-1:0",
+          "road": "v3-local-006-008",
+          "displayMetres": [
+            4.78,
+            2.69
+          ],
+          "target": [
+            -148.18,
+            5,
+            -92.69
+          ],
+          "backingDepths": [
+            1.36,
+            1.36,
+            1.36,
+            1.36
+          ],
+          "cantileverReach": 2.87,
+          "sight": {
+            "eye": [
+              -147.79,
+              1.78,
+              -98.9
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "lloyd",
+          "zone": "tech",
+          "host": "v3-existing-downtown-north-west:50.80:-1:0",
+          "road": "existing-downtown-north-west",
+          "displayMetres": [
+            4.41,
+            4.41
+          ],
+          "target": [
+            95.8,
+            5,
+            -135.68
+          ],
+          "backingDepths": [
+            1.03,
+            1.03,
+            1.03,
+            1.03
+          ],
+          "cantileverReach": 2.71,
+          "sight": {
+            "eye": [
+              95.8,
+              1.78,
+              -141
+            ],
+            "distance": 6.22,
+            "facing": 0.86,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "havells",
+          "zone": "tech",
+          "host": "v3-existing-downtown-east-bank:40.40:1:0",
+          "road": "existing-downtown-east-bank",
+          "displayMetres": [
+            5.58,
+            3.45
+          ],
+          "target": [
+            182.12,
+            5,
+            -100.6
+          ],
+          "backingDepths": [
+            0.78,
+            0.78,
+            0.78,
+            0.78
+          ],
+          "cantileverReach": 2.68,
+          "sight": {
+            "eye": [
+              174,
+              1.78,
+              -100.6
+            ],
+            "distance": 8.74,
+            "facing": 0.93,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "bestor",
+          "zone": "tech",
+          "host": "v3-tower-v3-local-076-155-tower-33--1",
+          "road": "v3-local-076-155",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            187.04,
+            5.29,
+            -118.44
+          ],
+          "backingDepths": [
+            1.19,
+            1.19,
+            1.19,
+            1.19
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              185.81,
+              1.78,
+              -112.44
+            ],
+            "distance": 7.06,
+            "facing": 0.87,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "mutantishere",
+          "zone": "tech",
+          "host": "v3-downtown-east-inner-road:24.80:-1:0",
+          "road": "downtown-east-inner-road",
+          "displayMetres": [
+            5.39,
+            3.03
+          ],
+          "target": [
+            185.21,
+            5,
+            -67.21
+          ],
+          "backingDepths": [
+            0.77,
+            0.77,
+            0.77,
+            0.77
+          ],
+          "cantileverReach": 2.61,
+          "sight": {
+            "eye": [
+              191.8,
+              1.78,
+              -72.78
+            ],
+            "distance": 9.21,
+            "facing": 0.94,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "28-black",
+          "zone": "drinks",
+          "host": "v3-v3-local-023-025:14.40:-1:0",
+          "road": "v3-local-023-025",
+          "displayMetres": [
+            6.59,
+            4.08
+          ],
+          "target": [
+            -142.96,
+            4.67,
+            14.83
+          ],
+          "backingDepths": [
+            1.03,
+            1.03,
+            1.03,
+            1.03
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -142.9,
+              1.78,
+              10.2
+            ],
+            "distance": 5.45,
+            "facing": 0.85,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "newatoms",
+          "zone": "drinks",
+          "host": "v3-v3-local-023-025:24.80:-1:0",
+          "road": "v3-local-023-025",
+          "displayMetres": [
+            4.15,
+            2.77
+          ],
+          "target": [
+            -132.53,
+            5,
+            16.51
+          ],
+          "backingDepths": [
+            1.24,
+            1.24,
+            1.24,
+            1.24
+          ],
+          "cantileverReach": 2.55,
+          "sight": {
+            "eye": [
+              -132.5,
+              1.78,
+              10.28
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "haldirams-motion",
+          "zone": "studio",
+          "host": "v3-creative-arterial:71.60:-1:0",
+          "road": "creative-arterial",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            133.41,
+            5,
+            46.65
+          ],
+          "backingDepths": [
+            1.42,
+            1.42,
+            1.42,
+            1.42
+          ],
+          "cantileverReach": 3.04,
+          "sight": {
+            "eye": [
+              124.99,
+              1.78,
+              46.48
+            ],
+            "distance": 9.02,
+            "facing": 0.93,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "gan-charger",
+          "zone": "studio",
+          "host": "v3-studio-west-collector:14.40:-1:0",
+          "road": "studio-west-collector",
+          "displayMetres": [
+            4.95,
+            4.95
+          ],
+          "target": [
+            116.47,
+            5,
+            22.98
+          ],
+          "backingDepths": [
+            1.13,
+            1.32,
+            1.36,
+            1.32
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              122.99,
+              1.78,
+              23.02
+            ],
+            "distance": 7.28,
+            "facing": 0.9,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "studies",
+          "zone": "studio",
+          "host": "v3-studio-west-collector:24.80:-1:0",
+          "road": "studio-west-collector",
+          "displayMetres": [
+            7.46,
+            3.06
+          ],
+          "target": [
+            116.69,
+            5,
+            34.33
+          ],
+          "backingDepths": [
+            0.89,
+            0.89,
+            0.89,
+            0.89
+          ],
+          "cantileverReach": 3.43,
+          "sight": {
+            "eye": [
+              123.95,
+              1.78,
+              33.36
+            ],
+            "distance": 8,
+            "facing": 0.92,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        }
+      ]
+    },
+    {
+      "tier": "High",
+      "existingImages": 15,
+      "mounts": 15,
+      "unobstructedStaticStreetSightlines": 15,
+      "results": [
+        {
+          "id": "haldirams",
+          "zone": "food",
+          "host": "v3-existing-bazaar-perimeter-north--1:19.60:1:0",
+          "road": "existing-bazaar-perimeter-north--1",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            -41.62,
+            5,
+            -143.16
+          ],
+          "backingDepths": [
+            1.45,
+            1.45,
+            1.45,
+            1.45
+          ],
+          "cantileverReach": 3.12,
+          "sight": {
+            "eye": [
+              -37,
+              1.78,
+              -143.16
+            ],
+            "distance": 5.64,
+            "facing": 0.82,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "act-ii",
+          "zone": "food",
+          "host": "v3-existing-bazaar-perimeter-north--1:9.20:1:0",
+          "road": "existing-bazaar-perimeter-north--1",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            -41.62,
+            5,
+            -132.76
+          ],
+          "backingDepths": [
+            0.48,
+            1.48,
+            0.48,
+            1.48
+          ],
+          "cantileverReach": 3.2,
+          "sight": {
+            "eye": [
+              -37,
+              1.78,
+              -132.76
+            ],
+            "distance": 5.64,
+            "facing": 0.82,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "zydus",
+          "zone": "food",
+          "host": "v3-existing-bazaar-south-cross-1:24.80:1:0",
+          "road": "existing-bazaar-south-cross-1",
+          "displayMetres": [
+            7.81,
+            4.6
+          ],
+          "target": [
+            12.2,
+            5,
+            -80.68
+          ],
+          "backingDepths": [
+            1.69,
+            1.69,
+            1.69,
+            1.69
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              12.2,
+              1.78,
+              -85.5
+            ],
+            "distance": 5.8,
+            "facing": 0.83,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "khoob",
+          "zone": "beauty",
+          "host": "v3-lake-edge-north:14.40:-1:0",
+          "road": "lake-edge-north",
+          "displayMetres": [
+            3.87,
+            4.83
+          ],
+          "target": [
+            -93.91,
+            5,
+            -96.51
+          ],
+          "backingDepths": [
+            1.74,
+            1.74,
+            1.74,
+            1.74
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -87.79,
+              1.78,
+              -97.64
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "nat-habit",
+          "zone": "beauty",
+          "host": "v3-v3-local-014-027:4.00:-1:0",
+          "road": "v3-local-014-027",
+          "displayMetres": [
+            4.55,
+            4.55
+          ],
+          "target": [
+            -102.99,
+            5,
+            -60.03
+          ],
+          "backingDepths": [
+            1.57,
+            1.57,
+            1.57,
+            1.57
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -96.06,
+              1.78,
+              -57.09
+            ],
+            "distance": 8.18,
+            "facing": 0.92,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "everyuth",
+          "zone": "beauty",
+          "host": "v3-v3-local-006-008:4.00:-1:0",
+          "road": "v3-local-006-008",
+          "displayMetres": [
+            4.78,
+            2.69
+          ],
+          "target": [
+            -148.18,
+            5,
+            -92.69
+          ],
+          "backingDepths": [
+            1.36,
+            1.36,
+            1.36,
+            1.36
+          ],
+          "cantileverReach": 2.87,
+          "sight": {
+            "eye": [
+              -147.79,
+              1.78,
+              -98.9
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "lloyd",
+          "zone": "tech",
+          "host": "v3-existing-downtown-north-west:50.80:-1:0",
+          "road": "existing-downtown-north-west",
+          "displayMetres": [
+            4.41,
+            4.41
+          ],
+          "target": [
+            95.8,
+            5,
+            -135.68
+          ],
+          "backingDepths": [
+            1.03,
+            1.03,
+            1.03,
+            1.03
+          ],
+          "cantileverReach": 2.71,
+          "sight": {
+            "eye": [
+              95.8,
+              1.78,
+              -141
+            ],
+            "distance": 6.22,
+            "facing": 0.86,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "havells",
+          "zone": "tech",
+          "host": "v3-existing-downtown-east-bank:40.40:1:0",
+          "road": "existing-downtown-east-bank",
+          "displayMetres": [
+            5.58,
+            3.45
+          ],
+          "target": [
+            182.12,
+            5,
+            -100.6
+          ],
+          "backingDepths": [
+            0.78,
+            0.78,
+            0.78,
+            0.78
+          ],
+          "cantileverReach": 2.68,
+          "sight": {
+            "eye": [
+              174,
+              1.78,
+              -100.6
+            ],
+            "distance": 8.74,
+            "facing": 0.93,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "bestor",
+          "zone": "tech",
+          "host": "v3-tower-v3-local-076-155-tower-33--1",
+          "road": "v3-local-076-155",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            187.04,
+            5.29,
+            -118.44
+          ],
+          "backingDepths": [
+            1.19,
+            1.19,
+            1.19,
+            1.19
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              185.81,
+              1.78,
+              -112.44
+            ],
+            "distance": 7.06,
+            "facing": 0.87,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "mutantishere",
+          "zone": "tech",
+          "host": "v3-downtown-east-inner-road:24.80:-1:0",
+          "road": "downtown-east-inner-road",
+          "displayMetres": [
+            5.39,
+            3.03
+          ],
+          "target": [
+            185.21,
+            5,
+            -67.21
+          ],
+          "backingDepths": [
+            0.77,
+            0.77,
+            0.77,
+            0.77
+          ],
+          "cantileverReach": 2.61,
+          "sight": {
+            "eye": [
+              191.8,
+              1.78,
+              -72.78
+            ],
+            "distance": 9.21,
+            "facing": 0.94,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "28-black",
+          "zone": "drinks",
+          "host": "v3-v3-local-023-025:14.40:-1:0",
+          "road": "v3-local-023-025",
+          "displayMetres": [
+            6.59,
+            4.08
+          ],
+          "target": [
+            -142.96,
+            4.67,
+            14.83
+          ],
+          "backingDepths": [
+            1.03,
+            1.03,
+            1.03,
+            1.03
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              -142.9,
+              1.78,
+              10.2
+            ],
+            "distance": 5.45,
+            "facing": 0.85,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "newatoms",
+          "zone": "drinks",
+          "host": "v3-v3-local-023-025:24.80:-1:0",
+          "road": "v3-local-023-025",
+          "displayMetres": [
+            4.15,
+            2.77
+          ],
+          "target": [
+            -132.53,
+            5,
+            16.51
+          ],
+          "backingDepths": [
+            1.24,
+            1.24,
+            1.24,
+            1.24
+          ],
+          "cantileverReach": 2.55,
+          "sight": {
+            "eye": [
+              -132.5,
+              1.78,
+              10.28
+            ],
+            "distance": 7.01,
+            "facing": 0.89,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "haldirams-motion",
+          "zone": "studio",
+          "host": "v3-creative-arterial:71.60:-1:0",
+          "road": "creative-arterial",
+          "displayMetres": [
+            5.05,
+            5.05
+          ],
+          "target": [
+            133.41,
+            5,
+            46.65
+          ],
+          "backingDepths": [
+            1.42,
+            1.42,
+            1.42,
+            1.42
+          ],
+          "cantileverReach": 3.04,
+          "sight": {
+            "eye": [
+              124.99,
+              1.78,
+              46.48
+            ],
+            "distance": 9.02,
+            "facing": 0.93,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "gan-charger",
+          "zone": "studio",
+          "host": "v3-studio-west-collector:14.40:-1:0",
+          "road": "studio-west-collector",
+          "displayMetres": [
+            4.95,
+            4.95
+          ],
+          "target": [
+            116.47,
+            5,
+            22.98
+          ],
+          "backingDepths": [
+            1.13,
+            1.32,
+            1.36,
+            1.32
+          ],
+          "cantileverReach": 3.55,
+          "sight": {
+            "eye": [
+              122.99,
+              1.78,
+              23.02
+            ],
+            "distance": 7.28,
+            "facing": 0.9,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        },
+        {
+          "id": "studies",
+          "zone": "studio",
+          "host": "v3-studio-west-collector:24.80:-1:0",
+          "road": "studio-west-collector",
+          "displayMetres": [
+            7.46,
+            3.06
+          ],
+          "target": [
+            116.69,
+            5,
+            34.33
+          ],
+          "backingDepths": [
+            0.89,
+            0.89,
+            0.89,
+            0.89
+          ],
+          "cantileverReach": 3.43,
+          "sight": {
+            "eye": [
+              123.95,
+              1.78,
+              33.36
+            ],
+            "distance": 8,
+            "facing": 0.92,
+            "alongOffset": 0,
+            "laneOffset": 0,
+            "clearInteriorQuarters": 4
+          }
+        }
+      ]
+    }
+  ],
+  "noImage": [
+    "briefvora"
+  ]
+}

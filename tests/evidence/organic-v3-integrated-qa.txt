@@ -1,0 +1,68 @@
+Organic V3 physical integration – local actual Three/GLB CPU tests, no browser/GPU/FPS claim
+Command: AIR_PORTFOLIO_BASE=b984122 node tests/organic-full-scene-qa.mjs --low
+Exact input hashes {"graph":"114f2f623628ade67ed18c2f564df7faa7e59b974db1112e0d89b0ede4093772","parcels":"39b4c75ef08b04d1c4203e47364984e8f74db9b0f5a4bedaf3a7fc1bc43d3a2b","busBays":"f3ef43db9f33431e5fd21fc9cd788369d48e49bd2d8c047a32b036398bbf7928"}
+Source graph {"physicallyConnectedRoutes":292,"routes":292,"metroMetres":1514.36,"supportLocations":84,"actualFeet":96}
+Built physical Three scene {"tier":"Low","CPUAssemblyMs":17909}
+Physical traffic signal coverage Low {"junctions":0,"heads":0,"unpowered":0}
+Street kit decoded in SSR transport {"count":0,"first":[]}
+GLB facade vertices outside authored parcel >20cm {"count":0,"first":[]}
+Low asphalt through actual facade GLB {"count":0,"first":[]}
+Low asphalt through other streamed building collider {"count":0,"first":[]}
+Low physical roadway through rendered district landmark (uncollidable included) {"count":0,"first":[]}
+District solid landmark components {"count":29,"hitBoxes":[]}
+Low blocked station ground access {"count":0,"first":[]}
+Low wrong-side, wrong-heading or wrong-grade drive lanes {"count":0,"first":[]}
+Low roadway through actual metro support {"count":0,"first":[]}
+Low mustard plants over road, rail or in mid-air {"count":0,"first":[]}
+Low farm access crosses road or cannot approach kerb {"count":0,"first":[]}
+Campaign survey gaps []
+Low real district artwork without street-facing GLB mount {"count":0,"first":[]}
+Low original food artwork missing from native scene meshes {"count":0,"first":[]}
+Low original tech artwork missing from native scene meshes {"count":0,"first":[]}
+Retained landmarks and actual art {"croppedPlants":120,"nearestCropRoad":9.49,"nearestCropRail":3.78,"finalPathCurbClear":0.96,"boatIslandMinClear":0.48,"realStreetArtworkIDs":["haldirams","act-ii","zydus","khoob","nat-habit","everyuth","lloyd","havells","bestor","mutantishere","28-black","newatoms","haldirams-motion","gan-charger","studies"],"briefvoraImagePlaceholder":true}
+Measured rendered carriage OBB clearance {"samples":[4357,4297],"pairs":123502,"minimumMarginMetres":0.45,"w":2.4699999995530106,"l":4.025000095367432}
+Low missing physical asphalt triangles along generated lanes {"count":0,"first":[]}
+Actual assembled asphalt triangles {"triangles":36904,"probes":50151}
+Low ungraded road under water {"count":0,"first":[]}
+Low terrain above carriageway {"count":0,"first":[]}
+Low rendered ground visible above retained water {"count":0,"first":[]}
+Low CPU facts {"routes":292,"rendered":288,"junctions":256,"roadPiers":101,"actualFrontageGLBs":457,"streamedFixedBuildings":80,"loadedStations":8,"terrainTriangles":142040,"activeTrafficPeak":18,"busBays":3,"trafficLanes":802,"connectors":1766,"roadUnderWater":0,"stationAccess":8,"screenOrFPS":false}
+normal portfolio pages, styles and scripts unchanged from requested source baseline {"count":0,"first":[]}
+Results {"green":18,"failures":[]}
+
+Command: AIR_PORTFOLIO_BASE=b984122 node tests/organic-full-scene-qa.mjs --high
+Exact input hashes {"graph":"114f2f623628ade67ed18c2f564df7faa7e59b974db1112e0d89b0ede4093772","parcels":"39b4c75ef08b04d1c4203e47364984e8f74db9b0f5a4bedaf3a7fc1bc43d3a2b","busBays":"f3ef43db9f33431e5fd21fc9cd788369d48e49bd2d8c047a32b036398bbf7928"}
+Source graph {"physicallyConnectedRoutes":292,"routes":292,"metroMetres":1514.36,"supportLocations":84,"actualFeet":96}
+Built physical Three scene {"tier":"High","CPUAssemblyMs":20075}
+Physical traffic signal coverage High {"junctions":0,"heads":0,"unpowered":0}
+Street kit decoded in SSR transport {"count":0,"first":[]}
+GLB facade vertices outside authored parcel >20cm {"count":0,"first":[]}
+High asphalt through actual facade GLB {"count":0,"first":[]}
+High asphalt through other streamed building collider {"count":0,"first":[]}
+High physical roadway through rendered district landmark (uncollidable included) {"count":0,"first":[]}
+District solid landmark components {"count":29,"hitBoxes":[]}
+High blocked station ground access {"count":0,"first":[]}
+High wrong-side, wrong-heading or wrong-grade drive lanes {"count":0,"first":[]}
+High roadway through actual metro support {"count":0,"first":[]}
+High mustard plants over road, rail or in mid-air {"count":0,"first":[]}
+High farm access crosses road or cannot approach kerb {"count":0,"first":[]}
+Campaign survey gaps []
+High real district artwork without street-facing GLB mount {"count":0,"first":[]}
+High original food artwork missing from native scene meshes {"count":0,"first":[]}
+High original tech artwork missing from native scene meshes {"count":0,"first":[]}
+Retained landmarks and actual art {"croppedPlants":352,"nearestCropRoad":9.03,"nearestCropRail":3.22,"finalPathCurbClear":0.96,"boatIslandMinClear":0.48,"realStreetArtworkIDs":["haldirams","act-ii","zydus","khoob","nat-habit","everyuth","lloyd","havells","bestor","mutantishere","28-black","newatoms","haldirams-motion","gan-charger","studies"],"briefvoraImagePlaceholder":true}
+Measured rendered carriage OBB clearance {"samples":[4357,4297],"pairs":123502,"minimumMarginMetres":0.45,"w":2.4699999995530106,"l":4.025000095367432}
+High missing physical asphalt triangles along generated lanes {"count":0,"first":[]}
+Actual assembled asphalt triangles {"triangles":36904,"probes":50151}
+High ungraded road under water {"count":0,"first":[]}
+High terrain above carriageway {"count":0,"first":[]}
+High rendered ground visible above retained water {"count":0,"first":[]}
+High CPU facts {"routes":292,"rendered":288,"junctions":256,"roadPiers":135,"actualFrontageGLBs":457,"streamedFixedBuildings":80,"loadedStations":8,"terrainTriangles":270840,"activeTrafficPeak":36,"busBays":3,"trafficLanes":802,"connectors":1766,"roadUnderWater":0,"stationAccess":8,"screenOrFPS":false}
+normal portfolio pages, styles and scripts unchanged from requested source baseline {"count":0,"first":[]}
+Results {"green":18,"failures":[]}
+
+Command: node tests/campaign-facades-proof.mjs --evidence=tests/evidence/organic-v3-campaign-sightlines.json
+Low {"realImages":15,"unobstructed":15,"failures":[]}
+High {"realImages":15,"unobstructed":15,"failures":[]}
+Evidence written: tests/evidence/organic-v3-campaign-sightlines.json
+PASS: original content and source dimensions, portable frontage survey, integrated geometry, native host bearing and five-ray static street sightlines.

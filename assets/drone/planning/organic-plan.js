@@ -1,6 +1,8 @@
 // Approved organic masterplan branch: authoritative source shared by all scene/road/traffic modules.
 // It does not mount the old radial streets, and cannot publish by itself.
 import graphData from './organic-city-graph.json' with {type:'json'};
+import {coastX,coastZ,NORTH_BANK,SOUTH_BANK} from './organic-geography-v3.js';
+import {RIVER_RECT,LAKE,PALM_QUAY} from './organic-terrain.js';
 export const ORGANIC_CITY=graphData;
 export const organicBounds=ORGANIC_CITY.bounds;
 export const organicRoads=ORGANIC_CITY.roads;
@@ -44,15 +46,34 @@ export function organicClosestRoad(p,{levelAware=Number.isFinite(p.y)&&p.y<3.2}=
 }
 
 export function organicWalkDistance(p){let d=Infinity;for(const r of organicWalks){const h=planNearest(p,r);if(h)d=Math.min(d,h.distance)}return d;}
+// Square view volume fits the physical playable bounds inside the circular HUD.
+export const organicMapBounds=(()=>{
+ const b=organicBounds,cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;
+ const half=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2)+16;
+ return {minX:cx-half,minZ:cz-half,span:half*2};
+})();
+export function organicMapPercent(x,z){
+ const b=organicMapBounds;return {left:100*(x-b.minX)/b.span,top:100*(z-b.minZ)/b.span};
+}
 export function organicMinimap(doc,metroData=null){
  const ns='http://www.w3.org/2000/svg',e=(tag,attrs)=>{const x=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));return x};
- const b=organicBounds,margin=16,w=b.maxX-b.minX+2*margin,h=b.maxZ-b.minZ+2*margin;
- const svg=e('svg',{viewBox:`${b.minX-margin} ${b.minZ-margin} ${w} ${h}`,class:'flight-city-map','aria-hidden':true});
+ const b=organicMapBounds;
+ const svg=e('svg',{viewBox:`${b.minX} ${b.minZ} ${b.span} ${b.span}`,class:'flight-city-map','aria-hidden':true});
+ // The map shares actual V3 coast and channel banks with the terrain renderer.
+ const right=b.minX+b.span,bottom=b.minZ+b.span,samples=80;
+ const poly=(points,fill)=>e('polygon',{points:points.map(p=>p.join(',')).join(' '),fill});
+ svg.append(e('rect',{x:b.minX,y:b.minZ,width:b.span,height:b.span,fill:'#233f38'}));
+ svg.append(poly([[b.minX,b.minZ],...Array.from({length:samples+1},(_,i)=>{const z=b.minZ+i*b.span/samples;return [Math.max(b.minX,Math.min(right,coastX(z))),z]}),[b.minX,bottom]],'#193f55'));
+ svg.append(poly([[b.minX,bottom],...Array.from({length:samples+1},(_,i)=>{const x=b.minX+i*b.span/samples;return [x,Math.max(b.minZ,Math.min(bottom,coastZ(x)))]}),[right,bottom]],'#193f55'));
+ svg.append(poly(NORTH_BANK.polygon,'#2692ab'),poly(SOUTH_BANK.polygon,'#2692ab'));
+ svg.append(e('rect',{x:RIVER_RECT.minX,y:RIVER_RECT.minZ,width:RIVER_RECT.maxX-RIVER_RECT.minX,height:RIVER_RECT.maxZ-RIVER_RECT.minZ,fill:'#2692ab'}),e('ellipse',{cx:LAKE.x,cy:LAKE.z,rx:LAKE.rx,ry:LAKE.rz,fill:'#2692ab'}));
+ // Existing authored Palm quay is dry foundation land in the same profile.
+ svg.append(e('rect',{x:PALM_QUAY.minX,y:PALM_QUAY.minZ,width:PALM_QUAY.maxX-PALM_QUAY.minX,height:PALM_QUAY.maxZ-PALM_QUAY.minZ,fill:'#233f38'}));
  for(const r of organicRoads){svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:r.kind==='expressway'?'#d6b78b':r.kind==='arterial'?'#819fac':'#536d76','stroke-width':Math.max(1,r.width*.56),'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
  for(const r of organicWalks)svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#c3daa8','stroke-width':1,'stroke-dasharray':'2 2',fill:'none'}));
  const line=metroData?.loop?.points||metroData?.points||[];if(line.length)svg.append(e('polyline',{points:line.map(p=>p.x+','+p.z).join(' '),stroke:'#6be1e1','stroke-width':2,fill:'none','stroke-linejoin':'round'}));
  for(const s of metroData?.stations||[])svg.append(e('circle',{cx:s.x,cy:s.z,r:2.6,fill:'#b6f4fa',stroke:'#15424c','stroke-width':.7}));
  for(const d of ORGANIC_CITY.anchors)svg.append(e('circle',{cx:d.x,cy:d.z,r:10,fill:'none',stroke:'#8db9bd','stroke-width':1.2,opacity:.7}));
  const guide=e('line',{stroke:'#f6ad78','stroke-width':2.5,'stroke-dasharray':'5 5',opacity:.9});svg.append(guide);
- return{svg,guide(s,d){guide.setAttribute('x1',s.x);guide.setAttribute('y1',s.z);guide.setAttribute('x2',d?.x??s.x);guide.setAttribute('y2',d?.z??s.z)},percent(x,z){return{left:100*(x-b.minX+margin)/w,top:100*(z-b.minZ+margin)/h}}};
+ return{svg,guide(s,d){guide.setAttribute('x1',s.x);guide.setAttribute('y1',s.z);guide.setAttribute('x2',d?.x??s.x);guide.setAttribute('y2',d?.z??s.z)},percent:organicMapPercent};
 }

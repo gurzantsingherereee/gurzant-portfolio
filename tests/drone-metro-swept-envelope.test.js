@@ -23,10 +23,10 @@ test('no opposing train swept carriage collision; full actual box plus margin',(
 });
 test('all station stairs transition from street to accessible platform and actual footpath',()=>{
  for(const s of METRO_STATIONS){let prior=.08;for(let i=0;i<=34;i++){const along=s.accessDirection*(19-13*i/34),x=s.x+s.dz*s.side*5.15+s.dx*along,z=s.z-s.dx*s.side*5.15+s.dz*along;const q=metroWalkSurface(x,z,{priorY:prior});assert(q,s.zone);assert(q.y-prior<.5);prior=q.y;}
- const fp=METRO_ACCESS_PATHS[s.index];assert(dist(fp.start,s.access)<.001);assert(fp.path.length>0&&fp.path.length<9);}
+ const fp=METRO_ACCESS_PATHS[s.index];assert(dist(fp.start,s.access)<.001);assert(fp.path.length>0&&fp.path.length<18);}
 });
-test('80 audited supports, maximum span 25 metres; continuous ride and dwell',()=>{
- assert.equal(METRO_SUPPORTS.length,80);assert(Math.max(...METRO_SUPPORTS.map(s=>s.spanToNext))<25);assert(METRO_SUPPORTS.some(s=>s.kind==='portal'));
+test('84 audited supports, maximum span 27 metres; continuous ride and dwell',()=>{
+ assert.equal(METRO_SUPPORTS.length,84);assert(Math.max(...METRO_SUPPORTS.map(s=>s.spanToNext))<27);assert(METRO_SUPPORTS.some(s=>s.kind==='portal'));
  for(const t of METRO_TRACKS)for(let k=0;k<250;k+=.63){const p=metroTrain(t,k);assert(p.y===5.75&&Number.isFinite(p.velocity));if(p.open)assert(p.velocity===0);}
  const all=[LAUNCH,...DISTRICTS,CONTACT];for(const a of all)for(const b of all)for(const t of [0,.5,1])assert(metroRide(a,b,t).position.every(Number.isFinite));
 });

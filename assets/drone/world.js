@@ -1,3 +1,4 @@
+import laneCacheURL from './planning/organic-lane-cache-data.json.gz?url';
 import {activeTerrain} from './planning/organic-runtime.js';
 import * as T from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
@@ -471,10 +472,24 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(disposed||phase==='error')return null;
     artwork=createArtworkStream({limit:lite?1:2,onStatus:info=>{if(!disposed)q('[data-art-stream]').textContent='Artwork '+info.ready+'/'+info.total}});
     textures=artwork.textures;logo=artwork.logo;progressBar.value=2;q('[data-loading]').textContent='Preparing departure pad';
+    // Only request the optional validated cache after entry. On slow connections,
+    // skip the extra transfer and use the existing exact runtime builder.
+    const net=navigator.connection;
+    const cacheController=new AbortController();let cacheTimer=0;
+    const cacheAllowed=typeof DecompressionStream==='function'&&!net?.saveData&&!['slow-2g','2g','3g'].includes(net?.effectiveType);
+    const laneCacheRequest=cacheAllowed?Promise.race([
+      fetch(laneCacheURL,{signal:cacheController.signal}).then(async r=>{if(!r.ok)return null;const bytes=new Uint8Array(await r.arrayBuffer());if(bytes[0]!==31||bytes[1]!==139)return JSON.parse(new TextDecoder().decode(bytes));return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}).catch(()=>null),
+      new Promise(resolve=>{cacheTimer=setTimeout(()=>{cacheController.abort();resolve(null)},2300)})
+    ]).finally(()=>clearTimeout(cacheTimer)):Promise.resolve(null);
+    signal.addEventListener('abort',()=>cacheController.abort(),{once:true});
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;
     // Build launch scene and road network first. All 15 case artwork slots are nonblocking placeholders.
-    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
+    progressBar.value=3;q('[data-loading]').textContent='Assembling connected city streets and metro';
+    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    if(disposed||phase==='error')return null;
+    const laneCache=await laneCacheRequest;if(disposed||phase==='error')return null;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
     loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:4.4}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.

@@ -171,9 +171,10 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   const isPalm=r.id==='existing-palm-avenue',deck=gradeDeck(r),baseRaise=.003+i*.00012,L=r.path.length;
   // Existing Bazaar asphalt already reaches z=-86.5; only the final metre of the tie is new pavement.
   const a=r.id==='existing-bazaar-launch-tie'?Math.max(0,L-1):0,b=L;
-  const oldDowntownPaint=['existing-downtown-main-west','existing-downtown-main-east'].includes(r.id);
+  const raisedMainEast=r.id==='existing-downtown-main-east'&&r.path.points.some(p=>p.y>.055);
+  const oldDowntownPaint=r.id==='existing-downtown-main-west'||r.id==='existing-downtown-main-east'&&!raisedMainEast;
   const dep=deck?(r.id.includes('river-bridge')?.30:ROAD_DECK_DEPTH):.055;
-  const surface=organicRoadRibbon(r,a,b,{raise:oldDowntownPaint?.005:baseRaise,depth:dep,palmUV:isPalm&&palm!==asphalt});
+  const surface=organicRoadRibbon(r,a,b,{raise:oldDowntownPaint||raisedMainEast?.005:baseRaise,depth:dep,palmUV:isPalm&&palm!==asphalt});
   add(surface,isPalm?palm:asphalt);stats.rendered++;stats.roadSegments.push({id:r.id,from:a,to:b,deck});
   const S=sideWidth(r);
   if(S>0&&!deck)for(const side of [-1,1]){
@@ -200,7 +201,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
      for(let d=a+3;d<b-2;d+=7){const q=organicSample(r,d);if(q.width<13.65)continue;if(decorationOK(r,d,lane(q),.12,true))add(organicRoadRibbon(r,d-1.55,d+1.55,{width:.12,offset:lane,raise:.035,depth:0}),white)}
     }
    }else{
-    for(let d=a+2.8;d<b-2;d+=6.6)if(!nearCrossing(r,d)&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:.032,depth:0}),r.kind==='arterial'?yellow:white);
+    for(let d=Math.max(a+2.8,raisedMainEast?7.4:a+2.8);d<b-2;d+=6.6)if(!nearCrossing(r,d)&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:.032,depth:0}),r.kind==='arterial'?yellow:white);
     if(r.kind==='arterial')for(const side of [-1,1])for(const [u,v] of clipBaySidewalkSpans(busBays,r.id,side,a,b))decorated(r,u,v,.105,q=>side*(q.width/2-.28),.030,0,white,true)
    }
   }

@@ -1,0 +1,14 @@
+import fs from 'node:fs';
+import {gzipSync} from 'node:zlib';
+import {ORGANIC_CITY,organicWidthAt} from '../assets/drone/planning/organic-plan.js';
+import {createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';
+import {buildOrganicLaneNetwork,serializeOrganicLaneNetwork,organicLaneFingerprint} from '../assets/drone/planning/organic-lane-network.js';
+const busData=JSON.parse(fs.readFileSync(new URL('../assets/drone/planning/organic-bus-bay-data.json',import.meta.url)));
+const terrain=createOrganicTerrainProfile(ORGANIC_CITY);
+const opts={widthAt:organicWidthAt,busBays:busData.busBays,cacheValidation:terrain.cfg,isPaved:p=>{const w=terrain.waterAt(p.x,p.z);return !w||p.y>=w.level+.42}};
+const start=performance.now(),net=buildOrganicLaneNetwork(ORGANIC_CITY,opts),buildMs=performance.now()-start;
+const cache=serializeOrganicLaneNetwork(net,organicLaneFingerprint(ORGANIC_CITY,opts)),json=JSON.stringify(cache);
+const gzip=gzipSync(json,{level:9});fs.writeFileSync(new URL('../assets/drone/planning/organic-lane-cache-data.json.gz',import.meta.url),gzip);
+const h0=performance.now(),hydrated=buildOrganicLaneNetwork(ORGANIC_CITY,{...opts,cache}),hydrateMs=performance.now()-h0;
+if(!hydrated.cacheHit)throw Error('cache did not hydrate');
+console.log(JSON.stringify({buildMs,hydrateMs,bytes:Buffer.byteLength(json),gzipBytes:gzip.length,fingerprint:cache.fingerprint,audit:net.audit},null,2));

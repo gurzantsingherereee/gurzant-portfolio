@@ -1,7 +1,8 @@
 // Review-only organic city terrain and water. Shared world meters, no normal-site mounting.
 // Pure profile functions are used by renderer, walk/drive/flight collision and placement audits.
 import * as THREE from 'three';
-export const WATER_LEVELS=Object.freeze({sea:-2.85,river:-.04,lake:.055});
+import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec} from './organic-geography-v3.js';
+export const WATER_LEVELS=Object.freeze({sea:-.35,river:-.04,lake:.055});
 export const RIVER_RECT=Object.freeze({minX:132.5,maxX:161.5,minZ:-134,maxZ:-46});
 export const LAKE=Object.freeze({x:-140,z:-69,rx:20,rz:14});
 // Existing Palm Villa 5 intersects the inherited rectangular water footprint. A real, connected bank
@@ -30,6 +31,9 @@ function polySigned(x,z,polygon){
  }
  return inside?-best:best;
 }
+const boundsFor=poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minZ:Math.min(...poly.map(p=>p[1])),maxZ:Math.max(...poly.map(p=>p[1]))});
+const northBounds=boundsFor(NORTH_BANK.polygon),southBounds=boundsFor(SOUTH_BANK.polygon);
+function polyDistance(x,z,poly,bounds){const d=rectSigned(x,z,bounds);return d>2?d:polySigned(x,z,poly);}
 function rectSigned(x,z,r){
  const dx=Math.max(r.minX-x,x-r.maxX),dz=Math.max(r.minZ-z,z-r.maxZ);
  return Math.max(dx,dz)<0?Math.max(dx,dz):Math.hypot(Math.max(0,dx),Math.max(0,dz));
@@ -76,11 +80,12 @@ function hill(x,z,cx,cz,rx,rz,h){
  return h*Math.exp(-u*2.1)*(1-smooth01((u-.92)/1.25));
 }
 function naturalLand(x,z){
- // Mountain folds beyond the northern/eastern horizon and broad low hill on southern parkland;
- // central buildable land remains near existing reference elevation.
- const far=smooth01((Math.max(Math.abs(x),Math.abs(z))-185)/110);
+ // Original reference topography: SE greenbelt/hills inside the road arc; rolling far eastern and northern ridges.
+ const far=smooth01((Math.max(Math.abs(x),Math.abs(z))-165)/125);
  const ripples=far*(1.2*Math.sin(x*.042+z*.016)+.85*Math.cos(z*.056-x*.023))*.35;
- return BASE+ripples+hill(x,z,73,279,112,68,14)+hill(x,z,293,145,110,130,25)+hill(x,z,275,-233,120,140,23)+hill(x,z,38,-325,170,67,13)+hill(x,z,-98,322,140,80,7);
+ return BASE+ripples+hill(x,z,145,197,74,55,19)+hill(x,z,204,205,48,43,12)
+ +hill(x,z,90,208,57,68,8)+hill(x,z,318,122,94,126,25)+hill(x,z,315,-180,99,141,23)
+ +hill(x,z,38,-325,170,67,13)+hill(x,z,-53,322,145,80,7);
 }
 /**
  * Make a pure, deterministic terrain sampler. Input roads is the same exported plan used for pavement.
@@ -90,31 +95,29 @@ function naturalLand(x,z){
 export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],quay=true,allowInlet=true,forceInlet=false}={}){
  if(!plan||!Array.isArray(plan.roads))throw new Error('organic terrain requires actual plan.roads');
  const roads=plan.roads,walks=plan.pedestrianLinks||[],index=buildSpatialRoads(roads,walks);
- // Shore strictly outside the complete ring envelope (including elevated outer-ring decks).
+ // The reference coastline is a fixed world constraint, NOT changed to fit roads.
+ // The graph planner must reroute the EPR to respect these banks, or explicitly grade a bridge.
  const leftmost=Math.min(...index.all.flatMap(s=>[s.a.x-s.maxW/2,s.b.x-s.maxW/2]),plan.bounds?.minX??-232);
- const coastOrigin=Math.min(-263,leftmost-25);
- function coastX(z){return coastOrigin+6*Math.sin(z*.016)+4*Math.sin(z*.041+1.7)+2*Math.sin(z*.083+.4);}
+ const coastOrigin=-263;
  const flatten=[...defaults,...protectedBounds,...plots.map(l=>l.bounds||l)].filter(b=>[b.minX,b.maxX,b.minZ,b.maxZ].every(Number.isFinite));
- const candidateConflict=auditInlet(index,SOUTH_INLET);
- const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&polygonBoxConflict(SOUTH_INLET,b);}).map(l=>l.id||'unnamed plot');
- const conflict=!!candidateConflict.length||!!plotInletConflicts.length;
- const inlet=allowInlet&&(forceInlet||!conflict);
+ const inlet=allowInlet; // V3 means full connected river, not V2 short optional inlet
+ const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&(polygonBoxConflict(NORTH_BANK.polygon,b)||polygonBoxConflict(SOUTH_BANK.polygon,b));}).map(l=>l.id||'unnamed plot');
  function riverSigned(x,z){
   let d=rectSigned(x,z,RIVER_RECT);
-  if(inlet)d=Math.min(d,polySigned(x,z,SOUTH_INLET));
+  if(inlet)d=Math.min(d,polyDistance(x,z,NORTH_BANK.polygon,northBounds),polyDistance(x,z,SOUTH_BANK.polygon,southBounds));
   if(quay)d=Math.max(d,-rectSigned(x,z,PALM_QUAY));
   return d;
  }
  function waterAt(x,z,radius=0){
-  if(x<coastX(z)+radius)return{kind:'sea',level:WATER_LEVELS.sea};
+  if(seaSigned(x,z)<radius)return{kind:'sea',level:WATER_LEVELS.sea};
   if(lakeSigned(x,z)<radius)return{kind:'lake',level:WATER_LEVELS.lake};
-  if(riverSigned(x,z)<radius)return{kind:'river',level:WATER_LEVELS.river};
+  if(riverSigned(x,z)<=radius+1e-8)return{kind:'river',level:riverLevel(z)};
   return null;
  }
  function dryHeight(x,z){
   let h=naturalLand(x,z);
   // Near the coast, blend smoothly from the offshore water level to flat promenade land.
-  const shore=x-coastX(z);if(shore<9)h=lerp(WATER_LEVELS.sea,BASE,smooth01(shore/9));
+  const shore=seaSigned(x,z);if(shore<9)h=lerp(WATER_LEVELS.sea,BASE,smooth01(shore/9));
   if(quay&&insideRect(x,z,PALM_QUAY))return PALM_QUAY.top;
   // Fit known authored model grounds and actual new footprints; pads remain where existing site expects them.
   for(const b of flatten){const d=Math.max(0,rectSigned(x,z,b));if(d<5){const top=b.y??BASE;h=lerp(h,top,1-smooth01(d/5));}}
@@ -129,13 +132,19 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
    else if(hit.y>.5&&hit.graded)cap=Math.min(BASE,hit.y-.12);
    if(h>cap)h=lerp(h,cap,t);
   }
-  return h;
+  // The shared ocean mesh lies underneath all land. Any nominal dry terrain
+  // lower than its surface would reveal fake inland ponds. Keep dry terrain
+  // above the actual sea plane, without changing the signed water mask.
+  return Math.max(h,WATER_LEVELS.sea+.035);
  }
  function heightAt(x,z){
   if(quay&&insideRect(x,z,PALM_QUAY))return PALM_QUAY.top;
   const w=waterAt(x,z);if(!w)return dryHeight(x,z);
-  if(w.kind==='sea'){const d=coastX(z)-x;return WATER_LEVELS.sea-.09-5*smooth01(d/40);}
-  const d=w.kind==='lake'?-lakeSigned(x,z):-riverSigned(x,z);
+  if(w.kind==='sea'){const d=-seaSigned(x,z),channel=-riverSigned(x,z);return WATER_LEVELS.sea-.09-Math.max(5*smooth01(d/40),2.2*smooth01(channel/6));}
+  let d=w.kind==='lake'?-lakeSigned(x,z):-riverSigned(x,z);
+  // Internal seams joining authored Downtown river to the new channel are NOT shallows or dams.
+  if(w.kind==='river'&&Math.abs(z-RIVER_RECT.minZ)<2&&x>=RIVER_RECT.minX&&x<=RIVER_RECT.maxX)d=Math.max(d,(1-smooth01(Math.abs(z-RIVER_RECT.minZ)/2))*Math.min(x-RIVER_RECT.minX,RIVER_RECT.maxX-x));
+  if(w.kind==='river'&&Math.abs(z-RIVER_RECT.maxZ)<2&&x>PALM_QUAY.maxX&&x<=RIVER_RECT.maxX)d=Math.max(d,(1-smooth01(Math.abs(z-RIVER_RECT.maxZ)/2))*Math.min(x-PALM_QUAY.maxX,RIVER_RECT.maxX-x));
   return w.level-.09-2.20*smooth01(d/6);
  }
  function roadAt(x,z,{priorY=null,radius=.34,allowWalk=true}={}){
@@ -150,6 +159,7 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
  function surfaceAt(x,z,{priorY=null,radius=.34,vehicle=false}={}){
   const water=waterAt(x,z,radius);
   // Without a previous physical elevation, spawn on land; never snap a walker to an overhead road.
+  if(!vehicle){for(const pier of MARINA.piers){const z0=pier[0].z,shore=coastX(z0),deck=WATER_LEVELS.sea+.43;if(Math.abs(z-z0)<1.05-radius&&x>shore-11+radius&&x<shore+2-radius&&(priorY===null?!water:Math.abs(priorY-deck)<.55))return{y:deck,kind:"marina pier"};}}
   if(priorY===null&&water)return null;
   const road=roadAt(x,z,{priorY:priorY??heightAt(x,z),radius,allowWalk:!vehicle});if(road)return road;
   if(waterAt(x,z,radius)||vehicle)return null;
@@ -157,8 +167,8 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   return{y:heightAt(x,z),kind:quay&&insideRect(x,z,PALM_QUAY)?'quay':'ground'};
  }
  function placeFlight(s,minClearance=2.6){const floor=Math.max(heightAt(s.x,s.z),waterAt(s.x,s.z)?.level??-Infinity)+minClearance;return{...s,y:Math.max(s.y,floor),height:Math.max(s.height??s.y,floor)};}
- return{heightAt,waterAt,roadAt,surfaceAt,placeFlight,coastX,riverSigned,quay,inlet,
-  cfg:{bounds:plan.bounds,coastOrigin,waterLevels:WATER_LEVELS,quay,inlet},diagnostics:{candidateConflict,plotInletConflicts,leftmost,forced:forceInlet,inlet,roadSegments:index.all.length},_roadIndex:index};
+ return{heightAt,waterAt,roadAt,surfaceAt,placeFlight,coastX,coastZ,seaSigned,riverSigned,naturalHeightAt:naturalLand,quay,inlet,
+  cfg:{bounds:plan.bounds,coastOrigin,waterLevels:WATER_LEVELS,quay,inlet,geography:geographySpec},diagnostics:{plotInletConflicts,leftmost,forced:forceInlet,inlet,roadSegments:index.all.length},_roadIndex:index};
 }
 function polygonBoxConflict(poly,b){
  const pts=[[b.minX,b.minZ],[b.maxX,b.minZ],[b.maxX,b.maxZ],[b.minX,b.maxZ],[(b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2]];
@@ -179,22 +189,22 @@ function auditInlet(index,poly){
 }
 /** Audit actual road samples across the width, including sharp joins; distinguish legal elevated crossings. */
 export function auditOrganicTerrain(profile,{step=.5}={}){
- const wetGround=[],bridges=new Map(),minShore={distance:Infinity},heightIntersections=[];
+ const wetGround=[],bridges=new Map(),minShore={distance:Infinity},heightIntersections=[],wetRoadCounts={},terrainRoadCounts={};
  for(const q of profile._roadIndex.all){
   const len=Math.hypot(q.b.x-q.a.x,q.b.z-q.a.z),n=Math.max(1,Math.ceil(len/step)),nx=(q.b.z-q.a.z)/len,nz=-(q.b.x-q.a.x)/len;
   for(let i=0;i<=n;i++){
    const t=i/n,cx=lerp(q.a.x,q.b.x,t),cz=lerp(q.a.z,q.b.z,t),y=lerp(q.a.y??.058,q.b.y??.058,t),half=roadWidth(q.r,q.i,t)/2;
    for(const m of [-1,-.75,-.5,-.25,0,.25,.5,.75,1]){
     const x=cx+nx*half*m,z=cz+nz*half*m,w=profile.waterAt(x,z);
-    const shore=x-profile.coastX(z);if(shore<minShore.distance)Object.assign(minShore,{distance:shore,road:q.r.id,x,z});
-    if(w){if(!q.r.grade||y<w.level+.19){if(wetGround.length<100)wetGround.push({road:q.r.id,water:w.kind,x,z,y,wlevel:w.level});}
+    const shore=profile.seaSigned(x,z);if(shore<minShore.distance)Object.assign(minShore,{distance:shore,road:q.r.id,x,z});
+    if(w){if(!q.r.grade||y<w.level+.19){wetRoadCounts[q.r.id]=(wetRoadCounts[q.r.id]||0)+1;if(wetGround.length<100)wetGround.push({road:q.r.id,water:w.kind,x,z,y,wlevel:w.level});}
      else{const b=bridges.get(q.r.id)||{road:q.r.id,water:w.kind,minClearance:Infinity,samples:0};b.samples++;b.minClearance=Math.min(b.minClearance,y-w.level);bridges.set(q.r.id,b);}
     }
-    if(profile.heightAt(x,z)>y-.025&&heightIntersections.length<100)heightIntersections.push({road:q.r.id,x,z,y,terrain:profile.heightAt(x,z)});
+    if(profile.heightAt(x,z)>y-.025){terrainRoadCounts[q.r.id]=(terrainRoadCounts[q.r.id]||0)+1;if(heightIntersections.length<100)heightIntersections.push({road:q.r.id,x,z,y,terrain:profile.heightAt(x,z)});}
    }
   }
  }
- return{wetGround,bridges:[...bridges.values()],minShore,heightIntersections};
+ return{wetGround,wetRoadCounts,bridges:[...bridges.values()],minShore,heightIntersections,terrainRoadCounts};
 }
 function axis(min,max,innerMin,innerMax,step){
  const a=[min];for(let x=min;x<innerMin-1e-5;){x=Math.min(innerMin,x+Math.max(step,12));a.push(x);}
@@ -204,7 +214,7 @@ function axis(min,max,innerMin,innerMax,step){
 }
 function colorAt(profile,x,z,y){
  const w=profile.waterAt(x,z);if(w)return new THREE.Color(w.kind==='sea'?'#b9a278':'#7b9a88');
- if(x-profile.coastX(z)<12)return new THREE.Color('#d3bd91');
+ if(profile.seaSigned(x,z)<12)return new THREE.Color('#d3bd91');
  if(profile.quay&&insideRect(x,z,PALM_QUAY))return new THREE.Color('#b2a38f');
  const road=profile._roadIndex.hits(x,z).some(q=>q.edge<3.2&&q.y<1);
  if(road)return new THREE.Color('#a5a28b');
@@ -216,6 +226,18 @@ function horizontalPolygon(points,y){
  const shape=new THREE.Shape();for(let i=0;i<points.length;i++){const [x,z]=points[i];if(i)shape.lineTo(x,-z);else shape.moveTo(x,-z);}
  const g=new THREE.ShapeGeometry(shape);g.rotateX(-Math.PI/2);g.translate(0,y,0);g.computeVertexNormals();return g;
 }
+function channelGeometry(bank){
+ const pos=[],uv=[],ind=[];
+ for(let i=0;i<bank.left.length;i++){
+  for(const [x,z] of [bank.left[i],bank.right[i]]){pos.push(x,riverLevel(z)-.012,z);uv.push(x*.12,z*.12);}
+  if(i===0)continue;
+  const a=(i-1)*2,b=a+1,c=i*2,d=c+1;
+  const X=j=>pos[j*3],Z=j=>pos[j*3+2];
+  const tri=(u,v,w)=>{const positive=(Z(v)-Z(u))*(X(w)-X(u))-(X(v)-X(u))*(Z(w)-Z(u))>0;if(positive)ind.push(u,v,w);else ind.push(u,w,v);};
+  tri(a,b,c);tri(b,d,c);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ind);g.computeVertexNormals();return g;
+}
 /**
  * Render geometry. Replace old continuousGround + ocean + lake; keep Downtown's authored river water
  * unless includeRetainedRiverSurface:true for standalone prototyping. Ocean material may be inherited;
@@ -225,7 +247,7 @@ function horizontalPolygon(points,y){
 export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainProfile(plan),lite=false,groundTexture=null,waterMaterial=null,includeRetainedRiverSurface=false}={}){
  const root=new THREE.Group();root.name='AIR organic natural geography';scene.add(root);const owned=new Set(),materials=new Set();
  const step=lite?4:2.5,max=840,b=plan.bounds||{minX:-232,maxX:232,minZ:-252,maxZ:232};
- const gridX=axis(-max,max,Math.min(profile.cfg.coastOrigin-32,b.minX-48),b.maxX+57,step),gridZ=axis(-max,max,b.minZ-48,b.maxZ+55,step);
+ const gridX=axis(-max,max,Math.min(-300,b.minX-48),Math.max(355,b.maxX+57),step),gridZ=axis(-max,max,Math.min(-350,b.minZ-48),Math.max(310,b.maxZ+55),step);
  // Ensure exact water edges and quay top appear at the authored coordinates in all quality levels.
  const xs=[...new Set(gridX.concat([RIVER_RECT.minX,RIVER_RECT.maxX,PALM_QUAY.minX,PALM_QUAY.maxX,LAKE.x-LAKE.rx,LAKE.x+LAKE.rx]))].sort((a,b)=>a-b);
  const zs=[...new Set(gridZ.concat([RIVER_RECT.minZ,RIVER_RECT.maxZ,PALM_QUAY.minZ,PALM_QUAY.maxZ,LAKE.z-LAKE.rz,LAKE.z+LAKE.rz]))].sort((a,b)=>a-b);
@@ -242,12 +264,20 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
  const oceanG=new THREE.PlaneGeometry(5200,5200);oceanG.rotateX(-Math.PI/2);oceanG.translate(0,WATER_LEVELS.sea,0);add(oceanG,'Western sea');
  const lakeG=new THREE.CircleGeometry(1,80);lakeG.rotateX(-Math.PI/2);lakeG.scale(LAKE.rx,1,LAKE.rz);lakeG.translate(LAKE.x,WATER_LEVELS.lake,LAKE.z);add(lakeG,'Retained Lakefront');
  if(includeRetainedRiverSurface)add(horizontalPolygon([[RIVER_RECT.minX,RIVER_RECT.minZ],[RIVER_RECT.maxX,RIVER_RECT.minZ],[RIVER_RECT.maxX,RIVER_RECT.maxZ],[RIVER_RECT.minX,RIVER_RECT.maxZ]],WATER_LEVELS.river),'Retained Downtown river surface');
- if(profile.inlet)add(horizontalPolygon(SOUTH_INLET,WATER_LEVELS.river-.005),'South landscaped inlet extension');
+ if(profile.inlet){add(channelGeometry(NORTH_BANK),'North winding river extension');add(channelGeometry(SOUTH_BANK),'South winding river estuary');}
  if(profile.quay){
   // Retaining structure extends beneath waterbed and is physically connected to original southern bank.
   const q=PALM_QUAY,depth=3.2,box=new THREE.BoxGeometry(q.maxX-q.minX,depth,q.maxZ-q.minZ);owned.add(box);
   const qm=new THREE.MeshStandardMaterial({color:'#b9a88f',roughness:.94});materials.add(qm);
   const quay=new THREE.Mesh(box,qm);quay.position.set((q.minX+q.maxX)/2,q.top-depth/2,(q.minZ+q.maxZ)/2);quay.name='Connected Palm riverbank retaining quay';quay.receiveShadow=!lite;root.add(quay);
  }
- return{root,ground,profile,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:root.children.length-1-(profile.quay?1:0),lite},dispose(){root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
+ // Marina promenade/pontoons: actual dry deck over the western sea, no fabricated boat assets.
+ const pierMat=new THREE.MeshStandardMaterial({color:'#998b79',roughness:.92});materials.add(pierMat);
+ let marinaPiers=0;
+ for(const pier of MARINA.piers){
+  const z=pier[0].z,shore=profile.coastX(z),land=shore+2,sea=shore-11;
+  const mesh=new THREE.Mesh(new THREE.BoxGeometry(land-sea,.28,2.1),pierMat);
+  owned.add(mesh.geometry);mesh.position.set((land+sea)/2,WATER_LEVELS.sea+.29,z);mesh.name='Marina pontoon / connected shore pier';root.add(mesh);marinaPiers++;
+ }
+ return{root,ground,profile,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:root.children.length-1-(profile.quay?1:0)-marinaPiers,marinaPiers,lite},dispose(){root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
 }
