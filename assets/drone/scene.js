@@ -5,6 +5,7 @@ import { DISTRICTS, CONTACT, LAUNCH, ROAD_LINKS, distanceToPad } from './flight.
 import { districtProjects } from './projects.js';
 import { createCityDetails } from './city-details.js';
 import {createCityLife} from './city-life.js';
+import {aabb} from './collision.js';
 import logoUrl from '../identity/category-all-dark.svg';
 const SUNS={sunset:{dir:[-.82,.30,-.55],sky:'#4083a5',horizon:'#ffc6a1',fog:'#e8b4a1',light:'#ffd0a0',power:3.2,ambient:1.55,ocean:'#176275',env:1},day:{dir:[-.46,.82,-.33],sky:'#467dbb',horizon:'#c1ecf6',fog:'#aad4dc',light:'#ffedd3',power:3.6,ambient:2,ocean:'#127d95',env:1},night:{dir:[-.45,.42,-.78],sky:'#071327',horizon:'#465476',fog:'#293955',light:'#9fbdff',power:.65,ambient:.65,ocean:'#091e36',env:.72}};
 const V=(...a)=>new T.Vector3(...a);
@@ -49,7 +50,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const concrete=mat('#d5c9b5'),sand=mat('#dfc59c'),stone=mat('#72887e'),asphalt=mat('#39434a'),white=mat('#f5ede0'),dark=mat('#192a33',.48,.3),steel=mat('#a2b6be',.28,.76),glass=mat('#4b8495',.16,.72),wood=mat('#9e6745'),green=mat('#3c754d'),leaf=mat('#417c40',.75),leaf2=mat('#679b49'),orange=mat('#ff5b26',.35,.32);
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
- const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map();let foam=null;
+ const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null;
  const staticRoot=new T.Group();scene.add(staticRoot);
  const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(14,26,29,.52)');g.addColorStop(.35,'rgba(14,26,29,.27)');g.addColorStop(1,'rgba(14,26,29,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);extraTextures.push(t);return t})();
  function mesh(g,m,p,x=0,y=0,z=0,cast=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=cast&&!lite;o.receiveShadow=!lite;p.add(o);return o}
@@ -72,6 +73,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  }
  leaf.side=leaf2.side=T.DoubleSide;
  function tower(p,x,z,w,d,h,tint=glass,seed=0){
+  p.updateWorldMatrix(true,false);const center=p.localToWorld(V(x,h/2,z));colliders.push(aabb(center.x,center.y,center.z,w,h,d));
   shade(p,x,z,w*2,d*2);box(w,h,d,tint,p,x,h/2,z);
   box(w+.14,.21,d+.14,white,p,x,h+.1,z);
   for(let y=.65;y<h-.2;y+=.76){
@@ -170,7 +172,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  // Soft surf rings catch the coastline without obscuring the project decks.
  foam=new T.MeshBasicMaterial({color:'#d5f1e6',transparent:true,opacity:.25,depthWrite:false});
  for(const i of islands)ring(i.r*1.17,.035,foam,scene,i.x,-2.82,i.z);
- const drone=new T.Group();scene.add(drone);
+ const drone=new T.Group();scene.add(drone);drone.scale.setScalar(.54);
  const shell=mat('#d5dfe0',.27,.72),carbon=mat('#17212a',.42,.4);
  mesh(new RoundedBoxGeometry(.92,.42,1.34,3,.16),shell,drone,0,.13,0);
  mesh(new RoundedBoxGeometry(.80,.085,.94,3,.035),carbon,drone,0,.37,-.01);
@@ -202,7 +204,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
- cityDetails=createCityDetails(scene,textures,logo,lite);const cityLife=createCityLife(scene,lite,textures);
+ cityDetails=createCityDetails(scene,textures,logo,lite,colliders);const cityLife=createCityLife(scene,lite,textures);
  function update(s,elapsed,cam){
   streamBase(s);cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
@@ -210,5 +212,5 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,colliders,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

@@ -3,7 +3,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
-export function createCityDetails(scene,textures,logo,lite){
+import {aabb} from './collision.js';
+export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[];let night=false,wet=false,starCount=0;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
@@ -15,8 +16,9 @@ export function createCityDetails(scene,textures,logo,lite){
   const c=document.createElement('canvas');c.width=768;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,768,256);ctx.strokeStyle='#f4ca76';ctx.lineWidth=11;ctx.strokeRect(15,15,738,226);ctx.font='bold 68px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.fillText(text,384,127,708);
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;textTex.push(tex);return mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.03);
  };
- function billboard(p,item,x,y,z,w=12,h=8){const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26)}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
+ function billboard(p,item,x,y,z,w=12,h=8){colliders.push(aabb(p.position.x+x,y,p.position.z+z,w+.5,h+.5,.55));const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26)}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
  function shop(p,x,z,name,c,i=0){
+  colliders.push(aabb(p.position.x+x,2.7,p.position.z+z,8.4,5.5,6.7));
   box(p,x,2.6,z,7.8,5.2,6,c);box(p,x,5.3,z,8.4,.35,6.4,'#eee1bb');box(p,x,3.6,z+3.15,8,.24,1.3,i%2?'#cf4229':'#f1b653');box(p,x,1.55,z+3.08,3.8,2.55,.10,'#232f34');
   for(const dx of [-2.8,2.8]){box(p,x+dx,4.18,z+3.1,1.55,1.53,.18,'#e9c67d');ball(p,x+dx,4.66,z+3.23,.71,'#f6dba4');box(p,x+dx,4.08,z+3.25,1.05,.88,.19,'#334f59');for(let j=-1;j<=1;j++)box(p,x+dx+j*.28,4.08,z+3.37,.06,.86,.04,'#e4c485')}
   sign(p,name,x,3.03,z+3.35,6.6,1.15,i%2?'#854937':'#2e5254');
@@ -24,7 +26,7 @@ export function createCityDetails(scene,textures,logo,lite){
  function lights(p,a,b){for(let i=0;i<12;i++){const t=i/11,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t);ball(p,x,6.2-Math.sin(Math.PI*t)*.7,z,.115,mat(i%3?'#ffd796':'#ff9d66',true),8)}}
  function truck(p,x,z,c='#c24a36'){const g=new T.Group();p.add(g);g.position.set(x,0,z);box(g,0,1.1,0,2.2,2.1,5,c);box(g,0,1.8,1.35,2.2,1.1,2,'#f1c96e');box(g,0,1.9,2.38,1.7,.65,.12,'#274750');for(let i=-1;i<=1;i++)box(g,i*.65,1.65,-2.54,.45,.7,.13,palette[(i+3)%palette.length]);for(let s of [-1,1])for(let dz of [-1.55,1.5]){let o=cyl(g,s*1.09,.5,dz,.49,.49,.23,'#252827');o.rotation.z=Math.PI/2}return g}
  function boat(p,x,z){const g=new T.Group();p.add(g);g.position.set(x,-1.6,z);box(g,0,0,0,2.7,.55,6.3,'#b16d38');box(g,0,.3,0,2.35,.16,5.7,'#f5d49b');box(g,0,1.1,0,.12,1.8,.12,'#e7c995');mesh(new T.ConeGeometry(1.65,2.7,3), '#f2e8ce',g,0,1.4,0);moving.push({g,baseX:x,baseZ:z,boat:true});return g}
- function tower(p,x,z,w,h,d,c){box(p,x,h/2,z,w,h,d,c);for(let k=1;k<h;k+=2.8){box(p,x,k,z+d/2+.05,w*.74,.86,.12,'#4b929c');box(p,x+w/2+.05,k,z,.12,.86,d*.75,'#4b929c')}box(p,x,h+.18,z,w+.3,.36,d+.3,'#d7d2b3')}
+ function tower(p,x,z,w,h,d,c){colliders.push(aabb(p.position.x+x,h/2,p.position.z+z,w+.3,h+.3,d+.3));box(p,x,h/2,z,w,h,d,c);for(let k=1;k<h;k+=2.8){box(p,x,k,z+d/2+.05,w*.74,.86,.12,'#4b929c');box(p,x+w/2+.05,k,z,.12,.86,d*.75,'#4b929c')}box(p,x,h+.18,z,w+.3,.36,d+.3,'#d7d2b3')}
  function batchChunk(p){
    const skip=new Set([...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g)]);
    const groups=new Map(),removes=[];p.updateMatrixWorld(true);const inv=p.matrixWorld.clone().invert();
