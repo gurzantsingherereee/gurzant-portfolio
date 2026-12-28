@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import * as T from 'three';
-function mockCanvas(){return {width:640,height:144,getContext:()=>({fillStyle:'',strokeStyle:'',font:'',lineWidth:1,textAlign:'',textBaseline:'',fillRect(){},strokeRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},drawImage(){},createRadialGradient(){return {addColorStop(){}}}})}}
+import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
+installGLTFTestTransport();
+function mockCanvas(){return {width:640,height:144,getContext:()=>({fillStyle:'',strokeStyle:'',font:'',lineWidth:1,textAlign:'',textBaseline:'',fillRect(){},strokeRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},drawImage(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},putImageData(){},createRadialGradient(){return {addColorStop(){}}}})}}
 globalThis.document={
  createElement(tag){if(tag==='canvas')return mockCanvas();if(tag==='video')return {muted:false,loop:false,playsInline:false,src:'',play:()=>Promise.resolve(),pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}};return {}},
  createElementNS(ns,tag){return {addEventListener(){},removeEventListener(){},set src(v){this._src=v},get src(){return this._src}}}
@@ -21,6 +23,7 @@ try{
  assert.equal(model.rotors.length,4);
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
+ const {createOldBazaar}=await server.ssrLoadModule('/assets/drone/old-bazaar.js');const manual=new T.Scene(),bazaar=createOldBazaar(manual,textures,true,DISTRICTS[0]);const resolved=await bazaar.ready;assert(resolved,'original GLB assets parse');assert(bazaar.colliders.length>=35);let instanced=0;bazaar.root.traverse(x=>{if(x.isInstancedMesh)instanced++});assert(instanced>20);bazaar.update({x:0,z:0,y:4},2,'rain','night');bazaar.dispose();console.log('Actual authored GLB parse, instancing, rain and colliders passed (CPU)');
  model.environment('night','rain');model.setStars(5);model.update({x:CONTACT.x,y:8,z:CONTACT.z},25,model.camera);
  model.environment('day','fog');model.environment('sunset','clear');
  for(const i of INTERIORS){const room=buildInterior(i.id,textures,logo);room.resize(390,844);room.update(2);assert(room.scene.children.length>5);room.dispose();console.log('CPU interior assembly',i.name)}

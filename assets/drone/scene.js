@@ -6,6 +6,7 @@ import { districtProjects } from './projects.js';
 import { createCityDetails } from './city-details.js';
 import {createCityLife} from './city-life.js';
 import {aabb} from './collision.js';
+import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import logoUrl from '../identity/category-all-dark.svg';
 const SUNS={sunset:{dir:[-.82,.30,-.55],sky:'#4083a5',horizon:'#ffc6a1',fog:'#e8b4a1',light:'#ffd0a0',power:3.2,ambient:1.55,ocean:'#176275',env:1},day:{dir:[-.46,.82,-.33],sky:'#467dbb',horizon:'#c1ecf6',fog:'#aad4dc',light:'#ffedd3',power:3.6,ambient:2,ocean:'#127d95',env:1},night:{dir:[-.45,.42,-.78],sky:'#071327',horizon:'#465476',fog:'#293955',light:'#9fbdff',power:.65,ambient:.65,ocean:'#091e36',env:.72}};
 const V=(...a)=>new T.Vector3(...a);
@@ -50,7 +51,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const concrete=mat('#d5c9b5'),sand=mat('#dfc59c'),stone=mat('#72887e'),asphalt=mat('#39434a'),white=mat('#f5ede0'),dark=mat('#192a33',.48,.3),steel=mat('#a2b6be',.28,.76),glass=mat('#4b8495',.16,.72),wood=mat('#9e6745'),green=mat('#3c754d'),leaf=mat('#417c40',.75),leaf2=mat('#679b49'),orange=mat('#ff5b26',.35,.32);
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
- const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null;
+ const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null,oldBazaar=null;const frontageInstances=[];
  const staticRoot=new T.Group();scene.add(staticRoot);
  const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;const groundCtx=terrainCanvas.getContext('2d');groundCtx.fillStyle='#a6a083';groundCtx.fillRect(0,0,512,512);for(let i=0;i<3200;i++){groundCtx.fillStyle=i%3?'#77735718':'#d9cc991e';groundCtx.fillRect(rnd(i+31)*512,rnd(i+104)*512,2+rnd(i+302)*7,1+rnd(i+99)*4)}const groundTex=new T.CanvasTexture(terrainCanvas);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(40,40);extraTextures.push(groundTex);
  const continuousGround=new T.Mesh(new T.PlaneGeometry(1450,1450),new T.MeshStandardMaterial({map:groundTex,roughness:.96,color:'#d0c7a2'}));continuousGround.rotation.x=-Math.PI/2;continuousGround.position.y=-.10;continuousGround.receiveShadow=!lite;scene.add(continuousGround);
@@ -105,6 +106,13 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   box(1.08,.035,.18,white,p,0,.14,0);
   for(let j=0;j<12;j++){const a=j*Math.PI/6;cyl(.11,.16,.12,emit,p,4.57*Math.cos(a),.14,4.57*Math.sin(a),10)}
   const pulse=ring(4.55,.036,emit,scene,d.x,.22,d.z);beacons.push(pulse);
+  if(d.id==='food'){
+   oldBazaar=createOldBazaar(scene,textures,lite,d);
+   oldBazaar.ready?.catch?.(e=>console.warn('Old Bazaar asset load',e?.message));
+   for(const b of OLD_BAZAAR_COLLIDERS)colliders.push({...b,minX:b.minX+d.x,maxX:b.maxX+d.x,minZ:b.minZ+d.z,maxZ:b.maxZ+d.z});
+   batchPart(p);baseDistricts.set(d.id,p);return p;
+  }
+
   for(let i=0;i<6;i++){const a=(i<3?1:-1)*(1.03+i%3*.43);palm(p,r*.79*Math.sin(a),r*.79*Math.cos(a),i+d.x+99)}
   for(let i=0;i<5;i++){const a=i*1.25+.5;let x=r*.91*Math.cos(a),z=r*.91*Math.sin(a);box(.065,1.65,.065,steel,p,x,.81,z);box(.38,.08,.17,lit,p,x,1.68,z);}
   const items=districtProjects[d.id]||[];
@@ -116,9 +124,9 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
     // Each district has its own architectural palette and profile.
     if(d.id==='food'){for(const s of [-1,1]){box(2.4,.2,4.3,accent,p,s*8.4,3.15,-.9);for(const dz of [-2,1])cyl(.11,.15,3.05,wood,p,s*8.4,1.5,dz,10);box(2,.65,1.3,wood,p,s*8.4,.35,-.9)}}
     if(d.id==='beauty'){for(const s of [-1,1]){cyl(1.5,1.65,.25,accent,p,s*8.2,.13,-1);cyl(.91,1.25,3.7,white,p,s*8.2,1.85,-1,32);cyl(1.21,1.2,.2,accent,p,s*8.2,3.76,-1)}}
-    if(d.id==='tech'){for(const s of [-1,1])tower(p,s*8.7,-.9,2.5,3.4,5.9,glass,3);}
+    if(d.id==='tech'){}
     if(d.id==='drinks'){for(const s of [-1,1]){cyl(1.21,1.46,4.9,accent,p,s*8.0,2.45,-1,32);for(let j=0;j<5;j++)ring(1.23,.065,steel,p,s*8,1+j*.8,-1);cyl(1.2,1.4,.22,dark,p,s*8,5,-1)}}
-    if(d.id==='studio'){for(const s of [-1,1]){tower(p,s*8.9,-.7,2.4,2.9,4.4,accent);box(2.4,.11,2.9,orange,p,s*8.9,4.56,-.7)}}
+    if(d.id==='studio'){}
   } else {
    const logoPlane=mesh(new T.PlaneGeometry(2.25,2.25),new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}),p,0,.162,0,false);logoPlane.rotation.x=-Math.PI/2;logoPlane.position.z=2;
    for(const s of [-1,1]){tower(p,s*5.4,-2.5,1.6,2.1,3.3,glass);box(1.9,.1,2.4,orange,p,s*5.4,3.46,-2.5)}
@@ -135,7 +143,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  district(LAUNCH,22);
  // Roads and raised bridges connect the waterfront districts.
  function bridge(a,b,width=13.5){
-   const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),p=new T.Group();p.position.set((a.x+b.x)/2,.018,(a.z+b.z)/2);p.rotation.y=Math.atan2(dx,dz);staticRoot.add(p);
+   const dx=b.x-a.x,dz=b.z-a.z,total=Math.hypot(dx,dz),ra=a.id==='food'?49:0,rb=b.id==='food'?49:0,l=total-ra-rb;if(l<=0)return;const p=new T.Group();p.position.set(a.x+dx*(ra+l/2)/total,.018,a.z+dz*(ra+l/2)/total);p.rotation.y=Math.atan2(dx,dz);staticRoot.add(p);
    box(width,.035,l+.3,asphalt,p,0,.022,0);
    for(const side of [-1,1]){box(2.05,.13,l+.3,concrete,p,side*(width/2+1.12),.07,0);box(.18,.13,l+.3,stone,p,side*(width/2+.04),.10,0)}
    for(let z=-l/2+4;z<l/2-4;z+=7)box(.14,.018,3.1,white,p,0,.052,z);
@@ -156,8 +164,14 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  for(let i=0;i<42;i++){const a=i*Math.PI*2/42,r=245+rnd(i+80)*49,x=Math.cos(a)*r,z=Math.sin(a)*r,w=10+rnd(i+62)*6,d=9+rnd(i+22)*7,h=7+rnd(i+95)*9;buildingData.push([x,z,w,h,d,i%3]);for(let y=2;y<h-.8;y+=2.8)windowData.push([x,y,z+d/2+.06,w*.72,.8,.1]);treeData.push([x+11,z+6])}
  const instance=(geo,material,list)=>{if(!list.length)return;const o=new T.InstancedMesh(geo,material,list.length),m=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();for(let i=0;i<list.length;i++){const row=list[i];m.compose(v.set(row[0],row[1],row[2]),q,s.set(row[3],row[4],row[5]));o.setMatrixAt(i,m)}o.castShadow=!lite;o.receiveShadow=!lite;scene.add(o);return o};
  const facades=[mat('#cbb699'),mat('#9f9b82'),mat('#c88f6e')];
- for(let i=0;i<3;i++){const d=buildingData.filter(b=>b[5]===i);instance(new T.BoxGeometry(1,1,1),facades[i],d.map(b=>[b[0],b[3]/2,b[1],b[2],b[3],b[4]]));instance(new T.BoxGeometry(1,1,1),white,d.map(b=>[b[0],b[3]+.14,b[1],b[2]+.3,.28,b[4]+.3]))}
- instance(new T.BoxGeometry(1,1,1),windowMat,windowData);
+ const nearInfill=buildingData.filter(b=>Math.hypot(b[0],b[1])<205);
+ const infillInstances=createBazaarFrontage(scene,nearInfill.map((b,i)=>({model:['House_2','House_3','House_4'][i%3],x:b[0],z:b[1],y:0,yaw:(i%4)*Math.PI/2,scale:Math.min(1.1,b[2]/9)})),lite);
+ frontageInstances.push(infillInstances);
+ infillInstances.ready.then(()=>{for(const mesh of infillFallback)mesh.visible=false}).catch(e=>console.warn('Infill GLB fallback:',e?.message));
+ const infillFallback=[];
+
+ for(let i=0;i<3;i++){for(const near of [true,false]){const d=buildingData.filter(b=>b[5]===i&&(Math.hypot(b[0],b[1])<205)===near);const blocks=instance(new T.BoxGeometry(1,1,1),facades[i],d.map(b=>[b[0],b[3]/2,b[1],b[2],b[3],b[4]])),caps=instance(new T.BoxGeometry(1,1,1),white,d.map(b=>[b[0],b[3]+.14,b[1],b[2]+.3,.28,b[4]+.3]));if(near){if(blocks)infillFallback.push(blocks);if(caps)infillFallback.push(caps)}}}
+ const nearWindows=instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>Math.hypot(b[0],b[2])<205));if(nearWindows)infillFallback.push(nearWindows);instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>Math.hypot(b[0],b[2])>=205));
  instance(new T.CylinderGeometry(.13,.2,1,7),wood,treeData.map(b=>[b[0],1.2,b[1],1,2.4,1]));
  instance(new T.IcosahedronGeometry(1,0),leaf,treeData.map(b=>[b[0],3,b[1],1.65,1.8,1.65]));
  // Small stalls and trees at central square approach, not on the roadway.
@@ -218,11 +232,11 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  environment('sunset','clear');
  cityDetails=createCityDetails(scene,textures,logo,lite,colliders);const cityLife=createCityLife(scene,lite,textures);
  function update(s,elapsed,cam){
-  streamBase(s);cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  streamBase(s);if(oldBazaar){oldBazaar.root.visible=distanceToPad(s,DISTRICTS[0])<230;if(oldBazaar.root.visible)oldBazaar.update(s,elapsed,weather,time)}cityDetails.update(s,elapsed,weather,time);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
   const over=islands.some(i=>distanceToPad(s,i)<i.r-.4);droneShadow.visible=over;droneShadow.position.set(s.x,.19,s.z);droneShadow.scale.setScalar(1+s.y*.10);droneShadow.material.opacity=Math.max(.07,.46-s.y*.028);
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,colliders,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,colliders,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

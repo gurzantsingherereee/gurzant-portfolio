@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
+import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
+installGLTFTestTransport();
 const win=new Window({url:'https://air.test/'});
 for(const [key,value] of Object.entries({window:win,document:win.document,navigator:win.navigator,matchMedia:()=>({matches:true}),AbortController:win.AbortController,localStorage:win.localStorage}))Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
 Object.defineProperty(document,'hidden',{value:false,configurable:true});
@@ -13,7 +15,7 @@ globalThis.cancelAnimationFrame=id=>callbacks.delete(id);
 function step(dt=130){now+=dt;const current=[...callbacks.values()];callbacks.clear();for(const fn of current)fn(now)}
 function steps(n,dt=130){for(let i=0;i<n;i++)step(dt)}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-function context(){return{fillStyle:'',strokeStyle:'',font:'',textAlign:'',textBaseline:'',lineWidth:1,filter:'',fillRect(){},strokeRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},drawImage(){},createRadialGradient(){return{addColorStop(){}}}}}
+function context(){return{fillStyle:'',strokeStyle:'',font:'',textAlign:'',textBaseline:'',lineWidth:1,filter:'',fillRect(){},strokeRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},drawImage(){},createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},putImageData(){},createRadialGradient(){return{addColorStop(){}}}}}
 win.HTMLCanvasElement.prototype.getContext=function(kind){return kind==='2d'?context():null};
 win.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AAAA';
 win.HTMLCanvasElement.prototype.toBlob=fn=>fn(new win.Blob(['image'],{type:'image/png'}));
