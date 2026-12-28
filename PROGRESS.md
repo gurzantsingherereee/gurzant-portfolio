@@ -11,3 +11,7 @@ Read the existing 16-case catalog in assets/drone/projects.js and linked portfol
 
 ## Phases 2–5
 Pending, built in order; no invented case studies or metrics.
+
+## Phase 2 — Original expanded city
+- Done: six named districts plus Hill Viewpoint, separate departure pad, large map (manual diagonal crossing estimated ~2.9 minutes at 14 units/s, not measured on hardware), roads and bridges, original market shops, jharokha-inspired windows, string lights and painted signs, district landmarks, tractor/charpoys/dhaba/tubewell/mustard-field village, stadium/funfair/airport scenic builds. Real project art is shown on boards; Village and Hill are scenic rather than invented clients. Existing landing cards preserved. Nearby detail chunks are created on approach and hidden when distant.
+- Test: flight bounds/reachability for enlarged city; build. Rendered visual QA pending supported GPU. Scenic miniature landmark geometry may need aesthetic polish.

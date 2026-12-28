@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { DISTRICTS, CONTACT, distanceToPad } from './flight.js';
+import { DISTRICTS, CONTACT, LAUNCH, ROAD_LINKS, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
+import { createCityDetails } from './city-details.js';
 import logoUrl from '../identity/category-all-dark.svg';
 const SUNS={sunset:{dir:[-.82,.30,-.55],sky:'#4083a5',horizon:'#ffc6a1',fog:'#e8b4a1',light:'#ffd0a0',power:3.2,ambient:1.55,ocean:'#176275',env:1},day:{dir:[-.46,.82,-.33],sky:'#467dbb',horizon:'#c1ecf6',fog:'#aad4dc',light:'#ffedd3',power:3.6,ambient:2,ocean:'#127d95',env:1},night:{dir:[-.45,.42,-.78],sky:'#071327',horizon:'#465476',fog:'#293955',light:'#9fbdff',power:.65,ambient:.65,ocean:'#091e36',env:.72}};
 const V=(...a)=>new T.Vector3(...a);
@@ -21,9 +22,9 @@ function hdr(renderer,preset){
  const generator=new T.PMREMGenerator(renderer),target=generator.fromEquirectangular(texture);texture.dispose();generator.dispose();return target;
 }
 export function buildScene(renderer,textures,logo,lite){
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.15,550);scene.fog=new T.FogExp2('#e8b4a1',.0075);
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.15,3800);scene.fog=new T.FogExp2('#e8b4a1',.0018);
  const skyUniform={top:{value:new T.Color()},horizon:{value:new T.Color()},sun:{value:V(0,1,0)},night:{value:0},weather:{value:0},clock:{value:0}};
- const sky=new T.Mesh(new T.SphereGeometry(420,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniform,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
+ const sky=new T.Mesh(new T.SphereGeometry(3100,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniform,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
  varying vec3 p;uniform vec3 top,horizon,sun;uniform float night,weather,clock;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -118,16 +119,16 @@ export function buildScene(renderer,textures,logo,lite){
   }
   return p;
  }
- district(CONTACT,7.8);DISTRICTS.forEach(d=>district(d,12.7));
+ district(LAUNCH,22);district(CONTACT,50);DISTRICTS.forEach(d=>district(d,51));
  // Roads and raised bridges connect the waterfront districts.
- function bridge(a,b,width=2.4){
-   const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ra=a===CONTACT?7.5:12.1,rb=b===CONTACT?7.5:12.1,usable=l-ra-rb;if(usable<1)return;
+ function bridge(a,b,width=17){
+   const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ra=a===LAUNCH?21:50,rb=b===LAUNCH?21:50,usable=l-ra-rb;if(usable<1)return;
    const p=new T.Group();p.position.set(a.x+dx*(ra+usable/2)/l,-.12,a.z+dz*(ra+usable/2)/l);p.rotation.y=Math.atan2(dx,dz);staticRoot.add(p);
    box(width,.32,usable+.8,concrete,p);box(width-.21,.035,usable+.8,asphalt,p,0,.175,0);
-   for(const s of [-1,1]){box(.12,.16,usable+.8,steel,p,s*width/2,.48,0);for(let z=-usable/2;z<usable/2;z+=3)box(.09,.43,.09,steel,p,s*width/2,.28,z)}
-   for(let z=-usable/2;z<usable/2;z+=3)box(.055,.025,1.35,white,p,0,.20,z);
+   for(const s of [-1,1]){box(.12,.16,usable+.8,steel,p,s*width/2,.48,0);for(let z=-usable/2;z<usable/2;z+=12)box(.20,.70,.20,steel,p,s*width/2,.28,z)}
+   for(let z=-usable/2;z<usable/2;z+=12)box(.20,.025,5.5,white,p,0,.20,z);
  }
- bridge(CONTACT,DISTRICTS[0]);bridge(DISTRICTS[1],DISTRICTS[0]);bridge(DISTRICTS[0],DISTRICTS[2]);bridge(DISTRICTS[1],DISTRICTS[3]);bridge(DISTRICTS[2],DISTRICTS[4]);bridge(DISTRICTS[3],DISTRICTS[4]);
+ ROAD_LINKS.forEach(([a,b])=>bridge(a,b));
  // A separate, original coastal skyline — distant architecture, not additional clients.
  for(let j=0;j<(lite?18:30);j++){
   const x=-105+j*7.6,z=-122-rnd(j+12)*19,w=4+rnd(j+1)*4,d=4+rnd(j+2)*5,h=5+rnd(j+3)*18;
@@ -145,7 +146,7 @@ export function buildScene(renderer,textures,logo,lite){
  for(const b of batches.values()){const g=mergeGeometries(b.geometries,false);b.geometries.forEach(v=>v.dispose());if(g){const o=new T.Mesh(g,b.m);o.castShadow=b.cast;o.receiveShadow=!lite;scene.add(o)}}
  // Animated ocean with analytic sun glints and ripples, shaded by the same sky.
  const waterU={time:{value:0},sun:{value:V(0,1,0)},base:{value:new T.Color()},horizon:{value:new T.Color()},weather:{value:0},night:{value:0}};
- const water=new T.Mesh(new T.PlaneGeometry(1200,1200),new T.ShaderMaterial({uniforms:waterU,vertexShader:'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',fragmentShader:`
+ const water=new T.Mesh(new T.PlaneGeometry(5200,5200),new T.ShaderMaterial({uniforms:waterU,vertexShader:'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',fragmentShader:`
  varying vec3 p;uniform float time,weather,night;uniform vec3 base,horizon,sun;
  void main(){vec2 q=p.xz;float bend=sin(q.y*.23+sin(q.x*.17))*1.9+cos(q.x*.31-q.y*.17);float a=sin(q.x*.78+q.y*.47+time*1.2+bend),b=sin(q.x*1.91-q.y*1.38-time*.91+bend),c=sin(q.x*4.2+q.y*2.8+time*1.6+sin(q.x*.51)*2.);
  vec3 n=normalize(vec3((a*.075+b*.035+c*.013)*(1.+weather),1.,(a*.043-b*.047+c*.012)*(1.+weather)));
@@ -156,7 +157,7 @@ export function buildScene(renderer,textures,logo,lite){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}));
- water.rotation.x=-Math.PI/2;water.position.y=-2.85;scene.add(water);
+ water.rotation.x=-Math.PI/2;water.position.set(0,-2.85,-900);scene.add(water);
  // Soft surf rings catch the coastline without obscuring the project decks.
  const foam=new T.MeshBasicMaterial({color:'#d5f1e6',transparent:true,opacity:.25,depthWrite:false});
  for(const i of islands)ring(i.r*1.17,.035,foam,scene,i.x,-2.82,i.z);
@@ -186,18 +187,19 @@ export function buildScene(renderer,textures,logo,lite){
   time=t;weather=w;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
   const sun=V(...p.dir).normalize();skyUniform.sun.value.copy(sun);skyUniform.top.value.set(p.sky);skyUniform.horizon.value.set(p.horizon);skyUniform.night.value=t==='night'?1:0;skyUniform.weather.value=storm;
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
-  key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.023:w==='rain'?.013:.006;
+  key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.009:w==='rain'?.004:.0018;
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
   if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;scene.environmentIntensity=p.env*(1-storm*.25);
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
+ const cityDetails=createCityDetails(scene,textures,logo,lite);
  function update(s,elapsed,cam){
-  sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  cityDetails.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
   const over=islands.some(i=>distanceToPad(s,i)<i.r-.4);droneShadow.visible=over;droneShadow.position.set(s.x,.19,s.z);droneShadow.scale.setScalar(1+s.y*.10);droneShadow.material.opacity=Math.max(.07,.46-s.y*.028);
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,dispose(){renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

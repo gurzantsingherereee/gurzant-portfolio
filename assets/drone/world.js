@@ -4,7 +4,7 @@ import { buildScene } from './scene.js';
 import logoUrl from '../identity/category-all-dark.svg';
 import wordmark from '../identity/wordmark-reverse.svg';
 import launchDrone from './entry-drone.webp';
-import { DISTRICTS, CONTACT, PAD, LIMITS, freshFlight, canLand, advance, clamp, distanceToPad, nearestPad, routeInput, CAMERA_MODES, nextCamera, cameraPose, sweepPose } from './flight.js';
+import { DISTRICTS, CONTACT, LAUNCH, PAD, LIMITS, freshFlight, canLand, advance, clamp, distanceToPad, nearestPad, routeInput, CAMERA_MODES, nextCamera, cameraPose, sweepPose } from './flight.js';
 import { createFlightAudio } from './audio.js';
 import './world.css';
 
@@ -137,20 +137,20 @@ export async function startDrone({entry,onExit}) {
     const b=q(selector);on(b,'pointerdown',e=>{b.setPointerCapture(e.pointerId);heightButton=value;});
     for(const event of ['pointerup','pointercancel','lostpointercapture'])on(b,event,()=>heightButton=0);
   }
-  const unlocked=()=>visited.size===DISTRICTS.length;
-  const available=()=>unlocked()?[...DISTRICTS,CONTACT]:DISTRICTS;
+  const unlocked=()=>visited.size>=DISTRICTS.length;
+  const available=()=>[...DISTRICTS,CONTACT];
   const map=q('.flight-map-plot');
   function point(p,el){el.style.left=((p.x+LIMITS.x)/(LIMITS.x*2)*100)+'%';el.style.top=((p.z-LIMITS.far)/(LIMITS.near-LIMITS.far)*100)+'%'}
   function renderMap(){
     const select=q('[data-district]');select.replaceChildren();
     map.querySelectorAll('.flight-map-pad').forEach(el=>el.remove());
     for(const p of [...DISTRICTS,CONTACT]){
-      const locked=p===CONTACT&&!unlocked();const b=document.createElement('button');b.className='flight-map-pad';b.dataset.pad=p.id;b.textContent=locked?'🔒':visited.has(p.id)?'✓':p.letter;b.title=p.name+(locked?' – visit all districts to unlock':'');b.setAttribute('aria-label',b.title);b.disabled=locked;b.style.setProperty('--pad-color',p.color);point(p,b);map.append(b);
+      const locked=false;const b=document.createElement('button');b.className='flight-map-pad';b.dataset.pad=p.id;b.textContent=visited.has(p.id)?'✓':p.letter;b.title=p.name+(locked?' – visit all districts to unlock':'');b.setAttribute('aria-label',b.title);b.disabled=locked;b.style.setProperty('--pad-color',p.color);point(p,b);map.append(b);
       on(b,'click',()=>{selected=p;select.value=p.id;setRoute()});
       const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.name+(visited.has(p.id)?' ✓':locked?' · locked':'');opt.disabled=locked;select.append(opt);
     }
     select.value=selected.id;
-    q('[data-visited]').textContent=visited.size+'/5';
+    q('[data-visited]').textContent=visited.size+'/'+(DISTRICTS.length+1);
   }
   renderMap();
   function setRoute(){if(!['flying','takingoff'].includes(phase))return;automatic=selected;clearInput();q('[data-route]').textContent='Cancel route';canvas.focus()}
@@ -159,9 +159,10 @@ export async function startDrone({entry,onExit}) {
   for(const el of [q('[data-time]'),q('[data-weather]')])on(el,'change',()=>model?.environment(q('[data-time]').value,q('[data-weather]').value));
   function openPanel(){
     if(disposed)return;phase='landed';automatic=null;
-    if(landedPad!==CONTACT)visited.add(landedPad.id);
-    renderMap();q('#flight-panel-title').textContent=landedPad.name+'.';q('[data-panel-description]').textContent=landedPad.description+(unlocked()?' · Contact pad unlocked!':'');
+    visited.add(landedPad.id);
+    renderMap();q('#flight-panel-title').textContent=landedPad.name+'.';q('[data-panel-description]').textContent=landedPad.description+(unlocked()?' · Explorer milestone!':'');
     const grid=q('.flight-projects');grid.replaceChildren();
+    if(landedPad.id==='village'){const n=document.createElement('article');n.className='flight-contact';n.innerHTML='<h3>Punjab Village</h3><p>An original scenic district inspired by Punjab. No additional portfolio project is claimed here.</p><a href="/about/">About Gurzant</a>';grid.append(n)}
     if(landedPad===CONTACT){const article=document.createElement('article');article.className='flight-contact';article.innerHTML='<h3>Make something worth noticing.</h3><p>Gurzant Singh · Creative Lead &amp; Brand Strategist</p><a href="/contact/">Contact Gurzant <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a><a href="https://www.linkedin.com/in/gurzantsinghere/">Connect on LinkedIn <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></a>';grid.append(article)}
     for(const item of districtProjects[landedPad.id]||[]){
       const article=document.createElement('article');article.className='flight-project';
@@ -222,7 +223,7 @@ export async function startDrone({entry,onExit}) {
       audio?.motor(speed,phase!=='landed'&&phase!=='loading');
       if(now-lastHud>70){
         lastHud=now;
-        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-zone]').textContent=nearestPad(state,[...DISTRICTS,CONTACT]).name;
+        q('[data-alt]').textContent=state.y.toFixed(1);const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=distanceToPad(state,zone)<80?zone.name:'Highway';
         const near=nearestPad(state,available());const dest=automatic||selected;
         q('[data-dest]').textContent='To '+dest.name;q('[data-dist]').textContent=distanceToPad(state,dest).toFixed(0)+' m';
         q('[data-route]').textContent=automatic?'Cancel route':'Fly to district';q('[data-landing-name]').textContent=near.name;

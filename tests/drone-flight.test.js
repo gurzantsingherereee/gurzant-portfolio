@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { PAD, LIMITS, freshFlight, advance, canLand } from '../assets/drone/flight.js';
 test('flight remains inside the map and height range', () => {
  const s=freshFlight();
- for(let i=0;i<1200;i++) advance(s,{x:1,z:-1,height:1},1/60);
+ for(let i=0;i<15000;i++) advance(s,{x:1,z:-1,height:1},1/60);
  assert.equal(s.x,LIMITS.x);assert.equal(s.z,LIMITS.far);assert.equal(s.height,LIMITS.high);
- for(let i=0;i<1200;i++) advance(s,{x:-1,z:1,height:-1},1/60);
+ for(let i=0;i<15000;i++) advance(s,{x:-1,z:1,height:-1},1/60);
  assert.equal(s.x,-LIMITS.x);assert.equal(s.z,LIMITS.near);assert.equal(s.height,LIMITS.low);
 });
 test('landing requires proximity to the Food pad', () => {
@@ -18,14 +18,14 @@ test('velocity eases toward input and settles after input stops', () => {
  assert(Math.abs(s.vx)<1e-4);
 });
 import { DISTRICTS, CONTACT, nearestPad, routeInput, distanceToPad } from '../assets/drone/flight.js';
-test('all five destinations are distinct, reachable and inside the bounds',()=>{
- assert.equal(new Set(DISTRICTS.map(p=>p.id)).size,5);
+test('all six creative destinations are distinct, reachable and inside the bounds',()=>{
+ assert.equal(new Set(DISTRICTS.map(p=>p.id)).size,6);
  const s=freshFlight();
  for(const p of [...DISTRICTS,CONTACT]){
-   for(let i=0;i<1800 && distanceToPad(s,p)>1.1;i++)advance(s,routeInput(s,p),1/60);
+   for(let i=0;i<24000 && distanceToPad(s,p)>1.1;i++)advance(s,routeInput(s,p),1/60);
    assert(canLand(s,p),p.id);assert.equal(nearestPad(s,[...DISTRICTS,CONTACT]).id,p.id);
  }
 });
 import {CAMERA_MODES,nextCamera,cameraPose,sweepPose} from '../assets/drone/flight.js';
 test('camera cycles and sweep resolves finite poses',()=>{const s=freshFlight();assert.equal(nextCamera(2),0);for(let i=0;i<CAMERA_MODES.length;i++)assert(cameraPose(s,i).position.every(Number.isFinite));assert(sweepPose(s,5).target.every(Number.isFinite))});
-test('boost increases travel while boundaries remain safe',()=>{const fast=freshFlight(),slow=freshFlight();for(let i=0;i<60;i++){advance(fast,{x:1,z:0,height:0,speed:28},1/60);advance(slow,{x:1,z:0,height:0,speed:14},1/60)}assert(fast.x>slow.x*1.8);for(let i=0;i<1200;i++)advance(fast,{x:1,z:0,height:0,speed:28},1/60);assert(fast.x<=LIMITS.x)});
+test('boost increases travel while boundaries remain safe',()=>{const fast=freshFlight(),slow=freshFlight();for(let i=0;i<60;i++){advance(fast,{x:1,z:0,height:0,speed:28},1/60);advance(slow,{x:1,z:0,height:0,speed:14},1/60)}assert(fast.x>slow.x*1.8);for(let i=0;i<6000;i++)advance(fast,{x:1,z:0,height:0,speed:28},1/60);assert(fast.x<=LIMITS.x)});
