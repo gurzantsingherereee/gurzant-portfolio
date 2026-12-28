@@ -26,3 +26,6 @@ test('all five destinations are distinct, reachable and inside the bounds',()=>{
    assert(canLand(s,p),p.id);assert.equal(nearestPad(s,[...DISTRICTS,CONTACT]).id,p.id);
  }
 });
+import {CAMERA_MODES,nextCamera,cameraPose,sweepPose} from '../assets/drone/flight.js';
+test('camera cycles and sweep resolves finite poses',()=>{const s=freshFlight();assert.equal(nextCamera(2),0);for(let i=0;i<CAMERA_MODES.length;i++)assert(cameraPose(s,i).position.every(Number.isFinite));assert(sweepPose(s,5).target.every(Number.isFinite))});
+test('boost increases travel while boundaries remain safe',()=>{const fast=freshFlight(),slow=freshFlight();for(let i=0;i<60;i++){advance(fast,{x:1,z:0,height:0,speed:28},1/60);advance(slow,{x:1,z:0,height:0,speed:14},1/60)}assert(fast.x>slow.x*1.8);for(let i=0;i<1200;i++)advance(fast,{x:1,z:0,height:0,speed:28},1/60);assert(fast.x<=LIMITS.x)});

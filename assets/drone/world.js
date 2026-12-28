@@ -3,7 +3,8 @@ import { districtProjects, projects } from './projects.js';
 import { buildScene } from './scene.js';
 import logoUrl from '../identity/category-all-dark.svg';
 import wordmark from '../identity/wordmark-reverse.svg';
-import { DISTRICTS, CONTACT, PAD, LIMITS, freshFlight, canLand, advance, clamp, distanceToPad, nearestPad, routeInput } from './flight.js';
+import launchDrone from './entry-drone.webp';
+import { DISTRICTS, CONTACT, PAD, LIMITS, freshFlight, canLand, advance, clamp, distanceToPad, nearestPad, routeInput, CAMERA_MODES, nextCamera, cameraPose, sweepPose } from './flight.js';
 import { createFlightAudio } from './audio.js';
 import './world.css';
 
@@ -11,16 +12,16 @@ const HTML = `
 <canvas class="flight-canvas" tabindex="0" aria-label="Drone flight area"></canvas>
 <div class="flight-hud" hidden>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
- <div class="flight-readout"><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
+ <div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="low">Low</option><option value="high">High</option></select></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-land" data-land hidden>Press Space or tap to land<small data-landing-name></small></button>
  <div class="flight-bottom">
   <div class="flight-map" aria-label="Mini map"><div class="flight-map-head"><span>Districts</span><b data-visited>0/5</b></div><div class="flight-map-plot"><span class="flight-marker"></span></div><select data-district aria-label="Select district"></select><button data-route>Fly to district</button></div>
   <div class="flight-joystick" role="group" aria-label="Touch joystick"><div class="flight-stick"></div><span class="flight-joystick-label">Hold to fly</span></div><div class="flight-height"><button data-up aria-label="Increase height">Rise</button><button data-down aria-label="Decrease height">Lower</button></div>
-  <div class="flight-controls"><b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W A S D</kbd> or arrows · steer</div><div><kbd>Q / E</kbd> or wheel · height</div><div>Move mouse over the world · steer</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div></div>
+  <div class="flight-controls"><b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W A S D</kbd> or arrows · steer</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Move mouse over the world · steer</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div></div>
  </div>
 </div>
-<div class="flight-loading" role="status" aria-live="polite"><div class="loader-drone"><i class="loader-rotor"></i><i class="loader-rotor"></i></div><h2>Preparing for takeoff.</h2><p data-loading>Loading pilot and world artwork</p><progress max="18" value="1" aria-label="Flight loading progress"></progress><button class="flight-cancel" data-exit>Return to portfolio</button></div>
+<div class="flight-loading" role="status" aria-live="polite"><div class="loader-pad"><span class="launch-pad-ring"></span><img src="${launchDrone}" alt=""><i class="loader-rotor"></i><i class="loader-rotor"></i><i class="loader-rotor"></i><i class="loader-rotor"></i><span class="launch-led"></span></div><h2>Preparing for takeoff.</h2><p data-loading>Initializing launch pad and city artwork</p><progress max="18" value="1" aria-label="Flight loading progress"></progress><button class="flight-cancel" data-exit>Return to portfolio</button></div><div class="sweep-label" hidden><span>GURZANT / AIR · CITY SWEEP</span><button data-skip-sweep>Skip intro</button></div><div class="photo-notice" role="status"></div>
 <section class="flight-panel" aria-labelledby="flight-panel-title" hidden><div class="flight-panel-head"><div><h2 id="flight-panel-title">Food district.</h2><p data-panel-description></p></div><button data-takeoff>Take off <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></button></div><div class="flight-projects"></div></section>
 <div class="flight-error" role="alert" hidden><h2>Flight unavailable.</h2><p data-error></p><button data-exit>Return to portfolio</button></div>`;
 
@@ -39,12 +40,14 @@ export async function startDrone({entry,onExit}) {
   let audio=createFlightAudio();
   const textures=new Map();let logo=null, selected=PAD, automatic=null, landedPad=null;
   const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null;
+  let cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0;
   let last=0,lastHud=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true;
   const mobile=matchMedia('(pointer: coarse)').matches;
-  const lite=mobile || (navigator.hardwareConcurrency || 8)<=4 || (navigator.deviceMemory || 8)<=4;
+  let lite=mobile || (navigator.hardwareConcurrency || 8)<=4 || (navigator.deviceMemory || 8)<=4;
+  q("[data-quality]").value=lite?"low":"high";
   function exit() {
     if(disposed)return;
-    disposed=true;controller.abort();cancelAnimationFrame(raf);audio?.close();
+    disposed=true;controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
     qa('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     if(model){const geometries=new Set(),materials=new Set();model.scene.traverse(o=>{
       if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);
@@ -72,6 +75,8 @@ export async function startDrone({entry,onExit}) {
     if(e.key==='Escape'){e.preventDefault();if(phase==='landed')takeoff();else exit();return;}
     if(phase==='loading'||phase==='error'||e.target.matches('input,video,a,select'))return;
     const k=e.key.toLowerCase();
+    if(k==='c'&&!e.repeat){e.preventDefault();switchCamera();return;}
+    if(k==='shift'){keys.add(k);return;}
     if(k===' '&&!e.repeat){
       if(e.target.closest('button')&&e.target!==q('[data-land]'))return;
       e.preventDefault();if(phase==='landed')takeoff();else land();return;
@@ -96,9 +101,20 @@ export async function startDrone({entry,onExit}) {
   on(q('[data-volume]'),'input',e=>{audio?.volume(Number(e.target.value));qa('video').forEach(v=>v.volume=Number(e.target.value));});
   on(q('[data-reset]'),'click',()=>{
     if(phase==='loading'||phase==='error')return;
-    closePanel();clearInput();state=freshFlight();state.y=8;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
+    swept=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;closePanel();clearInput();state=freshFlight();state.y=8;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
   });
   const canvas=q('.flight-canvas');
+  function switchCamera(){cameraMode=nextCamera(cameraMode);q('[data-camera]').textContent=CAMERA_MODES[cameraMode];firstFrame=true;canvas.focus()}
+  on(q('[data-camera]'),'click',switchCamera);
+  on(q('[data-map]'),'click',()=>{const el=q('.flight-map');el.hidden=!el.hidden;q('[data-map]').setAttribute('aria-pressed',String(!el.hidden))});
+  on(q('[data-quality]'),'change',e=>{lite=e.target.value==='low';if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1:1.65));renderer.shadowMap.enabled=!lite;resize()}});
+  function endSweep(){swept=true;sweepElapsed=0;phase='flying';state.height=8;firstFrame=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;canvas.focus()}
+  on(q('[data-skip-sweep]'),'click',endSweep);
+  function capturePhoto(){
+    if(!renderer||!model||phase==='loading'||phase==='error')return;
+    renderer.render(model.scene,model.camera);canvas.toBlob(blob=>{if(!blob||disposed)return;const link=document.createElement('a');const url=URL.createObjectURL(blob);link.href=url;link.download='Gurzant-AIR-photo.png';link.click();setTimeout(()=>URL.revokeObjectURL(url),1200);q('.photo-notice').textContent='Photo saved';clearTimeout(photoTimer);photoTimer=setTimeout(()=>q('.photo-notice').textContent='',1800)},'image/png');
+  }
+  on(q('[data-photo]'),'click',capturePhoto);
   on(canvas,'pointermove',e=>{
     if(e.pointerType!=='mouse'||phase!=='flying'||keys.size||automatic)return;
     const rect=canvas.getBoundingClientRect(), nx=(e.clientX-rect.left)/rect.width*2-1, nz=(e.clientY-rect.top)/rect.height*2-1;
@@ -184,12 +200,12 @@ export async function startDrone({entry,onExit}) {
         const manual=left||right||up||down;
         if(automatic && distanceToPad(state,automatic)<1.1){automatic=null;mouse={x:0,z:0};state.vx=state.vz=0;}
         const route=automatic?routeInput(state,automatic):null;
-        advance(state,route||{x:manual?Number(right)-Number(left):touch.x||mouse.x,z:manual?Number(down)-Number(up):touch.z||mouse.z,height:Number(keys.has('e'))-Number(keys.has('q'))+heightButton},dt);
-      } else if(transition){
+        advance(state,route||{x:manual?Number(right)-Number(left):touch.x||mouse.x,z:manual?Number(down)-Number(up):touch.z||mouse.z,height:Number(keys.has('e'))-Number(keys.has('q'))+heightButton,speed:keys.has('shift')?28:14},dt);
+      } else if(phase==='sweeping'){sweepElapsed+=dt;if(sweepElapsed>=5)endSweep()} else if(transition){
         transition.elapsed+=dt;let t=clamp(transition.elapsed/transition.duration,0,1);const ease=t*t*(3-2*t);
         for(const k of ['x','y','z'])state[k]=T.MathUtils.lerp(transition.from[k],transition.to[k],ease);
         state.vx=state.vz=0;state.roll*=.90;state.pitch*=.90;
-        if(t===1){transition=null;if(phase==='landing')openPanel();else{phase='flying';state.height=8;}}
+        if(t===1){transition=null;if(phase==='landing')openPanel();else if(!swept){phase='sweeping';sweepElapsed=0;q('.flight-hud').hidden=true;q('.sweep-label').hidden=false;}else{phase='flying';state.height=8;}}
       }
       const speed=Math.hypot(state.vx,state.vz);
       const hovering=phase==='flying'?Math.sin(elapsed*3.4)*.075:0;
@@ -197,7 +213,7 @@ export async function startDrone({entry,onExit}) {
       model.drone.rotation.set(state.pitch,0,state.roll);
       const spin=phase==='landed'?2:phase==='landing'?9:34+speed*2.3;
       model.rotors.forEach((r,i)=>r.rotation.y+=dt*spin*(i%2?-1:1));
-      const desired=new T.Vector3(state.x,state.y+5.8,state.z+14.7),aim=new T.Vector3(state.x,state.y*.60+3.1,state.z-15);
+      const pose=phase==='sweeping'?sweepPose(state,sweepElapsed):cameraPose(state,cameraMode);model.drone.visible=phase==='sweeping'||cameraMode!==2;const desired=new T.Vector3(...pose.position),aim=new T.Vector3(...pose.target);
       const smooth=firstFrame?1:1-Math.exp(-4*dt);
       cameraPosition.lerp(desired,smooth);cameraTarget.lerp(aim,smooth);firstFrame=false;
       model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);
@@ -206,7 +222,7 @@ export async function startDrone({entry,onExit}) {
       audio?.motor(speed,phase!=='landed'&&phase!=='loading');
       if(now-lastHud>70){
         lastHud=now;
-        q('[data-alt]').textContent=state.y.toFixed(1);
+        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-zone]').textContent=nearestPad(state,[...DISTRICTS,CONTACT]).name;
         const near=nearestPad(state,available());const dest=automatic||selected;
         q('[data-dest]').textContent='To '+dest.name;q('[data-dist]').textContent=distanceToPad(state,dest).toFixed(0)+' m';
         q('[data-route]').textContent=automatic?'Cancel route':'Fly to district';q('[data-landing-name]').textContent=near.name;
@@ -232,7 +248,7 @@ export async function startDrone({entry,onExit}) {
       completed++;q('progress').value=completed;q('[data-loading]').textContent='Loading city artwork · '+(completed-1)+'/'+items.length;overlay.style.setProperty('--rotor-speed',(1.4/Math.max(1,completed))+'s');
     }),loader.loadAsync(logoUrl).then(t=>{logo=t;t.colorSpace=T.SRGBColorSpace;q('progress').value=++completed;})]);
     if(disposed)return null;
-    q('[data-loading]').textContent='Building HDR environment and coastal city';model=buildScene(renderer,textures,logo,lite);resize();q('progress').value=q('progress').max;
+    q('[data-loading]').textContent='Building HDR environment and coastal city';model=buildScene(renderer,textures,logo,lite);resize();q('progress').value=q('progress').max;overlay.style.setProperty('--rotor-speed','.12s');
     loading=false;q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:8}};
     audio?.effect('takeoff');

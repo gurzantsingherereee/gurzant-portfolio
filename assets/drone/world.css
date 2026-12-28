@@ -99,3 +99,20 @@
 @media(pointer:coarse),(max-width:760px){.flight-tools{flex-wrap:wrap;max-width:220px}.flight-tools input{width:38px}.flight-select{padding:0}.flight-select select{font-size:10px;min-height:25px;padding:3px}.flight-brand{padding:10px}.flight-brand img{width:118px}.flight-readout{top:115px;left:10px}.flight-map{width:120px;padding:6px}.flight-map-plot{height:98px}.flight-map .flight-map-pad{width:20px;height:20px;font-size:9px}.flight-map select{font-size:10px}.flight-map [data-route]{min-height:30px;font-size:10px;padding:4px}.flight-joystick{width:94px;height:94px}.flight-tools button{min-height:32px}.flight-panel{top:125px!important}.flight-height button{min-width:45px}}
 
 .flight-link-icon{width:1em;height:1em;vertical-align:-.13em;display:inline-block;margin-left:.25em;flex:none}
+/* Phase 1: night runway, real progress and camera sweep. */
+.flight-loading{background:radial-gradient(ellipse at 50% 46%,#264558 0,#111d2c 42%,#070c18 86%);overflow:hidden}
+.flight-loading:before{content:'';position:absolute;inset:54% -20% -15%;background:repeating-linear-gradient(0deg,#9cd6ed25 0 1px,transparent 1px 30px),repeating-linear-gradient(90deg,#9cd6ed25 0 1px,transparent 1px 30px);transform:perspective(120px) rotateX(35deg);transform-origin:50% top;mask-image:linear-gradient(#000,transparent);pointer-events:none}
+.flight-loading>*{position:relative;z-index:1}
+.loader-pad{position:relative;width:min(290px,75vw);height:155px;margin:0 auto 12px;display:grid;place-items:center}
+.loader-pad img{width:94%;height:auto;filter:drop-shadow(0 0 16px #e5f6ff33)}
+.launch-pad-ring{position:absolute;bottom:-10px;width:84%;height:36%;border:2px solid #ff773e9c;box-shadow:0 0 24px #ff5b2659,inset 0 0 12px #ff5b2670;border-radius:50%}
+.loader-pad .loader-rotor{width:24%;height:16%;top:22%;left:10%;animation-duration:var(--rotor-speed,1.4s);background:transparent;border-color:#b9e0ed6b}
+.loader-pad .loader-rotor:nth-of-type(2){left:66%}.loader-pad .loader-rotor:nth-of-type(3){left:11%;top:48%}.loader-pad .loader-rotor:nth-of-type(4){left:66%;top:48%}
+.loader-pad .loader-rotor:before,.loader-pad .loader-rotor:after{height:2px;opacity:.6}
+.launch-led{position:absolute;left:50%;top:55%;height:5px;width:46px;border-radius:4px;background:#ff7141;box-shadow:0 0 19px 4px #ff7141a6;transform:translateX(-50%);animation:launch-light .5s .18s ease-out both}
+@keyframes launch-light{from{opacity:0}to{opacity:1}}
+.sweep-label{position:absolute;left:50%;bottom:32px;transform:translateX(-50%);display:flex;gap:15px;align-items:center;padding:10px 15px;background:#101c29e6;border:1px solid #c3e5f24a;border-radius:10px;z-index:3;white-space:nowrap;letter-spacing:.1em;font-size:10px}
+.photo-notice{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:4;background:#171d27;padding:10px 16px;border-radius:5px;pointer-events:none}.photo-notice:empty{display:none}
+.flight-readout [data-zone]{font-size:clamp(12px,1.5vw,19px)}
+.flight-tools{flex-wrap:wrap;max-width:min(71vw,860px)}
+@media(max-width:760px),(pointer:coarse){.flight-tools{max-width:60vw}.flight-readout{max-width:95vw}.flight-readout [data-zone]{font-size:12px}}

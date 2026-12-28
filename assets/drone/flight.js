@@ -20,8 +20,13 @@ export function advance(s,input,dt){
  s.height=clamp(s.height+input.height*dt*5,LIMITS.low,LIMITS.high);
  s.x=clamp(s.x+s.vx*dt,-LIMITS.x,LIMITS.x);s.z=clamp(s.z+s.vz*dt,LIMITS.far,LIMITS.near);
  s.y+=(s.height-s.y)*blend;
- if(Math.abs(s.x)===LIMITS.x)s.vx=0;
- if([LIMITS.far,LIMITS.near].includes(s.z))s.vz=0;
+ if(Math.abs(s.x)===LIMITS.x)s.vx*=-.16;
+ if([LIMITS.far,LIMITS.near].includes(s.z))s.vz*=-.16;
  s.roll+=(-s.vx*.018-s.roll)*blend;s.pitch+=(s.vz*.018-s.pitch)*blend;return s;
 }
 export function routeInput(s,p){const d=distanceToPad(s,p);return {x:(p.x-s.x)/Math.max(d,1),z:(p.z-s.z)/Math.max(d,1),height:0,speed:Math.min(22,d*2.4)}}
+
+export const CAMERA_MODES=['Follow','Close','First person'];
+export function nextCamera(mode){return (mode+1)%CAMERA_MODES.length}
+export function cameraPose(s,mode){return mode===2?{position:[s.x,s.y+.22,s.z-1.05],target:[s.x,s.y-.8,s.z-20]}:mode===1?{position:[s.x,s.y+2.7,s.z+6.2],target:[s.x,s.y*.66+1.6,s.z-10]}:{position:[s.x,s.y+5.8,s.z+14.7],target:[s.x,s.y*.60+3.1,s.z-15]}}
+export function sweepPose(s,t){const x=clamp(t/5,0,1),a=x*Math.PI*.76;return {position:[s.x+Math.sin(a)*24,s.y+17-10*x,s.z+24*Math.cos(a)],target:[s.x,s.y*.32,s.z-23]}}
