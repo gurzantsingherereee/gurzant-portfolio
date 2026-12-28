@@ -53,7 +53,7 @@ try{
  key('keydown','w');steps(8);key('keyup','w');steps(7);
  assert(visible('[data-land]'),'free landing available away from project pads');
  const freeXY={x:lastWalk.x,z:lastWalk.z};assert(Math.hypot(freeXY.x,freeXY.z-5)>5,'away from departure pad');
- click('[data-land]');steps(20);assert(visible('[data-land]'));assert(document.querySelector('[data-land]').textContent.includes('take off'));assert(!visible('.flight-panel'),'free landing is not a project-panel visit');
+ click('[data-land]');steps(20);assert(visible('[data-land]'));assert(document.querySelector('[data-land]').textContent.toLowerCase().includes('take off'));assert(!visible('.flight-panel'),'free landing is not a project-panel visit');
  assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'free landing holds the exact local position');assert(lastWalk.y<1.1,'physical ground contact');
  click('[data-land]');steps(15);assert(lastWalk.y>=2.6,'free takeoff restores flight clearance');assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'vertical takeoff preserves position');
  console.log('Free off-pad ground landing / exact point / no project panel / vertical takeoff passed');

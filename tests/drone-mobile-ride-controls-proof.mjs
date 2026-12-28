@@ -43,6 +43,7 @@ try{
  joy.getBoundingClientRect=()=>rect(60,255,100,100);canvas.getBoundingClientRect=()=>rect(47,0,812,375);
  const joystick=(type,id,x,z)=>pointer(joy,type,id,110+x*37,305+z*37);
  assert(visible('.flight-joystick')&&visible('.flight-height'));assert.equal(q('.flight-joystick-label').textContent,'Fly');
+ assert(visible('[data-land]'));assert.equal(q('[data-land]').firstChild.nodeValue,'Land');assert(!q('[data-land]').textContent.includes('Press Space or tap'));
  // Actual multi-touch flight altitude + yaw: releasing one height pointer
  // must not cancel independent direction from another held finger.
  const altitude=lastState.height,yaw=lastState.yaw;
@@ -52,7 +53,7 @@ try{
  // Travel through the real menu to a wide tested road.
  click('[data-menu]');assert(!visible('.flight-joystick')&&!visible('.flight-height'));click('[data-avenue]');assert(!visible('.flight-joystick'));click('[data-travel-skip]');steps(2);
  const switchMode=mode=>{if(!q('.drone-interface').classList.contains('flight-menu-open'))click('[data-menu]');assert(!visible('.flight-joystick'));click('[data-ride]');assert(!visible('.flight-joystick'));const b=[...doc.querySelectorAll('[data-dialog-content] button')].find(e=>e.textContent===mode||e.textContent===mode+' · active');assert(b,mode);b.click();steps(2);if(visible('.zone-cinematic')){click('[data-skip-zone]');steps(2)}assert(q('[data-dialog]').hidden,'safe spawn '+mode);assert.equal(lastState.rideMode,mode);assert(!q('.drone-interface').classList.contains('flight-menu-open'));assert(visible('.flight-joystick'))};
- switchMode('car');assert(!visible('.flight-height'));assert.equal(q('.flight-joystick-label').textContent,'Drive');assert.match(joy.getAttribute('aria-label'),/Steering and throttle/);assert.match(q('.flight-touch-hint').textContent,/Brake \/ reverse/);
+ switchMode('car');assert(!visible('[data-land]'),'landing control absent in ground mode');assert(!visible('.flight-height'));assert.equal(q('.flight-joystick-label').textContent,'Drive');assert.match(joy.getAttribute('aria-label'),/Steering and throttle/);assert.match(q('.flight-touch-hint').textContent,/Brake \/ reverse/);
  const origin={...lastState};
  // Use gentle steering on actual legal road, not a fake physics plane.
  joystick('pointerdown',1,.24,-.92);steps(7);const right={...lastState};assert(right.groundSpeed>0,'touch throttle moves actual car');assert(yawDelta(origin.yaw,right.yaw)<-.025,'right joystick steers RIGHT');assert(Math.hypot(right.x-origin.x,right.z-origin.z)>.35);

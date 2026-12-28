@@ -280,3 +280,18 @@
 @media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
  .drone-interface .flight-touch-hint{max-width:min(195px,28vw);font-size:9px;padding:4px 6px}
 }
+
+/* Stable, compact off-centre landing action. No repeated message over the craft. */
+.drone-interface .flight-hud .flight-land{
+ left:auto;right:0;top:58px;bottom:auto;transform:none;margin:0;
+ width:auto;min-width:70px;min-height:40px;max-width:100px;
+ padding:8px 12px!important;white-space:nowrap;color:#fff8ec!important;
+ background:#172530e8!important;border:1px solid #eef0f45c!important;
+ box-shadow:none;border-radius:10px;font-size:13px;z-index:1
+}
+.drone-interface .flight-land small{display:none}
+.drone-interface .flight-land[data-ready="false"]{opacity:.64}
+.drone-interface.flight-menu-open .flight-land{display:none!important}
+@media(pointer:coarse),(max-width:760px){
+ .drone-interface .flight-hud .flight-land{top:auto;bottom:100px;right:0;min-width:62px;min-height:44px;padding:6px 9px!important}
+}
