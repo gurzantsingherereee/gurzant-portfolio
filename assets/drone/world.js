@@ -137,7 +137,7 @@ export async function startDrone({entry,onExit}) {
     q('[data-visited]').textContent=visited.size+'/5';
   }
   renderMap();
-  function setRoute(){if(phase!=='flying')return;automatic=selected;clearInput();q('[data-route]').textContent='Cancel route';canvas.focus()}
+  function setRoute(){if(!['flying','takingoff'].includes(phase))return;automatic=selected;clearInput();q('[data-route]').textContent='Cancel route';canvas.focus()}
   on(q('[data-district]'),'change',e=>{selected=available().find(d=>d.id===e.target.value)||PAD;automatic=null;q('[data-route]').textContent='Fly to district'});
   on(q('[data-route]'),'click',()=>{if(automatic){automatic=null;q('[data-route]').textContent='Fly to district'}else setRoute()});
   for(const el of [q('[data-time]'),q('[data-weather]')])on(el,'change',()=>model?.environment(q('[data-time]').value,q('[data-weather]').value));
