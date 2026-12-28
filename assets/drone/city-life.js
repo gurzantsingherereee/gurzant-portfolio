@@ -10,13 +10,16 @@ import {activeTerrain} from './planning/organic-runtime.js';
 import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_SURFACE,tickFleet,vehicleFootprint,distanceToRoadNetwork,stationPedestrianLinks,ROAD_WIDTH} from './traffic-paths.js';
 import {aabb} from './collision.js';
 import {RESIDENTS,makePerson,makeGoldie} from './npc-characters.js';
+import {createHumanUpgrader} from './rocketbox-human.js';
+import {streamBudget,createDistrictStream} from './streaming-policy.js';
+import {selectVisibleResidents} from './resident-budget.js';
 import {walkSurface,pedestrianClear,safeWalkSpawn} from './pedestrian.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,distanceToPad,nearestPad } from './flight.js';
 export const characters=RESIDENTS;
 export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffic=null){
- const mats=new Map(),groups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[],railPillars=[],metroSigns=[];
+ const mats=new Map(),groups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[],railPillars=[],metroSigns=[];const realPeople=createHumanUpgrader({lite,limit:lite?3:4});let lastHumanSelection=-Infinity;
  const m=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.82}));return mats.get(c)};
  const box=(g,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m(c));o.position.set(x,y,z);g.add(o);return o};
  const sphere=(g,x,y,z,r,c)=>{const o=new T.Mesh(new T.SphereGeometry(r,8,6),m(c));o.position.set(x,y,z);g.add(o);return o};
@@ -71,13 +74,19 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  roadG.updateMatrixWorld(true);metroDetail.repeatRoot.removeFromParent();const staticParts=new Map();roadG.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const k=o.material.uuid,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(!staticParts.has(k))staticParts.set(k,{material:o.material,geometry:[]});staticParts.get(k).geometry.push(g);});
  roadG.clear();roadG.add(metroDetail.repeatRoot);for(const {material,geometry} of staticParts.values()){const merged=mergeGeometries(geometry,false);geometry.forEach(g=>g.dispose());if(merged){const mesh=new T.Mesh(merged,material);mesh.castShadow=!lite;mesh.receiveShadow=!lite;roadG.add(mesh)}}
  const roadSurface=traffic?createRoadSurfaceSampler(scene):null;let bazaarGroundAdded=false,downtownGroundAdded=false;
- let active=true,lastTrafficTime=null;function update(s,t){
+ const peopleStream=createDistrictStream([LAUNCH,...DISTRICTS,CONTACT],groups,buildZone),residentFrustum=new T.Frustum(),frustumMatrix=new T.Matrix4(),residentSphere=new T.Sphere(new T.Vector3(),1.3);let active=true,lastTrafficTime=null;function update(s,t,context={}){
   if(roadSurface&&!bazaarGroundAdded&&Math.hypot(s.x-DISTRICTS[0].x,s.z-DISTRICTS[0].z)<400){const authored=scene.getObjectByName('old-bazaar-original-art');if(authored){roadSurface.addRoot(authored);bazaarGroundAdded=true;}}
   if(roadSurface&&!downtownGroundAdded){const d=DISTRICTS.find(q=>q.id==='tech');if(d&&Math.hypot(s.x-d.x,s.z-d.z)<400){const authored=scene.getObjectByName('coastal-downtown-stage1');if(authored?.userData.legacyHighwayTrianglesRemoved!==undefined){roadSurface.addRoot(authored);downtownGroundAdded=true;}}}
-  const pending=[LAUNCH,...DISTRICTS,CONTACT].filter(d=>!groups.has(d.id)&&distanceToPad(s,d)<320).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(pending)buildZone(pending);for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const distance=distanceToPad(s,d);const g=groups.get(d.id);if(g)g.visible=distance<400}
+  const tier=context.quality||(lite?'low':'high'),budget=streamBudget(tier),height=Number.isFinite(context.heightAboveGround)?context.heightAboveGround:Math.max(0,(s.y||0)-(activeTerrain()?.heightAt(s.x,s.z)||0));
+  if(s.walking||height<=budget.npcHeight)peopleStream.update(s,t,tier,{height,visible:(_g,d,p,h)=>distanceToPad(s,d)<p.npcRadius+29});else for(const g of groups.values())g.visible=false;
+  const candidates=npcs.map(n=>({id:n.obj.uuid,n,ambient:n.ambient,eligible:!!n.obj.parent.visible,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)}));
+  const camera=context.cam;if(camera?.isCamera){camera.updateMatrixWorld();residentFrustum.setFromProjectionMatrix(frustumMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
+  const visible=selectVisibleResidents(candidates,{radius:budget.npcRadius,max:Math.min(budget.npcMax,Number.isFinite(context.npcBudget)?context.npcBudget:budget.npcMax),maxHeight:budget.npcHeight,heightAboveGround:s.walking?0:height,
+   inView:o=>!camera?.isCamera||residentFrustum.intersectsSphere(residentSphere.set(residentSphere.center.set(o.n.d.x+o.n.obj.position.x,o.n.obj.position.y+.9,o.n.d.z+o.n.obj.position.z),1.3))});
+  if(t-lastHumanSelection>.40||t<lastHumanSelection||height>budget.npcHeight){lastHumanSelection=t;const close=height<16||s.walking?candidates.filter(o=>visible.has(o.id)&&o.distance<(lite?28:40)).sort((a,b)=>(a.distance+(a.ambient?5:0))-(b.distance+(b.ambient?5:0))):[];realPeople.setActive(close.map(o=>o.n.obj));}
   for(const n of npcs){
    const dx=s.x-n.d.x-n.obj.position.x,dz=s.z-n.d.z-n.obj.position.z,dist=Math.hypot(dx,dz);
-   n.obj.visible=n.obj.parent.visible&&dist<(lite?80:120)&&s.y<65;if(!n.obj.visible||t-n.lastMotion<.17)continue;
+   n.obj.visible=visible.has(n.obj.uuid);if(!n.obj.visible||t-n.lastMotion<.17)continue;
    n.lastMotion=t;const walk=n.ambient||n.id==='post'||n.id==='photo',r=walk?1.45:0;
    const nx=n.baseX+Math.sin(t*.24+n.phase)*r,nz=n.baseZ+Math.cos(t*.24+n.phase)*r,wx=n.d.x+nx,wz=n.d.z+nz;
    const floor=n.validFloor(wx,wz,{priorY:n.obj.position.y}),q={x:wx,z:wz,y:(floor?.y??-999)+.025};
@@ -91,12 +100,12 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
     const floor=walkSurface(target.x,target.z,{priorY:s.walking?s.y:null}),safe=floor&&pedestrianClear({x:target.x,z:target.z,y:floor.y+.025},colliders,.22);
     if(safe&&(!goldiePlaced||Math.hypot(goldie.position.x-target.x,goldie.position.z-target.z)>32)){goldie.position.set(target.x,floor.y+.024,target.z);goldiePlaced=true;}
     const dX=target.x-goldie.position.x,dZ=target.z-goldie.position.z,d=Math.hypot(dX,dZ);
-    if(safe&&goldiePlaced&&d>.18){const step=Math.min(d,elapsed*3.6),x=goldie.position.x+dX/d*step,z=goldie.position.z+dZ/d*step,f=walkSurface(x,z,{priorY:goldie.position.y});if(f&&Math.abs(f.y-goldie.position.y)<.42&&pedestrianClear({x,z,y:f.y+.025},colliders,.22)){goldie.position.set(x,f.y+.024,z);goldie.rotation.y=Math.atan2(-dX,-dZ);goldie.userData.character.animate(t,step/Math.max(elapsed,.01));}}
-    else goldie.userData.character.animate(t,0);
-    if(!goldiePlaced)goldie.visible=false;
+    let dogSpeed=0;
+    if(safe&&goldiePlaced&&d>.18){const followSpeed=Math.max(.65,Math.min(3.6,(d-.20)*1.55)),step=Math.min(d,elapsed*followSpeed),x=goldie.position.x+dX/d*step,z=goldie.position.z+dZ/d*step,f=walkSurface(x,z,{priorY:goldie.position.y});if(f&&Math.abs(f.y-goldie.position.y)<.42&&pedestrianClear({x,z,y:f.y+.025},colliders,.22)){goldie.position.set(x,f.y+.024,z);goldie.rotation.y=Math.atan2(-dX,-dZ);dogSpeed=step/Math.max(elapsed,.01);}}
+    if(goldiePlaced)goldie.userData.character.animate(t,dogSpeed);else goldie.visible=false;
    }
   }
-  for(const b of birds){if(!b.obj.parent.visible)continue;const scatter=distanceToPad(s,b.d)<20?5:1;b.obj.position.set(Math.sin(t*.3+b.i)*13*scatter,7+b.i*.9+Math.sin(t+b.i),Math.cos(t*.3+b.i)*13*scatter);b.obj.rotation.y=t*.5+b.i;b.obj.children[0].rotation.z=Math.sin(t*9+b.i)*.5;b.obj.children[1].rotation.z=-Math.sin(t*9+b.i)*.5}
+  for(const b of birds){b.obj.visible=b.obj.parent.visible&&height<45&&distanceToPad(s,b.d)<budget.propRadius;if(!b.obj.visible)continue;const scatter=distanceToPad(s,b.d)<20?5:1;b.obj.position.set(Math.sin(t*.3+b.i)*13*scatter,7+b.i*.9+Math.sin(t+b.i),Math.cos(t*.3+b.i)*13*scatter);b.obj.rotation.y=t*.5+b.i;b.obj.children[0].rotation.z=Math.sin(t*9+b.i)*.5;b.obj.children[1].rotation.z=-Math.sin(t*9+b.i)*.5}
   const dt=lastTrafficTime===null?0:Math.min(.13,Math.max(0,t-lastTrafficTime));lastTrafficTime=t;if(traffic){const obstacles=['car','bike','cycle'].includes(s.rideMode)?[{x:s.x,y:s.y-.10,z:s.z,yaw:s.yaw||0,visible:true,footprint:groundShape(s.rideMode)}]:[];traffic.update(s,dt,t,s.walking?s:null,obstacles);for(const v of vehicles)v.pose=v.slot.pose;}else tickFleet(vehicles,dt,t,s.walking?s:null);
   for(const v of vehicles){const p=v.pose;v.v.visible=p.visible&&Math.hypot(s.x-p.x,s.z-p.z)<290;if(roadSurface&&v.v.visible){const slot=v.slot,net=traffic.network,arc=slot.bay?.phase==='inside'?slot.bay.bay:net?.allArcs.get(slot.arc);const path=arc?.path;
     const authored=arc?.road?.authored||arc?.fromLane&&net?.laneMap.get(arc.fromLane)?.road?.authored||arc?.toLane&&net?.laneMap.get(arc.toLane)?.road?.authored;
@@ -111,9 +120,11 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  function movingObstacles(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<24).map(v=>{const p=v.pose,f=vehicleFootprint(v.type),c=Math.abs(Math.cos(p.yaw)),q=Math.abs(Math.sin(p.yaw)),h=v.type==='bus'?2.5:1.6;return aabb(p.x,p.y+h/2,p.z,c*f.w+q*f.l,h,q*f.w+c*f.l)})}
  function walkerObstacles(s){return npcs.filter(n=>n.obj.visible&&n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>aabb(n.d.x+n.obj.position.x,n.obj.position.y+.85,n.d.z+n.obj.position.z,.45,1.7,.4))}
  function pedestrianObstacles(s){return [...movingObstacles(s),...walkerObstacles(s)]}
+ function goldieContext(s){return goldie.visible&&goldiePlaced&&Math.hypot(goldie.position.x-s.x,goldie.position.z-s.z)<5?{name:'Goldie',type:'companion',x:goldie.position.x,y:goldie.position.y,z:goldie.position.z}:null}
+ function greetGoldie(){goldie.userData.character.greet?.()}
  function trafficNear(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<16).map(v=>({id:v.slot?.id,pose:v.pose,shape:vehicleSpec(v.type),type:v.type,police:!!v.police}))}
  function impactTraffic(id,side,impact){const v=vehicles.find(v=>v.slot?.id===id);if(!v||!v.slot.active||!side)return false;v.slot.damage=applyRideDamage(v.slot.damage,side,impact);v.slot.speed=0;v.slot.pose={...v.slot.pose,velocity:0};v.slot.wait=Math.max(v.slot.wait||0,Math.min(2.2,.25+impact*.16));return true}
  function policeNear(s){return vehicles.some(v=>v.police&&v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<40)}
- return{update,nearest,groups,vehicles,trains,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}}};
+ return{update,nearest,groups,vehicles,trains,pedestrianStats(){return{constructed:npcs.length,visible:npcs.filter(n=>n.obj.visible&&n.obj.parent.visible).length,groups:groups.size}},goldie,goldieContext,greetGoldie,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;realPeople.dispose();goldie.userData.character.dispose?.();traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}}};
 }
 export function ridePose(a,b,progress){return nearestRailRide(a,b,progress)}

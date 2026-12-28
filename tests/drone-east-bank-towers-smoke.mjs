@@ -30,6 +30,6 @@ try{
  kit.dispose();assert.equal(scene.children.length,0);
  // Failed optional tower load never mounts incomplete replacement; fallback caller
  // receives false, source assets are released when the pending counterpart resolves.
- kit=createCityInfill(scene,placements,false,{loadTower:()=>Promise.reject(new Error('fixture tower unavailable'))});assert.equal(await kit.ready,false);assert.equal(kit.root.children.length,0);kit.dispose();
+ kit=createCityInfill(scene,placements,false,{loadTower:()=>Promise.reject(new Error('fixture tower unavailable'))});assert.equal(await kit.ready,false);assert(kit.stats.proxyBuildings>0,'failed optional tower retains its surveyed silhouette');kit.dispose();
  console.log(JSON.stringify({gzipBytes:raw.byteLength,decodedBytes:decoded.byteLength,baseOnly:'one kit',towerOnly:'one kit',mixed:'both exact kits',modelBounds:sourceBounds,actualTriangleCounts:triangleCounts,perAxisScale:'exact',culling:'pass',fallback:'pass',gpuOrFPS:'not tested'},null,2));
 }finally{await server.close();await fs.rm(cache,{recursive:true,force:true})}

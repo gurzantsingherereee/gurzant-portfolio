@@ -1,0 +1,135 @@
+{
+  "source": "https://github.com/microsoft/Microsoft-Rocketbox",
+  "converter": "https://github.com/ch-bas/rocketbox-threejs/releases/tag/v0.3.0",
+  "version": "0.3.0",
+  "sourceCommit": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "copyright": "Copyright (c) 2020 Microsoft. Microsoft Rocketbox, MIT License",
+  "license": "MIT; see bundled LICENSE-ROCKETBOX.md",
+  "roles": {
+    "player": "Delivery_Male_01",
+    "chai": "Male_Adult_15",
+    "photographer": "Male_Adult_08",
+    "post": "Male_Adult_02",
+    "curator": "Female_Adult_05",
+    "performer": "Female_Adult_08",
+    "officer": "Business_Female_01",
+    "gallery": "Female_Adult_14",
+    "ambient": "Male_Adult_08"
+  },
+  "files": [
+    {
+      "id": "Delivery_Male_01",
+      "file": "Delivery_Male_01.glb",
+      "sourceFile": "Delivery_Male_01.low.glb",
+      "sourceSHA256": "bc8e178943c71c9f4bb7e70f48e19990e88eae487962a01fe5dc04aab86980d1",
+      "sha256": "760d69dbc4c3d350ec542b38d432ae4c1cecfe3725df56362af7e908fa1b1968",
+      "bytes": 262624,
+      "triangles": 4028,
+      "bones": 80,
+      "gender": "male",
+      "gitSha": "950e3b91484abc80d1c1dc13ac6f6b96baaf1399"
+    },
+    {
+      "id": "Male_Adult_15",
+      "file": "Male_Adult_15.glb",
+      "sourceFile": "Male_Adult_15.low.glb",
+      "sourceSHA256": "228f80fc6d26b0e733e38dfa0b135854d46ef74229293e90c07089fb10313dff",
+      "sha256": "697a9fecc0a0accecaf84bf4c682b5b7bd374022f4db3ecb707b62ff26618e6f",
+      "bytes": 205860,
+      "triangles": 4336,
+      "bones": 80,
+      "gender": "male",
+      "gitSha": "a8238b3253d96e1a18118592b3912a381afe6e3d"
+    },
+    {
+      "id": "Male_Adult_08",
+      "file": "Male_Adult_08.glb",
+      "sourceFile": "Male_Adult_08.low.glb",
+      "sourceSHA256": "c3f1585b2e1bca502e058ad5fd741a585e28dd443fb919a2b952920ee948474c",
+      "sha256": "49affd0ebf3a1e82f84635e0fc13c09d100a835bb1e1d86d0bb41b7fd79dad49",
+      "bytes": 326748,
+      "triangles": 4392,
+      "bones": 80,
+      "gender": "male",
+      "gitSha": "8fd62b48c80969c7e454f3cdb6ea960c44b1c3bf"
+    },
+    {
+      "id": "Male_Adult_02",
+      "file": "Male_Adult_02.glb",
+      "sourceFile": "Male_Adult_02.low.glb",
+      "sourceSHA256": "4c45e4dd9250865455fe6bb549b93c1ec185946ddf3b43344f53158fcb545b8b",
+      "sha256": "e3c9e4733177718d9df9b762ada121e7c6475cfdac99d300de8a7900ec89b259",
+      "bytes": 299508,
+      "triangles": 4698,
+      "bones": 80,
+      "gender": "male",
+      "gitSha": "7d8386d8c1de2d3a84b16d1036993a8c4a9763dc"
+    },
+    {
+      "id": "Female_Adult_05",
+      "file": "Female_Adult_05.glb",
+      "sourceFile": "Female_Adult_05.low.glb",
+      "sourceSHA256": "e22653f5eb68fde6d3ebd4e3c060529db72ae6f03fe9aa0e0c20f9c8c31e9aaa",
+      "sha256": "2cf02b8184848949832f339e9432ad00c45eddc32d3c5f3cbf9287bdf0d8eb22",
+      "bytes": 317868,
+      "triangles": 4931,
+      "bones": 80,
+      "gender": "female",
+      "gitSha": "a1eacb9724f5b1f0c72cdfe1cf12a52362a42709"
+    },
+    {
+      "id": "Female_Adult_08",
+      "file": "Female_Adult_08.glb",
+      "sourceFile": "Female_Adult_08.low.glb",
+      "sourceSHA256": "8e6d92cbb693e60f4bad6c5591c507a0c8b705e28f9b066839538f4838ee325f",
+      "sha256": "28609ec4f9d9e179c5faa03bd102752ee7c71ba9b0378eba39c41bcca698f09c",
+      "bytes": 339072,
+      "triangles": 4848,
+      "bones": 80,
+      "gender": "female",
+      "gitSha": "66db1a9dbcd671aa4e3b09fb3344d9893f09b28d"
+    },
+    {
+      "id": "Business_Female_01",
+      "file": "Business_Female_01.glb",
+      "sourceFile": "Business_Female_01.low.glb",
+      "sourceSHA256": "948c36dfad756b37e277226f021cda5db4b6f11079ad32eaae33c132da1a4b2c",
+      "sha256": "43ce537a8113660cbe3a7276a4e19823bd3ef5d0ebbaa1a59ff741fe0505f4bb",
+      "bytes": 307820,
+      "triangles": 5262,
+      "bones": 80,
+      "gender": "female",
+      "gitSha": "31b02a20ef8a4c11abe1783a09efdb039b9e7e2a"
+    },
+    {
+      "id": "Female_Adult_14",
+      "file": "Female_Adult_14.glb",
+      "sourceFile": "Female_Adult_14.low.glb",
+      "sourceSHA256": "e17e85e7606f95fba3789755acf96d57eb040a6d0aca0cb18183d1d616be049b",
+      "sha256": "1b102abd5cee1a0c709fa5d489daf99557bef6bf9b35f4a3b3e0f355de9d7b5a",
+      "bytes": 386644,
+      "triangles": 5251,
+      "bones": 80,
+      "gender": "female",
+      "gitSha": "a7d6f826f1e4306b6eef03f66cb29b5f439da6df"
+    },
+    {
+      "id": "male-clips",
+      "file": "rocketbox-anims-male.glb",
+      "sourceFile": "rocketbox-anims-male.glb",
+      "sourceSHA256": "a561be52345e83d78f624c2ddc633feffb0c569a84cb0c4675c9666564dca887",
+      "sha256": "feef22fe77c45fe9a2c745a867a95420e184640594b5909e8df88212c626b865",
+      "bytes": 474440,
+      "gitSha": "4c18c20be4a2c978e461e29281570e3af7e4d50a"
+    },
+    {
+      "id": "female-clips",
+      "file": "rocketbox-anims-female.glb",
+      "sourceFile": "rocketbox-anims-female.glb",
+      "sourceSHA256": "325d452b39c233d428043fa6ba1b9a17338217e5a92532fdf411c66e390c2a76",
+      "sha256": "6ac3e7d2f1e560412404750496a4137a923d8e309d4b353d95ea39b781f3aed3",
+      "bytes": 453796,
+      "gitSha": "593e4067867e056f82a9122dcc9f6af70c001b2f"
+    }
+  ]
+}

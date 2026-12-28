@@ -17,7 +17,7 @@ export const INTERIORS=[
 ];
 export function buildInterior(type,textures,logo){
  const scene=new T.Scene();scene.background=new T.Color('#2b2929');const camera=new T.PerspectiveCamera(52,1,.1,60);camera.position.set(0,3.2,10);camera.lookAt(0,1.6,-3);
- const own=[],rotating=[],dancers=[],floorLights=[],motionItems=[];let roomMotion=null,motionIndex=0;const roomMaterials=new Map();const mat=c=>{if(!roomMaterials.has(c))roomMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.8}));return roomMaterials.get(c)};
+ const own=[],rotating=[],dancers=[],floorLights=[],motionItems=[];let roomMotion=null,motionIndex=0,roomCleanup=null;const roomMaterials=new Map();const mat=c=>{if(!roomMaterials.has(c))roomMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.8}));return roomMaterials.get(c)};
  function mesh(g,m,x,y,z){const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);scene.add(o);return o}
  const box=(x,y,z,w,h,d,c)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z);
  const cyl=(x,y,z,r,h,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z);
@@ -30,7 +30,7 @@ export function buildInterior(type,textures,logo){
  if(type.startsWith('office-')){buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures,own})
  }else if(type==='house'){
   const tx=new T.TextureLoader().load(portrait);tx.colorSpace=T.SRGBColorSpace;own.push(tx);
-  buildKothi({scene,box,cyl,mesh,label,screen,workScreen,projects,logo,portraitTexture:tx});
+  roomCleanup=buildKothi({scene,box,cyl,mesh,label,screen,workScreen,projects,logo,portraitTexture:tx});
  }else if(type==='studio'){
   const items=projects.filter(p=>p.image).slice(0,8),featured=projects.find(p=>p.id==='haldirams-motion');workScreen(featured,0,3.65,-9.72,5,3.9,{motion:true});label('SCREENING ROOM / PRODUCTS IN MOTION',0,1.25,-9.76,7,.65);
   for(let s of [-1,1]){for(let i=0;i<3;i++){box(s*5,0.7,-4+i*2.2,2.2,1.4,1.8,'#60574e');const item=items[1+(i+(s+1)*1.5)%items.length];const t=textures.get(item.id);if(t){const q=workScreen(item,s*5,2,-4+i*2.2,1.65,1.8);if(q)rotating.push(q)}}}
@@ -75,7 +75,7 @@ export function buildInterior(type,textures,logo){
  // First-person room movement uses the actual rendered furniture bounds. The room
  // front is open but movement is intentionally confined to the modeled walkable floor.
  scene.updateMatrixWorld(true);
- const blockers=[];scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const b=new T.Box3().setFromObject(o);if(b.max.y>.28&&b.min.y<1.52&&b.max.x-b.min.x>.06&&b.max.z-b.min.z>.06)blockers.push(b)});
+ const blockers=[];scene.traverse(o=>{const c=o.userData.collisionBounds;if(c)blockers.push(new T.Box3(new T.Vector3(c.minX,c.minY,c.minZ),new T.Vector3(c.maxX,c.maxY,c.maxZ)));if(!o.isMesh||!o.geometry||!o.visible)return;const b=new T.Box3().setFromObject(o);if(b.max.y>.28&&b.min.y<1.52&&b.max.x-b.min.x>.06&&b.max.z-b.min.z>.06)blockers.push(b)});
  // House static furniture and partitions share material batches. Collision bounds
  // above are captured from the individual real furniture/doors BEFORE batching, not
  // from a coarse merged AABB. Keep all images, video screens and the skinned dog separate.
@@ -87,5 +87,5 @@ export function buildInterior(type,textures,logo){
  function walkable(x,z){if(x<-7.35||x>7.35||z<-9.30||z>6.15)return false;return !blockers.some(b=>x>b.min.x-.24&&x<b.max.x+.24&&z>b.min.z-.24&&z<b.max.z+.24)}
  function enterWalk(){let spawn=[0,5.75];outer:for(const z of [5.75,5,4.5,3.5,2.5])for(const x of [0,-1.5,1.5,-3,3,-5,5])if(walkable(x,z)){spawn=[x,z];break outer}camera.position.set(spawn[0],1.65,spawn[1]);camera.lookAt(spawn[0],1.65,spawn[1]-4);}
  function walkView(yaw,amount=0){const dx=Math.sin(yaw),dz=-Math.cos(yaw);const steps=Math.max(1,Math.ceil(Math.abs(amount)/.10));for(let i=0;i<steps;i++){const x=camera.position.x+dx*amount/steps,z=camera.position.z+dz*amount/steps;if(walkable(x,z)){camera.position.x=x;camera.position.z=z}else{if(walkable(x,camera.position.z))camera.position.x=x;if(walkable(camera.position.x,z))camera.position.z=z;}}camera.lookAt(camera.position.x+dx*4,1.65,camera.position.z+dz*4);}
- return {scene,camera,enterWalk,walkView,walkable,rooms:type==='house'?KOTHI_ROOMS:[],motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t){for(const o of rotating)o.rotation.y=t*.6;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*2+i)*.65;d.position.y=.1+Math.abs(Math.sin(t*2.1+i))*.1});floorLights.forEach((o,i)=>{o.material.emissiveIntensity=.3+.25*(1+Math.sin(t*.8+i*.13))})},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;const materials=new Set();scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
+ return {scene,camera,enterWalk,walkView,walkable,rooms:type==='house'?KOTHI_ROOMS:[],greetGoldie(){roomCleanup?.greet?.()},motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t){roomCleanup?.update?.(t);for(const o of rotating)o.rotation.y=t*.6;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*2+i)*.65;d.position.y=.1+Math.abs(Math.sin(t*2.1+i))*.1});floorLights.forEach((o,i)=>{o.material.emissiveIntensity=.3+.25*(1+Math.sin(t*.8+i*.13))})},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;roomCleanup?.dispose();const materials=new Set();scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
 }

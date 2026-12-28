@@ -2,6 +2,7 @@
 // No copied assets, logos, or claims that these characters are real colleagues.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {attachRealGoldie} from './real-goldie.js';
 export const RESIDENTS=Object.freeze([
  {id:'chai',name:'Harjit',role:'Chai seller',district:'food',project:'haldirams',variant:'chai',topic:'Food storytelling',line:'Sat Sri Akal, Gurzant! At the Haldiram’s gallery you can see how pack, food and headline work together. Which detail catches your eye first?'},
  {id:'shop',name:'Meher',role:'Beauty shop curator',district:'beauty',project:'khoob',variant:'curator',topic:'Product attention',line:'Hello Gurzant! Take a look at the Khoob campaign and the way the product takes centre stage. The case study shows the actual artwork, not a recreated ad.'},
@@ -103,7 +104,7 @@ export function makePerson(variant='ambient',clothingOverride=null){
 }
 // Golden retriever silhouette with layered tapered fur tufts, feathered tail,
 // hanging ears, shaped muzzle and articulated legs. One skinned draw, no hair sim.
-export function makeGoldie(){
+export function makeGoldie(options={}){
  const r=makeRig('air-original-golden-retriever'),{root,child,ball,taper}=r;
  const body=child('body',root,0,.57,0),head=child('head',body,0,.195,-.47),tail=child('tail',body,0,.06,.55),legs=[];
  const gold='#c58a45',cream='#e6b974',shadow='#aa6f37';
@@ -125,5 +126,5 @@ export function makeGoldie(){
  ball(gold,tail,0,.24,.51,.042,.055,.15,-.45);
  const mesh=r.finish(),g=new T.Group();g.name='Goldie · original stylised golden retriever';g.scale.setScalar(.78);g.add(mesh);
  function animate(time,speed=1.0,phase=0){const w=Math.min(.54,Math.max(0,speed)*.28);legs.forEach((l,i)=>{l.rotation.x=Math.sin(time*6+phase+(i===1||i===2?Math.PI:0))*w});tail.rotation.y=Math.sin(time*7)*.48;head.rotation.y=Math.sin(time*1.5)*.12;body.position.y=.57+Math.abs(Math.sin(time*6))*w*.028;}
- g.userData.character={mesh,animate,variant:'goldie'};animate(0,0);return g;
+ g.userData.character={mesh,animate,variant:'goldie'};animate(0,0);if(options.stationary)mesh.material=mesh.material.clone();return attachRealGoldie(g,mesh,animate,options);
 }

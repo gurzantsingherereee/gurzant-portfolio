@@ -6,6 +6,7 @@ import { districtProjects } from './projects.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
 import {activeTerrain} from './planning/organic-runtime.js';
+import {streamBudget,createDistrictStream,horizontalDistance} from './streaming-policy.js';
 import {ORGANIC_CITY} from './planning/organic-plan.js';
 import architecture from './planning/organic-architecture-data.json' with {type:'json'};
 // Coordinates below are surveyed against the physical organic lanes, metro, fixed parcels and retained lake.
@@ -147,6 +148,11 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   // to +5.13 below it). Mount the name just outside the signboard, not inside the wall.
   const h={House_2:7.86,House_3:10.51,House_4:13.16}[model],wx=p.position.x+x,wz=p.position.z+z;
   colliders.push({minX:wx-4.545,maxX:wx+4.545,minZ:wz-3.425,maxZ:wz+5.131,minY:0,maxY:h});
+  // A cheap far/while-decoding silhouette remains at the real surveyed house
+  // footprint; the actual authored GLB takes over nearby.
+  let low=p.userData.shopProxies;if(!low){low=new T.Group();low.name='Distant district shop silhouettes';p.add(low);p.userData.shopProxies=low;}
+  const wall=box(low,x,h*.46,z,8.98,h*.92,6.78,c),roof=box(low,x,h*.96,z,8.40,h*.08,6.30,'#a89984');wall.castShadow=roof.castShadow=false;
+
   sign(p,name,x,2.89,z+3.54,6.9,.49,i%2?'#854937':'#2e5254');
   // Real storefront threshold is the shutter/entry at x=-2.02, z=+3.42. The walk-up
   // interaction is immediately beyond the awning, so a pedestrian can reach it without
@@ -194,7 +200,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
  function boat(p,x,z){const g=new T.Group();p.add(g);g.position.set(x,.16,z);box(g,0,0,0,2.7,.55,6.3,'#b16d38');box(g,0,.3,0,2.35,.16,5.7,'#f5d49b');box(g,0,1.1,0,.12,1.8,.12,'#e7c995');mesh(new T.ConeGeometry(1.65,2.7,3), '#f2e8ce',g,0,1.4,0);moving.push({g,baseX:x,baseZ:z,boat:true});return g}
  function tower(p,x,z,w,h,d,c){colliders.push(aabb(p.position.x+x,h/2,p.position.z+z,w+.3,h+.3,d+.3));box(p,x,h/2,z,w,h,d,c);for(let k=1;k<h;k+=2.8){box(p,x,k,z+d/2+.05,w*.74,.86,.12,'#4b929c');box(p,x+w/2+.05,k,z,.12,.86,d*.75,'#4b929c')}box(p,x,h+.18,z,w+.3,.36,d+.3,'#d7d2b3')}
  function batchChunk(p){
-   const skip=new Set([...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g)]);
+   const skip=new Set([p.userData.shopProxies,...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g)]);
    const groups=new Map(),removes=[];p.updateMatrixWorld(true);const inv=p.matrixWorld.clone().invert();
    p.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.map||!o.geometry.attributes.uv)return;let n=o;while(n&&n!==p){if(skip.has(n))return;n=n.parent}const key=o.material.uuid;const entry=groups.get(key)||{material:o.material,geoms:[],cast:o.castShadow,receive:o.receiveShadow};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));entry.geoms.push(g);groups.set(key,entry);removes.push(o)});
    for(const o of removes){o.removeFromParent();o.geometry.dispose()}
@@ -245,10 +251,17 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   if(d.id==='village'||d.id==='contact'){for(let i=0;i<12;i++){const o=ball(p,-26+(i%6)*10,7+Math.floor(i/6)*2,-18+(i%3)*3,.31,mat('#ffc77d',true));lanterns.push({o,y:o.position.y,i})}}
   if(d.id==='contact'){box(p,23,1,-21,12,2,8,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
     for(let j=0;j<3;j++){const g=new T.Group();g.position.set(-18+j*17,24+j*3,-31);p.add(g);for(let k=0;k<42;k++){const phi=k*2.399963,the=Math.acos(1-2*(k+.5)/42),r=2;ball(g,Math.cos(phi)*Math.sin(the)*r,Math.cos(the)*r,Math.sin(phi)*Math.sin(the)*r,.07,mat(j%2?'#ff905c':'#ffe09f',true),6)}fireworks.push({g,j})}}
-  const props=placementRegistry.get(p);if(props?.length){const inst=createBazaarFrontage(p,props,lite);frontages.push(inst);inst.ready.catch(e=>console.warn('District frontage load',e?.message))}batchChunk(p);return p;
+  const props=placementRegistry.get(p);if(props?.length){const inst=createBazaarFrontage(p,props,lite);inst.owner=p;inst.zone=d;inst.loaded=false;frontages.push(inst);inst.ready.then(()=>{inst.loaded=true;if(inst.root.visible&&p.userData.shopProxies)p.userData.shopProxies.visible=false}).catch(e=>{inst.root.visible=false;console.warn('District frontage load',e?.message)})}batchChunk(p);return p;
  }
  function environment(time,weather){night=time==='night';wet=weather==='rain';}
  function setStars(count){starCount=count}
- function update(s,t){upgradeNearArt(s);const pending=[LAUNCH,...DISTRICTS,CONTACT].filter(d=>!chunks.has(d.id)&&distanceToPad(s,d)<380).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(pending)build(pending);for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.baseX+(e.kind==='baraat'?Math.sin(t*.11)*.65:0)}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,setStars,chunks,interactionPoints,genericSites,campaignMounts,campaignGaps,campaignPlanner,dispose(){closed=true;nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
+ const detailStream=createDistrictStream([LAUNCH,...DISTRICTS,CONTACT],chunks,build);
+ function update(s,t,weather='clear',time='day',{quality=lite?'low':'high',heightAboveGround=Math.max(0,s.y),cam=null}={}){
+  const budget=streamBudget(quality);if(quality==='high'&&heightAboveGround<30)upgradeNearArt(s);
+  detailStream.update(s,t,quality,{height:heightAboveGround,visible:(group,d,p,h)=>horizontalDistance(s,d)<=p.districtRadius+(h>35?110:45)||campaignMounts.some(c=>c.zone===d.id&&Math.hypot(c.x-s.x,c.z-s.z)<90)});
+  let frontCount=0;
+  for(const f of frontages){const near=f.owner.visible&&horizontalDistance(s,f.zone)<=Math.max(95,budget.propRadius+35)&&heightAboveGround<48;f.root.visible=near&&f.loaded;if(f.root.visible)frontCount++;if(f.owner.userData.shopProxies)f.owner.userData.shopProxies.visible=!f.root.visible;}
+  detailStream.stats.activeFrontageKits=frontCount;
+  for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.baseX+(e.kind==='baraat'?Math.sin(t*.11)*.65:0)}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible||heightAboveGround>45||horizontalDistance(s,{x:m.g.parent.position.x+m.g.position.x,z:m.g.parent.position.z+m.g.position.z})>budget.districtRadius)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
+ return {update,environment,setStars,chunks,streaming:detailStream.stats,interactionPoints,genericSites,campaignMounts,campaignGaps,campaignPlanner,dispose(){closed=true;nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
 }

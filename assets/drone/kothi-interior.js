@@ -65,7 +65,7 @@ export function buildKothi({scene,box,cyl,mesh,label,screen,workScreen,projects,
  // A single static Goldie likeness in the home scene, not another outdoor-moving
  // companion. The city scene is not rendered while inside. Clone its material so
  // disposing the room cannot dispose the live outdoor character's shared material.
- const dog=makeGoldie(),dm=dog.userData.character.mesh;dm.material=dm.material.clone();dog.position.set(5.4,0,4.4);dog.rotation.y=-.7;dog.userData.character.animate(0,0);dog.name='Goldie · illustrative home figure';scene.add(dog);
+ const dog=makeGoldie({stationary:true});dog.position.set(5.4,0,4.4);dog.rotation.y=-.7;dog.userData.character.animate(0,0);dog.name='Goldie · illustrative home figure';scene.add(dog);dog.userData.collisionBounds={minX:5.10,maxX:5.70,minY:0,maxY:.68,minZ:3.86,maxZ:4.94};
  rug(5.4,4.4,1.4,1.7,'#aa7454');const gl=label('GOLDIE · original stylised likeness',7.35,1.35,4.4,1.72,.23);gl.rotation.y=-Math.PI/2;
  // Kitchen with U-shaped cabinetry, actual sink, stove and fridge geometry.
  box(-6.96,.46,-2.05,1.20,.92,3.75,green);box(-6.96,.96,-2.05,1.30,.12,3.84,'#c5b08f');
@@ -97,5 +97,5 @@ export function buildKothi({scene,box,cyl,mesh,label,screen,workScreen,projects,
   rug(side*3.53,-7.92,1.1,2.30,'#82514b');
   label(name,x,2.55,-9.69,3.3,.33);
  }
- bedroom(-1,'BEDROOM / ILLUSTRATIVE','#658070');bedroom(1,'GUEST BEDROOM / ILLUSTRATIVE','#bd785e');
+ bedroom(-1,'BEDROOM / ILLUSTRATIVE','#658070');bedroom(1,'GUEST BEDROOM / ILLUSTRATIVE','#bd785e');return {dispose:()=>dog.userData.character.dispose(),update:t=>dog.userData.character.animate(t,0),greet:()=>dog.userData.character.greet?.()};
 }

@@ -1,0 +1,12 @@
+Asset: Golden Retriever, rigged — Grab3D original provider (AI-assisted source)
+Source page: https://grab3d.com/models/animals/golden-retriever/
+Original rigged GLB: https://grab3d.com/dl/golden-retriever-rigged/golden-retriever-rigged.glb
+Provider's license: https://grab3d.com/dl/golden-retriever/LICENSE.txt
+CC0 1.0 Universal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
+Provider explicitly waives copyright and related rights in meshes, textures and images.
+Provider discloses AI-generated Meshy base mesh/textures cleaned, scaled and checked in Blender.
+AIR adaptations: weld duplicate vertices, decimate 300,000 -> 48,000 triangles, preserve all 46
+joints and idle/walk/run/sit/eat animations; resize texture maps to 1024px and JPEG compress.
+Original provider model is an illustrative adult Golden Retriever, not a scan of Gurzant's dog.
+No user photos were uploaded or incorporated into the model.
+Downloaded 2026-12-28. Optimised GLB SHA256 42a47711b7553fb488b84b1756fa1c70f26155e1ae5f260a592183e50d9526fa.

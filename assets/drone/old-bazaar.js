@@ -7,6 +7,7 @@ import architectureUrl from './bazaar/architecture.glb?url';
 import propsUrl from './bazaar/street-props.glb?url';
 import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS} from './bazaar/layout.js';
 import {districtProjects} from './projects.js';
+import {streamBudget} from './streaming-policy.js';
 export {OLD_BAZAAR_COLLIDERS,OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 
 let kitPromise=null;
@@ -221,7 +222,8 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
   for(let i=0;i<(lite?8:17);i++)walkers.push(makeWalker(models,i));
   return root;
  }).catch(error=>{console.warn('[AIR] Original bazaar kit failed',error);return null});
- function update(state,t=0,weather='clear',time='day'){
+ let visibleWalkers=0;
+ function update(state,t=0,weather='clear',time='day',{quality=lite?'low':'high',heightAboveGround=Math.max(0,state.y)}={}){
   // Accept normal world weather names and optional numeric time fraction; current world night/material changes remain compatible.
   const wet=weather==='rain'||weather==='storm'||weather===true;
   const dark=time==='night'||time==='midnight'||(typeof time==='number'&&(time<.18||time>.82));
@@ -229,9 +231,11 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
   if(night!==dark){night=dark;headlightMats.forEach(m=>m.emissiveIntensity=night?1.6:.55);}
   // Shared GLB glow materials are part of loaded named models and adjust with day/night.
   if(frontage&&glowApplied!==night){glowApplied=night;frontage.traverse(o=>{if(o.isMesh){const m=o.material;if(m?.name==='warm-window'||m?.name==='lamp-glow')m.emissiveIntensity=night?1.8:.55}});}
-  for(let i=0;i<walkers.length;i++){
-   const w=walkers[i],distance=(w.offset+t*w.pace)%112,z=-56+distance;
-   w.g.position.set(w.side*(7.03+.12*Math.sin(z*.11+i)),.136,z);w.g.rotation.y=0;
+  const budget=streamBudget(quality),cap={low:4,medium:6,high:8}[quality]||4;
+  const rows=walkers.map((w,i)=>{const z=-56+(w.offset+t*w.pace)%112,x=w.side*(7.03+.12*Math.sin(z*.11+i));return{w,i,x,z,d:Math.hypot(state.x-(district.x||0)-x,state.z-(district.z||0)-z)}});
+  const chosen=new Set(heightAboveGround<budget.npcHeight?rows.filter(r=>r.d<=budget.npcRadius).sort((a,b)=>a.d-b.d||a.i-b.i).slice(0,cap).map(r=>r.i):[]);visibleWalkers=chosen.size;
+  for(const {w,i,x,z} of rows){w.g.visible=chosen.has(i);if(!w.g.visible)continue;
+   w.g.position.set(x,.136,z);w.g.rotation.y=0;
    const f=Math.sin(t*5.2*w.pace+i*2)*.52;w.legs[0].rotation.x=f;w.legs[1].rotation.x=-f;w.arms[0].rotation.x=-f*.64;w.arms[1].rotation.x=f*.64;
    w.g.position.y=.136+.018*Math.abs(Math.sin(t*10*w.pace+i));
   }
@@ -240,5 +244,5 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
   disposed=true;root.removeFromParent();root.clear();ownGeo.forEach(g=>g.dispose());ownMats.forEach(m=>m.dispose());ownTextures.forEach(t=>t.dispose());
   // Shared original GLB source is kept by the module for re-entry; Three handles GPU release with parent scene disposal.
  }
- return {root,ready,colliders:OLD_BAZAAR_COLLIDERS,update,dispose};
+ return {root,ready,colliders:OLD_BAZAAR_COLLIDERS,update,dispose,get visibleWalkers(){return root.visible?visibleWalkers:0}};
 }
