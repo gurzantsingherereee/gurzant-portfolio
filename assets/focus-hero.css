@@ -1,0 +1,66 @@
+/* Homepage first screen only; no shared layouts or navigation changed. */
+.focus-hero{position:relative;display:grid;grid-template-columns:minmax(0,49%) minmax(0,51%);min-height:calc(100svh - 88px);background:var(--focus-color);isolation:isolate;transition:background-color .48s cubic-bezier(.22,.68,.2,1);overflow:hidden}
+.focus-copy{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(54px,5.8vw,96px) 0 clamp(120px,10vw,156px) max(var(--edge),calc((100vw - 1480px)/2));z-index:2;min-width:0}
+.focus-message{position:relative;z-index:3;width:100%}
+.focus-message h1{font:720 clamp(54px,6.9vw,112px)/.91 var(--display);letter-spacing:-.07em;color:#161815;position:relative;margin:0 0 clamp(30px,4.3vh,48px) -.055em;max-width:100%}
+.focus-person{display:flex;flex-direction:column;gap:1px;color:#1d211f}
+.focus-person a{font-weight:700;font-size:clamp(17px,1.6vw,24px);width:max-content;line-height:1.3}
+.focus-person a:hover{text-decoration:underline;text-underline-offset:4px}
+.focus-person p{font-size:clamp(14px,1.2vw,18px);font-weight:530;opacity:.83}
+.focus-cta{margin-top:clamp(20px,3vh,30px);height:52px;padding:0 28px;font-weight:650;letter-spacing:-.015em}
+.focus-visual{position:relative;min-width:0;min-height:0;grid-column:2;grid-row:1;z-index:1;background:var(--focus-color);align-self:stretch}
+.focus-campaign{position:absolute;inset:0;display:block;isolation:isolate;overflow:hidden}
+.focus-campaign img{width:100%;height:100%;object-fit:cover;object-position:var(--image-position,50% 50%);max-width:none;user-select:none}
+.focus-campaign:focus-visible{outline:3px solid #fff;outline-offset:-5px;z-index:4}
+.focus-campaign.is-entering{animation:focus-reveal .36s cubic-bezier(.22,.68,.2,1) both}
+@keyframes focus-reveal{from{opacity:.3;transform:scale(1.025)}to{opacity:1;transform:scale(1)}}
+.focus-thumbs{display:flex;align-items:center;flex-wrap:nowrap;gap:7px;position:absolute;bottom:clamp(30px,5vh,50px);left:max(var(--edge),calc((100vw - 1480px)/2));right:12px;z-index:6}
+.focus-thumb{position:relative;width:clamp(43px,4.35vw,66px);height:clamp(50px,5.15vw,76px);flex:0 0 auto;display:grid;place-items:center;background:rgba(255,255,255,.31);border:1px solid transparent;border-radius:5px;transition:background-color .2s,border-color .2s,transform .2s}
+.focus-thumb[aria-pressed=true]{border-color:#191917;background:rgba(255,255,255,.54)}
+.focus-thumb:hover{border-color:#191917;transform:translateY(-2px);background:rgba(255,255,255,.5)}
+.focus-thumb:focus-visible{outline:2px solid #191917;outline-offset:3px}
+.focus-thumb-image{position:absolute;inset:6px 5px;display:grid;place-items:center}
+.focus-thumb-image .focus-product-shape{width:100%;max-width:calc(var(--crop-ratio)* 52px)}
+.focus-thumb-image .focus-thumb-emblem{width:100%;height:100%;object-fit:contain}
+.focus-floats{position:absolute;inset:0;z-index:4;pointer-events:none}
+.focus-float{position:absolute;left:49%;top:49%;width:clamp(76px,9vw,142px);transform:translate(calc(-50% + var(--focus-mx,0px)),calc(-17% + var(--focus-my,0px))) rotate(-8deg);transform-origin:center;filter:drop-shadow(2px 9px 7px rgba(20,17,13,.2));transition:transform .2s ease-out}
+.focus-float-wide{width:clamp(145px,16vw,226px);transform:translate(calc(-55% + var(--focus-mx,0px)),calc(-12% + var(--focus-my,0px))) rotate(-9deg)}
+.focus-float-bag{width:clamp(120px,13vw,184px);transform:translate(calc(-51% + var(--focus-mx,0px)),calc(-12% + var(--focus-my,0px))) rotate(8deg)}
+.focus-float-narrow{width:clamp(51px,6vw,90px)}
+.focus-product-shape{display:block;position:relative;aspect-ratio:var(--crop-ratio);width:100%;overflow:visible}
+.focus-product-shape img{position:absolute;width:var(--crop-width);height:auto;max-width:none;left:var(--crop-x);top:var(--crop-y);clip-path:var(--crop-clip);user-select:none}
+.focus-live,.focus-masks{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:1000px) and (min-width:781px){
+ .focus-hero{min-height:calc(100svh - 76px)}
+ .focus-message h1{font-size:clamp(51px,7.1vw,75px)}
+ .focus-thumb{width:42px;height:55px}.focus-thumbs{gap:5px}
+ .focus-thumb-image .focus-product-shape{max-width:calc(var(--crop-ratio) * 40px)}
+}
+@media(max-width:780px){
+ .focus-hero{grid-template-columns:1fr;min-height:calc(100svh - 70px);overflow:hidden}
+ .focus-copy{padding:clamp(33px,6vh,58px) var(--edge) 20px;grid-column:1;grid-row:1;min-height:auto;justify-content:flex-start}
+ .focus-message h1{font-size:clamp(56px,11.8vw,84px);margin-bottom:22px;line-height:.94;letter-spacing:-.059em}
+ .focus-person a{font-size:18px}.focus-person p{font-size:14px}
+ .focus-cta{height:45px;margin-top:18px;padding:0 22px;font-size:14px}
+ .focus-thumbs{position:static;align-self:stretch;gap:clamp(5px,1.9vw,11px);margin-top:24px;justify-content:flex-start;right:auto}
+ .focus-thumb{width:calc((100% - 6 * clamp(5px,1.9vw,11px))/7);max-width:55px;min-width:0;height:53px}
+ .focus-thumb-image{inset:5px}.focus-thumb-image .focus-product-shape{max-width:calc(var(--crop-ratio) * 42px)}
+ .focus-visual{grid-column:1;grid-row:2;aspect-ratio:4/4.65;min-height:0}
+ .focus-campaign img{object-fit:cover}
+ .focus-floats{z-index:4}
+ .focus-float{left:auto;right:8%;top:18%;width:clamp(62px,16vw,93px);transform:rotate(-8deg)}
+ .focus-float-wide{width:clamp(107px,28vw,159px);right:4%;top:23%;transform:rotate(-9deg)}
+ .focus-float-bag{width:clamp(90px,25vw,126px);right:5%;top:22%;transform:rotate(8deg)}
+ .focus-float-narrow{width:clamp(43px,11vw,68px);right:12%}
+}
+@media(max-width:370px){
+ .focus-message h1{font-size:clamp(47px,12.4vw,58px)}
+ .focus-float{right:4%;top:19%}.focus-float-wide{right:1%;top:24%}
+ .focus-thumb{height:46px}.focus-thumb-image{inset:4px}.focus-thumb-image .focus-product-shape{max-width:calc(var(--crop-ratio) * 36px)}
+}
+@media(prefers-reduced-motion:reduce){
+ .focus-hero,.focus-thumb,.focus-float{transition:none!important}
+ .focus-campaign.is-entering{animation:none!important}
+ .focus-float{--focus-mx:0px!important;--focus-my:0px!important}
+ .focus-thumb:hover{transform:none}
+}
