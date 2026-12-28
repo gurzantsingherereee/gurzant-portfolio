@@ -84,3 +84,16 @@
 .flight-motion video{border-radius:8px;margin-top:8px}
 
 .flight-joystick-label{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;pointer-events:none;color:#fff8ec}.flight-height button{background:#24291fe8;border-color:#ffffff5a;min-width:53px}
+/* Coastal city controls and approved brand styling */
+.drone-interface{--glass:#111e29e9;--muted:#cbd8df;--accent:#ff945b;background:#6d9ea7;font-family:DM,Arial,sans-serif}
+.flight-brand{max-width:220px;border-radius:12px}.flight-brand img{width:clamp(116px,16vw,188px);height:auto;display:block}.flight-brand small{font-size:11px;letter-spacing:.025em}
+.flight-hud{justify-content:space-between}.flight-readout{position:absolute;top:clamp(104px,16vh,140px);left:clamp(13px,2.5vw,34px)}
+.flight-tools{flex-wrap:nowrap;max-width:none}.flight-select{display:flex;flex-direction:column;gap:2px;color:var(--muted);font-size:9px;padding:1px 3px}
+.flight-select select,.flight-map select{font:600 12px DM,Arial,sans-serif;background:#213747;color:#fff;border:1px solid #ffffff44;border-radius:7px;padding:6px;max-width:100%;min-height:29px}
+.flight-map{width:195px;padding:10px}.flight-map-plot{height:150px;overflow:visible;background-color:#132732}.flight-map .flight-map-pad{position:absolute;display:grid;place-items:center;min-height:0;padding:0;width:25px;height:25px;font-size:10px;background:#192f3c;color:var(--pad-color);border:1px solid var(--pad-color);box-shadow:0 0 12px #0003}.flight-map .flight-map-pad:disabled{opacity:.5;cursor:default}.flight-map .flight-marker{pointer-events:none;z-index:2;background:#ff652b;box-shadow:0 0 0 3px #ff652b55}
+.flight-map select{width:100%;margin-top:9px}.flight-map [data-route]{width:100%;margin-top:5px;min-height:32px;background:#ff652b;color:#101d29;border:0;font-weight:800}
+.flight-controls{max-width:230px;background:var(--glass)}.flight-land{top:55%;background:#102332!important;border-color:#ff925b!important;color:#ffd6b9!important}
+.flight-brief{display:grid!important;place-items:center;min-height:180px;background:#d1d5ff;color:#1d2249;font-weight:800;font-size:34px}
+.flight-contact{grid-column:1/-1;padding:30px;background:#fff;border-radius:14px}.flight-contact h3{font-size:32px}.flight-contact a{display:inline-block;margin:18px 24px 0 0;text-decoration:underline}
+.flight-tools button:last-child{background:#ff773e;color:#14202b}
+@media(pointer:coarse),(max-width:760px){.flight-tools{flex-wrap:wrap;max-width:220px}.flight-tools input{width:38px}.flight-select{padding:0}.flight-select select{font-size:10px;min-height:25px;padding:3px}.flight-brand{padding:10px}.flight-brand img{width:118px}.flight-readout{top:115px;left:10px}.flight-map{width:120px;padding:6px}.flight-map-plot{height:98px}.flight-map .flight-map-pad{width:20px;height:20px;font-size:9px}.flight-map select{font-size:10px}.flight-map [data-route]{min-height:30px;font-size:10px;padding:4px}.flight-joystick{width:94px;height:94px}.flight-tools button{min-height:32px}.flight-panel{top:125px!important}.flight-height button{min-width:45px}}

@@ -1,28 +1,17 @@
-# Drone mode — Food district test
+# Gurzant / Air — coastal city preview
+Review branch only. Normal site remains available and the production branch is not modified.
 
-This branch is an approval preview for Gurzant Singh. The current homepage keeps every existing project and URL and adds an optional Fly drone mode entry. The normal site has no Three.js or drone audio request until entry. The test contains exactly one landable district; the other floating structures are architectural scenery, not additional projects.
+## Assets / provenance
+- Existing portfolio case-study covers and motion files; sixteen linked case studies.
+- Gurzant-provided Dynamic Identity Kit: SVG wordmark, reverse wordmark, orange G symbol and favicon.
+- All environment geometry, skyline, palm trees, drone, bridges, water and sky created procedurally for this site. No third-party game assets.
+- Image-based lighting uses generated floating-point equirectangular HDR textures, converted into reflection maps. Not a photographed HDRI.
+- Briefvora uses its existing typographic cover treatment. 28 BLACK uses the existing lifestyle artwork instead of the A+ hero.
 
-## Asset inventory
+## Controls
+WASD / arrow keys / mouse to steer. Q/E or wheel to change height. Touch joystick and rise/lower buttons on phones.
+Select a district and Fly to district, or click its map pin, for route assistance. Space or tap the prompt to land. Take off or Escape from any open panel; Escape in flight exits. Visiting all five districts unlocks the contact pad.
+Select sunset/day/night and clear/rain/fog. Mute and volume control mechanical synthesized flight sound. Photos and videos belong to the existing case studies.
 
-| Element | Asset |
-| --- | --- |
-| Haldiram’s | `assets/portfolio-exports/dilruba-detail.webp` |
-| ACT II | `assets/portfolio-exports/act-lohri.webp` |
-| Complan | `assets/showcase/complan.webp` |
-| Optional Haldiram’s motion | `assets/motion/bhujia.mp4` and `assets/motion/bhujia.webp` |
-| Drone, landing areas, pavilion, buildings, trees | Procedural Three.js meshes; no external models |
-| Motor, arrival, takeoff, landing | Synthesized non-musical Web Audio effects |
-
-Future normal site scenes can reuse the existing portrait, Khoob artwork, Dilruba campaign, 28 BLACK artwork, Lloyd front-view artwork, and original packaging assets. Clean transparent product cut-outs and accurate claw/can/pack models should be prepared and approved during that stage. No new project claims are created.
-
-## Run
-
-`npm ci`
-
-`npm run dev`
-
-Enter from the homepage. Use W/A/S/D, arrows or mouse, and Q/E or the wheel for height. Use the touch joystick and Rise/Lower on phones. Fly toward the Food pad, press Space or tap Land, and use Take off to continue. Escape closes the landing panel by taking off; in flight it exits. Reset returns to the launch pad. Mute and volume remain available during landing.
-
-Run `node --test tests/drone-flight.test.js` for the bounded-flight and landing-radius tests. Run `npm run build` before deployment. Keep this branch separate from production until approval.
-
-Low-capability devices and mobile use lower pixel density, simplified background models, and disabled real-time shadows. Reduced-motion and WebGL-unavailable visitors receive a normal-site option. The prototype does not yet contain Beauty, Home & Tech, Drinks & Identity or Studio districts, or the final unlockable pad. Those follow only after review.
+## Performance
+Lazy-loaded Three.js and textures, static geometry merged by material, artwork textures resized for WebGL, quality-dependent real shadows with contact shadows retained, reduced-motion and WebGL2 fallback.

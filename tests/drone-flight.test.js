@@ -17,3 +17,12 @@ test('velocity eases toward input and settles after input stops', () => {
  for(let i=0;i<180;i++)advance(s,{x:0,z:0,height:0},1/60);
  assert(Math.abs(s.vx)<1e-4);
 });
+import { DISTRICTS, CONTACT, nearestPad, routeInput, distanceToPad } from '../assets/drone/flight.js';
+test('all five destinations are distinct, reachable and inside the bounds',()=>{
+ assert.equal(new Set(DISTRICTS.map(p=>p.id)).size,5);
+ const s=freshFlight();
+ for(const p of [...DISTRICTS,CONTACT]){
+   for(let i=0;i<1800 && distanceToPad(s,p)>1.1;i++)advance(s,routeInput(s,p),1/60);
+   assert(canLand(s,p),p.id);assert.equal(nearestPad(s,[...DISTRICTS,CONTACT]).id,p.id);
+ }
+});
