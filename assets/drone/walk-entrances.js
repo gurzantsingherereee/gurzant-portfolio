@@ -4,7 +4,7 @@ const exactRooms={
  'DISCO / AIR':'disco','CHAI CAFE':'cafe','ROOFTOP CAFE':'cafe',
  'PUNJABI DHABA':'cafe','CREATIVE STUDIO':'studio'
 };
-const rooms=new Set(['house','cafe','disco','studio','gallery','music']);
+const rooms=new Set(['house','cafe','disco','studio','gallery','music','office-bestor','office-shftx','office-loveinstore','retail-demo']);
 export function roomForWalkEntrance(door){
  if(!door||!Number.isFinite(door.x)||!Number.isFinite(door.z))return null;
  if(rooms.has(door.room))return door.room;

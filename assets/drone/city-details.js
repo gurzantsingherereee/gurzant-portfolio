@@ -158,7 +158,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   // interaction is immediately beyond the awning, so a pedestrian can reach it without
   // traversing the conservative whole-building collision box.
   const room={'DISCO / AIR':'disco','CHAI CAFE':'cafe','CREATIVE STUDIO':'studio','PUNJABI DHABA':'cafe','ROOFTOP CAFE':'cafe'}[name];
-  const entry={name,zone:p.name.replace('streamed-',''),x:wx-2.02,z:wz+5.46,y:ground(wx-2.02,wz+5.46),type:room?'door':'shop',...(room?{room,door:{x:wx-2.02,y:0,z:wz+3.42}}:{})};interactionPoints.push(entry);
+  const entry={name,zone:p.name.replace('streamed-',''),x:wx-2.02,z:wz+5.46,y:ground(wx-2.02,wz+5.46),type:room?'door':'shop',...(room?{room,door:{x:wx-2.02,y:0,z:wz+3.42}}:{}),...(name==='CREATIVE STUDIO'?{id:'creative-studio-front',interactionId:'studio-screening-demo',nx:0,nz:1}:{})};interactionPoints.push(entry);
  }
  // Freestanding city objects may never be placed across a vehicle lane or metro corridor.
  function roadsidePlacement(p,x,z,w,d,y0=0,y1=3){

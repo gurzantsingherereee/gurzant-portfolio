@@ -285,6 +285,151 @@ for sign in [-1,1]:
    m.tube('trim',(s*w,2.83,sign*(z-.34)),(s*(w+.23),2.71,sign*(z-.13)),.035,n=6)
    m.box('trim',s*(w+.25),2.60,sign*(z-.13),.17,.34,.12)
 wl=wheel('Bus_wheel',r,.31);roots.append(('Bus',m,[(wl,(s*(W/2-.12),r,zz),f'Bus_wheel_{i}_{s}') for i,zz in enumerate(wz) for s in [-1,1]]))
+# Two original dimension-informed additions. All surface stations are ours,
+# not traced from photographs or imported branded CAD. +Z is model front.
+M('SportPaint','bd4b28',.30,.32);M('TempoPaint','d6d3b8',.39,.12)
+def interp(stations,z):
+ for a,b in zip(stations,stations[1:]):
+  if z<=b[0]+1e-8:
+   t=(z-a[0])/(b[0]-a[0]);return tuple(a[i]*(1-t)+b[i]*t for i in range(1,len(a)))
+ return stations[-1][1:]
+def sculpted_body(m,paint,stations,axles,r,base):
+ # Lower sill and rounded fender arches share the longitudinal body station.
+ zs=sorted(set([q[0] for q in stations]+[round(z+off*(r+.045),5) for z in axles for off in [-1,-.92,-.72,-.44,0,.44,.72,.92,1]]))
+ rows=[]
+ for z in zs:
+  w,t=interp(stations,z);lower=base+.022
+  for x in axles:
+   d=abs(z-x)
+   if d<r+.04:lower=max(lower,r+sqrt(max(0,(r+.04)**2-d*d)))
+  lower=min(lower,t-.07)
+  cross=[(-w*.75,base),(w*.75,base),(w*.9,base+.024),(w*.965,lower),(w,lower+.026),(w*.994,t-.090),(w*.973,t-.04),(w*.90,t),(w*.67,t+.024),(w*.30,t+.04),(0,t+.046),(-w*.30,t+.04),(-w*.67,t+.024),(-w*.90,t),(-w*.973,t-.04),(-w*.994,t-.090),(-w,lower+.026),(-w*.965,lower),(-w*.9,base+.024)]
+  rows.append([(x,y,z) for x,y in cross])
+ section(m,paint,rows,True)
+def optical_loft(m,rows,material,cap='glass'):
+ # Smooth neighbouring tangents across the shell, including material borders.
+ normals=[]
+ for i,row in enumerate(rows):
+  rr=[];r0=rows[max(0,i-1)];r1=rows[min(len(rows)-1,i+1)]
+  for j in range(len(row)):
+   a=row[j-1];b=row[(j+1)%len(row)];u=[b[k]-a[k] for k in range(3)];v=[r1[j][k]-r0[j][k] for k in range(3)]
+   n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];l=sqrt(sum(q*q for q in n)) or 1;rr.append(tuple(round(q/l*127)/127 for q in n))
+  normals.append(rr)
+ for i,(a,b) in enumerate(zip(rows,rows[1:])):
+  for j in range(len(a)):
+   k=(j+1)%len(a);mat=material(i,j);na,nb=normals[i],normals[i+1]
+   m.tri(mat,a[j],a[k],b[k],(na[j],na[k],nb[k]));m.tri(mat,a[j],b[k],b[j],(na[j],nb[k],nb[j]))
+ for i in range(1,len(rows[0])-1):
+  m.tri(cap,rows[0][0],rows[0][i+1],rows[0][i]);m.tri(cap,rows[-1][0],rows[-1][i],rows[-1][i+1])
+# SPORT COUPE: low sweeping bonnet, muscular haunches, two-seat canopy,
+# sculpted intake and rear diffuser. Not a manufacturer's exact model.
+m=mesh('SportCoupe_body');L,W,H=4.42,1.85,1.22;z=L/2;w=W/2;rr=.335;ax=[-1.31,1.39];paint='SportPaint'
+S=[(-2.21,.74,.61),(-2.15,.82,.66),(-2.01,.897,.69),(-1.78,.91,.725),(-1.47,.925,.754),(-1.13,.918,.744),(-.80,.89,.72),(-.41,.845,.68),(.20,.833,.665),(.63,.854,.685),(1.04,.893,.72),(1.39,.925,.735),(1.65,.891,.686),(1.92,.824,.57),(2.10,.753,.51),(2.21,.67,.48)]
+sculpted_body(m,paint,S,ax,rr,.135)
+# Dome section. Separate wraparound glass and narrow original roof strip.
+C=[(-1.32,.64,.737,.74),(-.97,.69,.75,.895),(-.62,.716,.737,1.10),(-.31,.716,.715,1.205),(.15,.706,.705,1.22),(.42,.687,.69,1.17),(.66,.665,.685,1.04),(.86,.637,.686,.84),(.97,.60,.692,.70)]
+rows=[]
+for zz,ww,lo,hi in C:
+ rows.append([(-ww,lo,zz),(ww,lo,zz),(ww*.97,lo+(hi-lo)*.48,zz),(ww*.78,lo+(hi-lo)*.89,zz),(ww*.48,hi-.012,zz),(0,hi,zz),(-ww*.48,hi-.012,zz),(-ww*.78,lo+(hi-lo)*.89,zz),(-ww*.97,lo+(hi-lo)*.48,zz)])
+optical_loft(m,rows,lambda i,k:paint if k in [3,4,5,6] and i in [2,3,4,5] else 'glass')
+for s in [-1,1]:
+ # Pillars naturally follow the cabin surface.
+ for ix in [2,6]:
+  row=rows[ix]; forpts=[row[1],row[2],row[3],row[4]] if s>0 else [row[0],row[8],row[7],row[6]]
+  for a,b in zip(forpts,forpts[1:]):m.tube(paint,a,b,.017,n=5)
+ # Side intake: a long cut-back lens follows the shoulder rather than a box.
+ panel=[]
+ for zz,lo,hi in [(-1.11,.46,.675),(-.95,.34,.687),(-.58,.295,.645),(-.30,.34,.575)]:
+  ww,_=interp(S,zz);panel.append(((s*(ww+.008),lo,zz),(s*(ww+.008),hi,zz)))
+ for a,b in zip(panel,panel[1:]):m.quad('trim',*( [a[0],a[1],b[1],b[0]] if s>0 else [a[1],a[0],b[0],b[1]]))
+ for zz,h in [(-.97,.49),(-.83,.48),(-.69,.465)]:ww,_=interp(S,zz);m.tube('seam',(s*(ww+.014),h-.09,zz),(s*(ww+.014),h+.11,zz),.012,n=4)
+ # Door edge, flush handle and anatomically mounted aero mirrors.
+ for zz in [-.42,.62]:
+  ww,tt=interp(S,zz);m.tube('seam',(s*(ww+.006),.27,zz),(s*(ww+.003),tt-.128,zz),.006,n=4)
+ ww,_=interp(S,.49);m.tube('chrome',(s*(ww+.005),.60,.27),(s*(ww+.005),.60,.44),.011,n=5)
+ m.tube('trim',(s*.663,.80,.66),(s*.905,.815,.71),.019,n=6);m.sphere(paint,s*.929,.83,.72,.073,.038,.073,n=10,rows=4)
+ # Sculptural arrow-shaped front units follow the swept fender.
+ lamp=[(.52,2.218,.367,.435),(.661,2.209,.368,.453),(.759,2.10,.412,.51),(.846,1.915,.475,.56),(.879,1.74,.548,.622)]
+ for A,B in zip(lamp,lamp[1:]):
+  p=[(s*A[0],A[2],A[1]),(s*A[0],A[3],A[1]),(s*B[0],B[3],B[1]),(s*B[0],B[2],B[1])]
+  m.quad('headlamp',*(p if s<0 else p[::-1]))
+ # Tail ribbon joins the rear haunch and rear bumper. Original lighting shape.
+ for a,b in zip([(.20,-2.218,.50),(.51,-2.218,.52),(.73,-2.21,.535)],[(.51,-2.218,.52),(.73,-2.21,.535),(.84,-2.10,.58)]):
+  m.quad('tail',(s*a[0],a[2],a[1]),(s*b[0],b[2],b[1]),(s*b[0],b[2]+.049,b[1]),(s*a[0],a[2]+.049,a[1]))
+ # Low splitter & twin exhaust outlets.
+ m.tube('chrome',(s*.32,.27,-2.09),(s*.32,.27,-2.227),.052,n=12)
+ m.tube('trim',(s*.32,.27,-2.227),(s*.32,.27,-2.231),.036,n=12)
+ m.box('trim',s*.46,.19,-2.12,.035,.105,.22)
+m.prism('trim',[(-.62,.165),(.62,.165),(.565,.345),(-.565,.345)],2.198,2.228)
+for x in [-.39,-.24,-.08,.08,.24,.39]:m.box('seam',x,.244,2.234,.018,.142,.012)
+m.box('plate',0,.333,-2.232,.27,.08,.016)
+# A low integrated rear lip, kept inside the vehicle's true length.
+section(m,paint,[[(-.77,.688,-2.12),(.77,.688,-2.12),(.77,.717,-2.12),(-.77,.717,-2.12)],[(-.74,.705,-2.203),(.74,.705,-2.203),(.74,.748,-2.203),(-.74,.748,-2.203)]])
+wl=wheel('SportCoupe_wheel',rr,.235);roots.append(('SportCoupe',m,[(wl,(s*.816,rr,zz),f'SportCoupe_wheel_{i}_{s}') for i,zz in enumerate(ax) for s in [-1,1]]))
+# TEMPO: local 5.585m × 1.925m class, 3.35m wheelbase from public
+# dimensional specifications; our smooth high-roof body and optical design.
+m=mesh('Tempo_body');L,W,H=5.585,1.925,2.615;z=L/2;w=W/2;rr=.355;ax=[-1.65,1.70];paint='TempoPaint'
+S=[(-z,.86,1.20),(-z+.10,.932,1.28),(-z+.32,w,1.36),(-1.65,w,1.37),(-.8,w,1.365),(.7,w,1.365),(1.7,w,1.30),(2.03,.95,1.23),(2.37,.94,1.07),(2.60,.89,.98),(z,.80,.93)]
+sculpted_body(m,paint,S,ax,rr,.23)
+def van_ring(ww,lo,hi,zz):
+ return [(-ww*.93,lo,zz),(ww*.93,lo,zz),(ww,lo+.09,zz),(ww,hi-.275,zz),(ww*.965,hi-.155,zz),(ww*.89,hi-.055,zz),(ww*.68,hi+.008,zz),(ww*.30,hi+.041,zz),(0,hi+.047,zz),(-ww*.30,hi+.041,zz),(-ww*.68,hi+.008,zz),(-ww*.89,hi-.055,zz),(-ww*.965,hi-.155,zz),(-ww,hi-.275,zz),(-ww,lo+.09,zz)]
+V=[(-2.78,.858,1.24,2.48),(-2.66,.927,1.26,2.55),(-2.42,.955,1.29,2.564),(-1.8,.955,1.30,2.568),(-.65,.955,1.30,2.568),(.65,.955,1.30,2.568),(1.27,.948,1.28,2.54),(1.57,.932,1.26,2.475),(1.80,.904,1.22,2.31),(2.05,.879,1.16,1.98),(2.35,.86,1.075,1.39)]
+vanRows=[van_ring(ww,lo-.042,hi,zz) for zz,ww,lo,hi in V]
+optical_loft(m,vanRows,lambda i,k:'glass' if i>=7 and 5<=k<=10 else paint,paint)
+# A front windshield on the actual curved cab, mapped to exact loft surface.
+# Individual side panes above pressed panels, plus rear split glass.
+def glass_side(s,z0,z1,y0,y1):
+ pts=[(z0+.06,y0),(z1-.06,y0),(z1,y0+.06),(z1,y1-.065),(z1-.065,y1),(z0+.065,y1),(z0,y1-.065),(z0,y0+.06)]
+ def coord(zz,yy):
+  ww,lo,hi=interp(V,zz)
+  if yy>hi-.275:
+   f=min(1,(yy-(hi-.275))/.12);ww*=1-.035*f
+  return (s*(ww+.012),yy,zz)
+ q=[coord(zz,yy) for zz,yy in pts]
+ if s>0:q=q[::-1]
+ for i in range(1,len(q)-1):m.tri('glass',q[0],q[i],q[i+1])
+ for a,b in zip(q,q[1:]+q[:1]):m.tube('trim',a,b,.020,n=5)
+ for f in [.40,.60]:
+  yy=y0+(y1-y0)*f;m.tube('chrome',coord(z0+.055,yy),coord(z1-.055,yy),.008,n=4)
+for s in [-1,1]:
+ for a,b in [(-2.44,-1.52),(-1.39,-.43),(-.30,.66),(.80,1.55)]:glass_side(s,a,b,1.51,2.19)
+ # Tall forward door window follows the swept cab nose, avoids the roof.
+ glass_side(s,1.67,2.045,1.43,1.89)
+ for a,b in [(-2.5,-1.54),(-1.39,.70),(.84,1.82)]:
+  m.tube('seam',(s*.964,1.438,a),(s*.964,1.438,b),.009,n=4)
+ # Door seams, recessed handles, running rail and left-side step.
+ for zz in [-2.54,-1.45,.74,1.55]:
+  ww,_=interp(S,zz);m.tube('seam',(s*(ww+.004),.46,zz),(s*(ww+.004),1.30,zz),.009,n=4)
+ m.box('chrome',s*.974,1.34,.66,.025,.034,.19);m.box('chrome',s*.968,1.34,1.40,.025,.034,.17)
+ m.box('busstripe',s*.969,1.20,-.29,.020,.12,4.15);m.box('seam',s*.970,.69,-.36,.016,.033,3.86)
+ m.tube('trim',(s*.9,1.92,1.98),(s*1.081,1.98,2.05),.027,n=6)
+ m.sphere('trim',s*1.087,1.935,2.07,.086,.154,.071,n=10,rows=5)
+ m.box('chrome',s*1.087,1.939,2.002,.135,.232,.02)
+ # Optical units conform to the curved bumper; no logos or real plates.
+ q=[(s*.475,.758,z+.010),(s*.706,.758,z+.010),(s*.706,.882,z+.010),(s*.475,.890,z+.010)]
+ m.quad('headlamp',*(q if s>0 else q[::-1]))
+ q=[(s*.786,.77,z-.010),(s*.786,.89,z-.010),(s*.875,.940,z-.177),(s*.875,.82,z-.177)]
+ m.quad('headlamp',*(q if s>0 else q[::-1]))
+ m.box('signal',s*.727,.73,z+.005,.16,.045,.024)
+ m.box('tail',s*.773,1.017,-z-.014,.155,.31,.035);m.box('signal',s*.773,.86,-z-.022,.145,.08,.025)
+ for zz in [-2.38,2.25]:m.box('trim',s*.79,.41,zz,.09,.06,.14)
+# Wipers sit against interpolated direct-glazing triangles. The windshield
+# itself is part of the body loft, so no overlay z-fighting or hood pokethrough.
+def screenpoint(x,z):
+ ww,lo,hi=interp(V,z);row=van_ring(ww,lo-.042,hi,z)
+ upper=sorted(row[5:12],key=lambda p:p[0]);y=upper[0][1]
+ for a,b in zip(upper,upper[1:]):
+  if a[0]-.001<=x<=b[0]+.001:y=a[1]+(b[1]-a[1])*(x-a[0])/max(.001,b[0]-a[0]);break
+ return (x,y+.019,z+.009)
+for s in [-1,1]:m.tube('trim',screenpoint(s*.62,2.27),screenpoint(s*.16,2.20),.014,n=6)
+for s in [-1,1]:m.box('glass',s*.416,1.87,-2.797,.755,.76,.022)
+m.box('trim',0,1.81,-2.81,.026,.87,.025);m.box('plate',0,.76,-2.811,.32,.098,.022)
+m.box('trim',0,.63,z+.003,1.56,.19,.072);m.box('trim',0,.86,z+.02,.84,.20,.028);m.box('plate',0,.60,z+.044,.30,.09,.018)
+for i in range(3):m.box('chrome',0,.801+i*.047,z+.039,.74,.011,.015)
+m.box('trim',0,.55,-z-.014,1.52,.125,.06)
+m.box('trim',-.984,.365,-.12,.13,.09,1.23)
+wl=wheel('Tempo_wheel',rr,.215);roots.append(('Tempo',m,[(wl,(s*.825,rr,zz),f'Tempo_wheel_{i}_{s}') for i,zz in enumerate(ax) for s in [-1,1]]))
+
 # Batch by the three visible optical surfaces, with linear vertex colour for
 # trim, indicators, lamps, hubs and rubber. Four independently rotating wheels
 # now cost four batches, not 4 × number of original rim/tyre finishes.

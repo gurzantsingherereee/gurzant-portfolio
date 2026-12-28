@@ -5,6 +5,7 @@ import { projects } from './projects.js';
 import {OFFICE_INTERIORS} from './career-story.js';
 import {furnishInterior} from './interior-furnishings.js';
 import {makePerson} from './npc-characters.js';
+import {createVenueHost} from './venue-host.js';
 import {buildCareerOffice} from './career-interiors.js';
 import {fitMedia,mediaAspect,createVideoSurface} from './campaign-media.js';
 import {buildKothi,KOTHI_ROOMS} from './kothi-interior.js';
@@ -12,12 +13,13 @@ export const INTERIORS=[
  {id:'house',name:"Gurzant’s house",description:'Original fictional house with living room, kitchen, two bedrooms and a separate studio. Personal decor and Goldie likeness are illustrative, not real-home documentation.'},
  {id:'studio',name:'Creative studio',description:'Screening room, rotating product forms and artwork from the portfolio.'},
  {id:'gallery',name:'Creative gallery',description:'Original portfolio campaign banners and product motion. Separate street photography originals are pending.'},
+ {id:'retail-demo',name:'AIR Retail Preview',description:'Original fictional high-street display room for real public portfolio campaigns; not a shop selling real merchandise.'},
  {id:'music',name:'Record & music shop',description:'Original fictional shop. No unlicensed recordings or album artwork added.'},
  {id:'disco',name:'Night District disco',description:'Original neon scene, slow floor lights, DJ and motion screening.'},
  {id:'cafe',name:'Creative café',description:'Chai counter, rooftop fairy lights and journal menu.'},
  ...OFFICE_INTERIORS
 ];
-export function buildInterior(type,textures,logo){
+export function buildInterior(type,textures,logo,{interactionId=null}={}){
  const scene=new T.Scene();scene.background=new T.Color('#2b2929');const camera=new T.PerspectiveCamera(52,1,.1,60);camera.position.set(0,3.2,10);camera.lookAt(0,1.6,-3);
  const own=[],rotating=[],dancers=[],floorLights=[],motionItems=[];let roomMotion=null,motionIndex=0,roomCleanup=null;const roomMaterials=new Map();const mat=c=>{if(!roomMaterials.has(c))roomMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.8}));return roomMaterials.get(c)};
  function mesh(g,m,x,y,z){const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);scene.add(o);return o}
@@ -40,7 +42,7 @@ export function buildInterior(type,textures,logo){
   const hemi=new T.HemisphereLight('#fff1d0','#ac8f74',2.4),light=new T.DirectionalLight('#ffa971',3);light.position.set(-5,7,4);scene.add(hemi,light);
   box(0,-.25,-2,16,.5,17,'#8d7761');box(0,3,-10,16,6,.35,'#d5c0a5');box(-8,3,-2,.3,6,16,'#ae947d');box(8,3,-2,.3,6,16,'#9a9a8c');
   for(let x=-6;x<=6;x+=3)box(x,5.55,-5,.13,.1,6,'#f7d39e');
- }else kit=furnishInterior({type,scene,mesh,box,cyl,own});
+ }else kit=furnishInterior({type:type==='retail-demo'?'gallery':type,scene,mesh,box,cyl,own});
  function roundedPanel(x,y,z,w,h,d,c){return kit.rounded(x,y,z,w,h,d,kit.mat(c),.045)}
  function wallWork(item,side,z,y,w,h){
   if(!item)return null;
@@ -103,24 +105,24 @@ export function buildInterior(type,textures,logo){
   // Workstation sits to the left: the entry's direct screening sightline is intact.
   for(const o of scene.children.slice(workstationStart))o.position.x-=2.05;
   kit.plant(-6.7,-8.4);kit.plant(6.7,4.5);
- }else if(type==='gallery'){
+ }else if(type==='gallery'||type==='retail-demo'){
   // Eye-level, museum-style printed work: every existing image gets an
   // individual physically mounted, non-stretched display.
-  const featured=['haldirams-motion','bestor','newatoms','28-black'].map(id=>projects.find(p=>p.id===id));
+  const featured=(type==='retail-demo'?['haldirams-motion','haldirams','everyuth','khoob']:['haldirams-motion','bestor','newatoms','28-black']).map(id=>projects.find(p=>p.id===id));
   for(let i=0;i<featured.length;i++){
    const item=featured[i],x=-5.65+i*3.77,y=2.2;
    const source=i===0?'haldirams-motion':item.id,dims=fitMedia(3.12,2.12,mediaAspect(source));
    roundedPanel(x,y,-9.69,dims.w+.16,dims.h+.15,.14,'#5b5650');
-   workScreen(item,x,y,-9.58,3.12,2.12,{motion:i<2});
+   workScreen(item,x,y,-9.58,3.12,2.12,{motion:type==='retail-demo'?i===0:i<2});
    label(item.name,x,y-dims.h/2-.22,-9.59,dims.w,.27);
   }
-  label('GURZANT / CAMPAIGN & MOTION GALLERY',0,3.89,-9.66,10,.40);
+  label(type==='retail-demo'?'AIR / PUBLIC RETAIL CAMPAIGNS':'GURZANT / CAMPAIGN & MOTION GALLERY',0,3.89,-9.66,10,.40);
   const rest=projects.filter(p=>p.image&&!featured.includes(p));
   for(let i=0;i<rest.length;i++){const side=i%2?1:-1,z=-8.1+Math.floor(i/2)*2.50;wallWork(rest[i],side,z,2.05,2.27,1.96)}
   // Recessed benches permit a quiet view of the prints; no opaque divider or
   // high furniture impedes their view corridors.
   for(const z of [-3.5,2]){kit.rounded(0,.34,z,2.9,.49,1.04,kit.wood,.10);kit.rounded(0,.61,z,2.72,.15,.96,kit.fabric,.07)}
-  label('Campaign archive · street photography originals pending',0,.35,-9.55,9.5,.28);
+  label(type==='retail-demo'?'Fictional display room · no real shopping or transactions':'Campaign archive · street photography originals pending',0,.35,-9.55,9.5,.28);
  }else if(type==='disco'){
   label('AIR / NIGHT SESSION',0,3.58,-9.68,5.1,.39);
   roundedPanel(0,2.57,-9.69,5.0,1.25,.12,'#171921');
@@ -234,6 +236,7 @@ export function buildInterior(type,textures,logo){
  }
  const danceMats=[...new Set(floorLights.map(o=>o.material))];
  function walkable(x,z){if(x<-7.35||x>7.35||z<-9.30||z>6.15)return false;return !blockers.some(b=>x>b.min.x-.24&&x<b.max.x+.24&&z>b.min.z-.24&&z<b.max.z+.24)}
+ const venue=createVenueHost({room:type,interactionId,scene,camera,walkable,addBlocker:b=>blockers.push(b)});
  function enterWalk(){let spawn=[0,5.75];outer:for(const z of [5.75,5,4.5,3.5,2.5])for(const x of [0,-1.5,1.5,-3,3,-5,5])if(walkable(x,z)){spawn=[x,z];break outer}camera.position.set(spawn[0],1.65,spawn[1]);camera.lookAt(spawn[0],1.65,spawn[1]-4);}
  function walkView(yaw,amount=0,strafe=0,pitch=0){
   const dx=Math.sin(yaw),dz=-Math.cos(yaw),mx=dx*amount+Math.cos(yaw)*strafe,mz=dz*amount+Math.sin(yaw)*strafe;
@@ -243,5 +246,5 @@ export function buildInterior(type,textures,logo){
   for(let i=0;i<steps;i++){const x=camera.position.x+mx/steps,z=camera.position.z+mz/steps;if(walkable(x,z)){camera.position.x=x;camera.position.z=z}else{if(walkable(x,camera.position.z))camera.position.x=x;if(walkable(camera.position.x,z))camera.position.z=z;}}
   camera.lookAt(camera.position.x+dx*4,1.65+Math.tan(pitch)*4,camera.position.z+dz*4);
  }
- return {scene,camera,enterWalk,walkView,walkable,rooms:type==='house'?KOTHI_ROOMS:[],greetGoldie(){roomCleanup?.greet?.()},motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false,present){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status,present});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t){roomCleanup?.update?.(t);for(const o of rotating)o.rotation.y=t*.6;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*.9+i)*.36;d.userData.character.animate(t*.8,.42,i*1.6)});for(const [i,m] of danceMats.entries())m.emissiveIntensity=.24+.10*(1+Math.sin(t*.64+i*.65))},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;roomCleanup?.dispose();const materials=new Set();scene.traverse(o=>{if(o.isMesh){if(type!=='house'&&o.isSkinnedMesh)o.skeleton.dispose();o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
+ return {scene,camera,enterWalk,walkView,walkable,venueContext:()=>venue?.context()||null,venueStats:()=>venue?.stats()||{residents:0,activeRig:0,cachedSources:0},greetVenue:()=>venue?.greet(),rooms:type==='house'?KOTHI_ROOMS:[],greetGoldie(){roomCleanup?.greet?.()},motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false,present){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status,present});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t){venue?.update(t);roomCleanup?.update?.(t);for(const o of rotating)o.rotation.y=t*.6;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*.9+i)*.36;d.userData.character.animate(t*.8,.42,i*1.6)});for(const [i,m] of danceMats.entries())m.emissiveIntensity=.24+.10*(1+Math.sin(t*.64+i*.65))},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;venue?.dispose();roomCleanup?.dispose();const materials=new Set();scene.traverse(o=>{if(o.isMesh){if(type!=='house'&&o.isSkinnedMesh)o.skeleton.dispose();o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
 }

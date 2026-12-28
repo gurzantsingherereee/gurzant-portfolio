@@ -10,7 +10,12 @@ const LOADED={
  suv:{x:.7565,front:1.241,rear:1.2155,bottom:.006120,radius:.29988},
  bus:{x:.8474,front:2.28,rear:2.0672,bottom:.007144,radius:.350056}
 };
-export function wheelContactGeometry(type,loaded=false){
+const VARIANT_AXLES=Object.freeze({
+ SportCoupe:{x:.816,front:1.39,rear:1.31,bottom:.0066,radius:.3284},
+ Tempo:{x:.825,front:1.70,rear:1.65,bottom:.007,radius:.348}
+});
+export function wheelContactGeometry(type,loaded=false,variant=null){
+ if(loaded&&VARIANT_AXLES[variant])return VARIANT_AXLES[variant];
  if(loaded&&LOADED[type])return LOADED[type];
  if(type==='cycle')return{x:0,front:.85,rear:.85,bottom:0,radius:.4};
  const d=type==='bus'?6.5:type==='sport'?4.55:4.1,w=type==='bus'?2.15:type==='sport'?1.95:1.78;
@@ -37,8 +42,8 @@ export function createRoadSurfaceSampler(scene){
 function pathPitch(path,d){if(!path||!Number.isFinite(d))return 0;const a=sampleLane(path,Math.max(0,d-1.25)),b=sampleLane(path,Math.min(path.length,d+1.25));return clamp(Math.atan2(b.y-a.y,Math.max(.001,Math.hypot(b.x-a.x,b.z-a.z))),-.20,.20)}
 // Fit a rigid wheel plane. A discontinuity/another deck is NOT solved by
 // teleporting the vehicle upward: retain validated lane ground and bounded pitch.
-export function fitVehicleGrounding(p,type,loaded,surface,path=null,d=0,authoredFallback=null){
- const w=wheelContactGeometry(type,loaded),hint=pathPitch(path,d),cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),hits=[];
+export function fitVehicleGrounding(p,type,loaded,surface,path=null,d=0,authoredFallback=null,variant=null){
+ const w=wheelContactGeometry(type,loaded,variant),hint=pathPitch(path,d),cs=Math.cos(p.yaw),sn=Math.sin(p.yaw),hits=[];
  for(const x of w.x?[ -w.x,w.x ]:[0])for(const z of [-w.front,w.rear]){
   const wx=p.x+x*cs+z*sn,wz=p.z-x*sn+z*cs,expected=p.y-z*Math.sin(hint);
   let y=surface.sample(wx,wz,expected);if(y===null&&authoredFallback)y=authoredFallback(wx,wz,expected);

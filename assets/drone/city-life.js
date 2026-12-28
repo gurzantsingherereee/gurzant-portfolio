@@ -2,7 +2,7 @@ import {METRO_TRACKS,metroSample,metroTrain} from './metro-network.js';
 import {metroMaterials,buildMetroInfrastructure,buildMetroTrain} from './metro-detail.js';
 import * as T from 'three';
 import {mountSportsCar,createFleetVisuals} from './vehicle-assets.js';
-import {fleetDetailWanted,FLEET_BODY_BOUNDS,trafficPaint} from './fleet-visuals.js';
+import {fleetDetailWanted,FLEET_BODY_BOUNDS,FLEET_VARIANTS,trafficPaint} from './fleet-visuals.js';
 import {applyRideDamage,groundShape} from './manual-traffic.js';
 import {renderVehicleDamage,clearVehicleDamage} from './vehicle-damage.js';
 import {vehicleSpec} from './planning/organic-lane-network.js';
@@ -128,8 +128,9 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
   if(t-lastFleetSelection>=.2||tier!==lastFleetTier||Math.abs(s.x-lastFleetX)+Math.abs(s.z-lastFleetZ)+Math.abs(s.y-lastFleetY)>10){
    lastFleetSelection=t;lastFleetX=s.x;lastFleetZ=s.z;lastFleetY=s.y;lastFleetTier=tier;fleetCandidates.length=0;
    for(const v of vehicles){
-    v.wantDetail=false;if(!v.pose?.visible||v.special||!v.v.userData.variant)continue;
+    v.wantDetail=false;v.wantProxy='far';if(!v.pose?.visible||v.special||!v.v.userData.variant)continue;
     const p=v.pose,range=Math.hypot(s.x-p.x,s.y-p.y,s.z-p.z);
+    if(FLEET_VARIANTS[v.v.userData.variant]?.threeLOD&&range<(tier==='low'?44:tier==='medium'?73:100))v.wantProxy='medium';
     if(fleetDetailWanted(tier,range,!!v.fleet?.root.visible)){v.detailRange=range;fleetCandidates.push(v)}
    }
    fleetCandidates.sort((a,b)=>a.detailRange-b.detailRange);const cap=tier==='low'?4:tier==='medium'?7:10;
@@ -139,7 +140,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
    if(roadSurface){const slot=v.slot,net=traffic.network,arc=slot.bay?.phase==='inside'?slot.bay.bay:net?.allArcs.get(slot.arc);const path=arc?.path;
     const authored=arc?.road?.authored||arc?.fromLane&&net?.laneMap.get(arc.fromLane)?.road?.authored||arc?.toLane&&net?.laneMap.get(arc.toLane)?.road?.authored;
     const fallback=authored?(x,z,y)=>activeTerrain()?.roadAt(x,z,{priorY:y,radius:0,allowWalk:false})?.y??null:null;
-    const g=fitVehicleGrounding(p,v.type,!!v.v.userData.variant,roadSurface,path,slot.dist,fallback);v.grounding=g;v.v.position.set(p.x,g.y,p.z);v.v.rotation.set(g.pitch,p.yaw,g.roll,'YXZ');
+    const g=fitVehicleGrounding(p,v.type,!!v.v.userData.variant,roadSurface,path,slot.dist,fallback,v.v.userData.variant);v.grounding=g;v.v.position.set(p.x,g.y,p.z);v.v.rotation.set(g.pitch,p.yaw,g.roll,'YXZ');
    }else{v.v.position.set(p.x,p.y,p.z);v.v.rotation.set(0,p.yaw,0,'YXZ')}
    if(v.wantDetail&&!v.fleet&&!v.fleetLoading&&t>=(v.retryAt??-Infinity)){
     v.fleetLoading=true;fleetVisuals.closeModel(v.v,v.v.userData.variant,tier==='low',v.colour).then(model=>{
@@ -147,12 +148,13 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
      model.root.visible=false;v.fleet=model;
     }).catch(e=>{v.retryAt=t+22;console.warn('Traffic uses road silhouette:',e?.message)}).finally(()=>{v.fleetLoading=false});
    }
+   const proxy=v.fallback[0];if(FLEET_VARIANTS[v.v.userData.variant]?.threeLOD&&!v.wantDetail&&proxy?.userData.lod!==v.wantProxy){clearVehicleDamage(v.v);fleetVisuals.setProxyLOD(proxy,v.colour,v.wantProxy)}
    if(v.fleet&&v.wantDetail)v.fleet.setShadows(tier!=='low');
    if(v.fleet&&v.fleet.root.visible!==v.wantDetail){clearVehicleDamage(v.v);v.fleet.root.visible=v.wantDetail;for(const o of v.fallback)o.visible=!v.wantDetail;v.v.userData.wheels=v.wantDetail?v.fleet.wheels:[]}
    if(v.special&&!v.licensed&&!v.loading&&!lite&&Math.hypot(s.x-p.x,s.z-p.z)<65){v.loading=true;mountSportsCar(v.v,lite).then(model=>{if(!active){model.root.removeFromParent();return;}clearVehicleDamage(v.v);v.licensed=model;v.fallback.forEach(o=>o.visible=false);v.v.userData.wheels=model.wheels}).catch(e=>console.warn('Traffic sports car fallback:',e?.message))}
    // Close GLBs face +Z before their 180° mount. Spin in *their* axle
    // coordinates, using their measured rolling radius rather than a fixed .36m.
-   const spinners=v.v.userData.wheels;if(spinners?.length){const r=v.licensed?.34:wheelContactGeometry(v.type,true).radius;for(const pivot of spinners)pivot.rotation.x=p.distance/r}
+   const spinners=v.v.userData.wheels;if(spinners?.length){const r=v.licensed?.34:wheelContactGeometry(v.type,true,v.v.userData.variant).radius;for(const pivot of spinners)pivot.rotation.x=p.distance/r}
    if(v.slot?.damage)renderVehicleDamage(v.v,v.slot.damage);else clearVehicleDamage(v.v)
   }
   for(const v of trains){const p=metroTrain(v.track,t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;for(const {car,k} of v.cars){const q=metroSample(v.track.path,p.along+k*4.05*v.track.direction);car.position.set(q.x,RAIL_SURFACE,q.z);car.rotation.y=q.yaw+(v.track.direction<0?Math.PI:0)}}

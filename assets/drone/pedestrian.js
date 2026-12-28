@@ -199,7 +199,14 @@ export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:de
  const add=(kind,label,p,radius,value,priority)=>{if(!p||Math.abs((p.y||0)-s.y)>3.6)return;const distance=Math.hypot(s.x-p.x,s.z-p.z);if(distance<radius)list.push({kind,label,distance,value,priority})};
  if(npc?.distance<5.5)list.push({kind:'npc',label:'Talk to '+npc.name,distance:npc.distance,value:npc,priority:1});
  for(const v of vehicles){const p=v.pose;if(!p?.visible)continue;const name=v.special?'Sports car':v.type==='bus'?'Bus':v.type==='cycle'?'Bicycle':v.type==='compact'?'Compact car':'City vehicle';add('vehicle','Inspect '+name,p,4.5,{...v,name},2)}
- for(const shop of shops)if(shop.type!=='companion')add('shop','Inspect '+shop.name,shop,5.7,shop,roomForWalkEntrance(shop)?0:1);
+ for(const shop of shops)if(shop.type!=='companion'){
+  const room=roomForWalkEntrance(shop),registered=room&&shop.interactionId;
+  // New registered thresholds require a real close street-side approach rather
+  // than opening the room while crossing the opposite carriageway. Existing
+  // authored entrances remain backward compatible.
+  if(registered&&Number.isFinite(shop.nx)&&Number.isFinite(shop.nz)&&((s.x-shop.x)*shop.nx+(s.z-shop.z)*shop.nz)<-.65)continue;
+  add('shop','Inspect '+shop.name,shop,registered?2.8:5.7,shop,room?0:2);
+ }
  for(const station of stations)add('metro','Metro / '+station.name,station,5,station,0);
  for(const p of destinations)add('district','Explore '+p.name,p,5.2,p,0);
  // Keep the real portfolio, walk-in doors and transit reachable even when

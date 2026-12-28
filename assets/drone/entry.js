@@ -59,7 +59,7 @@ if (entry) {
       }
       if(result.error) throw result.error;
       // The real simulator mounts underneath the portal before its final fade.
-      const flight=result.value.startDrone({entry,onExit:()=>{
+      const flight=result.value.startDrone({entry,runtime:{campusPrototype:true},onExit:()=>{
         stop=null;loading=false;setBusy(false);note.textContent='';resetDrone();entry.focus({preventScroll:true});
       }}).then(value=>({value}),error=>({error}));
       await dismissPortal(portal);

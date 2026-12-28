@@ -62,9 +62,10 @@ export function buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures
   for(let j=0;j<3;j++){rounded(3.93+j*.96,1.34,-7.84,.68,.43,.55,plastic,.045);for(let i=0;i<3;i++)box(3.74+j*.96+i*.19,1.35,-7.55,.085,.083,.02,metal)}
  }else if(s.props==='process'){
   rounded(-4.87,2.12,-9.59,3.08,2.16,.10,board,.03);
-  for(let j=0;j<3;j++){rounded(-5.80+j*.94,2.20,-9.49,.78,1.43,.055,mat(['#ded2be','#9fb4b1','#ba9d80'][j]),.011);
-   for(let k=0;k<3;k++)box(-5.80+j*.94,2.47-k*.28,-9.45,.51,.045,.015,dark)}
-  label('LEAD / PLAN / CREATE',-4.87,1.00,-9.48,2.95,.24);
+  // Original public identity work, not a claim about a private employer wall.
+  const identity=textures.get('newatoms');if(identity)screen(identity,-4.87,2.12,-9.50,2.88,1.99);
+  else label('Public identity case · view from archive',-4.87,2.12,-9.48,2.82,.35);
+  label('NEWATOMS / PUBLIC IDENTITY STUDY',-4.87,1.00,-9.48,2.95,.24);
  }else {
   // These are existing public portfolio case assets. The room itself does
   // not claim that the employer's actual office displays these images.

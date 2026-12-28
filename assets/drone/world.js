@@ -8,9 +8,10 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import { districtProjects, projects } from './projects.js';
 import { buildScene } from './scene.js';
-import {createArtworkStream} from './artwork-stream.js';
+import {createArtworkStream,prioritizeCampusArt} from './artwork-stream.js';
 import {createBillboardMotion,createInlineMotion} from './campaign-media.js';
 import {roomForWalkEntrance} from './walk-entrances.js';
+import {VENUE_EVENTS,venueCollection,venueState,seeVenue,saveVenueBookmark} from './venue-events.js';
 import wordmark from '../identity/wordmark-reverse.svg';
 import launchDrone from './entry-drone.webp';
 import { DISTRICTS, CONTACT, LAUNCH, PAD, LIMITS, freshFlight, canLand, advance, clamp, distanceToPad, nearestPad, routeInput, CAMERA_MODES, nextCamera, cameraPose, sweepPose, wrapAngle, forwardVector, headingToward, smoothAngle, travelPose, FAST_TRAVEL_SECONDS } from './flight.js';
@@ -57,7 +58,7 @@ const HTML = `
 <div class="flight-loading" role="status" aria-live="polite"><div class="loader-pad"><span class="launch-pad-ring"></span><img src="${launchDrone}" alt=""></div><h2>Preparing for takeoff.</h2><p data-loading>Initializing launch pad and city artwork</p><progress max="18" value="1" aria-label="Flight loading progress"></progress><button class="flight-cancel" data-skip-launch>Skip city sweep</button><button class="flight-cancel" data-exit>Return to portfolio</button></div><div class="sweep-label" hidden><span>GURZANT / AIR · CITY SWEEP</span><button data-skip-sweep>Skip intro</button></div><div class="photo-notice" role="status"></div><div class="zone-cinematic" hidden><span>GURZANT / AIR</span><h2 data-zone-title></h2><p data-zone-event></p><button data-skip-zone>Skip</button></div><div class="fast-travel" hidden><b data-travel-label></b><button data-travel-skip>Skip</button></div><div class="game-hud" hidden><b data-game-status></b><button data-game-cancel>End game</button></div>
 <div class="robot-guide" role="status" hidden><b>AIR / Guide</b><p>Welcome to the city! Pick a district on your map and fly there, or visit the Metro for a quicker ride.</p><button data-guide-close>Dismiss</button></div>
 <div class="flight-dialog" data-dialog hidden role="dialog" aria-label="City interaction"><h2 data-dialog-title></h2><div data-dialog-content></div><button data-dialog-close>Close</button></div>
-<div class="room-navigation" hidden><small class="room-desktop-help">WASD to move · Drag or ← / → to look</small></div><div class="interior-hud" hidden><b data-interior-title></b><button data-room-mute aria-pressed="false">Mute</button><a data-room-journal href="/blog/" target="_blank" rel="noopener noreferrer" hidden>Read studio journal</a><button data-room-spotify hidden>Open Spotify tracks</button><button data-room-goldie hidden>Say hello to Goldie</button><button data-story-archive hidden>Inspect story archive</button><button data-room-motion hidden>Play room motion</button><button data-room-next-motion hidden>Next motion clip</button><small data-room-motion-status aria-live="polite"></small><button data-room-reset>Reset view</button><button data-room-exit>Back to district</button></div>
+<div class="room-navigation" hidden><small class="room-desktop-help">WASD to move · Drag or ← / → to look · E to talk</small><button data-room-interact hidden><small>E / TAP</small><span data-room-context-label></span></button></div><div class="interior-hud" hidden><b data-interior-title></b><button data-room-mute aria-pressed="false">Mute</button><a data-room-journal href="/blog/" target="_blank" rel="noopener noreferrer" hidden>Read studio journal</a><button data-room-spotify hidden>Open Spotify tracks</button><button data-room-goldie hidden>Say hello to Goldie</button><button data-story-archive hidden>Inspect story archive</button><button data-room-motion hidden>Play room motion</button><button data-room-next-motion hidden>Next motion clip</button><small data-room-motion-status aria-live="polite"></small><button data-field-notes>Field notes</button><button data-room-reset>Reset view</button><button data-room-exit>Back to district</button></div>
 <aside class="flight-native-motion" data-native-motion hidden aria-label="Campaign motion player"><header><strong data-native-title></strong><button data-native-close aria-label="Close and stop campaign video">Close</button></header><div data-native-slot></div><small data-motion-status role="status" aria-live="polite"></small><button data-native-retry hidden>Retry video</button></aside>
 <div class="metro-window" hidden><div class="metro-frame"><span data-train-status>Metro ride</span><button data-train-arrive>Arrive now</button></div></div>
 <section class="flight-panel" aria-labelledby="flight-panel-title" hidden><div class="flight-panel-head"><div><h2 id="flight-panel-title">Food district.</h2><p data-panel-description></p></div><button data-takeoff>Take off <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></button></div><div class="flight-projects"></div></section>
@@ -81,12 +82,12 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const progress=readProgress(storage),persist=()=>saveProgress(storage,progress),posters=makePosters(districtProjects);
   let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(progress.stamps), muted=false, state=freshFlight(), transition=null;
   let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,aoPass=null,outputPass=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
-  let audio=null;
+  let audio=null,marine=null,marineRequest=null,marineGuide=false;
   function restorePage(){overlay.remove();priorInert.forEach(([n,b])=>n.inert=b);viewport.restore()}
   try {
   audio=(runtime.createAudio||createFlightAudio)();audio?.radio(progress.radio||'off');q('[data-radio]').value=progress.radio||'off';
   let artwork=null,textures=new Map(),logo=null, selected=PAD, automatic=null, landedPad=null, freeLanding=null, lastLandingProbe=0, landingPreview=null, graphicsTimer=0,artworkTimer=0,lastStream=0,watchdog=0;
-  const panelMotionPlayers=[],motionHud=q('[data-native-motion]'),motionSlot=q('[data-native-slot]'),nearbyMotion=q('[data-motion-outdoor]');
+  let venuePlayer=null,lastVenueRefresh=-Infinity;const panelMotionPlayers=[],motionHud=q('[data-native-motion]'),motionSlot=q('[data-native-slot]'),nearbyMotion=q('[data-motion-outdoor]');
   function motionStatus(text){q('[data-motion-status]').textContent=text;q('[data-native-retry]').hidden=!text.includes('unavailable');}
   function presentMotion(video,item){
     motionSlot.replaceChildren(video);video.controls=true;video.setAttribute('aria-label',item.name+' original campaign motion');q('[data-native-title]').textContent=item.name;
@@ -105,7 +106,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   if(runtime.forceLow===true)governor.choose('low');let lite=governor.tier==='low';q('[data-quality]').value=governor.mode;
   function exit() {
     if(disposed)return;
-    if(phase==='interior')clearInput();disposed=true;outdoorMotion.dispose();panelMotionPlayers.forEach(p=>p.stop());clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
+    if(phase==='interior')clearInput();disposed=true;marine?.dispose();clearVenueMedia();outdoorMotion.dispose();panelMotionPlayers.forEach(p=>p.stop());clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
     qa('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     if(model){const geometries=new Set(),materials=new Set();model.scene.traverse(o=>{
       if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);
@@ -115,7 +116,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   function error(message) {
     if(disposed)return;
-    outdoorMotion.clear();interior?.stopMotion?.();panelMotionPlayers.forEach(p=>p.stop());
+    clearVenueMedia();outdoorMotion.clear();interior?.stopMotion?.();panelMotionPlayers.forEach(p=>p.stop());
     phase='error';clearTimeout(watchdog);cancelAnimationFrame(raf);audio?.close();audio=null;q('.zone-cinematic').hidden=true;q('.sweep-label').hidden=true;q('.metro-window').hidden=true;q('.interior-hud').hidden=true;q('.room-navigation').hidden=true;q('[data-dialog]').hidden=true;clearInput();
     q('.flight-loading').hidden=true;q('.flight-hud').hidden=true;q('.flight-panel').hidden=true;syncControlHud();overlay.classList.remove('is-landed');
     q('[data-error]').textContent=message;q('.flight-error').hidden=false;q('.flight-error button').focus();
@@ -135,7 +136,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     const indoor=phase==='interior',mode=indoor?'room':rideMode,active=indoor?roomControlsActive():controlsActive(),ground=mode!=='drone'&&mode!=='walk'&&mode!=='room';
     if(controlsWereActive!==active||controlMode!==mode){
       if(controlsWereActive&&(!active||controlMode!==mode))clearInput();
-      if(!active||indoor)q('[data-interact]').hidden=true;
+      if(!active||indoor)q('[data-interact]').hidden=true;if(!active||!indoor)q('[data-room-interact]').hidden=true;
       controlsWereActive=active;
       const stick=q('.flight-joystick'),roomNav=q('.room-navigation'),home=indoor?roomNav:q('.flight-bottom');
       if(stick.parentNode!==home){if(indoor)home.append(stick);else home.insertBefore(stick,q('.flight-height'))}
@@ -145,14 +146,14 @@ export async function startDrone({entry,onExit,runtime={}}) {
     }
     if(controlMode===mode)return;
     controlMode=mode;overlay.dataset.rideMode=rideMode;overlay.classList.toggle('air-walking',rideMode==='walk');overlay.classList.toggle('air-interior',indoor);
-    const label=mode==='room'||mode==='walk'?'Walk':mode==='drone'?'Fly':mode==='car'?'Drive':'Ride';
+    const label=mode==='room'||mode==='walk'?'Walk':mode==='drone'?'Fly':mode==='car'?'Drive':mode==='boat'?'Sail':'Ride';
     q('.flight-joystick-label').textContent=label;
     q('.flight-joystick').setAttribute('aria-label',indoor?'Indoor movement joystick':ground?'Steering and throttle joystick':label+' movement joystick');
     q('.flight-touch-hint').textContent=indoor?'Drag to walk · swipe right to look':ground?'↑ Accelerate · ↓ Brake / reverse · ← / → Steer':rideMode==='walk'?'Drag to walk · swipe right side to turn':'Drag to fly · swipe right side to turn';
-    q('[data-walk]').textContent=rideMode==='walk'?'Return to drone':'Walk';
+    q('[data-walk]').textContent=rideMode==='boat'?'Dock / disembark':rideMode==='walk'?'Return to drone':'Walk';
     const help=q('.flight-controls');
-    help.innerHTML=ground?'<b>'+label+' the city</b><div><kbd>W / S</kbd> or up/down · throttle / brake / reverse</div><div><kbd>A / D</kbd> or left/right · steer</div><div>Phone: joystick up/down for speed, side to steer</div><div>Swipe right side to turn · hold mouse and drag to look</div><div><kbd>F</kbd> · walk · <kbd>Esc</kbd> · exit</div>':rideMode==='walk'?'<b>Explore on foot</b><div><kbd>W / S</kbd> or up/down · move</div><div><kbd>A / D</kbd> or left/right · turn</div><div><kbd>Shift</kbd> · sprint · <kbd>E</kbd> · interact</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>F</kbd> · return to drone · <kbd>Esc</kbd> · exit</div>':'<b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W / S</kbd> or up/down · forward/back</div><div><kbd>A / D</kbd> or left/right · rotate 360°</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Hold left mouse and drag · look around</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div>';
-    q('.flight-canvas').setAttribute('aria-label',indoor?'First-person room · WASD move, drag to look':ground?'City driving area':rideMode==='walk'?'City walking area':'Drone flight area');
+    help.innerHTML=rideMode==='boat'?'<b>Motor launch</b><div><kbd>W / S</kbd> or up/down · throttle and reverse</div><div><kbd>A / D</kbd> or left/right · rudder</div><div>Phone: joystick for throttle and steering</div><div>Follow the coastal map route. Only the lower river is open; low bridges block passage.</div><div><kbd>F</kbd> or tap · disembark at Marina · <kbd>Esc</kbd> · Exit</div>':ground?'<b>'+label+' the city</b><div><kbd>W / S</kbd> or up/down · throttle / brake / reverse</div><div><kbd>A / D</kbd> or left/right · steer</div><div>Phone: joystick up/down for speed, side to steer</div><div>Swipe right side to turn · hold mouse and drag to look</div><div><kbd>F</kbd> · walk · <kbd>Esc</kbd> · exit</div>':rideMode==='walk'?'<b>Explore on foot</b><div><kbd>W / S</kbd> or up/down · move</div><div><kbd>A / D</kbd> or left/right · turn</div><div><kbd>Shift</kbd> · sprint · <kbd>E</kbd> · interact</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>F</kbd> · return to drone · <kbd>Esc</kbd> · exit</div>':'<b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W / S</kbd> or up/down · forward/back</div><div><kbd>A / D</kbd> or left/right · rotate 360°</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Hold left mouse and drag · look around</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div>';
+    q('.flight-canvas').setAttribute('aria-label',indoor?'First-person room · WASD move, drag to look':mode==='boat'?'Marine navigation area':ground?'City driving area':rideMode==='walk'?'City walking area':'Drone flight area');
   }
   on(document,'keydown',e=>{
     if(e.key.toLowerCase()==='h'){q('.flight-controls').classList.toggle('help-hidden');return;}
@@ -165,24 +166,25 @@ export async function startDrone({entry,onExit,runtime={}}) {
       }
       return;
     }
-    if(e.key==='Escape'){e.preventDefault();if(!motionHud.hidden)closeMotion();else if(!q('[data-dialog]').hidden)closeDialog();else if(phase==='interior')exitInterior();else if(phase==='metro')arrive();else if(phase==='zone-intro')endZoneIntro();else if(phase==='autofly')finishTravel();else if(phase==='landed')takeoff();else exit();return;}
+    if(e.key==='Escape'){e.preventDefault();if(!motionHud.hidden)closeMotion();else if(!q('[data-dialog]').hidden)closeDialog();else if(phase==='interior')exitInterior();else if(phase==='metro')arrive();else if(phase==='zone-intro')endZoneIntro();else if(phase==='autofly'){if(travel?.to.id==='marina'){travel=null;automatic=null;marineGuide=false;state.height=state.y;phase='flying';q('.fast-travel').hidden=true;q('[data-travel-skip]').hidden=false;firstFrame=true;}else finishTravel();}else if(phase==='landed')takeoff();else exit();return;}
     if(e.target?.closest?.('video'))return;
     if(phase==='loading'||phase==='error'||!q('[data-dialog]').hidden||e.target.matches('input,video,a,select'))return;
     const k=e.key.toLowerCase();
     if(phase==='interior'){
       if(!roomControlsActive())return;
       if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)){e.preventDefault();keys.add(k);return}
+      if(k==='e'&&!e.repeat){e.preventDefault();interactVenue();return}
       if(k==='p'&&!e.repeat){e.preventDefault();phone()}
       return;
     }
-    if(k==='e'&&!e.repeat&&rideMode==='walk'&&phase==='flying'){e.preventDefault();interact();return;}
+    if(k==='e'&&!e.repeat&&(rideMode==='walk'||rideMode==='boat')&&phase==='flying'){e.preventDefault();interact();return;}
     if(k==='f'&&!e.repeat&&phase==='flying'){e.preventDefault();setRide(rideMode==='walk'?'drone':'walk');return;}
     if(k==='p'&&!e.repeat){e.preventDefault();phone();return;}
     if(k==='c'&&!e.repeat){e.preventDefault();switchCamera();return;}
     if(k==='shift'){keys.add(k);return;}
     if(k===' '&&!e.repeat){
       if(e.target.closest('button')&&e.target!==q('[data-land]'))return;
-      e.preventDefault();if(phase==='landed')takeoff();else if(rideMode==='walk')interact();else if(rideMode==='drone')land();return;
+      e.preventDefault();if(phase==='landed')takeoff();else if(rideMode==='walk'||rideMode==='boat')interact();else if(rideMode==='drone')land();return;
     }
     if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','q','e'].includes(k)){
       if((phase!=='flying'&&phase!=='interior')||(phase==='flying'&&!controlsActive()))return;
@@ -196,7 +198,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(window,'pagehide',exit);
   on(document,'visibilitychange',()=>{
     clearInput();last=null;audio?.visible(!document.hidden);
-    if(document.hidden){outdoorMotion.clear();interior?.stopMotion?.();q('[data-room-motion]').textContent='Play room motion';q('[data-room-next-motion]').hidden=true;panelMotionPlayers.forEach(p=>p.stop());qa('video').forEach(v=>v.pause());}
+    if(document.hidden){clearVenueMedia();outdoorMotion.clear();interior?.stopMotion?.();q('[data-room-motion]').textContent='Play room motion';q('[data-room-next-motion]').hidden=true;panelMotionPlayers.forEach(p=>p.stop());qa('video').forEach(v=>v.pause());}
   });
   function toggleMute(){
     muted=!muted;audio?.mute(muted);q('[data-mute]').textContent=muted?'Unmute':'Mute';q('[data-mute]').setAttribute('aria-pressed',String(muted));
@@ -211,12 +213,13 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-volume]'),'input',e=>{audio?.volume(Number(e.target.value));qa('video').forEach(v=>v.volume=Number(e.target.value));});
   on(q('[data-reset]'),'click',()=>{
     if(phase==='loading'||phase==='error')return;
-    outdoorMotion.clear();freeLanding=null;landingPreview=null;landedPad=null;swept=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;closePanel();clearInput();state=freshFlight();state.y=4.4;travel=null;q('.fast-travel').hidden=true;rideMode='drone';race=null;delivery=null;gameScene?.reset();q('.game-hud').hidden=true;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
+    outdoorMotion.clear();marine?.reset();marineGuide=false;freeLanding=null;landingPreview=null;landedPad=null;swept=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;closePanel();clearInput();state=freshFlight();state.y=4.4;travel=null;q('.fast-travel').hidden=true;rideMode='drone';q('[data-travel-skip]').hidden=false;race=null;delivery=null;gameScene?.reset();q('.game-hud').hidden=true;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
   });
   const canvas=q('.flight-canvas');
   on(q('[data-guide-close]'),'click',()=>q('.robot-guide').hidden=true);
-  function showDialog(title,content){if(!motionHud.hidden)closeMotion();setMenu(false);q('[data-dialog-title]').textContent=title;const c=q('[data-dialog-content]');c.replaceChildren();c.append(content);q('[data-dialog]').hidden=false;clearInput();syncControlHud();q('[data-dialog-close]').focus({preventScroll:true})}
-  function closeDialog(){clearInterval(danceTimer);danceTimer=0;q('[data-dialog]').hidden=true;syncControlHud();canvas.focus({preventScroll:true})}
+  function clearVenueMedia(){venuePlayer?.stop();venuePlayer=null}
+  function showDialog(title,content){clearVenueMedia();if(!motionHud.hidden)closeMotion();setMenu(false);q('[data-dialog-title]').textContent=title;const c=q('[data-dialog-content]');c.replaceChildren();c.append(content);q('[data-dialog]').hidden=false;clearInput();syncControlHud();q('[data-dialog-close]').focus({preventScroll:true})}
+  function closeDialog(){clearVenueMedia();clearInterval(danceTimer);danceTimer=0;q('[data-dialog]').hidden=true;syncControlHud();canvas.focus({preventScroll:true})}
   on(q('[data-dialog-close]'),'click',closeDialog);
   function talkTo(resident){resident?.obj?.userData?.character?.speak?.();const count=registerVisit(progress,resident.id),record=residentDialogue(resident,count);persist();const wrap=document.createElement('div'),label=document.createElement('small'),p=document.createElement('p'),hint=document.createElement('p');label.textContent=record.caption+' · '+resident.role;p.textContent=record.greeting+record.text;hint.textContent=record.topic;wrap.append(label,p,hint);const project=projects.find(x=>x.id===record.projectId);const link=document.createElement('a');link.textContent=project?'Open '+project.name+' case study':'See actual career timeline';link.href=project?project.url:'/about/';link.target='_blank';link.rel='noopener';wrap.append(link);showDialog(resident.name+' · '+resident.role,wrap)}
   function talk(){
@@ -228,13 +231,13 @@ export async function startDrone({entry,onExit,runtime={}}) {
    showDialog('City guide',wrap)
   }
   on(q('[data-talk]'),'click',talk);
-  function metroDialog(){const wrap=document.createElement('div'),p=document.createElement('p');p.textContent='Pick a station. The ride is shortened for quick exploration. Each district has a station.';wrap.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Metro destination');for(const d of available()){const o=document.createElement('option');o.textContent=d.name;o.value=d.id;select.append(o)}wrap.append(select);const b=document.createElement('button');b.textContent='Board metro';wrap.append(b);on(b,'click',()=>startRide(available().find(d=>d.id===select.value)||PAD));showDialog('AIR Metro / Fast travel',wrap)}
+  function metroDialog(){if(rideMode==='boat'){toast('Dock before riding Metro.');return}const wrap=document.createElement('div'),p=document.createElement('p');p.textContent='Pick a station. The ride is shortened for quick exploration. Each district has a station.';wrap.append(p);const select=document.createElement('select');select.setAttribute('aria-label','Metro destination');for(const d of available()){const o=document.createElement('option');o.textContent=d.name;o.value=d.id;select.append(o)}wrap.append(select);const b=document.createElement('button');b.textContent='Board metro';wrap.append(b);on(b,'click',()=>startRide(available().find(d=>d.id===select.value)||PAD));showDialog('AIR Metro / Fast travel',wrap)}
   on(q('[data-metro]'),'click',metroDialog);
   function startRide(dest){freeLanding=null;rideMode='drone';state.walking=false;walkingReturn=false;closeDialog();closePanel();clearInput();automatic=null;ride={from:{x:state.x,z:state.z},to:dest,elapsed:0,duration:10};phase='metro';q('.flight-hud').hidden=true;q('.metro-window').hidden=false;q('.robot-guide').hidden=true;}
   function arrive(){if(!ride)return;overlay.classList.remove('metro-tunnel');state={...freshFlight(),x:ride.to.x,z:ride.to.z,y:4.4};ride=null;phase='flying';firstFrame=true;q('.metro-window').hidden=true;q('.flight-hud').hidden=false;canvas.focus({preventScroll:true})}
   on(q('[data-train-arrive]'),'click',arrive);
-  function enterInterior(id,fromWalk=false){const info=INTERIORS.find(i=>i.id===id);if(!info)return;interiorReturn=fromWalk?{...state}:null;clearInput();outdoorMotion.clear();panelMotionPlayers.forEach(p=>p.stop());if(['studio','gallery','disco','house'].includes(id))artwork?.prioritize(projects.filter(p=>p.image).map(p=>p.id));q('.flight-panel').hidden=true;q('.flight-hud').hidden=true;q('.robot-guide').hidden=true;interiorId=id;interior=buildInterior(id,textures,logo);interior.resize(overlay.clientWidth,overlay.clientHeight);interior.enterWalk?.();roomAngle=0;roomPitch=0;phase='interior';q('[data-interior-title]').textContent=info.name+(id==='house'?' · fictional':'');q('[data-interior-title]').title=info.description;q('[data-story-archive]').hidden=!careerForRoom(id);q('[data-room-journal]').hidden=id!=='cafe';q('[data-room-spotify]').hidden=!['cafe','disco','music'].includes(id);q('[data-room-goldie]').hidden=id!=='house';q('[data-room-motion]').hidden=!interior.motionCount;q('[data-room-motion]').textContent='Play room motion';q('[data-room-next-motion]').hidden=true;q('[data-room-motion-status]').textContent=interior.motionCount?'Original stills shown · choose Play for muted motion.':'';q('.interior-hud').hidden=false;q('[data-room-exit]').textContent=fromWalk?'Exit to street':'Back to district';syncControlHud();canvas.focus({preventScroll:true})}
-  function exitInterior(){interior?.dispose();interior=null;interiorId=null;clearInput();q('.interior-hud').hidden=true;q('.flight-hud').hidden=false;
+  function enterInterior(id,fromWalk=false,door=null){const info=INTERIORS.find(i=>i.id===id);if(!info)return;interiorReturn=fromWalk?{...state}:null;clearInput();outdoorMotion.clear();panelMotionPlayers.forEach(p=>p.stop());if(door?.art)artwork?.prioritize([door.art],{front:true});if(['studio','gallery','disco','house','retail-demo'].includes(id))artwork?.prioritize(projects.filter(p=>p.image).map(p=>p.id));q('.flight-panel').hidden=true;q('.flight-hud').hidden=true;q('.robot-guide').hidden=true;interiorId=id;interior=buildInterior(id,textures,logo,{interactionId:door?.interactionId||null});lastVenueRefresh=-Infinity;q('[data-room-interact]').hidden=true;interior.resize(overlay.clientWidth,overlay.clientHeight);interior.enterWalk?.();roomAngle=0;roomPitch=0;phase='interior';q('[data-interior-title]').textContent=info.name+(id==='house'?' · fictional':'');q('[data-interior-title]').title=info.description;q('[data-story-archive]').hidden=!careerForRoom(id);q('[data-room-journal]').hidden=id!=='cafe';q('[data-room-spotify]').hidden=!['cafe','disco','music'].includes(id);q('[data-room-goldie]').hidden=id!=='house';q('[data-room-motion]').hidden=!interior.motionCount;q('[data-room-motion]').textContent='Play room motion';q('[data-room-next-motion]').hidden=true;q('[data-room-motion-status]').textContent=interior.motionCount?'Original stills shown · choose Play for muted motion.':'';q('.interior-hud').hidden=false;q('[data-room-exit]').textContent=fromWalk?'Exit to street':'Back to district';syncControlHud();canvas.focus({preventScroll:true})}
+  function exitInterior(){clearVenueMedia();q('[data-room-interact]').hidden=true;interior?.dispose();interior=null;interiorId=null;clearInput();q('.interior-hud').hidden=true;q('.flight-hud').hidden=false;
     if(interiorReturn){state={...interiorReturn,walking:true,vx:0,vz:0};interiorReturn=null;rideMode='walk';phase='flying';firstFrame=true;q('.flight-panel').hidden=true;syncControlHud();canvas.focus();return}
     phase='landed';q('.flight-panel').hidden=false;syncControlHud();q('[data-takeoff]').focus()}
 
@@ -257,6 +260,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     status.hidden=!state.active||!next;status.textContent=next?'Story '+(state.completed.length+1)+'/5':'Story complete';
   }
   function routeCareer(c){
+    if(rideMode==='boat'){toast('Dock before flying to a story location.');return}
     if(!c||!['flying','takingoff','landed','interior','autofly'].includes(phase)){toast('Wait until takeoff to select a story destination.');return}
     closeDialog();
     if(phase==='interior')exitInterior();
@@ -327,8 +331,51 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function messages(){const wrap=document.createElement('div');const s=document.createElement('select');for(const m of missions){const o=document.createElement('option');o.value=m.id;o.textContent=(progress.reviewed.includes(m.id)?'Reviewed · ':'')+m.name;s.append(o)}const content=document.createElement('div');wrap.append(s,content);const show=()=>{content.replaceChildren(missionCard(missions.find(x=>x.id===s.value)||missions[0]))};on(s,'change',show);show();showDialog('Phone / Brief messages',wrap)}
   function gallery(){const w=document.createElement('div');if(!progress.gallery.length){const p=document.createElement('p');p.textContent='No photos in this device gallery yet. Take and save a photo in the city.';w.append(p)}for(const url of progress.gallery){if(typeof url!=='string'||!url.startsWith('data:image/'))continue;const img=document.createElement('img');img.className='photo-preview';img.src=url;img.alt='Your saved AIR photo';w.append(img)}showDialog('Phone / Gallery',w)}
   function phoneMap(){const w=document.createElement('div');for(const d of available()){const b=document.createElement('button');b.textContent=d.name;w.append(b);on(b,'click',()=>{closeDialog();if(phase==='landed'){const prior=freeLanding;closePanel();phase='flying';if(!prior)state.y=4.4;freeLanding=null;state.height=state.y}selected=d;artwork?.near(state,d);setRoute()})}const mb=document.createElement('button');mb.textContent='Metro fast travel';w.append(mb);on(mb,'click',()=>{closeDialog();metroDialog()});showDialog('Phone / City map',w)}
-  function phone(){const w=document.createElement('div');for(const [name,fn] of [['Map',phoneMap],['Messages',messages],['Career story',storyDialog],['Camera',capturePhoto],['Gallery',gallery]]){const b=document.createElement('button');b.textContent=name;w.append(b);on(b,'click',()=>{closeDialog();fn()})}const a=document.createElement('a');a.href='/contact/';a.textContent='Contact Gurzant';w.append(a);const r=document.createElement('p');r.textContent='Creative stars: '+stars(progress)+'/5 · reviewed '+progress.reviewed.length+' actual projects. Unlocks original scenic events.';w.append(r);showDialog('AIR / In-game phone',w)}
+  function phone(){const w=document.createElement('div');for(const [name,fn] of [['Map',phoneMap],['Messages',messages],['Career story',storyDialog],['Field notes',fieldNotes],['Camera',capturePhoto],['Gallery',gallery]]){const b=document.createElement('button');b.textContent=name;w.append(b);on(b,'click',()=>{closeDialog();fn()})}const a=document.createElement('a');a.href='/contact/';a.textContent='Contact Gurzant';w.append(a);const r=document.createElement('p');r.textContent='Creative stars: '+stars(progress)+'/5 · reviewed '+progress.reviewed.length+' actual projects. Unlocks original scenic events.';w.append(r);showDialog('AIR / In-game phone',w)}
   on(q('[data-phone]'),'click',phone);
+  // A locally saved discovery is an optional real portfolio bookmark, not a
+  // fabricated client reward or gate that prevents arrival, shopping or exits.
+  function refreshVenueContext(now){
+    if(now-lastVenueRefresh<125)return;lastVenueRefresh=now;
+    const c=roomControlsActive()?interior?.venueContext?.():null,button=q('[data-room-interact]');button.hidden=!c;
+    const label=q('[data-room-context-label]');if(c&&label.textContent!==c.label)label.textContent=c.label;
+  }
+  function interactVenue(){
+    if(!roomControlsActive())return;const c=interior?.venueContext?.();if(!c)return;
+    interior.greetVenue?.();if(seeVenue(progress,c.id)){persist();showVenueEvent(c.id)}
+  }
+  on(q('[data-room-interact]'),'click',interactVenue);
+  on(q('[data-field-notes]'),'click',fieldNotes);
+  function showVenueEvent(id){
+    const event=VENUE_EVENTS.find(e=>e.id===id);if(!event||!venueState(progress).seen.includes(id))return;
+    seeVenue(progress,id,{resume:true});persist();
+    const wrap=document.createElement('div');wrap.className='venue-discovery';
+    const caption=document.createElement('small'),intro=document.createElement('p');
+    caption.textContent='GAME FICTION · '+event.role+' · Public portfolio work only';intro.textContent=event.intro;wrap.append(caption,intro);
+    const motion=[];
+    for(const key of event.projects){const item=projects.find(p=>p.id===key&&p.image);if(!item)continue;
+      const article=document.createElement('article'),name=document.createElement('h3'),role=document.createElement('p'),img=document.createElement('img'),link=document.createElement('a');
+      name.textContent=item.name;role.textContent='Documented portfolio role: '+item.role;img.src=item.image;img.alt=item.name+' · original portfolio artwork';img.loading='lazy';img.className='photo-preview';
+      link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open original case study';
+      article.append(name,role,img,link);wrap.append(article);if(item.video)motion.push({item,article})
+    }
+    const save=document.createElement('button'),status=document.createElement('p');status.setAttribute('role','status');
+    function saved(){const yes=venueState(progress).saved.includes(id);save.textContent=yes?'✓ Saved to Field notes':'Save this discovery';save.disabled=yes;status.textContent=yes?'Discovery saved on this device. Revisit it from Field notes.':'Optional reward: one saved portfolio discovery card.'}
+    saved();save.addEventListener('click',()=>{if(saveVenueBookmark(progress,id)){persist();saved()}});wrap.append(save,status);
+    const back=document.createElement('button');back.textContent='Field notes';back.addEventListener('click',fieldNotes);wrap.append(back);
+    showDialog(event.name,wrap);
+    // One real existing clip per encounter, only loaded after a deliberate
+    // native Play tap. Switching/closing the dialog releases its source.
+    if(motion.length){const {item,article}=motion[0];venuePlayer=createInlineMotion(item,{volume:Number(q('[data-volume]').value)||.3,beforePlay:clearInput});article.append(venuePlayer.details)}
+  }
+  function fieldNotes(){
+    const collection=venueCollection(progress),wrap=document.createElement('div');wrap.className='venue-discovery';
+    const p=document.createElement('p');p.textContent=collection.saved.length+' saved discoveries · '+collection.seen.length+' visited exhibits. All rooms remain open; no reward is required to continue.';wrap.append(p);
+    if(!collection.seen.length){const n=document.createElement('p');n.textContent='Walk into the Creative Studio or a registered preview venue and talk to its guide. Save the actual creative work you want to revisit.';wrap.append(n)}
+    if(collection.last){const resume=document.createElement('button');resume.textContent='Resume last discovery';resume.addEventListener('click',()=>showVenueEvent(collection.last));wrap.append(resume)}
+    for(const e of collection.entries){const b=document.createElement('button');b.textContent=(e.saved?'✓ Saved · ':'Visited · ')+e.name;b.addEventListener('click',()=>showVenueEvent(e.id));wrap.append(b)}
+    showDialog('AIR / Field notes',wrap)
+  }
   const groundIndex=makeGroundColliderIndex(),rideNotices=new Map();let lastRideNotice=-Infinity;
   function groundRideSurface(x,z,expectedY){return resolveGroundRideSurface(x,z,expectedY,{surface:model?.cityLife?.roadSurface,terrain:activeTerrain(),bounds:LIMITS,authored:model?.walkSurface});}
   const buildings=createColliderQuery(),walkBuildings=createColliderQuery({projectBatch:prepareWalkObstacles}),walkProps=createColliderQuery(),emptyBounds=[];
@@ -340,7 +387,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(messages[code])toast((model?.cityLife?.policeNear?.(state)?'Fictional AIR traffic patrol: ':'Road courtesy: ')+messages[code]);
   }
   function rideSignalAllows(p,prev){return model?.organicTraffic?.manualSignalAllows?.(p,prev)??true}
-  function pedestrianFloor(x,z,opts){return resolvePedestrianFloor(x,z,opts,{terrain:model?.terrainProfile||activeTerrain(),roadSurface:model?.cityLife?.roadSurface,authoredSurface:model?.walkSurface,fallback:walkSurface})}
+  function pedestrianFloor(x,z,opts){const dock=marine?.walkSurface(x,z,opts);if(dock)return dock;return resolvePedestrianFloor(x,z,opts,{terrain:model?.terrainProfile||activeTerrain(),roadSurface:model?.cityLife?.roadSurface,authoredSurface:model?.walkSurface,fallback:walkSurface})}
   function walkObstacles(radius){
     // Index the actual oriented-footprint projections, not their authored visual
     // bounds, which can be wider or narrower. Moving actors remain live.
@@ -348,6 +395,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     return [...walkBuildings.near(state.x,state.z,radius),...walkProps.near(state.x,state.z,radius),...(model?.cityLife.pedestrianObstacles?.(state)||model?.cityLife.movingObstacles?.(state)||[])];
   }
   function setRide(mode){
+    if(rideMode==='boat'){exitBoat();return}if(mode==='boat'){boatDialog();return}
     if(!RIDES.includes(mode)||!['flying','landed','takingoff'].includes(phase))return;
     if(phase==='landed'&&freeLanding?.kind==='roof'&&mode!=='drone'){toast('Take off and land on open ground to switch to a street ride.');return}
     const road=mode==='drone'||mode==='walk'?null:closestRoad(state);
@@ -366,7 +414,11 @@ export async function startDrone({entry,onExit,runtime={}}) {
     setMenu(false);syncControlHud();toast(mode==='drone'?'Drone flight resumed':mode==='walk'?(mobile?'On foot · drag to walk · tap to interact':'On foot · WASD to move · E to interact · F to fly'):(mobile?'Vehicle ready · ↑ accelerate · ↓ brake / reverse · ← / → steer':mode+' mode · steering active'));canvas.focus({preventScroll:true})
   }
   const contextPetScreen=new T.Vector3();
-  function detectContext(){if(rideMode!=='walk'||!controlsActive())return null;
+  function detectContext(){
+   if(!controlsActive())return null;
+   if(rideMode==='boat')return Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<3?{kind:'boat',label:'Dock / disembark',value:null}:null;
+   if(rideMode!=='walk')return null;
+   if(marine?.loaded&&Math.hypot(state.x-marine.layout.walk.x,state.z-marine.layout.walk.z)<1.55&&Math.abs(state.y-marine.layout.walk.y)<.4)return{kind:'boat',label:'Board motor launch',distance:0,value:null};
    let pet=(cameraMode===2||lookDrag&&Math.abs(lookYaw)>.17)?model?.cityLife.goldieContext?.(state):null;
    if(pet&&model?.camera){
     const cam=model.camera;cam.updateMatrixWorld(true);const at=[pet.x,pet.y+.4,pet.z],eye=cam.position.toArray();contextPetScreen.set(...at).project(cam);
@@ -378,13 +430,15 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function refreshContext(){const c=detectContext(),button=q('[data-interact]');activeContext=c;button.hidden=!c;if(c){const room=c.kind==='shop'&&roomForWalkEntrance(c.value);const label=room?'Enter '+c.value.name:c.label,node=q('[data-context-label]');button.dataset.kind=c.kind;if(node.textContent!==label)node.textContent=label}else delete button.dataset.kind}
   function meetGoldie(){const w=document.createElement('div'),p=document.createElement('p'),b=document.createElement('button');p.textContent='Goldie · original Golden Retriever breed representation, not a scan. He can follow, run to catch up, rest and sit.';b.textContent='Say hello';w.append(p,b);on(b,'click',()=>{greetGoldie();b.textContent='Hello, Goldie!';b.disabled=true});showDialog('Goldie',w)}
   function interact(){
-   if(rideMode!=='walk'||!controlsActive())return;
+   if(!controlsActive())return;if(rideMode==='boat'){exitBoat();return}
+   if(rideMode!=='walk')return;
    const c=detectContext();if(!c){toast('Walk closer to a person, storefront, vehicle, station or district beacon.');return}
+   if(c.kind==='boat'){boardBoat();return}
    if(c.kind==='npc'){talkTo(c.value);return}
    if(c.kind==='companion'){meetGoldie();return}
    if(c.kind==='metro'){metroDialog();return}
    if(c.kind==='district'){landedPad=c.value;selected=landedPad;walkingReturn=true;clearInput();openPanel();return}
-   const room=c.kind==='shop'&&roomForWalkEntrance(c.value);if(room){closeDialog();enterInterior(room,true);return}
+   const room=c.kind==='shop'&&roomForWalkEntrance(c.value);if(room){closeDialog();enterInterior(room,true,c.value);return}
    const w=document.createElement('div'),p=document.createElement('p');
    if(c.kind==='vehicle'){
     p.textContent='A moving vehicle in the fictional city. Inspect safely; choose your own controllable ride rather than entering moving traffic.';w.append(p);
@@ -396,7 +450,45 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   on(q('[data-interact]'),'click',interact);
   on(q('[data-walk]'),'click',()=>setRide(rideMode==='walk'?'drone':'walk'));
-  function rideDialog(){const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car, ride a motorcycle or cycle. Walk on sidewalks, roads and open plazas. E/tap interacts nearby; F steps off or returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=m+(m===rideMode?' · active':'');w.append(b);on(b,'click',()=>setRide(m))}showDialog('Switch ride',w)}
+  function rideDialog(){if(rideMode==='boat'){boatDialog();return}const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car, ride a motorcycle or cycle. Walk on sidewalks, roads and open plazas. E/tap interacts nearby; F steps off or returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=m+(m===rideMode?' · active':'');w.append(b);on(b,'click',()=>setRide(m))}const boat=document.createElement('button');boat.textContent='Motor launch / West Marina';boat.dataset.boatOption='';w.append(boat);on(boat,'click',boatDialog);showDialog('Switch ride',w)}
+  async function prepareMarine(){
+    if(marine)return marine;if(!marineRequest)marineRequest=import('./boat-runtime.js').then(({createBoatRuntime})=>{
+      if(disposed)return null;
+      marine=createBoatRuntime(model,{tier:governor.tier,queryBoxes:b=>staticQuery().rect(b.minX,b.minZ,b.maxX,b.maxZ)});
+      return marine;
+    }).catch(e=>{marineRequest=null;toast('Boat unavailable: '+(e.message||'retry later'));return null});
+    return marineRequest;
+  }
+  function boardBoat(){
+    if(!marine||rideMode!=='walk'||!['flying','landed'].includes(phase))return;
+    const boarded=marine.board(state);if(!boarded){toast('Walk onto the Marina gangway beside the motor launch.');return;}
+    closeDialog();clearInput();state=boarded;rideMode='boat';marineGuide=false;automatic=null;transition=null;firstFrame=true;phase='flying';setMenu(false);syncControlHud();toast('Motor launch · follow the coastal route; low river bridges are closed.');
+  }
+  function exitBoat(){
+    if(rideMode!=='boat'||!marine)return;
+    const onFoot=marine.disembark(state,pedestrianFloor);
+    if(!onFoot){toast('Return to the marked Marina berth, then stop to disembark.');return;}
+    closeDialog();clearInput();state={...freshFlight(),...onFoot};rideMode='walk';phase='flying';firstFrame=true;setMenu(false);syncControlHud();toast('Back on the Marina pontoon.');
+  }
+  function guideMarina(){
+    if(!marine||rideMode==='boat')return;
+    if(!['flying','landed','takingoff'].includes(phase))return;
+    if(phase==='landed'){closePanel();freeLanding=null;landedPad=null;}
+    closeDialog();clearInput();rideMode='drone';state.walking=false;walkingReturn=false;transition=null;marineGuide=true;
+    const target=marine.layout.shore;travel={from:{...state},to:target,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=target;phase='autofly';
+    q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to West Marina';q('[data-travel-skip]').hidden=true;q('[data-route]').textContent='Flying to shore';canvas.focus({preventScroll:true});
+  }
+  function boatDialog(){
+    const w=document.createElement('div'),p=document.createElement('p'),b=document.createElement('button');w.append(p,b);
+    if(rideMode==='boat'){p.textContent='West Marina and southern estuary are open. The two low river bridges cannot be passed. Return to the original berth, stop and step onto the pontoon.';b.textContent='Disembark at dock';b.dataset.boatExit='';on(b,'click',exitBoat);showDialog('Motor launch',w);return}
+    p.textContent='Original motor launch · West Marina. Fly to the dry shore, switch to Walk, follow the middle pier to its boarding gangway, then board. The sea and lower estuary are connected; Lakefront is separate.';
+    b.textContent='Preparing original boat…';b.disabled=true;showDialog('Water sports / Marina',w);
+    prepareMarine().then(async m=>{
+      if(!m||!await m.ready||disposed){if(!disposed){b.textContent='Boat asset unavailable';p.textContent='Could not load the original motor launch. Return to the normal simulator and retry.';}return}
+      if(!b.isConnected)return;b.disabled=false;b.textContent='Fly to Marina shore';b.dataset.boatGuide='';on(b,'click',guideMarina);
+      const board=document.createElement('button');board.textContent='Board at gangway';board.dataset.boatBoard='';w.append(board);on(board,'click',()=>{if(rideMode==='walk'){boardBoat()}else toast('Land or switch to Walk, then approach the gangway.')});
+    });
+  }
   on(q('[data-ride]'),'click',rideDialog);
   on(q('[data-credits]'),'click',()=>{const w=document.createElement('div'),p=document.createElement('p');p.textContent=CAR_CREDIT.name+' by '+CAR_CREDIT.author+' — '+CAR_CREDIT.changes;w.append(p);for(const [label,url] of [['Original model',CAR_CREDIT.source],[CAR_CREDIT.license,CAR_CREDIT.licenseUrl],...[...AVENUE_CREDITS,SKY_CREDIT,GOLDIE_CREDIT].map(c=>[c.name+' ('+c.license+')',c.source])]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';w.append(a,document.createElement('br'))}showDialog('Asset credits',w)});
   function endZoneIntro(){zoneIntro=null;phase='flying';firstFrame=true;q('.zone-cinematic').hidden=true;q('.flight-hud').hidden=false;canvas.focus({preventScroll:true})}
@@ -425,8 +517,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
 
   function updateGameHud(now){const h=ui.game,status=ui.gameStatus;if(race&&!race.done){h.hidden=false;status.textContent='Ring race · '+race.index+'/'+RINGS.length+' · '+((now-race.start)/1000).toFixed(1)+' s'}else if(delivery&&!delivery.done){h.hidden=false;status.textContent='Deliver '+delivery.item.name+' → '+delivery.target.name}else if(!h.hidden)h.hidden=true}
   on(q('[data-game-cancel]'),'click',()=>{race=null;delivery=null;q('.game-hud').hidden=true});
-  function launchRace(){closeDialog();if(phase==='interior')exitInterior();if(phase==='landed')closePanel();clearInput();automatic=null;phase='flying';state={...freshFlight(),...RACE_START,height:RACE_START.y};rideMode='drone';firstFrame=true;race=startRace(performance.now());delivery=null;toast('Fly through the orange rings');updateGameHud(performance.now())}
-  function launchDelivery(){closeDialog();if(phase==='interior')exitInterior();
+  function launchRace(){if(rideMode==='boat'){toast('Dock before entering an air race.');return}closeDialog();if(phase==='interior')exitInterior();if(phase==='landed')closePanel();clearInput();automatic=null;phase='flying';state={...freshFlight(),...RACE_START,height:RACE_START.y};rideMode='drone';firstFrame=true;race=startRace(performance.now());delivery=null;toast('Fly through the orange rings');updateGameHud(performance.now())}
+  function launchDelivery(){if(rideMode==='boat'){toast('Dock before flying delivery missions.');return}closeDialog();if(phase==='interior')exitInterior();
     // Delivery cargo and completion belong to the drone; use the regular, local
     // ride transition for a visitor starting from a car, cycle, bike or on foot.
     if(rideMode!=='drone')setRide('drone');else if(phase==='landed')takeoff();
@@ -481,22 +573,31 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const available=()=>[...DISTRICTS,CONTACT];
   const map=q('.flight-map-plot'),cityMap=makeCityMap(document);map.prepend(cityMap.svg);
   function point(p,el){const xy=mapPercent(p.x,p.z);el.style.left=xy.left+'%';el.style.top=xy.top+'%'}
+  let waterRoute=null;
+  function syncMarineMap(){
+   if(!marine)return;
+   if(!waterRoute){const ns='http://www.w3.org/2000/svg';waterRoute=document.createElementNS(ns,'polyline');waterRoute.setAttribute('stroke','#d6f8ef');waterRoute.setAttribute('fill','none');waterRoute.setAttribute('stroke-width','1.65');waterRoute.setAttribute('stroke-dasharray','3 4');waterRoute.setAttribute('points',marine.layout.route.map(p=>p.join(',')).join(' '));cityMap.svg.append(waterRoute);
+    const dock=document.createElementNS(ns,'circle');dock.setAttribute('cx',String(marine.layout.boat.x));dock.setAttribute('cy',String(marine.layout.boat.z));dock.setAttribute('r','4');dock.setAttribute('fill','#ff9948');dock.setAttribute('stroke','#fff5db');cityMap.svg.append(dock);
+   }
+   waterRoute.setAttribute('display',rideMode==='boat'?'inline':'none');
+  }
   function renderMap(){
     const select=q('[data-district]');select.replaceChildren();
     map.querySelectorAll('.flight-map-pad').forEach(el=>el.remove());
     for(const p of [...DISTRICTS,CONTACT]){
       const locked=false;const b=document.createElement('button');b.className='flight-map-pad';b.dataset.pad=p.id;b.textContent=visited.has(p.id)?'✓':p.letter;b.title=p.name+(locked?' – visit all districts to unlock':'');b.setAttribute('aria-label',b.title);b.disabled=locked;b.style.setProperty('--pad-color',p.color);point(p,b);map.append(b);
-      on(b,'click',()=>{selected=p;select.value=p.id;automatic=null;cityMap.guide(state,selected);setMenu(true);toast('Destination selected · Fly to district to travel')});
+      on(b,'click',()=>{if(rideMode==='boat'){toast('Dock first to fly to other districts.');return}marineGuide=false;selected=p;select.value=p.id;automatic=null;cityMap.guide(state,selected);setMenu(true);toast('Destination selected · Fly to district to travel')});
       const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.name+(visited.has(p.id)?' ✓':locked?' · locked':'');opt.disabled=locked;select.append(opt);
     }
     select.value=selected.id;
     q('[data-visited]').textContent=visited.size+'/'+(DISTRICTS.length+1);
   }
   renderMap();
-  function finishTravel(){if(!travel)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};travel=null;automatic=null;firstFrame=true;phase='flying';zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
-  function setRoute(){if(phase==='landed'&&freeLanding){closePanel();freeLanding=null;phase='flying';state.height=state.y}if(!['flying','takingoff','autofly'].includes(phase))return;artwork?.near(state,selected);rideMode='drone';state.walking=false;walkingReturn=false;travel={from:{...state},to:selected,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=selected;transition=null;clearInput();phase='autofly';q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+selected.name;q('[data-route]').textContent='Skip / arrive';canvas.focus({preventScroll:true})}
+  function finishTravel(){if(!travel||travel.to.id==='marina'&&travel.elapsed<FAST_TRAVEL_SECONDS)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};if(dest.id==='marina'){const h=model.terrainProfile.heightAt(dest.x,dest.z);state.y=state.height=Math.max(4.4,h+3.5);state.yaw=Math.PI/2;q('[data-travel-skip]').hidden=false;toast('Marina shore reached · switch to Walk and follow the middle pier.');}travel=null;automatic=null;firstFrame=true;phase='flying';zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
+  function setRoute(){if(rideMode==='boat'||marineGuide&&travel){toast('Return to the Marina dock before flying to another district.');return}marineGuide=false;if(phase==='landed'&&freeLanding){closePanel();freeLanding=null;phase='flying';state.height=state.y}if(!['flying','takingoff','autofly'].includes(phase))return;artwork?.near(state,selected);rideMode='drone';state.walking=false;walkingReturn=false;travel={from:{...state},to:selected,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=selected;transition=null;clearInput();phase='autofly';q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+selected.name;q('[data-route]').textContent='Skip / arrive';canvas.focus({preventScroll:true})}
   on(q('[data-travel-skip]'),'click',finishTravel);
   on(q('[data-avenue]'),'click',()=>{
+    if(rideMode==='boat'){toast('Dock before flying to Palm Avenue.');return}
     if(!['flying','takingoff','landed','autofly'].includes(phase))return;
     if(phase==='landed'){closePanel();freeLanding=null;phase='flying'}
     closeDialog();clearInput();rideMode='drone';state.walking=false;walkingReturn=false;automatic=null;transition=null;
@@ -505,8 +606,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
     q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+AVENUE.name;q('[data-route]').textContent='Skip / arrive';canvas.focus({preventScroll:true});
   });
 
-  on(q('[data-district]'),'change',e=>{selected=available().find(d=>d.id===e.target.value)||PAD;automatic=null;q('[data-route]').textContent='Fly to district'});
-  on(q('[data-route]'),'click',()=>{if(travel)finishTravel();else setRoute()});
+  on(q('[data-district]'),'change',e=>{if(rideMode==='boat'){e.target.value=selected.id;return}marineGuide=false;selected=available().find(d=>d.id===e.target.value)||PAD;automatic=null;q('[data-route]').textContent='Fly to district'});
+  on(q('[data-route]'),'click',()=>{if(travel){if(travel.to.id!=='marina')finishTravel()}else if(rideMode==='boat')toast('Follow the shoreline and return to West Marina.');else if(marineGuide)guideMarina();else setRoute()});
   for(const el of [q('[data-time]'),q('[data-weather]')])on(el,'change',()=>model?.environment(q('[data-time]').value,q('[data-weather]').value));
   function openPanel(){
     if(disposed)return;freeLanding=null;phase='landed';automatic=null;outdoorMotion.clear();panelMotionPlayers.splice(0).forEach(p=>p.stop());
@@ -589,7 +690,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         const live=roomControlsActive(),turn=Number(keys.has('arrowright'))-Number(keys.has('arrowleft')),ahead=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),side=Number(keys.has('d'))-Number(keys.has('a'));
         const f=live?(ahead||-touch.z):0,r=live?(side||touch.x):0,scale=2.7*dt/Math.max(1,Math.hypot(f,r));
         if(live)roomAngle=wrapAngle(roomAngle+turn*1.9*dt);
-        interior.walkView?.(roomAngle,f*scale,r*scale,roomPitch);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}
+        interior.walkView?.(roomAngle,f*scale,r*scale,roomPitch);refreshVenueContext(now);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}
       if(phase==='metro'&&ride){outdoorMotion.clear();ride.elapsed+=dt;const p=ridePose(ride.from,ride.to,ride.elapsed/ride.duration);state.x=p.position[0];state.z=p.position[2];state.y=p.position[1];model.camera.position.fromArray(p.position);model.camera.lookAt(...p.target);model.drone.visible=false;model.update(state,elapsed,model.camera);renderFrame(model.scene,model.camera);audio?.motor(0,false);audio?.ambient({train:1});q('[data-train-status]').textContent=(p.underground?'Underground':p.station?'Station':'Elevated line')+' / '+ride.to.name;overlay.classList.toggle('metro-tunnel',p.underground);if(ride.elapsed>=ride.duration){overlay.classList.remove('metro-tunnel');arrive()}raf=requestAnimationFrame(frame);return}
       if(phase==='autofly'&&travel){travel.elapsed+=dt;const p=travelPose(travel.from,travel.to,travel.elapsed/FAST_TRAVEL_SECONDS,travel.clearance);Object.assign(state,p);state.vx=state.vz=0;if(travel.elapsed>=FAST_TRAVEL_SECONDS)finishTravel()} else if(phase==='flying'&&controlsActive()){
         const old={x:state.x,y:state.y,z:state.z};
@@ -598,6 +699,11 @@ export async function startDrone({entry,onExit,runtime={}}) {
         if(automatic && distanceToPad(state,automatic)<1.1){automatic=null;mouse={x:0,z:0};state.vx=state.vz=0;}
         const route=automatic?routeInput(state,automatic):null;
         if(rideMode==='walk'){advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor)}
+        else if(rideMode==='boat'&&marine){
+          const throttle=up||down?Number(up)-Number(down):-touch.z,turn=left||right?Number(left)-Number(right):-touch.x;
+          const before=state.blocked;marine.advance(state,{throttle,turn:clamp(turn+swipeYaw*4,-1,1)},dt,elapsed);
+          if(state.blocked&&state.blocked!==before)toast(({overhead:'Low bridge · turn around in clear water.',land:'Shoreline · keep to open water.',shoal:'Shallow water · slow and turn away.',solid:'Pontoon or support · clear the obstacle.',boundary:'End of coastal exploration area.'}[state.blocked]||'Boat path blocked.'));
+        }
         else if(route){state.yaw=smoothAngle(state.yaw,headingToward(state,automatic),1-Math.exp(-4*dt));advance(state,route,dt)}
         else if(rideMode==='drone')advance(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,height:Number(keys.has('e'))-Number(keys.has('q'))+heightButton,speed:keys.has('shift')?35:13.5},dt);
         // Positive yaw turns LEFT in the world coordinate system. The
@@ -623,7 +729,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
       const spin=phase==='landed'?2:phase==='landing'?9:34+speed*2.3;
       model.rotors.forEach((r,i)=>r.rotation.y+=dt*spin*(i%2?-1:1));
       if(lookDrag&&!lookDrag.touch)lookYaw+=lookEdge*dt*1.5;else if(!lookDrag){lookYaw*=Math.exp(-5*dt);lookPitch*=Math.exp(-5*dt)}
-      const pose=phase==='zone-intro'&&zoneIntro?zoneCinematicPose(state,zoneIntro.d,zoneIntro.elapsed):phase==='sweeping'?sweepPose(state,sweepElapsed):rideMode==='walk'?walkCameraPose(state,cameraMode,lookYaw,lookPitch):rideMode!=='drone'?{position:[state.x+Math.sin((state.yaw||0)+lookYaw)*(6.8+speed*.08),state.y+2.75+Math.sin(lookPitch)*2.8,state.z+Math.cos((state.yaw||0)+lookYaw)*(6.8+speed*.08)],target:[state.x-Math.sin((state.yaw||0)+lookYaw)*7,state.y+1,state.z-Math.cos((state.yaw||0)+lookYaw)*7]}:cameraPose(state,cameraMode,lookYaw,lookPitch);
+      const pose=rideMode==='boat'&&cameraMode===2?{position:[state.x-Math.sin(state.yaw)*.1,state.y+1.31,state.z-Math.cos(state.yaw)*.1],target:[state.x-Math.sin(state.yaw+lookYaw)*12,state.y+1.31+Math.sin(lookPitch)*4,state.z-Math.cos(state.yaw+lookYaw)*12]}:phase==='zone-intro'&&zoneIntro?zoneCinematicPose(state,zoneIntro.d,zoneIntro.elapsed):phase==='sweeping'?sweepPose(state,sweepElapsed):rideMode==='walk'?walkCameraPose(state,cameraMode,lookYaw,lookPitch):rideMode!=='drone'?{position:[state.x+Math.sin((state.yaw||0)+lookYaw)*(6.8+speed*.08),state.y+2.75+Math.sin(lookPitch)*2.8,state.z+Math.cos((state.yaw||0)+lookYaw)*(6.8+speed*.08)],target:[state.x-Math.sin((state.yaw||0)+lookYaw)*7,state.y+1,state.z-Math.cos((state.yaw||0)+lookYaw)*7]}:cameraPose(state,cameraMode,lookYaw,lookPitch);
       const smooth=firstFrame?1:1-Math.exp(-4*dt),follow=phase!=='sweeping'&&phase!=='zone-intro';
       const previousEye=firstFrame?null:cameraPosition.toArray();
       const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:cameraFloor,mode:rideMode,firstPerson:cameraMode===2,previous:previousEye,smooth}):null;
@@ -632,17 +738,17 @@ export async function startDrone({entry,onExit,runtime={}}) {
       model.drone.visible=rideMode==='drone'&&(phase==='sweeping'||(!protectedPose?.hideOwn&&cameraMode!==2));rides?.update(state,rideMode,elapsed,cameraMode===2||!!protectedPose?.hideOwn);firstFrame=false;
       model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);const portrait=lastViewportH>lastViewportW,baseFov=rideMode==='drone'?(portrait?64:52):(portrait?66:55),wantedFov=baseFov+Math.min(11,speed*.30);
       const nextFov=model.camera.fov+(wantedFov-model.camera.fov)*(1-Math.exp(-3*dt));if(Math.abs(nextFov-model.camera.fov)>.05){model.camera.fov=nextFov;model.camera.updateProjectionMatrix()}
-      state.walking=rideMode==='walk';state.rideMode=rideMode;model.setStars(stars(progress));model.update(state,elapsed,model.camera);outdoorMotion.update(model.camera.position,controlsActive()&&!document.hidden,now);
+      state.walking=rideMode==='walk';state.rideMode=rideMode;model.setStars(stars(progress));model.update(state,elapsed,model.camera);marine?.update(state,rideMode,elapsed,dt,model.camera,governor.tier,cameraMode===2||!!protectedPose?.hideOwn);outdoorMotion.update(model.camera.position,controlsActive()&&!document.hidden,now);
       renderFrame(model.scene,model.camera);
       syncControlHud();
       if(now-lastAmbient>100){lastAmbient=now;audio?.motor(speed,rideMode!=='walk'&&phase!=='landed'&&phase!=='loading');const district=nearestPad(state,[...DISTRICTS,CONTACT]);const near=Math.max(0,1-distanceToPad(state,district)/80);audio?.ambient({water:district.id==='beauty'?near:.25,traffic:near*.7,train:near*.32,dogs:near*.6,club:danceTimer?1:district.id==='drinks'?near:0,rain:q('[data-weather]').value==='rain'?1:0})}
       if(now-lastHud>(mobile?130:85)){
-        lastHud=now;if(now-lastStream>500){lastStream=now;artwork?.near(state,automatic||selected)}
-        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-stars]').textContent='Creative stars '+stars(progress)+'/5';const item=projects[Math.floor(elapsed/7)%projects.length];q('[data-news]').textContent='WORK IN THE CITY / '+item.name+' · '+item.role;const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=inAvenueFootprint(state.x,state.z)?AVENUE.name:distanceToPad(state,zone)<80?zone.name:'Highway';
-        const near=nearestPad(state,available());const dest=automatic||selected;
+        lastHud=now;if(now-lastStream>500){lastStream=now;prioritizeCampusArt(artwork,state,model.campus,model.campusSite);artwork?.near(state,automatic||selected)}
+        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-stars]').textContent='Creative stars '+stars(progress)+'/5';const item=projects[Math.floor(elapsed/7)%projects.length];q('[data-news]').textContent='WORK IN THE CITY / '+item.name+' · '+item.role;const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=rideMode==='boat'?(state.waterKind==='sea'?(Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<25?'West Marina':'Coastal waters'):'Lower river / estuary'):marineGuide&&Math.hypot(state.x-marine.layout.shore.x,state.z-marine.layout.shore.z)<20?'West Marina':inAvenueFootprint(state.x,state.z)?AVENUE.name:distanceToPad(state,zone)<80?zone.name:'Highway';
+        const near=nearestPad(state,available());const dest=rideMode==='boat'?{...marine.layout.boat,name:'West Marina'}:marineGuide?marine.layout.shore:automatic||selected;
         q('[data-dest]').textContent='To '+dest.name;q('[data-dist]').textContent=distanceToPad(state,dest).toFixed(0)+' m';
-        q('[data-route]').textContent=travel?'Skip / arrive':'Fly to district';
-        point(state,q('.flight-marker'));q('.flight-marker').style.transform='translate(-50%,-50%) rotate('+(-state.yaw)+'rad)';cityMap.guide(state,dest);map.querySelectorAll('.flight-map-pad').forEach(b=>b.classList.toggle('selected-district',b.dataset.pad===selected.id));refreshContext();q('.creative-ticker').classList.toggle('near-landmark',distanceToPad(state,zone)<18);
+        q('[data-route]').textContent=travel?(travel.to.id==='marina'?'Flying to shore':'Skip / arrive'):rideMode==='boat'?'Return to Marina':marineGuide?'Fly to Marina':'Fly to district';
+        point(state,q('.flight-marker'));q('.flight-marker').style.transform='translate(-50%,-50%) rotate('+(-state.yaw)+'rad)';cityMap.guide(state,rideMode==='boat'?state:dest);syncMarineMap();map.querySelectorAll('.flight-map-pad').forEach(b=>b.classList.toggle('selected-district',b.dataset.pad===selected.id));refreshContext();q('.creative-ticker').classList.toggle('near-landmark',distanceToPad(state,zone)<18);
         if(phase==='landed'&&freeLanding){labelLand('Take off',freeLanding.label);q('[data-land]').hidden=!q('[data-dialog]').hidden||overlay.classList.contains('flight-menu-open');if(!clearLandingColumn({...state,y:state.y+.26},freeLanding,[],movingLandingBoxes())){toast('Landing zone no longer clear · lifting off safely');takeoff()}}
         else if(phase==='flying'&&rideMode==='drone'){q('[data-land]').hidden=!controlsActive();if(now-lastLandingProbe>240||lastLandingProbe===0){lastLandingProbe=now;landingPreview=checkLanding(true)}labelLand('Land',landingPreview?.label||'Find clear ground',!!landingPreview);}
         else {q('[data-land]').hidden=true;landingPreview=null;}
@@ -678,7 +784,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;
     const laneCache=await laneCacheRequest;if(disposed||phase==='error')return null;
-    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
     loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:4.4}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.

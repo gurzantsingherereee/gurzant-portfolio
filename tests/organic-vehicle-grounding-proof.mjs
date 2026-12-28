@@ -44,9 +44,9 @@ try{
  const stats={},failures=[];
  for(const arc of [...net.lanes,...net.turns,...net.bays.map(b=>({...b,kind:'bay',types:['bus']}))]){
   const authored=arc.road?.authored||arc.fromLane&&net.laneMap.get(arc.fromLane)?.road?.authored||arc.toLane&&net.laneMap.get(arc.toLane)?.road?.authored;
-  for(const type of ['compact','sedan','suv','bus']){if(!arc.types.includes(type))continue;
-   for(const loaded of [true,false]){const id=type+(loaded?'-GLB':'-fallback'),s=stats[id]??={poses:0,contact:0,unsupported:0,bad:0,maxError:0},w=wheelContactGeometry(type,loaded);
-    for(let d=0;d<=arc.path.length;d+=.75){const p=sampleLane(arc.path,d),fit=fitVehicleGrounding(p,type,loaded,surface,arc.path,d);let max=0,miss=false;
+  for(const [type,variant] of [['compact',null],['sedan',null],['suv',null],['bus',null],['sedan','SportCoupe'],['bus','Tempo']]){if(!arc.types.includes(type))continue;
+   for(const loaded of variant?[true]:[true,false]){const id=(variant||type)+(loaded?'-GLB':'-fallback'),s=stats[id]??={poses:0,contact:0,unsupported:0,bad:0,maxError:0},w=wheelContactGeometry(type,loaded,variant);
+    for(let d=0;d<=arc.path.length;d+=.75){const p=sampleLane(arc.path,d),fit=fitVehicleGrounding(p,type,loaded,surface,arc.path,d,null,variant);let max=0,miss=false;
      for(const x of [-w.x,w.x])for(const z of [-w.front,w.rear]){const euler=new T.Euler(fit.pitch,p.yaw,fit.roll,'YXZ'),q=new T.Quaternion().setFromEuler(euler),axle=new T.Vector3(1,0,0).applyQuaternion(q),center=new T.Vector3(x,w.bottom+w.radius,z).applyQuaternion(q).add(new T.Vector3(p.x,fit.y,p.z)),up=new T.Vector3(0,1,0).addScaledVector(axle,-axle.y).normalize(),contact=center.addScaledVector(up,-w.radius),y=surface.sample(contact.x,contact.z,contact.y);if(y===null){miss=true;continue;}max=Math.max(max,Math.abs(contact.y-y));}
      s.poses++;if(fit.contact)s.contact++;if(miss)s.unsupported++;if(max>.10)s.bad++;s.maxError=Math.max(s.maxError,max);
      if((miss||max>.10)&&failures.length<30)failures.push({arc:arc.id,d:+d.toFixed(2),type:id,authored:!!authored,miss,error:+max.toFixed(3),x:p.x,z:p.z});

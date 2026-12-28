@@ -30,10 +30,14 @@ export function loadFleet(){
 export function createFleetVisuals({load=loadFleet}={}){
  const geometries=new Map(),paints=new Map(),fixed=new T.MeshStandardMaterial({vertexColors:true,roughness:.57,metalness:.13});
  let closed=false;
+ function geometry(variant,colour,level='far'){
+  const key=variant+'/'+colour+'/'+level;
+  if(!geometries.has(key))geometries.set(key,makeFleetProxyGeometry(variant,colour,level));
+  return geometries.get(key);
+ }
  function proxy(type,slot,colour,lite){
-  const variant=trafficVariant(type,slot),key=variant+'/'+colour;
-  if(!geometries.has(key))geometries.set(key,makeFleetProxyGeometry(variant,colour));
-  const mesh=new T.Mesh(geometries.get(key),fixed);mesh.name='traffic silhouette · '+variant;mesh.castShadow=false;mesh.receiveShadow=!lite;mesh.userData.variant=variant;return mesh;
+  const variant=trafficVariant(type,slot);
+  const mesh=new T.Mesh(geometry(variant,colour),fixed);mesh.name='traffic silhouette · '+variant;mesh.castShadow=false;mesh.receiveShadow=!lite;mesh.userData.variant=variant;mesh.userData.lod='far';return mesh;
  }
  async function closeModel(parent,variant,lite,colour){
   const src=await load();if(closed)return null;
@@ -49,5 +53,5 @@ export function createFleetVisuals({load=loadFleet}={}){
   let shadows=!lite;
   parent.add(wrapper);return{root:wrapper,wheels:gears,setShadows(on){if(on===shadows)return;shadows=on;body.traverse(o=>{if(o.isMesh){o.castShadow=on;o.receiveShadow=on}})}};
  }
- return{proxy,closeModel,dispose(){closed=true;for(const g of geometries.values())g.dispose();for(const m of paints.values())m.dispose();fixed.dispose();geometries.clear();paints.clear()}};
+ return{proxy,closeModel,setProxyLOD(mesh,colour,level){const variant=mesh?.userData?.variant;if(!FLEET_VARIANTS[variant]?.threeLOD||mesh.userData.lod===level)return false;mesh.geometry=geometry(variant,colour,level);mesh.userData.lod=level;return true},dispose(){closed=true;for(const g of geometries.values())g.dispose();for(const m of paints.values())m.dispose();fixed.dispose();geometries.clear();paints.clear()}};
 }

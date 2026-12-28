@@ -75,6 +75,22 @@ try{
   assert(visible('.room-navigation .flight-joystick'),'same actual analog movement control in room');
   assert(!visible('.flight-height'),'no flight altitude inside');
   key('keydown','w');steps(3);key('keyup','w');assert(renderedCamera.position.distanceTo(p0)>.2,room+' real keyboard first-person walk');
+  if(room==='studio'){
+   assert.equal(door.interactionId,'studio-screening-demo');const host=renderedScene.getObjectByName('Venue guide studio-screening-demo');assert(host,'existing actual studio entrance has the fictional host');
+   // Approach the visible physical guide using the real indoor input handlers.
+   click('[data-room-reset]');steps(1);key('keydown','d');steps(4);key('keyup','d');key('keydown','w');steps(3);key('keyup','w');key('keydown','arrowright');steps(4);key('keyup','arrowright');steps(2);
+   assert(visible('[data-room-interact]'),'walk into reach and face guide');assert(document.querySelector('[data-room-context-label]').textContent.includes('Design guide'));
+   const before=mediaPlays;key('keydown','e');key('keyup','e');steps(1);assert(visible('[data-dialog]'));
+   const content=document.querySelector('[data-dialog-content]');assert(content.textContent.includes('GAME FICTION'));assert(content.textContent.includes('Haldiram’s in motion'));
+   const link=content.querySelector('a');assert.equal(link.getAttribute('href'),'/projects/haldirams-motion/');const player=content.querySelector('video');assert(player&&!player.hasAttribute('src'));assert.equal(mediaPlays,before);
+   content.querySelector('.flight-motion-play').click();assert.equal(mediaPlays,before+1);assert(player.hasAttribute('src'),'deliberate Play uses existing motion');assert(!visible('.flight-joystick'));
+   const save=[...content.querySelectorAll('button')].find(b=>b.textContent==='Save this discovery');assert(save);save.click();assert(save.disabled&&save.textContent.includes('Saved'));
+   let record=JSON.parse(win.localStorage.getItem('gurzant-air-v2')).venues;assert.deepEqual(record.saved,['studio-screening-demo']);
+   click('[data-dialog-close]');assert(!player.hasAttribute('src'),'closing optional event releases video');
+   click('[data-field-notes]');const resume=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Resume last discovery');assert(resume);resume.click();assert(document.querySelector('[data-dialog-content]').textContent.includes('Saved to Field notes'));assert.equal(mediaPlays,before+1,'resume never autoloads motion');click('[data-dialog-close]');
+   console.log('PASS: actual Creative Studio door + keyboard walk to real fictional guide, E, verified source link, opt-in original video/release, optional persisted discovery and resume.');
+  }
+
   if(room==='house'){
    const cam=document.querySelector('.flight-canvas'),joy=document.querySelector('.flight-joystick'),rect=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height}),captured=new Map();
    cam.getBoundingClientRect=()=>rect(0,0,820,390);joy.getBoundingClientRect=()=>rect(15,270,100,100);

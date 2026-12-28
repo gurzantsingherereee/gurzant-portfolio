@@ -25,7 +25,26 @@ export function createArtworkStream({limit=2,onStatus=()=>{},radius=300,size=SIZ
   s.texture.userData.campaignReady=s.state==='ready';s.texture.needsUpdate=true;publish();pump();
  }
  function pump(){if(disposed||!started)return;while(active.size<limit&&queue.length){const id=queue.shift(),s=slots.get(id);if(!s||s.state!=='queued')continue;s.state='loading';s.attempts++;const img=new Image();img.decoding='async';const timer=setTimeout(()=>{finish(id,false,img);img.src=''},9000);active.set(id,{img,timer});img.onload=()=>finish(id,true,img);img.onerror=()=>finish(id,false,img);img.src=s.project.image}publish()}
- function prioritize(ids){if(disposed)return;for(const id of ids){const s=slots.get(id);if(!s||s.state==='ready'||s.state==='loading'||s.state==='queued'||s.attempts>1)continue;s.state='queued';queue.push(id)}pump()}
+ function prioritize(ids,{front=false}={}){
+  if(disposed)return;const urgent=[];
+  for(const id of new Set(ids)){const s=slots.get(id);if(!s||s.state==='ready'||s.state==='loading'||s.attempts>1)continue;
+   if(s.state!=='queued'){s.state='queued';queue.push(id)}
+   if(front)urgent.push(id);
+  }
+  // Bring actually nearby mounted work ahead of distant pending requests, but
+  // never interrupt a decode or exceed the existing 1/2 decoder budget.
+  if(urgent.length){const chosen=new Set(urgent),tail=queue.filter(id=>!chosen.has(id));queue.splice(0,queue.length,...urgent,...tail)}
+  pump()
+ }
  function near(position,target){const ids=DISTRICTS.filter(d=>distanceToPad(position,d)<radius||d.id===target?.id).sort((a,b)=>distanceToPad(position,a)-distanceToPad(position,b)).flatMap(d=>(districtProjects[d.id]||[]).map(p=>p.id));prioritize(ids)}
  return{textures,logo:proceduralLogo(),start(){started=true;pump()},near,prioritize,status(){return [...slots.values()].map(s=>({id:s.project.id,state:s.state}))},dispose(){disposed=true;for(const a of active.values()){clearTimeout(a.timer);a.img.onload=a.img.onerror=null;a.img.src=''}active.clear();queue.length=0;slots.forEach(s=>s.texture.dispose());}}
+}
+
+
+// Optional next-phase site only. Use its actual surveyed location and artwork
+// definitions; no requests are added to the portable normal city at launch.
+export function prioritizeCampusArt(stream,position,campus,campusSite){
+ const site=campusSite?.site;if(!stream||!campus?.entrances?.length||!site||!Number.isFinite(site.x)||!Number.isFinite(site.z)||distanceToPad(position,site)>85)return false;
+ stream.prioritize([...new Set(campus.entrances.map(e=>e.art).filter(id=>stream.textures.has(id)))],{front:true});
+ return true;
 }
