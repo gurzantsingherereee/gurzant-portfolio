@@ -10,6 +10,8 @@ export default defineConfig({
     'bestor':resolve(import.meta.dirname,'projects/bestor/index.html'),
     'haldirams-motion':resolve(import.meta.dirname,'projects/haldirams-motion/index.html'),
     'havells':resolve(import.meta.dirname,'projects/havells/index.html'),
+    'lloyd':resolve(import.meta.dirname,'projects/lloyd/index.html'),
+    'zydus':resolve(import.meta.dirname,'projects/zydus/index.html'),
     'everyuth':resolve(import.meta.dirname,'projects/everyuth/index.html'),
     'gan-charger':resolve(import.meta.dirname,'projects/gan-charger/index.html'),
     'studies':resolve(import.meta.dirname,'projects/studies/index.html'),

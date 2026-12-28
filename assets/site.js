@@ -99,6 +99,87 @@
     });
   }
 
+  // The subject of the layout stays fixed when a visitor changes finishes.
+  const range = one('.model-browser');
+  if (range) {
+    const finishes = list('[data-finish]',range);
+    const views = list('[data-view]',range);
+    const stage = one('.layout-stage',range);
+    const frames = list('figure',stage);
+    const compare = one('.compare',range);
+    const controls = one('.model-controls',range);
+    const status = one('.layout-status',range);
+    const num = n => String(n).padStart(2,'0');
+    let finish=finishes[0], view=views[0], multiple=false;
+
+    function render(updateURL=true) {
+      const key=finish.dataset.finish, layout=view.dataset.view;
+      for (const option of finishes)
+        option.setAttribute('aria-pressed',String(!multiple && option===finish));
+      for (const option of views)
+        option.setAttribute('aria-pressed',String(option===view));
+      compare.setAttribute('aria-pressed',String(multiple));
+      one('span',compare).textContent=multiple?'Single view':'Compare all';
+      one('.model-id',range).textContent=multiple?'All four finishes':finish.dataset.code;
+      one('.view-step span',range).textContent=num(views.indexOf(view)+1)+' / '+num(views.length);
+      range.classList.toggle('is-comparing',multiple);
+      for (const frame of frames) {
+        frame.hidden=frame.dataset.layout!==layout || (!multiple && frame.dataset.model!==key);
+        if (!frame.hidden) one('img',frame).loading='eager';
+      }
+      const subject = multiple?'All four finishes':finish.textContent.trim()+' '+finish.dataset.code;
+      status.textContent=subject+' · '+view.textContent;
+      if (!updateURL) return;
+      const url=new URL(location.href);
+      url.searchParams.set('finish',key);
+      url.searchParams.set('view',layout);
+      if (multiple) url.searchParams.set('compare','all');
+      else url.searchParams.delete('compare');
+      history.replaceState(history.state,'',url);
+    }
+    function restore() {
+      const q=new URLSearchParams(location.search);
+      finish=finishes.find(btn=>btn.dataset.finish===q.get('finish')) || finishes[0];
+      view=views.find(btn=>btn.dataset.view===q.get('view')) || views[0];
+      multiple=q.get('compare')==='all';
+      render(false);
+    }
+    function selectWithKeys(options,choose) {
+      options.forEach((btn,i)=>{
+        btn.addEventListener('click',()=>choose(btn));
+        btn.addEventListener('keydown',event=>{
+          const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[event.key];
+          if (!delta) return;
+          event.preventDefault();
+          const to=options[(i+delta+options.length)%options.length];
+          to.focus({preventScroll:true});
+          choose(to);
+        });
+      });
+    }
+    function step(delta) {
+      view=views[(views.indexOf(view)+delta+views.length)%views.length];
+      render();
+    }
+    selectWithKeys(finishes,btn=>{finish=btn; multiple=false; render();});
+    selectWithKeys(views,btn=>{view=btn;render();});
+    compare.addEventListener('click',()=>{multiple=!multiple;render();});
+    list('[data-delta]',range).forEach(btn=>btn.addEventListener('click',()=>step(Number(btn.dataset.delta))));
+    swipe(stage,step);
+    stage.addEventListener('keydown',event=>{
+      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      const key=event.target.closest('figure')?.dataset.model;
+      step(event.key==='ArrowLeft'?-1:1);
+      const active=frames.find(f=>!f.hidden && f.dataset.model===key);
+      if (active) one('img',active).focus({preventScroll:true});
+    });
+    restore();
+    controls.hidden=false;
+    range.classList.add('interactive');
+    window.addEventListener('pageshow',restore);
+  }
+
   const modal = one('.lightbox');
   if (modal) {
     const big=one('img',modal), caption=one('.lightcap',modal);
@@ -121,7 +202,17 @@
     }
     function open(image) {
       trigger=image;
-      images=list('.gallery-click',image.closest('.track-grid, .case') || document);
+      const current=image.closest('.layout-stage figure');
+      if (current) {
+        // In compare mode browse across models. In single view browse the five layouts.
+        const compare=current.closest('.is-comparing');
+        images=list('figure',current.parentElement)
+          .filter(frame=>compare ? frame.dataset.layout===current.dataset.layout : frame.dataset.model===current.dataset.model)
+          .map(frame=>one('.gallery-click',frame));
+      } else {
+        images=list('.gallery-click',image.closest('.track-grid, .case') || document)
+          .filter(art=>!art.closest('.layout-stage'));
+      }
       at=images.indexOf(image);
       const canBrowse = images.length > 1 && !image.closest('.track-grid');
       next.hidden = previous.hidden = !canBrowse;
