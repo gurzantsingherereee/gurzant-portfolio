@@ -4,7 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {citySurface} from './surface-shaders.js';
 import {mountFleetVehicle} from './vehicle-assets.js';
 import {createBazaarFrontage} from './old-bazaar.js';
-import {AVENUE,AVENUE_HOUSES,LAMP_PLACEMENTS,PARKING,CROSSINGS,PARK,BUS_STOP,AVENUE_INTERACTIONS,avenueBounds,avenueWalkSurface} from './avenue/layout.js';
+import {createGreeneryAssets,createGreeneryLayer,createPlacementBatch,GREENERY_CREDITS} from './greenery.js';
+import {AVENUE,AVENUE_HOUSES,LAMP_PLACEMENTS,PARKING,CROSSINGS,PARK,BUS_STOP,AVENUE_INTERACTIONS,avenueBounds,avenueWalkSurface,toLocal} from './avenue/layout.js';
 import kitUrl from './avenue/avenue.glb?url';
 import lampUrl from './avenue/street-lamp.glb?url';
 import barrierUrl from './avenue/road-barrier.glb?url';
@@ -12,6 +13,7 @@ import asphaltDiff from './avenue/asphalt_diff_512.webp?url';
 import asphaltNormal from './avenue/asphalt_normal_512.webp?url';
 import asphaltARM from './avenue/asphalt_arm_512.webp?url';
 export const AVENUE_CREDITS=[
+ ...GREENERY_CREDITS,
  {name:'Asphalt 01 PBR maps',source:'https://polyhaven.com/a/asphalt_01',license:'CC0 / Poly Haven',changes:'512 px WebP derivatives, tiled 4 m'},
  {name:'Street Lamp 01',source:'https://polyhaven.com/a/street_lamp_01',license:'CC0 / Poly Haven',changes:'Simplified self-contained GLB, 512 px maps'},
  {name:'Concrete Road Barrier',source:'https://polyhaven.com/a/concrete_road_barrier',license:'CC0 / Poly Haven',changes:'Simplified self-contained GLB, 512 px maps'},
@@ -57,10 +59,14 @@ function placeInstances(target,source,placements,lite){
  }
  return owned;
 }
-export function createPalmAvenue(scene,lite,colliders=[]){
+export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null){
  const root=new T.Group();root.name='Palm Avenue / residential street';root.position.set(AVENUE.center.x,0,AVENUE.center.z);root.rotation.y=AVENUE.angle;scene.add(root);
- const ownMaterials=[],geometries=[],ownedSources=[],textures=[],lights=[],fallbacks=[],placements=[],batches=new Map(),staticMeshes=[];
+ const ownMaterials=[],geometries=[],ownedSources=[],textures=[],lights=[],fallbacks=[],placements=[],batches=new Map(),staticMeshes=[],oldPlants=[],newPlants=[];
+ const assets=sharedGreenery||createGreeneryAssets();let fallbackPlants=null,activePlantIds=new Set(),plantIndex=0,quality=lite?'low':'high';
  let alive=true,active=true,fallback=null;
+ // Both LODs occupy the same planted site; detailed geometry is selected only after successful parse.
+ function plant(old,next,kind){const id='avenue-plant-'+(++plantIndex);if(old)oldPlants.push({...old,id});newPlants.push({...next,id,kind});}
+ function syncPlantFallback(){fallbackPlants?.setVisibleIds(new Set(oldPlants.map(p=>p.id).filter(id=>!activePlantIds.has(id))))}
  function mat(color,opts={}){const m=new T.MeshStandardMaterial({color,roughness:.84,...opts});ownMaterials.push(m);return m}
  const pavingMap=texturedFloor('paving'),grassMap=texturedFloor('grass');textures.push(pavingMap,grassMap);
  const grass=mat('#a4b69b',{map:grassMap}),pave=mat('#d7c5ac',{map:pavingMap}),walk=mat('#cabca5'),post=mat('#c7bdad'),wood=mat('#6b4934'),metal=mat('#353d46',{metalness:.35}),paint=mat('#f6e4be'),busPaint=mat('#2d6170'),glass=mat('#83b8c5',{transparent:true,opacity:.33,roughness:.16,metalness:.18});
@@ -94,19 +100,29 @@ export function createPalmAvenue(scene,lite,colliders=[]){
    placements.push({name:(h.id.endsWith('2')||h.id.endsWith('7'))?'Fence':'GardenWall',x:h.gateX,y:.03,z,yaw:Math.PI/2,scale:[part/4.2,.76,.82]});
    collider(h.gateX,z,.32,part,.95,.03);
    addBox(h.gateX,.57,h.z+sign*gap/2,.31,1.14,.31,post);collider(h.gateX,h.z+sign*gap/2,.31,.31,1.14);
-   placements.push({name:'Hedge',x:sx*11.25,y:.03,z,yaw:Math.PI/2,scale:[Math.max(.3,part/4.2),.6,.7]});
+   plant({name:'Hedge',x:sx*11.25,y:.03,z,yaw:Math.PI/2,scale:[Math.max(.3,part/4.2),.6,.7]},
+    {name:'BougainvilleaHedge',x:sx*11.25,y:.005,z,yaw:Math.PI/2,scale:[part/5.538,.49,.28]},'hedge');
    collider(sx*11.25,z,.6,part,.75,.03);
   }
   const pz=h.z+h.lot*.36;
-  placements.push({name:h.id.endsWith('3')?'PalmLean':'PalmTall',x:sx*12.65,y:.03,z:pz,yaw:h.side*1.2,scale:h.id.endsWith('1')?.78:.83});
-  collider(sx*12.65,pz,.32,.32,3.5);
+  plant({name:h.id.endsWith('3')?'PalmLean':'PalmTall',x:sx*12.65,y:.03,z:pz,yaw:h.side*1.2,scale:h.id.endsWith('1')?.78:.83},
+   {name:h.id.endsWith('3')||h.id.endsWith('7')?'PalmRoyal':'PalmCoconut',x:sx*12.65,y:.03,z:pz,yaw:h.side*1.2,scale:h.id.endsWith('1')?.69:.73},'palm');
+  collider(sx*12.65,pz,.40,.40,5.7);
+  // Flower strip stays inside the existing verge, outside the bus bay, crosswalks and gate/driveway envelope.
+  const fz=h.z-h.lot*.36;
+  if(Math.abs(fz)<L/2-4.0&&Math.abs(fz-h.z)>2.0&&(sx<0||Math.abs(fz-BUS_STOP.z)>3.3)){
+   plant(null,{name:'FlowerVerge',x:sx*9.35,y:.055,z:fz,yaw:Math.PI/2,scale:[.66,.48,.38]},'accent');
+   if(h.id.endsWith('1')||h.id.endsWith('4')||h.id.endsWith('6')||h.id.endsWith('8'))plant(null,{name:'PottedTropical',x:sx*12.05,y:.03,z:fz,yaw:h.side*.5,scale:.37},'accent');
+  }
   // Back hedge divides neighbouring gardens while preserving a small walkable lane into the pocket park.
-  placements.push({name:'Hedge',x:sx*22.75,y:.03,z:h.z,yaw:Math.PI/2,scale:[.85,.64,.72]});
+  plant({name:'Hedge',x:sx*22.75,y:.03,z:h.z,yaw:Math.PI/2,scale:[.85,.64,.72]},
+   {name:'BougainvilleaHedge',x:sx*22.75,y:.005,z:h.z,yaw:Math.PI/2,scale:[.65,.55,.32]},'hedge');
  }
  // Compact pocket park, not an invented district. Walkable path, shade palms, benches, low flowers.
  addBox(PARK.x,-.04,0,PARK.w,.14,PARK.d,grass);addBox(PARK.x,.049,0,2.1,.042,PARK.d,pave);
  for(const z of [-7,0,7]){
-  placements.push({name:'PalmLean',x:PARK.x-2.2,y:.03,z,yaw:z*.11,scale:.88});collider(PARK.x-2.2,z,.32,.32,3.3);
+  plant({name:'PalmLean',x:PARK.x-2.2,y:.03,z,yaw:z*.11,scale:.88},
+   {name:z===0?'BanyanCanopy':'PalmCoconut',x:PARK.x-2.2,y:.03,z,yaw:z*.11,scale:z===0?.47:.72},z===0?'tree':'palm');collider(PARK.x-2.2,z,.40,.40,z===0?3.5:5.1);
   addBox(PARK.x+1.8,.48,z,1.2,.12,1.95,wood);addBox(PARK.x+2.3,.86,z,.12,.67,1.95,wood);for(const zz of [-.67,.67])addBox(PARK.x+1.8,.24,z+zz,.11,.48,.11,metal);collider(PARK.x+1.8,z,1.25,2.05,1.13);
  }
  // Opening between the centre plots gives actual foot access to the park, no gate across path.
@@ -139,9 +155,11 @@ export function createPalmAvenue(scene,lite,colliders=[]){
  // Merge the authored static landscape primitives into material batches. Model meshes are separately instanced.
  for(const o of staticMeshes){o.updateMatrix();const key=o.material.uuid+'-'+o.castShadow,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);if(!batches.has(key))batches.set(key,{m:o.material,shadow:o.castShadow,gs:[]});batches.get(key).gs.push(g);o.removeFromParent()}
  for(const b of batches.values()){const g=mergeGeometries(b.gs,false);b.gs.forEach(x=>x.dispose());if(g){const m=new T.Mesh(g,b.m);m.castShadow=b.shadow;m.receiveShadow=true;root.add(m);geometries.push(g)}}
+ const greenery=createGreeneryLayer(root,assets,newPlants,{kind:'avenue',lite,onSelection(ids){activePlantIds=ids;syncPlantFallback()}});
  const ready=Promise.all([load(kitUrl),load(lampUrl),load(barrierUrl)]).then(([kit,lamps,bar])=>{
   if(!alive){[kit,lamps,bar].forEach(disposeSource);return false}
   ownedSources.push(kit,lamps,bar);const villas=placeInstances(root,kit,placements,lite);
+  fallbackPlants=createPlacementBatch(root,kit,oldPlants,{prefix:'avenue-old-greenery',tier:quality});syncPlantFallback();
   placeInstances(root,lamps,LAMP_PLACEMENTS.map(p=>({...p,name:'__full__'})),lite);placeInstances(root,bar,barrier,lite);
   root.userData.villaInstances=AVENUE_HOUSES.length;root.userData.instancedMeshes=villas.length;return true
  }).catch(e=>{
@@ -150,5 +168,8 @@ export function createPalmAvenue(scene,lite,colliders=[]){
  });
  function disposeSource(source){const gs=new Set(),ms=new Set(),ts=new Set();source.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>{t.source?.data?.close?.();t.dispose()})}
  function environment(time){const night=time==='night';for(const g of lights)g.visible=night;point.intensity=night&&!lite?19:0;fill.intensity=night&&!lite?19:0}
- return {root,ready,walkSurface:avenueWalkSurface,interactionPoints:AVENUE_INTERACTIONS,environment,update(s){root.visible=Math.hypot(s.x-AVENUE.center.x,s.z-AVENUE.center.z)<220},dispose(){alive=false;root.removeFromParent();fallback?.dispose?.();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
+ return {root,ready,greenery,greeneryReady:greenery.ready,walkSurface:avenueWalkSurface,interactionPoints:AVENUE_INTERACTIONS,environment,
+  setGraphics(tier){quality=tier;greenery.setTier(tier);fallbackPlants?.setTier(tier)},
+  update(s){root.visible=Math.hypot(s.x-AVENUE.center.x,s.z-AVENUE.center.z)<220;greenery.update(toLocal(s.x,s.z))},
+  dispose(){alive=false;greenery.dispose();fallbackPlants?.dispose();if(!sharedGreenery)assets.dispose();root.removeFromParent();fallback?.dispose?.();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
 }

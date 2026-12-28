@@ -1,5 +1,5 @@
-import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,metroSample,metroTrain,METRO_SURFACE,TRACK_GAUGE} from './metro-network.js';
-import {roadRibbon} from './road-ribbon.js';
+import {METRO_TRACKS,metroSample,metroTrain} from './metro-network.js';
+import {metroMaterials,buildMetroInfrastructure,buildMetroTrain} from './metro-detail.js';
 import * as T from 'three';
 import {mountSportsCar,mountFleetVehicle} from './vehicle-assets.js';
 import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_SURFACE,tickFleet,vehicleFootprint,distanceToRoadNetwork,stationPedestrianLinks,ROAD_WIDTH} from './traffic-paths.js';
@@ -55,45 +55,10 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[]){
   if(type==='bus'&&artwork.length){const t=artwork[(i+k)%artwork.length];for(let side of [-1,1]){const ad=new T.Mesh(new T.PlaneGeometry(3.8,.5),new T.MeshBasicMaterial({map:t}));ad.rotation.y=side*Math.PI/2;ad.position.set(side*1.083,.53,0);v.add(ad)}}
   vehicles.push({v,route,index:k,count:lite?Math.min(2,route.count):route.count,type,special,colour:colors[(i+k)%colors.length],fallback:v.children.slice()});
  }
- // Continuous elevated twin-track line, with curved rails, linked station platforms and access stairs.
- const concrete='#a0a6a0',steel='#59686e',height=METRO_SURFACE;
- const ribbon=(route,width,offset,y,depth,color)=>{const o=new T.Mesh(roadRibbon(route,width,offset,y,depth),m(color));roadG.add(o);return o};
- ribbon(METRO_LOOP,7.4,0,height-.16,.62,concrete);
- for(const side of [-1,1])ribbon(METRO_LOOP,.16,side*3.55,height+.3,.24,steel);
- for(const track of METRO_TRACKS){
-  for(const side of [-1,1])ribbon(track.path,.13,side*TRACK_GAUGE,height,.12,steel);
-  for(let d=0;d<track.path.length;d+=lite?2.5:1.65){const p=metroSample(track.path,d),b=box(roadG,p.x,height-.10,p.z,2.1,.13,.24,'#4c4541');b.rotation.y=p.yaw;}
- }
- for(let d=7;d<METRO_LOOP.length;d+=17){
-  const p=metroSample(METRO_LOOP,d);
-  if(distanceToRoadNetwork(p)<ROAD_WIDTH/2+2.05+.9||colliders.some(b=>p.x>b.minX-1&&p.x<b.maxX+1&&p.z>b.minZ-1&&p.z<b.maxZ+1))continue;
-  box(roadG,p.x,(height-.7)/2,p.z,1.08,height-.7,1.08,concrete);const cross=box(roadG,p.x,height-.82,p.z,6.9,.32,1.3,concrete);cross.rotation.y=p.yaw;
-  railPillars.push(aabb(p.x,(height-.7)/2,p.z,1.08,height-.7,1.08));
- }
- // Ground-level paths with paved, connected station approaches; separate from vehicle lane geometry.
- for(const link of stationPedestrianLinks())if(link.path.length>.15)ribbon(link.path,link.width,0,.12,.05,'#b6b7a8');
- for(const s of METRO_STATIONS){
-  const station=new T.Group();station.position.set(s.x,0,s.z);station.rotation.y=Math.atan2(s.dx,s.dz);roadG.add(station);
-  const canvas=document.createElement('canvas');canvas.width=640;canvas.height=144;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#193b49';ctx.fillRect(0,0,640,144);ctx.fillStyle='#82e0e7';ctx.font='bold 32px sans-serif';ctx.textAlign='center';ctx.fillText('AIR METRO  ·  '+String(s.index+1).padStart(2,'0'),320,45);ctx.fillStyle='#ffffff';ctx.font='bold 49px sans-serif';ctx.fillText(s.name.toUpperCase(),320,108);
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;metroSigns.push(tex);
-  const signMat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});
-  for(const side of [-1,1]){const sign=new T.Mesh(new T.PlaneGeometry(4,.9),signMat);sign.rotation.y=Math.PI/2;sign.position.set(side*6.13,height+2.04,0);station.add(sign);}
-  for(const side of [-1,1]){
-   box(station,side*4.65,height+.06,0,2.7,.30,14,concrete);box(station,side*3.43,height+.24,0,.12,.04,14,'#edc357');
-   box(station,side*4.65,height+2.55,0,2.9,.19,14.3,'#6d929b');
-   for(const z of [-5.7,0,5.7])box(station,side*5.82,height+1.4,z,.17,2.35,.17,steel);
-   for(const z of [-3,3])box(station,side*5.45,height+.55,z,.45,.48,1.8,'#42626b');
-  }
-  for(let i=0;i<34;i++){const top=.08+(i+1)/34*(height+.21-.08);box(station,s.side*5.15,top/2,s.accessDirection*(19-(i+.5)*13/34),1.5,top,13/34+.02,concrete);}
-  for(const side of [-1,1])for(let i=0;i<7;i++){const f=i/6,top=.08+f*(height+.21-.08);box(station,s.side*5.15+side*.76,top+.50,s.accessDirection*(19-f*13),.09,.99,.09,steel);}
- }
- for(const [i,track] of METRO_TRACKS.entries()){
-  const train=new T.Group(),cars=[],doors=[];scene.add(train);
-  for(let k=-1;k<=1;k++){const car=new T.Group();train.add(car);cars.push({car,k});box(car,0,.99,0,2.35,1.62,3.85,'#e5d6ac');box(car,0,1.85,0,2.27,.15,3.78,'#ed6b32');for(let side of [-1,1]){box(car,side*1.185,1.28,0,.045,.57,2.92,'#467a8b');for(let leaf of [-1,1]){const door=box(car,side*1.21,.97,leaf*.24,.065,1.44,.46,'#dfb58d');doors.push({door,z:door.position.z,leaf})}for(const q of [-1.23,1.23])wheel(car,side*.72,.31,q,.30)}box(car,0,1.16,-1.95,1.2,.84,.06,'#5d8a97');}
-  trains.push({train,track,offset:i*25,doors,cars});
- }
-  // Batch static rail pieces by material (ties, decks, pillars, platforms); no per-sleeper draw calls.
+ // Detailed modular infrastructure follows the unchanged continuous dual-track network.
+ const metroMats=metroMaterials(),metroDetail=buildMetroInfrastructure({scene,root:roadG,lite,materials:metroMats,colliders,railPillars,signTextures:metroSigns});
+ for(const [i,track] of METRO_TRACKS.entries())trains.push(buildMetroTrain(scene,track,lite,metroMats,i));
+ // Batch static rail pieces by material (ties, decks, pillars, platforms); no per-sleeper draw calls.
  roadG.updateMatrixWorld(true);const staticParts=new Map();roadG.traverse(o=>{if(!o.isMesh)return;const k=o.material.uuid,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(!staticParts.has(k))staticParts.set(k,{material:o.material,geometry:[]});staticParts.get(k).geometry.push(g);});
  roadG.clear();for(const {material,geometry} of staticParts.values()){const merged=mergeGeometries(geometry,false);geometry.forEach(g=>g.dispose());if(merged){const mesh=new T.Mesh(merged,material);mesh.castShadow=!lite;mesh.receiveShadow=!lite;roadG.add(mesh)}}
  let active=true,lastTrafficTime=null;function update(s,t){
@@ -110,6 +75,6 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[]){
  function nearest(s){return npcs.filter(n=>!n.ambient).map(n=>({...n,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)})).sort((a,b)=>a.distance-b.distance)[0]||null}
  function movingObstacles(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<24).map(v=>{const p=v.pose,f=vehicleFootprint(v.type),c=Math.abs(Math.cos(p.yaw)),q=Math.abs(Math.sin(p.yaw)),h=v.type==='bus'?2.5:1.6;return aabb(p.x,p.y+h/2,p.z,c*f.w+q*f.l,h,q*f.w+c*f.l)})}
  function pedestrianObstacles(s){return [...movingObstacles(s),...npcs.filter(n=>n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>aabb(n.d.x+n.obj.position.x,.85,n.d.z+n.obj.position.z,.45,1.7,.4))]}
- return{update,nearest,groups,vehicles,trains,movingObstacles,pedestrianObstacles,railPillars,dispose(){active=false;metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles)v.v.removeFromParent();for(const v of trains)v.train.removeFromParent()}};
+ return{update,nearest,groups,vehicles,trains,movingObstacles,pedestrianObstacles,railPillars,metroDetail,dispose(){active=false;metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles)v.v.removeFromParent()}};
 }
 export function ridePose(a,b,progress){return nearestRailRide(a,b,progress)}
