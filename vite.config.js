@@ -25,7 +25,7 @@ export default defineConfig({
     writeBundle({dir}) {
     copyFileSync(resolve(import.meta.dirname, 'assets/portrait.webp'), resolve(dir, 'share.webp'));
   }}],
-  build:{outDir:'dist',rollupOptions:{input:{
+  build:{outDir:'dist',rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/'))return 'drone-engine';}},input:{
     'bestor':resolve(import.meta.dirname,'projects/bestor/index.html'),
     'haldirams-motion':resolve(import.meta.dirname,'projects/haldirams-motion/index.html'),
     'havells':resolve(import.meta.dirname,'projects/havells/index.html'),

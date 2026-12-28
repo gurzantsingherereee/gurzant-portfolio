@@ -881,3 +881,17 @@ p.big-copy,.profile .big-copy{font-size:clamp(22px,2vw,34px);line-height:1.3;let
 /* Monochrome vector link icons: avoid platform emoji glyphs; improve dark footer legibility. */
 .external-link-icon{width:.9em;height:.9em;vertical-align:-.08em;display:inline-block;flex:none;stroke:currentColor}
 .site-foot .connect-social{color:#d4d2c9}.site-foot .connect-social a{color:var(--paper);font-weight:650;border-bottom:1px solid currentColor}.site-foot .connect-social a:hover{color:var(--flame)}
+
+/* Optional AIR experience: visible in the portfolio, loaded only on request. */
+.flight-invite{scroll-margin-top:100px;margin-top:clamp(8px,2vw,32px);margin-bottom:var(--space);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:clamp(20px,3vw,42px);background:#ebe9df;border-radius:16px;flex-wrap:wrap}
+.flight-invite-copy{display:flex;align-items:flex-start;gap:16px;flex:1 1 320px;min-width:0}
+.flight-invite-copy img{flex:none;width:52px;height:50px}
+.flight-kicker{display:block;font-size:11px;font-weight:750;letter-spacing:.14em;margin-bottom:8px;color:#a83c16}
+.flight-invite h2{font-size:clamp(23px,3.4vw,46px);letter-spacing:-.045em}
+.flight-invite p{margin-top:8px;color:var(--soft)}
+.flight-invite-actions{display:flex;align-items:center;flex-wrap:wrap;gap:18px}
+.flight-invite .flight-entry{gap:18px}
+#drone-entry-status:empty{display:none}
+#drone-entry-status{width:100%;font-size:14px;margin:0}
+.flight-entry:disabled{opacity:.6;cursor:wait}
+@media(max-width:480px){.flight-invite-copy img{width:37px;height:36px}.flight-invite-actions{width:100%}.flight-invite-copy{gap:12px}}
