@@ -1,9 +1,10 @@
 const search = document.getElementById('work-search');
 const results = document.getElementById('work-count');
+const activeCategory = document.getElementById('work-category');
 const empty = document.getElementById('work-empty');
 const reset = document.querySelector('.clear-query');
 const buttons = [...document.querySelectorAll('[data-filter]')];
-const labels = new Map(buttons.map(btn=>[btn.dataset.filter,btn.textContent.trim()]));
+const labels = new Map(buttons.map(btn=>[btn.dataset.filter,(btn.getAttribute('aria-label') || btn.textContent.trim())]));
 const normalise = s => s.normalize('NFKD').toLowerCase().replace(/[’'\u0300-\u036f]/g,'');
 const projects = [...document.querySelectorAll('.project-tile')].map(card=>{
   const tags = card.dataset.cats.split(' ');
@@ -19,6 +20,7 @@ function render(persist=true) {
     if (!card.hidden) count++;
   }
   results.textContent = count + (count===1?' project':' projects');
+  if (activeCategory) activeCategory.textContent = labels.get(category) || 'All work';
   empty.hidden = count !== 0;
   reset.hidden = category==='all' && !search.value;
   for (const btn of buttons) btn.setAttribute('aria-pressed',String(btn.dataset.filter===category));
