@@ -11,6 +11,7 @@ const projects = [...document.querySelectorAll('.project-tile')].map(card=>{
   const text = normalise([card.innerText || card.textContent,card.dataset.keywords,...tags.map(k=>labels.get(k))].join(' '));
   return {card,tags,text};
 });
+const groups=[...document.querySelectorAll('.work-group')].map(section=>({section,cards:[...section.querySelectorAll('.project-tile')]}));
 let category='all';
 function render(persist=true) {
   const terms=normalise(search.value.trim()).split(/\s+/);
@@ -19,13 +20,17 @@ function render(persist=true) {
     card.hidden = (category !== 'all' && !tags.includes(category)) || !terms.every(term=>text.includes(term));
     if (!card.hidden) count++;
   }
-  results.textContent = count + (count===1?' project':' projects');
+  for(const {section,cards} of groups)section.hidden=cards.every(card=>card.hidden);
+  results.textContent = count + (count===1?' work':' works');
   if (activeCategory) activeCategory.textContent = labels.get(category) || 'All work';
   empty.hidden = count !== 0;
   reset.hidden = category==='all' && !search.value;
   for (const btn of buttons) btn.setAttribute('aria-pressed',String(btn.dataset.filter===category));
   if (persist) {
     const link=new URL(location.href);
+    // Convert legacy shares to the canonical filter state. Otherwise clearing a
+    // /?type=films&find=... link silently re-applies those filters on reload.
+    link.searchParams.delete('type');link.searchParams.delete('find');
     if (category==='all') link.searchParams.delete('category');
     else link.searchParams.set('category',category);
     if (search.value.trim()) link.searchParams.set('q',search.value.trim());
@@ -35,13 +40,15 @@ function render(persist=true) {
 }
 function restore() {
   const args=new URLSearchParams(location.search);
-  category=labels.has(args.get('category'))?args.get('category'):'all';
-  search.value=args.get('q') || '';
+  const old={renders:'3d',films:'motion',web:'product',brand:'identity'};
+  const requested=args.get('category') || args.get('type');
+  category=labels.has(requested)?requested:(old[requested]||'all');
+  search.value=args.get('q') || args.get('find') || '';
   render(false);
 }
 for (const btn of buttons) btn.addEventListener('click',()=>{category=btn.dataset.filter;render();});
 search.addEventListener('input',()=>render());
-reset.addEventListener('click',()=>{category='all';search.value='';render();buttons[0].focus({preventScroll:true});});
+reset.addEventListener('click',()=>{category='all';search.value='';render();buttons.find(btn=>btn.dataset.filter==='all')?.focus({preventScroll:true});});
 window.addEventListener('pageshow',restore);
 restore();
 

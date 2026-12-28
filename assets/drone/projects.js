@@ -15,7 +15,6 @@ import bestorVideo from '../motion/six-hub.mp4';
 import wavex from '../motion/wavex-campaign.webp';
 import black from '../motion/black-lifestyle.webp';
 import newatoms from '../newatoms-system.webp';
-import atomsVideo from '../newatoms-motion.mp4';
 import gan from '../motion/charger-gan.webp';
 import studies from '../motion/aplus-beauty-wide.webp';
 const p=(id,name,role,image,extra={})=>({id,name,role,image,url:'/projects/'+id+'/',...extra});
@@ -31,7 +30,7 @@ export const projects=[
  p('bestor','Bestor India','3D product views & brand design',bestor,{video:bestorVideo,poster:bestor}),
  p('mutantishere','WAVEX','Brand identity, packaging, web',wavex),
  p('28-black','28 BLACK','Art direction, A+ content',black),
- p('newatoms','NEWATOMS','Naming, identity, motion',newatoms,{video:atomsVideo,poster:newatoms}),
+ p('newatoms','NEWATOMS','Naming and visual identity',newatoms),
  p('haldirams-motion','Haldiram’s in motion','Product GIFs, AI video & editing',poster,{video:bhujia,poster}),
  p('gan-charger','25W GaN charger','Marketplace graphics, PDP design',gan),
  p('studies','Studio studies','Art direction, product experiments',studies),
