@@ -1,6 +1,8 @@
+import {ORGANIC_V2,organicRuntimeRoad,organicRoadDistance} from './planning/organic-runtime.js';
+import {organicRoads,organicWidthAt} from './planning/organic-plan.js';
 // Shared road, rail and vehicle coordinates. Units are metres; Y is up.
 import { ROAD_LINKS,DISTRICTS,LAUNCH,CONTACT } from './flight.js';
-import {METRO_SURFACE,METRO_STATIONS,metroRoutes,metroRide} from './metro-network.js';
+import {METRO_SURFACE,METRO_STATIONS,METRO_ACCESS_PATHS,metroRoutes,metroRide} from './metro-network.js';
 export const ROAD_WIDTH=13.5,RAIL_OFFSET=10.5,RAIL_SURFACE=METRO_SURFACE,LANE_OFFSET=2.7;
 const trim=d=>d.id==='food'?49:d.id==='tech'?44:0;
 const normal=(a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return{x:dz/l,z:-dx/l,dx:dx/l,dz:dz/l,length:l}};
@@ -70,7 +72,7 @@ export function slicePath(p,start=0,end=p.length){
 export function nearestPathPoint(p,route){
  let best=null;for(let i=1;i<route.points.length;i++){const a=route.points[i-1],b=route.points[i],n=normal(a,b),f=Math.max(0,Math.min(n.length,(p.x-a.x)*n.dx+(p.z-a.z)*n.dz)),x=a.x+n.dx*f,z=a.z+n.dz*f,d=Math.hypot(p.x-x,p.z-z);if(!best||d<best.distance)best={distance:d,x,z,y:a.y+(b.y-a.y)*f/n.length,yaw:Math.atan2(-n.dx,-n.dz),along:route.cumulative[i-1]+f}}return best;
 }
-export function distanceToRoadNetwork(p){let d=Infinity;for(const route of [...roadRoutes(),...districtStreetRoutes(),{path:downtownHighway}]){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
+export function distanceToRoadNetwork(p){if(ORGANIC_V2)return organicRoadDistance(p);let d=Infinity;for(const route of [...roadRoutes(),...districtStreetRoutes(),{path:downtownHighway}]){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export function distanceToRailNetwork(p){let d=Infinity;for(const route of railRoutes()){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export const JUNCTION_RADIUS=16.8,JUNCTION_CLEAR=21.5;
 export function junctionApproach(route){return{start:route.trimStart===0?JUNCTION_CLEAR:0,end:route.trimEnd===0?JUNCTION_CLEAR:0}}
@@ -153,12 +155,13 @@ export function localStreetFloor(x,z,priorY=null){
 // Station forecourts terminate at the closest actual ground street edge, not on a vehicle lane.
 let metroAccessCache;
 export function stationPedestrianLinks(){
+ if(ORGANIC_V2)return METRO_ACCESS_PATHS;
  if(metroAccessCache)return metroAccessCache;
- const roads=[...roadRoutes().map(r=>({...r,width:ROAD_WIDTH,sidewalk:2.05})),...districtStreetRoutes().filter(r=>!r.graded)];
+ const roads=ORGANIC_V2?organicRoads.filter(r=>!r.grade):[...roadRoutes().map(r=>({...r,width:ROAD_WIDTH,sidewalk:2.05})),...districtStreetRoutes().filter(r=>!r.graded)];
  return metroAccessCache=METRO_STATIONS.map(s=>{
   let best=null;
   for(const r of roads){const hit=nearestPathPoint(s.access,r.path);if(hit.y>.19||!Number.isFinite(hit.distance))continue;if(!best||hit.distance<best.hit.distance)best={r,hit};}
-  const {r,hit}=best,dx=s.access.x-hit.x,dz=s.access.z-hit.z,dist=Math.hypot(dx,dz)||1,off=Math.min(dist-0.1,r.width/2+(r.sidewalk||.85)*.7);
+  const {r,hit}=best,dx=s.access.x-hit.x,dz=s.access.z-hit.z,dist=Math.hypot(dx,dz)||1,off=Math.min(dist-0.1,(ORGANIC_V2?organicWidthAt(r,hit.along):r.width)/2+(r.sidewalk||.85)*.7);
   const end={x:hit.x+dx/dist*Math.max(0,off),z:hit.z+dz/dist*Math.max(0,off),y:.11};
   const start={...s.access,y:.11};
   // Keep existing Creative Quarter and Night District landmarks outside the pedestrian corridor.
@@ -229,6 +232,7 @@ let cachedDriveLanes;export function driveLanes(){
  return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...districtStreetRoutes().flatMap(r=>[-1,1].map(s=>{const pts=offsetPath(r.path.points,s);return path(pts.map((p,i)=>{const c=r.path.points[i],off=Math.min(LANE_OFFSET,streetWidthAt(r,r.path.cumulative[i])*.25);return{x:c.x+(p.x-c.x)*off,y:p.y,z:c.z+(p.z-c.z)*off}}))})),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
 }
 export function closestRoad(p){
+ if(ORGANIC_V2)return organicRuntimeRoad(p);
  let best=null;const groundLevel=Number.isFinite(p.y)&&(p.levelAware||p.y>=-.25&&p.y<3.1)?p.y-.10:null;for(const route of driveLanes()){const hit=nearestPathPoint(p,route);if(!hit)continue;if(groundLevel!==null&&Math.abs(hit.y-groundLevel)>.65)continue;if(!best||hit.distance<best.distance)best=hit}return best;
 }
 // Oriented vehicle footprints (metres); separated by height so flyovers don't conflict.

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,METRO_SURFACE,TRACK_OFFSET,metroRoutes,metroSample,metroTrain,metroRide,metroWalkSurface} from '../assets/drone/metro-network.js';
+import {organicRoads,organicWidthAt} from '../assets/drone/planning/organic-plan.js';
 import {DISTRICTS,LAUNCH,CONTACT} from '../assets/drone/flight.js';
 import {nearestPathPoint,stationPedestrianLinks,distanceToRoadNetwork,roadRoutes,districtStreetRoutes} from '../assets/drone/traffic-paths.js';
 test('eight stations on a continuous dual-track closed line; all route joins coincide',()=>{
@@ -22,4 +23,8 @@ test('all station stairs have walkable height progression and join the platform'
  for(const s of METRO_STATIONS){let prior=.08;for(let i=0;i<=34;i++){const along=s.accessDirection*(19-13*i/34),x=s.x+s.dz*s.side*5.15+s.dx*along,z=s.z-s.dx*s.side*5.15+s.dz*along;const p=metroWalkSurface(x,z,{priorY:prior});assert(p,s.zone+': '+i);assert(p.y-prior<.5);prior=p.y;}const p=metroWalkSurface(s.x+s.dz*s.side*5.15+s.dx*s.accessDirection*5.5,s.z-s.dx*s.side*5.15+s.dz*s.accessDirection*5.5,{priorY:prior});assert.equal(p.kind,'metro platform');}
 });
 
-test('Every station access has a ground footpath to an actual street, and stairs remain off traffic lanes',()=>{const links=stationPedestrianLinks();assert.equal(links.length,8);for(const link of links){assert(link.path.length<80);assert(Math.hypot(link.start.x-METRO_STATIONS.find(s=>s.zone===link.zone).access.x,link.start.z-METRO_STATIONS.find(s=>s.zone===link.zone).access.z)<.01);assert(distanceToRoadNetwork(link.end)<10);const s=METRO_STATIONS.find(s=>s.zone===link.zone);for(let k=6;k<=19;k+=.25){const p={x:s.x+s.dz*s.side*5.15+s.dx*s.accessDirection*k,z:s.z-s.dx*s.side*5.15+s.dz*s.accessDirection*k};assert(distanceToRoadNetwork(p)>6.75,s.zone);}}});
+test('Every station access links to the actual paved street and stairs stay outside variable-width lanes',()=>{
+ const edge=p=>Math.min(...organicRoads.map(r=>{const h=nearestPathPoint(p,r.path);return h.y>.65?Infinity:h.distance-organicWidthAt(r,h.along)/2}));
+ const links=stationPedestrianLinks();assert.equal(links.length,8);
+ for(const link of links){assert(link.path.length<9);const s=METRO_STATIONS.find(s=>s.zone===link.zone);assert(Math.hypot(link.start.x-s.access.x,link.start.z-s.access.z)<.01);assert(edge(link.end)>-.05&&edge(link.end)<1.0,link.zone);for(let k=6;k<=19;k+=.5){for(const offset of [-.8,0,.8]){const p={x:s.x+s.dz*(s.side*5.15+offset)+s.dx*s.accessDirection*k,z:s.z-s.dx*(s.side*5.15+offset)+s.dz*s.accessDirection*k};assert(edge(p)>1.0,s.zone+': stair crosses lane');}}}
+});

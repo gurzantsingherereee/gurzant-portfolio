@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {planOrganicStreetDetails,STREET_ASSET_BOUNDS} from '../assets/drone/organic-street-details-layout.js';
+const graph=JSON.parse(fs.readFileSync('../AIR_Organic_Stage1_Prototype.json'));const {lots,rails}=JSON.parse(fs.readFileSync('../AIR_Organic_Stage1_PlannedPlots.json'));
+const plan=planOrganicStreetDetails(graph,{lots,rails});
+test('actual graph furnishing placement deterministic and collision-checked',()=>{assert.deepEqual(plan,planOrganicStreetDetails(graph,{lots,rails}));assert.ok(plan.placements.length>25);assert.ok(plan.counts.TrafficSignal>0);assert.ok(plan.counts.WaterManhole>0);assert.equal(plan.counts.BusShelter,0);const ids=new Set();for(const p of plan.placements){assert.ok(STREET_ASSET_BOUNDS[p.name]);assert.ok(!ids.has(p.id));ids.add(p.id);assert.ok(Number.isFinite(p.y));assert.ok(graph.roads.some(r=>r.id===p.road));assert.ok(!lots.some(l=>l.bounds.minX<p.bounds.maxX&&l.bounds.maxX>p.bounds.minX&&l.bounds.minZ<p.bounds.maxZ&&l.bounds.maxZ>p.bounds.minZ))}});
+test('verified bus bay callback authorizes only safe large road shelters',()=>{const p=planOrganicStreetDetails(graph,{lots,rails,busBayAt:()=>true});assert.ok(p.counts.BusShelter>0);for(const q of p.placements.filter(p=>p.name==='BusShelter'))assert.equal(graph.roads.find(r=>r.id===q.road).kind,'arterial')});
+test('protected mask rejects full site',()=>{assert.equal(planOrganicStreetDetails(graph,{protectedArea:()=>true}).placements.length,0)});
+fs.writeFileSync('../AIR_Organic_Street_Details_Placement.json',JSON.stringify(plan,null,2));console.log('placement counts',plan.counts,plan.rejected);
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createOrganicStreetDetails,selectStreetDetails} from '../assets/drone/organic-street-details.js';
+test('actual standard GLB mounts and updates instanced High/Low detail then disposes',async()=>{
+ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:256,height:256,close(){}});globalThis.ProgressEvent=class{constructor(type,init){Object.assign(this,{type},init)}};
+ const raw=fs.readFileSync('assets/drone/street-infrastructure/urban-infrastructure-lite.glb'),buffer=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+ const target=new T.Group(),api=createOrganicStreetDetails(target,plan,{load:()=>new GLTFLoader().parseAsync(buffer,''),signalState:()=> 'green'});
+ const root=await api.ready;assert.ok(root);assert.equal(target.children.length,1);assert.ok(root.children.every(o=>o.isInstancedMesh));const center=plan.placements.find(p=>p.name==='TrafficSignal');api.update(center,1,'high');const hi=root.userData.visiblePlacements;assert.ok(hi>0);assert.ok(root.children.some(o=>o.name.includes('lens')||o.name.includes('-green-on')));api.update(center,2,'low');assert.ok(root.userData.visiblePlacements<=30);assert.ok(root.userData.visiblePlacements<=hi);assert.ok(root.children.every(o=>!o.castShadow));api.dispose();assert.equal(target.children.length,0);
+});

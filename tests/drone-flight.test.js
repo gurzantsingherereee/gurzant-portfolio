@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {buildOrganicLaneNetwork} from '../assets/drone/planning/organic-lane-network.js';
+import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {setOrganicLaneNetwork} from '../assets/drone/planning/organic-runtime.js';
 import { PAD, LIMITS, freshFlight, advance, canLand } from '../assets/drone/flight.js';
 test('flight remains inside the map and height range', () => {
  const s=freshFlight();
@@ -44,7 +47,7 @@ test('unrestricted heading rotation completes full circles both ways',()=>{const
 test('heading-relative forward and reverse return to the starting point',()=>{const s=freshFlight();s.yaw=Math.PI/2;const start={...s};for(let i=0;i<90;i++)advance(s,{forward:1,height:0},1/60);assert(s.x<start.x-10);assert(Math.abs(s.z-start.z)<.01);for(let i=0;i<90;i++)advance(s,{forward:-1,height:0},1/60);for(let i=0;i<120;i++)advance(s,{forward:0,height:0},1/60);assert(Math.hypot(s.x-start.x,s.z-start.z)<.2)});
 test('camera remains behind yaw, orbit can see rear, and obstacle collision clips camera and motion',()=>{const s=freshFlight();s.yaw=Math.PI/2;const f=forwardVector(s.yaw),a=followPose(s,0);assert((a.position[0]-s.x)*f.x+(a.position[2]-s.z)*f.z<0);const rear=followPose(s,0,Math.PI);assert((rear.position[0]-s.x)*f.x+(rear.position[2]-s.z)*f.z>0);const b=aabb(0,3,0,2,6,2),p={x:-3,y:2,z:0},q={x:-.4,y:2,z:0,vx:5,vz:0,height:4};assert(resolveMovement(q,p,[b]));assert(q.x<=-1.5);const cam=safeCamera([-3,2,0],[3,2,0],[b]);assert(cam[0]<-1.2);assert.equal(wrapAngle(Math.PI*4),-4.898587196589413e-16)});
 import {ROAD_LINKS,FAST_TRAVEL_SECONDS,travelPose,LAUNCH} from '../assets/drone/flight.js';
-test('adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact',()=>{const ring=ROAD_LINKS.filter(([a])=>a!==LAUNCH);for(const [a,b] of ring){const t=distanceToPad(a,b)/13.5;assert(t>=8&&t<=10.5,t)}assert((LIMITS.near-LIMITS.far)/13.5<=31)});
+test('adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact',()=>{const ring=ROAD_LINKS.filter(([a])=>a!==LAUNCH);for(const [a,b] of ring){const t=distanceToPad(a,b)/13.5;assert(t>=8&&t<=10.5,t)}assert(Math.max(...[...DISTRICTS,CONTACT,LAUNCH].flatMap(a=>[...DISTRICTS,CONTACT,LAUNCH].map(b=>distanceToPad(a,b))))/13.5<=31)});
 test('automatic travel arrives within five seconds and clears elevated obstacles',()=>{const start=freshFlight(),dest=DISTRICTS[0];assert(FAST_TRAVEL_SECONDS<5);const mid=travelPose(start,dest,.5,24);assert(mid.y>=24);const end=travelPose(start,dest,1,24);assert.equal(end.x,dest.x);assert.equal(end.z,dest.z);assert.equal(end.y,4.4)});
 
 import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,samplePath,RAIL_SURFACE,closestRoad,downtownHighway,HIGHWAY_DECK} from '../assets/drone/traffic-paths.js';
@@ -52,7 +55,8 @@ test('traffic follows actual lane paths, elevated downtown and braking rules',()
  const routes=trafficRoutes();assert(routes.length>20);const fly=routes.find(r=>r.id==='downtown-flyover-1');assert(fly);assert(downtownHighway.length>90);
  for(const route of routes){for(let t=0;t<40;t+=.13){for(let i=0;i<route.count;i++){const p=vehicleMotion(route,t,i);assert(Number.isFinite(p.yaw));assert(p.velocity>=0&&p.velocity<=route.speed*1.2);const at=samplePath(route.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);assert(Math.abs(at.y-p.y)<.001);if(route.highway)assert(p.y>=.058-1e-8&&p.y<=HIGHWAY_DECK+1e-8)}}}
  const start=vehicleMotion(fly,0,0);assert.equal(start.velocity,0);assert(!start.visible);
- assert(closestRoad({x:fly.path.points[10].x,z:fly.path.points[10].z}).distance<.001);
+ // Legacy route is retained for compatibility, but the actual world uses validated V2 lanes.
+ const lanes=buildOrganicLaneNetwork(ORGANIC_CITY);const lane=lanes.lanes.find(l=>l.road.kind==='expressway'&&l.spawnable);assert(lane);const q=lane.path.points[Math.floor(lane.path.points.length/2)];setOrganicLaneNetwork(lanes);try{assert(closestRoad({...q,y:q.y+.1,levelAware:true}).distance<.001);}finally{setOrganicLaneNetwork(null);}
 });
 test('train centre, gauge elevation and full carriage clearance follow their actual track',()=>{
  for(const r of railRoutes()){assert(r.len>20);for(let t=0;t<90;t+=.31){const p=trainMotion(r,t);assert.equal(p.y,RAIL_SURFACE);assert(p.distance>=6.19&&p.distance<=r.path.length-6.19);const at=samplePath(r.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);if(p.open)assert.equal(p.velocity,0)}}

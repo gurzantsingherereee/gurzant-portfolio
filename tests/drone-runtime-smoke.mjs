@@ -6,7 +6,7 @@ import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
 installGLTFTestTransport();
 const win=new Window({url:'https://air.test/'});
-for(const [key,value] of Object.entries({window:win,document:win.document,navigator:win.navigator,matchMedia:()=>({matches:true}),AbortController:win.AbortController,localStorage:win.localStorage}))Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
+for(const [key,value] of Object.entries({window:win,document:win.document,navigator:win.navigator,matchMedia:()=>({matches:true}),localStorage:win.localStorage}))Object.defineProperty(globalThis,key,{value,configurable:true,writable:true});
 Object.defineProperty(document,'hidden',{value:false,configurable:true});
 document.body.innerHTML='<main><button id="entry">Fly</button></main>';
 let next=1,now=1000;const callbacks=new Map();

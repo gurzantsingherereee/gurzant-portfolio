@@ -1,0 +1,42 @@
+[
+  {
+    "name": "WaterManhole",
+    "source": "https://polyhaven.com/a/water_manhole_cover",
+    "author": "Raunox",
+    "trianglesBefore": 6301,
+    "trianglesAfter": 3213,
+    "license": "CC0"
+  },
+  {
+    "name": "UtilityCabinet",
+    "source": "https://polyhaven.com/a/utility_box_01",
+    "author": "James Ray Cock",
+    "trianglesBefore": 4404,
+    "trianglesAfter": 2202,
+    "license": "CC0"
+  },
+  {
+    "name": "MetalWasteBin",
+    "source": "https://polyhaven.com/a/metal_trash_can",
+    "author": "GurJas Studios",
+    "trianglesBefore": 6428,
+    "trianglesAfter": 3405,
+    "license": "CC0"
+  },
+  {
+    "name": "StreetBench",
+    "source": "https://polyhaven.com/a/modular_street_seating",
+    "author": "Stuart Attenborrow",
+    "trianglesBefore": 6752,
+    "trianglesAfter": 3503,
+    "license": "CC0"
+  },
+  {
+    "name": "MarketCrate",
+    "source": "https://polyhaven.com/a/plastic_crate_02",
+    "author": "Fabi_G",
+    "trianglesBefore": 5840,
+    "trianglesAfter": 3796,
+    "license": "CC0"
+  }
+]

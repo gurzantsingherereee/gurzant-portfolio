@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,METRO_SURFACE,TRACK_GAUGE,metroSample} from './metro-network.js';
+import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,METRO_SURFACE,TRACK_GAUGE,metroSample,METRO_SUPPORTS,METRO_ACCESS_PATHS} from './metro-network.js';
 import {roadRibbon} from './road-ribbon.js';
 import {slicePath,stationPedestrianLinks,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import {aabb} from './collision.js';
@@ -25,7 +25,7 @@ function stationSign(s,signTextures){
 }
 function localBounds(s,x,y,z,w,h,d){const t=Math.atan2(s.dx,s.dz),c=Math.abs(Math.cos(t)),q=Math.abs(Math.sin(t));return aabb(s.x+x*s.dz+z*s.dx,y,s.z-x*s.dx+z*s.dz,c*w+q*d,h,q*w+c*d)}
 export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,railPillars,signTextures}){
- const h=METRO_SURFACE,stats={stations:0,canopies:0,trusses:0,steps:0,railPosts:0,piers:0,sleepers:0,platformSafety:0};
+ const stationColliderStart=colliders.length,h=METRO_SURFACE,stats={stations:0,canopies:0,trusses:0,steps:0,railPosts:0,piers:0,sleepers:0,platformSafety:0};
  const repeatRoot=new T.Group();repeatRoot.name='AIR metro repeated rail hardware';scene.add(repeatRoot);
  // Slab, box-girder undersurface and continuous running rails at exactly the original levels.
  strip(root,METRO_LOOP,7.4,0,h-.16,.62,M.concrete);
@@ -41,16 +41,19 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
  }
  stats.sleepers=ties.length;instanced(repeatRoot,new T.BoxGeometry(2.10,.12,.23),M.sleeper,ties,lite);
  if(clips.length)instanced(repeatRoot,new T.BoxGeometry(.24,.047,.14),M.black,clips,lite);
- // Original pier positions and clearance logic. Chamfered shafts, capped headstocks and bearing pads.
- for(let d=7;d<METRO_LOOP.length;d+=17){
-  const p=metroSample(METRO_LOOP,d);if(distanceToRoadNetwork(p)<ROAD_WIDTH/2+2.05+.9||colliders.some(b=>p.x>b.minX-1&&p.x<b.maxX+1&&p.z>b.minZ-1&&p.z<b.maxZ+1))continue;
-  const H=h-.7,shaft=rounded(root,p.x,H/2,p.z,1.08,H,1.08,.10,M.concrete,lite);shaft.rotation.y=p.yaw;
-  const plinth=box(root,p.x,.13,p.z,1.08,.26,1.08,M.edge);plinth.rotation.y=p.yaw;
-  const cross=rounded(root,p.x,h-.82,p.z,6.9,.32,1.3,.11,M.concrete,lite);cross.rotation.y=p.yaw;
+ // Authored piers and roadside portals: never insert columns into travel lanes.
+ for(const support of METRO_SUPPORTS){
+  const p=metroSample(METRO_LOOP,support.along),offs=support.feet.map(f=>(f.x-p.x)*p.dz-(f.z-p.z)*p.dx),H=h-.7;
+  for(const f of support.feet){
+   const shaft=rounded(root,f.x,H/2,f.z,1.08,H,1.08,.10,M.concrete,lite);shaft.rotation.y=p.yaw;
+   const plinth=box(root,f.x,.13,f.z,1.08,.26,1.08,M.edge);plinth.rotation.y=p.yaw;
+   railPillars.push(aabb(f.x,H/2,f.z,1.08,H,1.08));stats.piers++;
+  }
+  const lo=Math.min(-3.45,...offs.map(x=>x-.65)),hi=Math.max(3.45,...offs.map(x=>x+.65)),mid=(lo+hi)/2;
+  const cross=rounded(root,p.x+p.dz*mid,h-.82,p.z-p.dx*mid,hi-lo,.32,1.3,.11,M.concrete,lite);cross.rotation.y=p.yaw;
   for(const side of [-1,1]){const x=p.x+p.dz*side*1.68,z=p.z-p.dx*side*1.68,b=box(root,x,h-.65,z,1.85,.13,.74,M.black);b.rotation.y=p.yaw}
-  railPillars.push(aabb(p.x,H/2,p.z,1.08,H,1.08));stats.piers++;
  }
- for(const link of stationPedestrianLinks())if(link.path.length>.15)strip(root,link.path,link.width,0,.12,.05,M.platform);
+ for(const link of METRO_ACCESS_PATHS)if(link.path.length>.15)strip(root,link.path,link.width,0,.12,.05,M.platform);
  // Station building: two side platforms beneath steel-framed, pitched metal roofs. Train envelopes stay clear.
  for(const s of METRO_STATIONS){
   stats.stations++;const station=new T.Group();station.name='AIR station '+s.zone;station.position.set(s.x,0,s.z);station.rotation.y=Math.atan2(s.dx,s.dz);root.add(station);
@@ -81,7 +84,8 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
    // Platform safety rail is on the outer edge; stair-side end is deliberately open.
    for(let z=-6.8;z<=6.81;z+=1.7){box(station,side*outerRail,top+.57,z,.085,1.12,.085,M.steel);stats.railPosts++}
    for(const y of [top+.48,top+1.10])box(station,side*outerRail,y,0,.072,.065,13.65,M.steel);
-   for(let z=-6.4;z<=6.41;z+=.8)colliders.push(localBounds(s,side*outerRail,top+.57,z,.09,1.12,.82));stats.platformSafety++;
+   // Short collision segments preserve the real clearance of diagonal platforms (not a broad AABB at the stair throat).
+   for(let z=-6.7;z<=6.71;z+=.25)colliders.push(localBounds(s,side*outerRail,top+.57,z,.09,1.12,.28));stats.platformSafety++;
    for(const end of [-1,1]){if(side===s.side&&end===s.accessDirection)continue;for(const y of [top+.48,top+1.10])box(station,side*4.62,y,end*6.94,2.60,.067,.07,M.steel);for(const x of [3.36,4.62,5.9])box(station,side*x,top+.56,end*6.94,.075,1.1,.075,M.steel);for(let x=3.5;x<5.95;x+=.4)colliders.push(localBounds(s,side*x,top+.57,end*6.94,.42,1.12,.08))}
    // Signboard and benches use the outer furniture band, leaving a clear central walking lane.
    const sign=new T.Mesh(new T.PlaneGeometry(4.0,.84),signage);sign.rotation.y=Math.PI/2;sign.position.set(side*6.02,h+2.05,0);station.add(sign);
@@ -97,7 +101,7 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
    for(const offset of [.45,.94])beam(station,[sx+side*.77,.08+offset,dir*19],[sx+side*.77,top+offset,dir*6],.065,.065,M.steel);
   }
  }
- return {repeatRoot,stats,dispose(){repeatRoot.traverse(o=>{if(o.isInstancedMesh)o.geometry.dispose()});repeatRoot.removeFromParent()}};
+ return {repeatRoot,stats,stationColliders:colliders.slice(stationColliderStart),dispose(){repeatRoot.traverse(o=>{if(o.isInstancedMesh)o.geometry.dispose()});repeatRoot.removeFromParent()}};
 }
 function batchStaticCar(car,doors,lite){
  const skip=new Set(doors),parts=new Map(),remove=[];car.updateMatrixWorld(true);

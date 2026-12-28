@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {organicBounds} from '../assets/drone/planning/organic-plan.js';
 import {DISTRICTS,LAUNCH} from '../assets/drone/flight.js';
 import {downtownHighway,trafficRoutes,tickFleet,HIGHWAY_DECK} from '../assets/drone/traffic-paths.js';
 import {walkSurface,safeWalkSpawn,advanceWalk,pedestrianClear,walkCameraPose,nearContext,mapPercent,bazaarPropBounds,stationContexts} from '../assets/drone/pedestrian.js';
@@ -21,7 +22,7 @@ test('walk movement, height and collision are independent from drone flight',()=
  assert.equal(s.vz,0);
  for(let i=0;i<20;i++)advanceWalk(s,{turn:-1},.05,[],floor);assert(s.yaw<-1.8);
  const eye=walkCameraPose(s,2);assert(Math.abs(eye.position[1]-(s.y+1.6))<.0001);
- assert.equal(mapPercent(0,0).left,50);assert.equal(mapPercent(0,0).top,50);
+ const center=mapPercent((organicBounds.minX+organicBounds.maxX)/2,(organicBounds.minZ+organicBounds.maxZ)/2);assert.equal(center.left,50);assert.equal(center.top,50);
 });
 test('context selection is proximity-based and hidden at height',()=>{
  const s={x:0,y:0,z:0},p={id:'z',name:'Test district',x:2,z:0};

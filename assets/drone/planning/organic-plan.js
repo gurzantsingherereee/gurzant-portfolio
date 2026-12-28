@@ -1,0 +1,58 @@
+// Approved organic masterplan branch: authoritative source shared by all scene/road/traffic modules.
+// It does not mount the old radial streets, and cannot publish by itself.
+import graphData from './organic-city-graph.json' with {type:'json'};
+export const ORGANIC_CITY=graphData;
+export const organicBounds=ORGANIC_CITY.bounds;
+export const organicRoads=ORGANIC_CITY.roads;
+export const organicWalks=ORGANIC_CITY.pedestrianLinks||[];
+const extents=new WeakMap();
+function routeExtent(r){if(extents.has(r))return extents.get(r);const q=r.path.points,m=Math.max(r.width,...(r.widthSamples||[]))/2+4;const b={minX:Math.min(...q.map(p=>p.x))-m,maxX:Math.max(...q.map(p=>p.x))+m,minZ:Math.min(...q.map(p=>p.z))-m,maxZ:Math.max(...q.map(p=>p.z))+m};extents.set(r,b);return b}
+function withinExtent(p,r){const b=routeExtent(r);return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ}
+
+export function organicWidthAt(r,d){
+ if(!r.widthSamples?.length)return r.width;
+ const a=r.path.cumulative,w=r.widthSamples;
+ if(d<=0)return w[0];if(d>=r.path.length)return w.at(-1);
+ let lo=0,hi=a.length-1;while(hi-lo>1){const n=(lo+hi)>>1;if(a[n]<=d)lo=n;else hi=n}
+ const f=(d-a[lo])/Math.max(.001,a[hi]-a[lo]);return w[lo]+(w[hi]-w[lo])*f;
+}
+export function planNearest(p,r){
+ let best=null;for(let i=1;i<r.path.points.length;i++){
+  const a=r.path.points[i-1],b=r.path.points[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,t=Math.max(0,Math.min(l,(p.x-a.x)*ux+(p.z-a.z)*uz)),x=a.x+t*ux,z=a.z+t*uz,y=a.y+(b.y-a.y)*t/l,d=Math.hypot(p.x-x,p.z-z),along=r.path.cumulative[i-1]+t;
+  if(!best||d<best.distance)best={x,z,y,distance:d,along,dx:ux,dz:uz,yaw:Math.atan2(-ux,-uz),id:r.id,width:organicWidthAt(r,along)};
+ }return best;
+}
+// Built elevation, not a flat plane. Prior Y disambiguates underpass and bridge levels.
+export function organicGroundFloor(p,priorY=null){
+ let best=null;for(const r of [...organicRoads,...organicWalks]){
+  if(!withinExtent(p,r))continue;const h=planNearest(p,r);if(!h)continue;const isWalk=r.kind==='walk',roadWidth=h.width/2,walkWidth=!isWalk&&!r.grade?(r.sidewalk??(r.kind==='local'?1.1:1.8)):0;
+  if(h.distance>roadWidth+walkWidth+.06)continue;
+  const side=h.distance>roadWidth,kind=isWalk||side?'sidewalk':r.grade&&h.y>1?'flyover':'road',y=h.y+(side?.094:isWalk?.05:0);
+  if(priorY!==null&&Math.abs(priorY-y)>.47)continue;
+  const score=(priorY===null?Math.max(0,y)*.1:Math.abs(priorY-y))+(side?.05:0)+(isWalk?.1:0);
+  if(!best||score<best.score)best={...h,y,kind,score};
+ }return best;
+}
+export function organicRoadDistance(p){let d=Infinity;for(const r of organicRoads){const b=routeExtent(r);if(Math.hypot(Math.max(b.minX-p.x,0,p.x-b.maxX),Math.max(b.minZ-p.z,0,p.z-b.maxZ))>d)continue;const h=planNearest(p,r);if(h)d=Math.min(d,h.distance)}return d;}
+export function organicClosestRoad(p,{levelAware=Number.isFinite(p.y)&&p.y<3.2}={}){
+ let best=null;for(const r of organicRoads){const b=routeExtent(r);if(best&&Math.hypot(Math.max(b.minX-p.x,0,p.x-b.maxX),Math.max(b.minZ-p.z,0,p.z-b.maxZ))>best.distance+4)continue;const h=planNearest(p,r);if(!h||(levelAware&&Math.abs(h.y-(p.y-.1))>.65))continue;
+  // The actual road width determines the nearest valid directional lane.
+  const offset=Math.min(3.15,h.width*.25),side=((p.x-h.x)*h.dz-(p.z-h.z)*h.dx)>=0?1:-1;
+  const x=h.x+h.dz*offset*side,z=h.z-h.dx*offset*side,distance=Math.hypot(p.x-x,p.z-z),yaw=h.yaw+(side===1?0:Math.PI);
+  if(!best||distance<best.distance)best={...h,x,z,distance,yaw,road:r.id,side};
+ }return best;
+}
+
+export function organicWalkDistance(p){let d=Infinity;for(const r of organicWalks){const h=planNearest(p,r);if(h)d=Math.min(d,h.distance)}return d;}
+export function organicMinimap(doc,metroData=null){
+ const ns='http://www.w3.org/2000/svg',e=(tag,attrs)=>{const x=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))x.setAttribute(k,String(v));return x};
+ const b=organicBounds,margin=16,w=b.maxX-b.minX+2*margin,h=b.maxZ-b.minZ+2*margin;
+ const svg=e('svg',{viewBox:`${b.minX-margin} ${b.minZ-margin} ${w} ${h}`,class:'flight-city-map','aria-hidden':true});
+ for(const r of organicRoads){svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:r.kind==='expressway'?'#d6b78b':r.kind==='arterial'?'#819fac':'#536d76','stroke-width':Math.max(1,r.width*.56),'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
+ for(const r of organicWalks)svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#c3daa8','stroke-width':1,'stroke-dasharray':'2 2',fill:'none'}));
+ const line=metroData?.loop?.points||metroData?.points||[];if(line.length)svg.append(e('polyline',{points:line.map(p=>p.x+','+p.z).join(' '),stroke:'#6be1e1','stroke-width':2,fill:'none','stroke-linejoin':'round'}));
+ for(const s of metroData?.stations||[])svg.append(e('circle',{cx:s.x,cy:s.z,r:2.6,fill:'#b6f4fa',stroke:'#15424c','stroke-width':.7}));
+ for(const d of ORGANIC_CITY.anchors)svg.append(e('circle',{cx:d.x,cy:d.z,r:10,fill:'none',stroke:'#8db9bd','stroke-width':1.2,opacity:.7}));
+ const guide=e('line',{stroke:'#f6ad78','stroke-width':2.5,'stroke-dasharray':'5 5',opacity:.9});svg.append(guide);
+ return{svg,guide(s,d){guide.setAttribute('x1',s.x);guide.setAttribute('y1',s.z);guide.setAttribute('x2',d?.x??s.x);guide.setAttribute('y2',d?.z??s.z)},percent(x,z){return{left:100*(x-b.minX+margin)/w,top:100*(z-b.minZ+margin)/h}}};
+}

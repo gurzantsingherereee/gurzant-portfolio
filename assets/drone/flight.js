@@ -9,7 +9,7 @@ export const DISTRICTS=[
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
 export const PAD=DISTRICTS[0];
-export const LIMITS={x:205,near:205,far:-205,low:2.6,high:60};
+export const LIMITS={x:232,near:232,far:-252,low:2.6,high:60};
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const forwardVector=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});

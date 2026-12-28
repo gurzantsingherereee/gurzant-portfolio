@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {path} from '../assets/drone/traffic-paths.js';import {planOrganicFrontageLots,routeCorridors,parcelConflicts} from '../assets/drone/planning/organic-frontage-plots.js';
+const a=[{id:'launch',x:0,z:0},{id:'food',x:0,z:-145},{id:'drinks',x:-141,z:32}];
+const road=(id,p)=>({id,kind:'local',width:6,path:path(p.map(([x,z])=>({x,z,y:.058})))});
+const roads=[road('west',[[-64,-60],[-63,60]]),road('east',[[-12,-60],[-10,60]]),road('north',[[-64,-60],[-12,-60]]),road('south',[[-63,60],[-10,60]]),road('cross',[[-64,0],[-10,0]])];
+const rail=[{...road('metro',[[-90,-70],[-90,70]]),width:7.4}];
+test('deterministic road-facing parcels use actual building bounds and clear every road, rail and occupied lot',()=>{const cfg={fixed:[{minX:-49,maxX:-37,minZ:-30,maxZ:-18}],rails:rail,protectedArea:p=>Math.hypot(p.x,p.z)<10};const p=planOrganicFrontageLots(roads,a,cfg);assert(p.lots.length>=12);assert.deepEqual(p,planOrganicFrontageLots(roads,a,cfg));const c=routeCorridors([...roads,...rail]);let prev=[];for(const l of p.lots){assert.equal(parcelConflicts(l.bounds,c,cfg.fixed,prev),null);assert(l.building.scale>0);assert(l.corners.every(q=>!cfg.protectedArea(q)));prev.push(l.bounds);}});

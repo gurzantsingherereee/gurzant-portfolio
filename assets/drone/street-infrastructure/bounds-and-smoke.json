@@ -1,0 +1,1150 @@
+{
+  "urban-infrastructure-kit.glb": {
+    "bytes": 2774224,
+    "total": 22760,
+    "assets": {
+      "WaterManhole": {
+        "dimensions": [
+          0.691,
+          0.068,
+          0.691
+        ],
+        "min": [
+          -0.345,
+          -0.068,
+          -0.345
+        ],
+        "max": [
+          0.345,
+          0,
+          0.345
+        ],
+        "triangles": 3213,
+        "meshes": 2,
+        "pbr": 2,
+        "lenses": []
+      },
+      "UtilityCabinet": {
+        "dimensions": [
+          0.52,
+          1.119,
+          0.432
+        ],
+        "min": [
+          -0.26,
+          0.001,
+          -0.216
+        ],
+        "max": [
+          0.26,
+          1.12,
+          0.216
+        ],
+        "triangles": 2202,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "MetalWasteBin": {
+        "dimensions": [
+          0.67,
+          0.972,
+          0.554
+        ],
+        "min": [
+          -0.344,
+          0,
+          -0.277
+        ],
+        "max": [
+          0.327,
+          0.972,
+          0.277
+        ],
+        "triangles": 3405,
+        "meshes": 4,
+        "pbr": 4,
+        "lenses": []
+      },
+      "StreetBench": {
+        "dimensions": [
+          1.862,
+          0.867,
+          0.67
+        ],
+        "min": [
+          -0.931,
+          0,
+          -0.335
+        ],
+        "max": [
+          0.931,
+          0.867,
+          0.335
+        ],
+        "triangles": 5434,
+        "meshes": 9,
+        "pbr": 9,
+        "lenses": []
+      },
+      "MarketCrate": {
+        "dimensions": [
+          0.506,
+          0.254,
+          0.406
+        ],
+        "min": [
+          -0.253,
+          0,
+          -0.203
+        ],
+        "max": [
+          0.253,
+          0.254,
+          0.203
+        ],
+        "triangles": 3796,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "TrafficSignal": {
+        "dimensions": [
+          0.49,
+          3.995,
+          0.77
+        ],
+        "min": [
+          -0.245,
+          0,
+          -0.24
+        ],
+        "max": [
+          0.245,
+          3.995,
+          0.53
+        ],
+        "triangles": 1316,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "TrafficSignalArm": {
+        "dimensions": [
+          1.855,
+          4.277,
+          0.77
+        ],
+        "min": [
+          -0.19,
+          0,
+          -0.3
+        ],
+        "max": [
+          1.665,
+          4.277,
+          0.47
+        ],
+        "triangles": 1424,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "WayfindingPole": {
+        "dimensions": [
+          1.03,
+          2.845,
+          0.38
+        ],
+        "min": [
+          -0.515,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.515,
+          2.845,
+          0.19
+        ],
+        "triangles": 286,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "ReflectiveBollard": {
+        "dimensions": [
+          0.26,
+          0.94,
+          0.26
+        ],
+        "min": [
+          -0.13,
+          0,
+          -0.13
+        ],
+        "max": [
+          0.13,
+          0.94,
+          0.13
+        ],
+        "triangles": 240,
+        "meshes": 4,
+        "pbr": 1,
+        "lenses": []
+      },
+      "Guardrail4m": {
+        "dimensions": [
+          4.035,
+          1.045,
+          0.377
+        ],
+        "min": [
+          -2.017,
+          0,
+          -0.17
+        ],
+        "max": [
+          2.017,
+          1.045,
+          0.207
+        ],
+        "triangles": 240,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "StormDrain": {
+        "dimensions": [
+          0.785,
+          0.078,
+          0.426
+        ],
+        "min": [
+          -0.393,
+          0,
+          -0.213
+        ],
+        "max": [
+          0.393,
+          0.078,
+          0.213
+        ],
+        "triangles": 264,
+        "meshes": 3,
+        "pbr": 2,
+        "lenses": []
+      },
+      "BusShelter": {
+        "dimensions": [
+          4.14,
+          2.71,
+          1.85
+        ],
+        "min": [
+          -2.07,
+          0,
+          -0.925
+        ],
+        "max": [
+          2.07,
+          2.71,
+          0.925
+        ],
+        "triangles": 666,
+        "meshes": 10,
+        "pbr": 3,
+        "lenses": []
+      },
+      "SlowSign": {
+        "dimensions": [
+          0.73,
+          2.545,
+          0.38
+        ],
+        "min": [
+          -0.365,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.365,
+          2.545,
+          0.19
+        ],
+        "triangles": 274,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      }
+    }
+  },
+  "urban-infrastructure-kit-meshopt.glb": {
+    "bytes": 2521444,
+    "total": 22760,
+    "assets": {
+      "WaterManhole": {
+        "dimensions": [
+          0.691,
+          0.068,
+          0.691
+        ],
+        "min": [
+          -0.345,
+          -0.068,
+          -0.345
+        ],
+        "max": [
+          0.345,
+          0,
+          0.345
+        ],
+        "triangles": 3213,
+        "meshes": 2,
+        "pbr": 2,
+        "lenses": []
+      },
+      "UtilityCabinet": {
+        "dimensions": [
+          0.52,
+          1.119,
+          0.432
+        ],
+        "min": [
+          -0.26,
+          0.001,
+          -0.216
+        ],
+        "max": [
+          0.26,
+          1.12,
+          0.216
+        ],
+        "triangles": 2202,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "MetalWasteBin": {
+        "dimensions": [
+          0.67,
+          0.972,
+          0.554
+        ],
+        "min": [
+          -0.344,
+          0,
+          -0.277
+        ],
+        "max": [
+          0.327,
+          0.972,
+          0.277
+        ],
+        "triangles": 3405,
+        "meshes": 4,
+        "pbr": 4,
+        "lenses": []
+      },
+      "StreetBench": {
+        "dimensions": [
+          1.862,
+          0.867,
+          0.67
+        ],
+        "min": [
+          -0.931,
+          0,
+          -0.335
+        ],
+        "max": [
+          0.931,
+          0.867,
+          0.335
+        ],
+        "triangles": 5434,
+        "meshes": 9,
+        "pbr": 9,
+        "lenses": []
+      },
+      "MarketCrate": {
+        "dimensions": [
+          0.506,
+          0.254,
+          0.406
+        ],
+        "min": [
+          -0.253,
+          0,
+          -0.203
+        ],
+        "max": [
+          0.253,
+          0.254,
+          0.203
+        ],
+        "triangles": 3796,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "TrafficSignal": {
+        "dimensions": [
+          0.49,
+          3.995,
+          0.77
+        ],
+        "min": [
+          -0.245,
+          0,
+          -0.24
+        ],
+        "max": [
+          0.245,
+          3.995,
+          0.53
+        ],
+        "triangles": 1316,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "TrafficSignalArm": {
+        "dimensions": [
+          1.855,
+          4.277,
+          0.77
+        ],
+        "min": [
+          -0.19,
+          0,
+          -0.3
+        ],
+        "max": [
+          1.665,
+          4.277,
+          0.47
+        ],
+        "triangles": 1424,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "WayfindingPole": {
+        "dimensions": [
+          1.03,
+          2.845,
+          0.38
+        ],
+        "min": [
+          -0.515,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.515,
+          2.845,
+          0.19
+        ],
+        "triangles": 286,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "ReflectiveBollard": {
+        "dimensions": [
+          0.26,
+          0.94,
+          0.26
+        ],
+        "min": [
+          -0.13,
+          0,
+          -0.13
+        ],
+        "max": [
+          0.13,
+          0.94,
+          0.13
+        ],
+        "triangles": 240,
+        "meshes": 4,
+        "pbr": 1,
+        "lenses": []
+      },
+      "Guardrail4m": {
+        "dimensions": [
+          4.035,
+          1.045,
+          0.377
+        ],
+        "min": [
+          -2.017,
+          0,
+          -0.17
+        ],
+        "max": [
+          2.017,
+          1.045,
+          0.207
+        ],
+        "triangles": 240,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "StormDrain": {
+        "dimensions": [
+          0.785,
+          0.078,
+          0.426
+        ],
+        "min": [
+          -0.393,
+          0,
+          -0.213
+        ],
+        "max": [
+          0.393,
+          0.078,
+          0.213
+        ],
+        "triangles": 264,
+        "meshes": 3,
+        "pbr": 2,
+        "lenses": []
+      },
+      "BusShelter": {
+        "dimensions": [
+          4.14,
+          2.71,
+          1.85
+        ],
+        "min": [
+          -2.07,
+          0,
+          -0.925
+        ],
+        "max": [
+          2.07,
+          2.71,
+          0.925
+        ],
+        "triangles": 666,
+        "meshes": 10,
+        "pbr": 3,
+        "lenses": []
+      },
+      "SlowSign": {
+        "dimensions": [
+          0.73,
+          2.545,
+          0.38
+        ],
+        "min": [
+          -0.365,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.365,
+          2.545,
+          0.19
+        ],
+        "triangles": 274,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      }
+    }
+  },
+  "urban-infrastructure-lite.glb": {
+    "bytes": 1321268,
+    "total": 22760,
+    "assets": {
+      "WaterManhole": {
+        "dimensions": [
+          0.691,
+          0.068,
+          0.691
+        ],
+        "min": [
+          -0.345,
+          -0.068,
+          -0.345
+        ],
+        "max": [
+          0.345,
+          0,
+          0.345
+        ],
+        "triangles": 3213,
+        "meshes": 2,
+        "pbr": 2,
+        "lenses": []
+      },
+      "UtilityCabinet": {
+        "dimensions": [
+          0.52,
+          1.119,
+          0.432
+        ],
+        "min": [
+          -0.26,
+          0.001,
+          -0.216
+        ],
+        "max": [
+          0.26,
+          1.12,
+          0.216
+        ],
+        "triangles": 2202,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "MetalWasteBin": {
+        "dimensions": [
+          0.67,
+          0.972,
+          0.554
+        ],
+        "min": [
+          -0.344,
+          0,
+          -0.277
+        ],
+        "max": [
+          0.327,
+          0.972,
+          0.277
+        ],
+        "triangles": 3405,
+        "meshes": 4,
+        "pbr": 4,
+        "lenses": []
+      },
+      "StreetBench": {
+        "dimensions": [
+          1.862,
+          0.867,
+          0.67
+        ],
+        "min": [
+          -0.931,
+          0,
+          -0.335
+        ],
+        "max": [
+          0.931,
+          0.867,
+          0.335
+        ],
+        "triangles": 5434,
+        "meshes": 9,
+        "pbr": 9,
+        "lenses": []
+      },
+      "MarketCrate": {
+        "dimensions": [
+          0.506,
+          0.254,
+          0.406
+        ],
+        "min": [
+          -0.253,
+          0,
+          -0.203
+        ],
+        "max": [
+          0.253,
+          0.254,
+          0.203
+        ],
+        "triangles": 3796,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "TrafficSignal": {
+        "dimensions": [
+          0.49,
+          3.995,
+          0.77
+        ],
+        "min": [
+          -0.245,
+          0,
+          -0.24
+        ],
+        "max": [
+          0.245,
+          3.995,
+          0.53
+        ],
+        "triangles": 1316,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "TrafficSignalArm": {
+        "dimensions": [
+          1.855,
+          4.277,
+          0.77
+        ],
+        "min": [
+          -0.19,
+          0,
+          -0.3
+        ],
+        "max": [
+          1.665,
+          4.277,
+          0.47
+        ],
+        "triangles": 1424,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "WayfindingPole": {
+        "dimensions": [
+          1.03,
+          2.845,
+          0.38
+        ],
+        "min": [
+          -0.515,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.515,
+          2.845,
+          0.19
+        ],
+        "triangles": 286,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "ReflectiveBollard": {
+        "dimensions": [
+          0.26,
+          0.94,
+          0.26
+        ],
+        "min": [
+          -0.13,
+          0,
+          -0.13
+        ],
+        "max": [
+          0.13,
+          0.94,
+          0.13
+        ],
+        "triangles": 240,
+        "meshes": 4,
+        "pbr": 1,
+        "lenses": []
+      },
+      "Guardrail4m": {
+        "dimensions": [
+          4.035,
+          1.045,
+          0.377
+        ],
+        "min": [
+          -2.017,
+          0,
+          -0.17
+        ],
+        "max": [
+          2.017,
+          1.045,
+          0.207
+        ],
+        "triangles": 240,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "StormDrain": {
+        "dimensions": [
+          0.785,
+          0.078,
+          0.426
+        ],
+        "min": [
+          -0.393,
+          0,
+          -0.213
+        ],
+        "max": [
+          0.393,
+          0.078,
+          0.213
+        ],
+        "triangles": 264,
+        "meshes": 3,
+        "pbr": 2,
+        "lenses": []
+      },
+      "BusShelter": {
+        "dimensions": [
+          4.14,
+          2.71,
+          1.85
+        ],
+        "min": [
+          -2.07,
+          0,
+          -0.925
+        ],
+        "max": [
+          2.07,
+          2.71,
+          0.925
+        ],
+        "triangles": 666,
+        "meshes": 10,
+        "pbr": 3,
+        "lenses": []
+      },
+      "SlowSign": {
+        "dimensions": [
+          0.73,
+          2.545,
+          0.38
+        ],
+        "min": [
+          -0.365,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.365,
+          2.545,
+          0.19
+        ],
+        "triangles": 274,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      }
+    }
+  },
+  "urban-infrastructure-lite-meshopt.glb": {
+    "bytes": 1068332,
+    "total": 22760,
+    "assets": {
+      "WaterManhole": {
+        "dimensions": [
+          0.691,
+          0.068,
+          0.691
+        ],
+        "min": [
+          -0.345,
+          -0.068,
+          -0.345
+        ],
+        "max": [
+          0.345,
+          0,
+          0.345
+        ],
+        "triangles": 3213,
+        "meshes": 2,
+        "pbr": 2,
+        "lenses": []
+      },
+      "UtilityCabinet": {
+        "dimensions": [
+          0.52,
+          1.119,
+          0.432
+        ],
+        "min": [
+          -0.26,
+          0.001,
+          -0.216
+        ],
+        "max": [
+          0.26,
+          1.12,
+          0.216
+        ],
+        "triangles": 2202,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "MetalWasteBin": {
+        "dimensions": [
+          0.67,
+          0.972,
+          0.554
+        ],
+        "min": [
+          -0.344,
+          0,
+          -0.277
+        ],
+        "max": [
+          0.327,
+          0.972,
+          0.277
+        ],
+        "triangles": 3405,
+        "meshes": 4,
+        "pbr": 4,
+        "lenses": []
+      },
+      "StreetBench": {
+        "dimensions": [
+          1.862,
+          0.867,
+          0.67
+        ],
+        "min": [
+          -0.931,
+          0,
+          -0.335
+        ],
+        "max": [
+          0.931,
+          0.867,
+          0.335
+        ],
+        "triangles": 5434,
+        "meshes": 9,
+        "pbr": 9,
+        "lenses": []
+      },
+      "MarketCrate": {
+        "dimensions": [
+          0.506,
+          0.254,
+          0.406
+        ],
+        "min": [
+          -0.253,
+          0,
+          -0.203
+        ],
+        "max": [
+          0.253,
+          0.254,
+          0.203
+        ],
+        "triangles": 3796,
+        "meshes": 1,
+        "pbr": 1,
+        "lenses": []
+      },
+      "TrafficSignal": {
+        "dimensions": [
+          0.49,
+          3.995,
+          0.77
+        ],
+        "min": [
+          -0.245,
+          0,
+          -0.24
+        ],
+        "max": [
+          0.245,
+          3.995,
+          0.53
+        ],
+        "triangles": 1316,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "TrafficSignalArm": {
+        "dimensions": [
+          1.855,
+          4.277,
+          0.77
+        ],
+        "min": [
+          -0.19,
+          0,
+          -0.3
+        ],
+        "max": [
+          1.665,
+          4.277,
+          0.47
+        ],
+        "triangles": 1424,
+        "meshes": 8,
+        "pbr": 3,
+        "lenses": [
+          "lens-red",
+          "lens-amber",
+          "lens-green"
+        ]
+      },
+      "WayfindingPole": {
+        "dimensions": [
+          1.03,
+          2.845,
+          0.38
+        ],
+        "min": [
+          -0.515,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.515,
+          2.845,
+          0.19
+        ],
+        "triangles": 286,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "ReflectiveBollard": {
+        "dimensions": [
+          0.26,
+          0.94,
+          0.26
+        ],
+        "min": [
+          -0.13,
+          0,
+          -0.13
+        ],
+        "max": [
+          0.13,
+          0.94,
+          0.13
+        ],
+        "triangles": 240,
+        "meshes": 4,
+        "pbr": 1,
+        "lenses": []
+      },
+      "Guardrail4m": {
+        "dimensions": [
+          4.035,
+          1.045,
+          0.377
+        ],
+        "min": [
+          -2.017,
+          0,
+          -0.17
+        ],
+        "max": [
+          2.017,
+          1.045,
+          0.207
+        ],
+        "triangles": 240,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      },
+      "StormDrain": {
+        "dimensions": [
+          0.785,
+          0.078,
+          0.426
+        ],
+        "min": [
+          -0.393,
+          0,
+          -0.213
+        ],
+        "max": [
+          0.393,
+          0.078,
+          0.213
+        ],
+        "triangles": 264,
+        "meshes": 3,
+        "pbr": 2,
+        "lenses": []
+      },
+      "BusShelter": {
+        "dimensions": [
+          4.14,
+          2.71,
+          1.85
+        ],
+        "min": [
+          -2.07,
+          0,
+          -0.925
+        ],
+        "max": [
+          2.07,
+          2.71,
+          0.925
+        ],
+        "triangles": 666,
+        "meshes": 10,
+        "pbr": 3,
+        "lenses": []
+      },
+      "SlowSign": {
+        "dimensions": [
+          0.73,
+          2.545,
+          0.38
+        ],
+        "min": [
+          -0.365,
+          0,
+          -0.19
+        ],
+        "max": [
+          0.365,
+          2.545,
+          0.19
+        ],
+        "triangles": 274,
+        "meshes": 5,
+        "pbr": 3,
+        "lenses": []
+      }
+    }
+  }
+}

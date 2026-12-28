@@ -1,3 +1,5 @@
+import {ORGANIC_V2,organicRuntimeFloor} from './planning/organic-runtime.js';
+import {organicMinimap,organicBounds} from './planning/organic-plan.js';
 import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-network.js';
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
@@ -19,6 +21,7 @@ export function distanceToPath(x,z,points){
 export function walkSurface(x,z,{priorY=null}={}){
  if(x<-LIMITS.x+R||x>LIMITS.x-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
  const metro=metroWalkSurface(x,z,{priorY});if(metro)return metro;
+ if(ORGANIC_V2){if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};return organicRuntimeFloor(x,z,{priorY});}
  // Actual Downtown flyover is at Y=6.50. At ground level the same XY is UNDER the deck, not atop it.
  const high=distanceToPath(x,z,downtownHighway.points),local=localStreetFloor(x,z,priorY);
  if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(HIGHWAY_DECK-priorY))return local;
@@ -118,8 +121,9 @@ export const bazaarPropBounds=OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','
 });
 export const stationContexts=METRO_STATIONS.flatMap(s=>[{name:s.name,zone:s.zone,...s.access},{name:s.name,zone:s.zone,x:s.x+s.dz*s.side*4.7,z:s.z-s.dx*s.side*4.7,y:METRO_SURFACE+.21}]);
 export const MAP_MARGIN=22,MAP_SPAN=LIMITS.x*2+MAP_MARGIN*2;
-export function mapPercent(x,z){return {left:100*(x+LIMITS.x+MAP_MARGIN)/MAP_SPAN,top:100*(z-LIMITS.far+MAP_MARGIN)/(LIMITS.near-LIMITS.far+2*MAP_MARGIN)}}
+export function mapPercent(x,z){if(ORGANIC_V2){const b=organicBounds,m=16;return{left:100*(x-b.minX+m)/(b.maxX-b.minX+2*m),top:100*(z-b.minZ+m)/(b.maxZ-b.minZ+2*m)}}return {left:100*(x+LIMITS.x+MAP_MARGIN)/MAP_SPAN,top:100*(z-LIMITS.far+MAP_MARGIN)/(LIMITS.near-LIMITS.far+2*MAP_MARGIN)}}
 export function makeCityMap(doc){
+ if(ORGANIC_V2)return organicMinimap(doc,{loop:METRO_LOOP,stations:METRO_STATIONS});
  const ns='http://www.w3.org/2000/svg',create=(tag,attrs={})=>{const el=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));return el};
  const svg=create('svg',{viewBox:`${-LIMITS.x-MAP_MARGIN} ${LIMITS.far-MAP_MARGIN} ${MAP_SPAN} ${LIMITS.near-LIMITS.far+2*MAP_MARGIN}`,class:'flight-city-map','aria-hidden':'true'});
  // Real current road segments (including trimmed entrances and exact curved flyover) and water surfaces.

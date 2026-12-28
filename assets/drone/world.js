@@ -1,3 +1,4 @@
+import {activeTerrain} from './planning/organic-runtime.js';
 import * as T from 'three';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -424,7 +425,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         if(rideMode==='walk'){advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')},dt,walkObstacles(),pedestrianFloor)}
         else if(route){state.yaw=smoothAngle(state.yaw,headingToward(state,automatic),1-Math.exp(-4*dt));advance(state,route,dt)}
         else advance(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,height:Number(keys.has('e'))-Number(keys.has('q'))+heightButton,speed:rideMode==='drone'?(keys.has('shift')?35:13.5):rideMode==='car'?(keys.has('shift')?20:12):rideMode==='bike'?(keys.has('shift')?16:10):rideMode==='cycle'?7:3.5},dt);
-        swipeYaw=0;if(rideMode==='drone')resolveMovement(state,old,model.colliders||[],.49);
+        swipeYaw=0;if(rideMode==='drone'){const safe=activeTerrain()?.placeFlight(state);if(safe)Object.assign(state,safe);resolveMovement(state,old,model.colliders||[],.49);}
         if(rideMode!=='drone'&&rideMode!=='walk'){const road=closestRoad({...state,y:old.y,levelAware:true});if(road&&road.distance<=4.2){state.y=road.y+.10}else if(rideMode!=='walk'){state.x=old.x;state.z=old.z;state.vx=state.vz=0;const prior=closestRoad({...state,y:old.y,levelAware:true});state.y=prior?prior.y+.10:.12}else if(!groundAllowed(state)){state.x=old.x;state.z=old.z;state.vx=state.vz=0;state.y=.12}else state.y=.12;const ground={...state,y:state.y+.85},prior={...old,y:old.y+.85};resolveMovement(ground,prior,[...(model.colliders||[]).filter(b=>b.kind!=='transport-deck'),...(model.cityLife.movingObstacles?.(state)||[])],rideMode==='car'?.8:.45);state.x=ground.x;state.z=ground.z;state.height=4.4}
       } else if(phase==='zone-intro'&&zoneIntro){zoneIntro.elapsed+=dt;if(zoneIntro.elapsed>=3)endZoneIntro()} else if(phase==='sweeping'){sweepElapsed+=dt;if(sweepElapsed>=5)endSweep()} else if(transition){
         transition.elapsed+=dt;let t=clamp(transition.elapsed/transition.duration,0,1);const ease=t*t*(3-2*t);
