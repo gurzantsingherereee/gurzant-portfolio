@@ -152,3 +152,5 @@
 .flight-loading [data-skip-launch]{background:#ff8a55;color:#112333;border-color:transparent}
 .creative-ticker [data-art-stream]{font-size:9px;color:#d2dcd7;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.loader-pad img{animation:none}}
+.fast-travel{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:12px;padding:9px 12px;background:#172733ed;border:1px solid #fff4;border-radius:8px;white-space:nowrap;font-size:12px}
+.fast-travel button{min-height:30px;padding:5px 12px;background:#ff945b;color:#111e29}

@@ -45,6 +45,7 @@ try{
  click('[data-mute]');assert(muted);click('[data-mute]');assert(!muted);click('[data-camera]');assert.equal(document.querySelector('[data-camera]').textContent,'Close');click('[data-map]');assert(!visible('.flight-map'));click('[data-map]');assert(visible('.flight-map'));
  change('[data-radio]','coast');assert.equal(document.querySelector('[data-radio]').value,'coast');
  console.log('Launch, takeoff, skip, HUD, mute, camera, map, and radio controls passed');
+ change('[data-district]','food');click('[data-route]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);assert(!visible('.fast-travel'));assert(visible('[data-land]'));console.log('Fast district flight / skip and arrival passed');
  for(const d of [...DISTRICTS,CONTACT]){
    click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',d.id);
    const board=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Board metro');assert(board);board.click();assert(visible('.metro-window'));click('[data-train-arrive]');steps(2);if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);

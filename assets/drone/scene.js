@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { DISTRICTS, CONTACT, LAUNCH, ROAD_LINKS, distanceToPad } from './flight.js';
+import { DISTRICTS, CONTACT, LAUNCH, ROAD_LINKS, roadDistance, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
 import { createCityDetails } from './city-details.js';
 import {createCityLife} from './city-life.js';
@@ -45,13 +45,15 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  }`}));
  scene.add(sky);
  const hemi=new T.HemisphereLight('#f2e5df','#2a6876',1.55),key=new T.DirectionalLight('#ffd0a0',3.2);scene.add(hemi,key,key.target);
- key.castShadow=!lite;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:.5,far:110});key.shadow.normalBias=.075;key.shadow.bias=-.00025;key.shadow.radius=3;
+ key.castShadow=!lite;key.shadow.mapSize.set(lite?1024:2048,lite?1024:2048);Object.assign(key.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:.5,far:110});key.shadow.normalBias=.075;key.shadow.bias=-.00025;key.shadow.radius=4;
  const mat=(color,roughness=.72,metalness=.05)=>new T.MeshStandardMaterial({color,roughness,metalness});
  const concrete=mat('#d5c9b5'),sand=mat('#dfc59c'),stone=mat('#72887e'),asphalt=mat('#39434a'),white=mat('#f5ede0'),dark=mat('#192a33',.48,.3),steel=mat('#a2b6be',.28,.76),glass=mat('#4b8495',.16,.72),wood=mat('#9e6745'),green=mat('#3c754d'),leaf=mat('#417c40',.75),leaf2=mat('#679b49'),orange=mat('#ff5b26',.35,.32);
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
  const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null;
  const staticRoot=new T.Group();scene.add(staticRoot);
+ const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;const groundCtx=terrainCanvas.getContext('2d');groundCtx.fillStyle='#a6a083';groundCtx.fillRect(0,0,512,512);for(let i=0;i<3200;i++){groundCtx.fillStyle=i%3?'#77735718':'#d9cc991e';groundCtx.fillRect(rnd(i+31)*512,rnd(i+104)*512,2+rnd(i+302)*7,1+rnd(i+99)*4)}const groundTex=new T.CanvasTexture(terrainCanvas);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(40,40);extraTextures.push(groundTex);
+ const continuousGround=new T.Mesh(new T.PlaneGeometry(1450,1450),new T.MeshStandardMaterial({map:groundTex,roughness:.96,color:'#d0c7a2'}));continuousGround.rotation.x=-Math.PI/2;continuousGround.position.y=-.10;continuousGround.receiveShadow=!lite;scene.add(continuousGround);
  const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(14,26,29,.52)');g.addColorStop(.35,'rgba(14,26,29,.27)');g.addColorStop(1,'rgba(14,26,29,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);extraTextures.push(t);return t})();
  function mesh(g,m,p,x=0,y=0,z=0,cast=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=cast&&!lite;o.receiveShadow=!lite;p.add(o);return o}
  function box(w,h,d,m,p,x=0,y=0,z=0){return mesh(new T.BoxGeometry(w,h,d),m,p,x,y,z)}
@@ -95,9 +97,9 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  function district(d,r=12){
   const p=new T.Group();p.position.set(d.x,0,d.z);scene.add(p);islands.push({x:d.x,z:d.z,r});
   const accent=mat(d.color,.42,.35),emit=new T.MeshStandardMaterial({color:d.color,emissive:d.color,emissiveIntensity:1.8,roughness:.4});
-  cyl(r*1.06,r*1.16,1.4,sand,p,0,-2.0,0,48);cyl(r,r*1.035,1.15,stone,p,0,-.88,0,48);
-  cyl(r,r,.28,concrete,p,0,-.14,0,48);ring(r*.95,.08,steel,p,0,.025,0);
-  cyl(r*.86,r*.86,.035,asphalt,p,0,.014,0,64);ring(r*.78,.028,white,p,0,.04,0);
+  // Level city blocks on one solid terrain; only landing markings are round.
+  if(d===LAUNCH){box(47,.10,47,concrete,p,0,-.025,0);for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(Math.abs(i)+Math.abs(j)>1)box(.8,.05,.8,stone,p,i*8,.055,j*8)}
+  else if(d.id!=='food'){box(84,.08,84,concrete,p,0,-.025,0);box(15,.035,84,asphalt,p,0,.028,0);for(let i=-35;i<=35;i+=7)box(.16,.018,3,white,p,0,.055,i)}
   cyl(4.4,4.4,.09,dark,p,0,.075,0,64);ring(4.1,.045,emit,p,0,.145,0);ring(3.74,.025,white,p,0,.15,0);
   for(const s of [-1,1])box(.21,.035,1.5,white,p,s*.55,.14,0);
   box(1.08,.035,.18,white,p,0,.14,0);
@@ -121,7 +123,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
    const logoPlane=mesh(new T.PlaneGeometry(2.25,2.25),new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}),p,0,.162,0,false);logoPlane.rotation.x=-Math.PI/2;logoPlane.position.z=2;
    for(const s of [-1,1]){tower(p,s*5.4,-2.5,1.6,2.1,3.3,glass);box(1.9,.1,2.4,orange,p,s*5.4,3.46,-2.5)}
   }
-  if(foam)ring(r*1.17,.035,foam,scene,d.x,-2.82,d.z);
+  
   batchPart(p);baseDistricts.set(d.id,p);return p;
  }
  function batchPart(p){
@@ -132,24 +134,34 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  function streamBase(s){const d=[LAUNCH,...DISTRICTS,CONTACT].filter(x=>!baseDistricts.has(x.id)&&distanceToPad(s,x)<400).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(d)district(d,d===LAUNCH?22:d===CONTACT?50:51);for(const x of [LAUNCH,...DISTRICTS,CONTACT]){const p=baseDistricts.get(x.id);if(p)p.visible=distanceToPad(s,x)<500}}
  district(LAUNCH,22);
  // Roads and raised bridges connect the waterfront districts.
- function bridge(a,b,width=17){
-   const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ra=a===LAUNCH?21:50,rb=b===LAUNCH?21:50,usable=l-ra-rb;if(usable<1)return;
-   const p=new T.Group();p.position.set(a.x+dx*(ra+usable/2)/l,-.12,a.z+dz*(ra+usable/2)/l);p.rotation.y=Math.atan2(dx,dz);staticRoot.add(p);
-   box(width,.32,usable+.8,concrete,p);box(width-.21,.035,usable+.8,asphalt,p,0,.175,0);
-   for(const s of [-1,1]){box(.12,.16,usable+.8,steel,p,s*width/2,.48,0);for(let z=-usable/2;z<usable/2;z+=12)box(.20,.70,.20,steel,p,s*width/2,.28,z)}
-   for(let z=-usable/2;z<usable/2;z+=12)box(.20,.025,5.5,white,p,0,.20,z);
+ function bridge(a,b,width=13.5){
+   const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),p=new T.Group();p.position.set((a.x+b.x)/2,.018,(a.z+b.z)/2);p.rotation.y=Math.atan2(dx,dz);staticRoot.add(p);
+   box(width,.035,l+.3,asphalt,p,0,.022,0);
+   for(const side of [-1,1]){box(2.05,.13,l+.3,concrete,p,side*(width/2+1.12),.07,0);box(.18,.13,l+.3,stone,p,side*(width/2+.04),.10,0)}
+   for(let z=-l/2+4;z<l/2-4;z+=7)box(.14,.018,3.1,white,p,0,.052,z);
+   for(let z=-l/2+14;z<l/2-12;z+=24)for(const side of [-1,1]){box(.13,3.0,.13,steel,p,side*(width/2+1.2),1.55,z);box(.45,.10,.26,lit,p,side*(width/2+1.2),3.08,z)}
  }
  ROAD_LINKS.forEach(([a,b])=>bridge(a,b));
- // A separate, original coastal skyline — distant architecture, not additional clients.
- for(let j=0;j<(lite?18:30);j++){
-  const x=-105+j*7.6,z=-122-rnd(j+12)*19,w=4+rnd(j+1)*4,d=4+rnd(j+2)*5,h=5+rnd(j+3)*18;
-  box(w+4,.65,d+9,sand,staticRoot,x,-2.4,z);
-  tower(staticRoot,x,z,w,d,h,j%3===0?white:glass,j);
+ // Infill urban blocks on spare corners plus a perimeter skyline; no outer sea visible.
+ const buildingData=[],windowData=[],treeData=[],stallData=[];
+ const zones=[LAUNCH,...DISTRICTS,CONTACT];
+ const nearRoad=(x,z)=>ROAD_LINKS.some(([a,b])=>roadDistance({x,z},a,b)<11);
+ const spare=(x,z)=>!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
+ for(let x=-205;x<=205;x+=24)for(let z=-205;z<=205;z+=24){
+   if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*6,w=8+rnd(n+17)*7,d=8+rnd(n+21)*7;
+   buildingData.push([x,z,w,h,d,Math.floor(rnd(n)*3)]);colliders.push(aabb(x,h/2,z,w,h,d));
+   for(let y=1.8;y<h-.8;y+=2.75)for(let q=-w*.24;q<=w*.25+.1;q+=w*.48)windowData.push([x+q,y,z+d/2+.06,w*.30,.9,.12]);
+   if(rnd(n+73)>.3)treeData.push([x+w*.62+2,z+d*.42]);
  }
- for(const s of [-1,1])for(let i=0;i<(lite?5:9);i++){
-  const x=s*(74+rnd(i+22)*8),z=5-i*12;const p=new T.Group();p.position.set(x,-.4,z);staticRoot.add(p);
-  cyl(7.5,9,2,sand,p,0,-1.5,0,20);cyl(6.4,7.3,.6,concrete,p,0,-.2,0,20);tower(p,0,-1,3.3,4.2,6+rnd(i+4)*9,i%2?glass:white,i);palm(p,3,2,i);palm(p,-3,2,i+12);
- }
+ for(let i=0;i<42;i++){const a=i*Math.PI*2/42,r=245+rnd(i+80)*49,x=Math.cos(a)*r,z=Math.sin(a)*r,w=10+rnd(i+62)*6,d=9+rnd(i+22)*7,h=7+rnd(i+95)*9;buildingData.push([x,z,w,h,d,i%3]);for(let y=2;y<h-.8;y+=2.8)windowData.push([x,y,z+d/2+.06,w*.72,.8,.1]);treeData.push([x+11,z+6])}
+ const instance=(geo,material,list)=>{if(!list.length)return;const o=new T.InstancedMesh(geo,material,list.length),m=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();for(let i=0;i<list.length;i++){const row=list[i];m.compose(v.set(row[0],row[1],row[2]),q,s.set(row[3],row[4],row[5]));o.setMatrixAt(i,m)}o.castShadow=!lite;o.receiveShadow=!lite;scene.add(o);return o};
+ const facades=[mat('#cbb699'),mat('#9f9b82'),mat('#c88f6e')];
+ for(let i=0;i<3;i++){const d=buildingData.filter(b=>b[5]===i);instance(new T.BoxGeometry(1,1,1),facades[i],d.map(b=>[b[0],b[3]/2,b[1],b[2],b[3],b[4]]));instance(new T.BoxGeometry(1,1,1),white,d.map(b=>[b[0],b[3]+.14,b[1],b[2]+.3,.28,b[4]+.3]))}
+ instance(new T.BoxGeometry(1,1,1),windowMat,windowData);
+ instance(new T.CylinderGeometry(.13,.2,1,7),wood,treeData.map(b=>[b[0],1.2,b[1],1,2.4,1]));
+ instance(new T.IcosahedronGeometry(1,0),leaf,treeData.map(b=>[b[0],3,b[1],1.65,1.8,1.65]));
+ // Small stalls and trees at central square approach, not on the roadway.
+ for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,x=Math.cos(a)*25,z=Math.sin(a)*25;box(2.3,1.2,1.6,wood,staticRoot,x,.6,z);box(2.7,.14,2,orange,staticRoot,x,2.3,z);for(const s of [-1,1])box(.08,2.1,.08,steel,staticRoot,x+s,1.2,z);palm(staticRoot,x*1.2,z*1.2,i)}
  // Batch all static opaque pieces, keeping the real artwork and contact shadows intact.
  staticRoot.updateMatrixWorld(true);
  const list=[];staticRoot.traverse(o=>{if(o.isMesh&&!o.material.transparent){const k=o.material.uuid+'-'+o.castShadow;const b=batches.get(k)||{m:o.material,cast:o.castShadow,geometries:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);b.geometries.push(g);batches.set(k,b);list.push(o)}});
@@ -168,10 +180,10 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}));
- water.rotation.x=-Math.PI/2;water.position.set(0,-2.85,-900);scene.add(water);
+ water.rotation.x=-Math.PI/2;water.position.set(0,-2.85,-900);scene.add(water);const lake=new T.Mesh(new T.CircleGeometry(1,64),water.material);lake.rotation.x=-Math.PI/2;const bd=DISTRICTS.find(d=>d.id==='beauty');lake.position.set(bd.x-27,.055,bd.z+21);lake.scale.set(20,14,1);scene.add(lake);
  // Soft surf rings catch the coastline without obscuring the project decks.
  foam=new T.MeshBasicMaterial({color:'#d5f1e6',transparent:true,opacity:.25,depthWrite:false});
- for(const i of islands)ring(i.r*1.17,.035,foam,scene,i.x,-2.82,i.z);
+ 
  const drone=new T.Group();scene.add(drone);drone.scale.setScalar(.54);
  const shell=mat('#d5dfe0',.27,.72),carbon=mat('#17212a',.42,.4);
  mesh(new RoundedBoxGeometry(.92,.42,1.34,3,.16),shell,drone,0,.13,0);
@@ -198,7 +210,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   time=t;weather=w;cityDetails?.environment(t,w);asphalt.roughness=w==='rain'?.25:.72;concrete.roughness=w==='rain'?.38:.72;const p=SUNS[t];const storm=w==='rain'?1:w==='fog'?.65:0;
   const sun=V(...p.dir).normalize();skyUniform.sun.value.copy(sun);skyUniform.top.value.set(p.sky);skyUniform.horizon.value.set(p.horizon);skyUniform.night.value=t==='night'?1:0;skyUniform.weather.value=storm;
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
-  key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.009:w==='rain'?.004:.0018;
+  key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.012:w==='rain'?.006:.0035;
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
   if(renderer&&hdrEnabled){if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;}scene.environmentIntensity=p.env*(1-storm*.25);
   rain.visible=w==='rain';lastShadowX=Infinity;

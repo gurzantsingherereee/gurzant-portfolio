@@ -55,3 +55,6 @@ Phases 1–6 are committed separately. No invented case studies or metrics.
 
 ## Quality review step 1 — heading controls and camera
 Heading-relative virtual flight with unbounded yaw, W/S forward/back, A/D rotation, no mouse steering requirement, right-side phone swipe yaw, left touch joystick movement, hold-drag free look with eased recenter and continuous edge-look, closer low follow camera, smaller original drone, conservative building/ground collision and camera segment clipping. Tests: full turns both directions, relative out-and-back, camera heading and obstacle constraint, prior integration tests. No new zones/features.
+
+## Quality review step 2 — compact continuous city
+Seven existing districts form a connected ring around the existing launch/central square, no additional zone. Adjacent district centers ~9.3 simulated seconds at normal speed, city bounds ~30 seconds across. Ground is continuous beneath streets, square blocks, connected junctions, sidewalk kerbs, instanced infill architecture, garden trees and stalls, perimeter skyline. Sea plane is hidden under land, local Lakefront water surface retained inside the city. Automatic district transit: 3.8 s, elevated safe path, skip. Layout/collision and runtime tests pass subject to visual/GPU QA.

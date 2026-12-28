@@ -1,15 +1,15 @@
 export const DISTRICTS=[
- {id:'food',name:'Old Bazaar',x:0,z:-120,color:'#ffb76c',letter:'F',description:'Food campaigns, product pages and retail creative.'},
- {id:'beauty',name:'Lakefront',x:-330,z:-350,color:'#ff9cba',letter:'B',description:'Beauty art direction, skincare and product stories.'},
- {id:'tech',name:'Downtown',x:340,z:-420,color:'#75dcf8',letter:'T',description:'Product visualization, electronics, appliances and brand systems.'},
- {id:'drinks',name:'Night District',x:-510,z:-910,color:'#c7a1ff',letter:'N',description:'Beverage creative and visual identities.'},
- {id:'studio',name:'Creative Quarter',x:480,z:-980,color:'#a4e8bf',letter:'C',description:'Motion, digital products and studio experiments.'},
- {id:'village',name:'Punjab Village',x:-690,z:-1510,color:'#f2d355',letter:'P',description:'An original Punjabi-inspired village, not a client case study.'}
+ {id:'food',name:'Old Bazaar',x:0,z:-145,color:'#ffb76c',letter:'F',description:'Food campaigns, product pages and retail creative.'},
+ {id:'beauty',name:'Lakefront',x:-113,z:-90,color:'#ff9cba',letter:'B',description:'Beauty art direction, skincare and product stories.'},
+ {id:'tech',name:'Downtown',x:113,z:-90,color:'#75dcf8',letter:'T',description:'Product visualization, electronics, appliances and brand systems.'},
+ {id:'drinks',name:'Night District',x:-141,z:32,color:'#c7a1ff',letter:'N',description:'Beverage creative and visual identities.'},
+ {id:'studio',name:'Creative Quarter',x:141,z:32,color:'#a4e8bf',letter:'C',description:'Motion, digital products and studio experiments.'},
+ {id:'village',name:'Punjab Village',x:-63,z:131,color:'#f2d355',letter:'P',description:'An original Punjabi-inspired village, not a client case study.'}
 ];
-export const CONTACT={id:'contact',name:'Hill Viewpoint',x:600,z:-1500,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
-export const LAUNCH={id:'launch',name:'Launch pad',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
+export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
+export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
 export const PAD=DISTRICTS[0];
-export const LIMITS={x:810,near:50,far:-1800,low:2.6,high:44};
+export const LIMITS={x:205,near:205,far:-205,low:2.6,high:26};
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const forwardVector=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});
@@ -24,7 +24,7 @@ export function advance(s,input,dt){
  dt=clamp(dt,0,.13);
  s.yaw=(s.yaw||0)+(input.turn||0)*dt*1.95+(input.swipeYaw||0);
  const f=forwardVector(s.yaw),r=rightVector(s.yaw),x=input.forward!==undefined?f.x*input.forward+r.x*(input.strafe||0):(input.x||0),z=input.forward!==undefined?f.z*input.forward+r.z*(input.strafe||0):(input.z||0);
- const len=Math.max(1,Math.hypot(x,z)),blend=1-Math.exp(-4.7*dt),speed=input.speed||14;
+ const len=Math.max(1,Math.hypot(x,z)),blend=1-Math.exp(-4.7*dt),speed=input.speed||13.5;
  s.vx+=(x/len*speed-s.vx)*blend;s.vz+=(z/len*speed-s.vz)*blend;
  s.height=clamp(s.height+(input.height||0)*dt*4,LIMITS.low,LIMITS.high);
  s.x=clamp(s.x+s.vx*dt,-LIMITS.x,LIMITS.x);s.z=clamp(s.z+s.vz*dt,LIMITS.far,LIMITS.near);s.y+=(s.height-s.y)*blend;
@@ -42,5 +42,13 @@ export function cameraPose(s,mode,lookYaw=0,lookPitch=0){
  return {position:[s.x-f.x*back,s.y+rise+Math.sin(lookPitch)*back,s.z-f.z*back],target:[s.x+f.x*5.5,s.y+.22+Math.sin(lookPitch)*4,s.z+f.z*5.5]};
 }
 export function sweepPose(s,t){const x=clamp(t/5,0,1),a=x*Math.PI*.76;return {position:[s.x+Math.sin(a)*33,s.y+22-10*x,s.z+31*Math.cos(a)-72*x],target:[s.x,s.y*.4,s.z-100*x-14]}}
-export const ROAD_LINKS=[[LAUNCH,PAD],[PAD,DISTRICTS[1]],[PAD,DISTRICTS[2]],[DISTRICTS[1],DISTRICTS[3]],[DISTRICTS[2],DISTRICTS[4]],[DISTRICTS[3],DISTRICTS[4]],[DISTRICTS[3],DISTRICTS[5]],[DISTRICTS[4],CONTACT],[DISTRICTS[5],CONTACT]];
-export function zoneNear(s,range=70){const p=nearestPad(s,[LAUNCH,...DISTRICTS,CONTACT]);return distanceToPad(s,p)<=range?p:null}
+const ORDER=[DISTRICTS[0],DISTRICTS[2],DISTRICTS[4],CONTACT,DISTRICTS[5],DISTRICTS[3],DISTRICTS[1]];
+export const ROAD_LINKS=[...ORDER.map(d=>[LAUNCH,d]),...ORDER.map((d,i)=>[d,ORDER[(i+1)%ORDER.length]])];
+export function roadDistance(s,a,b){const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(s.x-a.x-t*dx,s.z-a.z-t*dz)}
+export const FAST_TRAVEL_SECONDS=3.8;
+export function travelPose(from,to,t,clearance=22){
+ const f=clamp(t,0,1);if(f===1)return{x:to.x,y:4.4,z:to.z,yaw:headingToward(from,to)};const smooth=v=>v*v*(3-2*v),rise=smooth(clamp(f/.20,0,1)),move=smooth(clamp((f-.20)/.60,0,1)),fall=smooth(clamp((f-.80)/.20,0,1));
+ const sky=Math.max(clearance,from.y,4.4),y=f<.20?from.y+(sky-from.y)*rise:f>.80?sky+(4.4-sky)*fall:sky;
+ return {x:from.x+(to.x-from.x)*move,y,z:from.z+(to.z-from.z)*move,yaw:smoothAngle(from.yaw||0,headingToward(from,to),smooth(clamp(f/.2,0,1)))}
+}
+export function zoneNear(s,range=49){const p=nearestPad(s,[LAUNCH,...DISTRICTS,CONTACT]);return distanceToPad(s,p)<=range?p:null}

@@ -5,7 +5,7 @@ export function readProgress(storage){try{const x=JSON.parse(storage.getItem(SAV
 export function saveProgress(storage,p){try{storage.setItem(SAVE_KEY,JSON.stringify(p));return true}catch{return false}}
 export function stamp(progress,id){if(!progress.stamps.includes(id))progress.stamps.push(id);return progress.stamps.length}
 export const rewards=p=>({colours:p.stamps.length>=3,trail:p.stamps.length>=5,fireworks:p.stamps.length>=7});
-export const RINGS=Array.from({length:8},(_,i)=>({x:Math.sin(i*.65)*16,z:-26-i*10,y:8+i%3*1.5}));
+export const RINGS=Array.from({length:8},(_,i)=>({x:Math.sin(i*.65)*3.5,z:-26-i*10,y:8+i%3*1.5}));
 export const nearRing=(s,p)=>Math.hypot(s.x-p.x,s.y-p.y,s.z-p.z)<4.1;
 export function raceStep(race,s,now,progress){if(!race||race.done)return race;const target=RINGS[race.index];if(target&&nearRing(s,target)){race.index++;if(race.index===RINGS.length){race.done=true;race.seconds=Math.max(.01,(now-race.start)/1000);if(progress.bestRace===null||race.seconds<progress.bestRace)progress.bestRace=race.seconds}}return race}
 export const startRace=now=>({start:now,index:0,done:false,seconds:null});
