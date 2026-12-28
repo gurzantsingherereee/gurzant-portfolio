@@ -137,3 +137,11 @@
 .dance-pulse{width:70px;height:70px;border-radius:50%;margin:16px auto;background:#ba7759;transform:scale(.9);transition:background .18s,transform .18s}
 .dance-pulse.on{background:#f1ac77;transform:scale(1.04)}
 @media(prefers-reduced-motion:reduce){.dance-pulse{transition:none;transform:none!important}}
+/* Phase 6: original in-game phone, zone cutscene and creative-star ticker. */
+.creative-ticker{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:9px;max-width:min(680px,68vw);padding:7px 12px;background:#162330e8;border:1px solid #ff9f643a;border-radius:5px;color:#f9dfb9;white-space:nowrap;font-size:10px;letter-spacing:.06em;pointer-events:none}
+.creative-ticker [data-stars]{color:#ffad6c;font-weight:750;flex:none}.ticker-work{overflow:hidden;text-overflow:ellipsis}
+.zone-cinematic{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,6vw,90px);background:linear-gradient(0deg,#050c15a0,transparent 58%)}
+.zone-cinematic span{font-weight:750;font-size:12px;letter-spacing:.23em;color:#ffb07a}.zone-cinematic h2{font-size:clamp(40px,8vw,118px);letter-spacing:-.055em;color:#fff4e2;text-shadow:0 2px 12px #18202b;line-height:1.02}.zone-cinematic p{margin:7px 0 14px;color:#ffe6cb}.zone-cinematic button{align-self:flex-start;pointer-events:auto;background:#1a2836cc}
+.flight-dialog a{display:inline-block;color:#ffddad;text-decoration:underline;margin:12px 7px}
+.flight-dialog small{font-size:10px;letter-spacing:.09em;color:#ffb27e;font-weight:700}
+@media(max-width:760px),(pointer:coarse){.creative-ticker{bottom:2px;max-width:95vw;padding:4px 7px;background:#162330f2;font-size:8px}.flight-tools{max-width:63vw;max-height:184px;overflow:auto}.flight-readout{top:190px}.zone-cinematic{padding-bottom:46px}}

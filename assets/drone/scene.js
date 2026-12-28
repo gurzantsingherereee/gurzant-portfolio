@@ -190,11 +190,11 @@ export function buildScene(renderer,textures,logo,lite){
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
   key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.009:w==='rain'?.004:.0018;
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
-  if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;scene.environmentIntensity=p.env*(1-storm*.25);
+  if(renderer){if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;}scene.environmentIntensity=p.env*(1-storm*.25);
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
- cityDetails=createCityDetails(scene,textures,logo,lite);const cityLife=createCityLife(scene,lite);
+ cityDetails=createCityDetails(scene,textures,logo,lite);const cityLife=createCityLife(scene,lite,textures);
  function update(s,elapsed,cam){
   cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
@@ -202,5 +202,5 @@ export function buildScene(renderer,textures,logo,lite){
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

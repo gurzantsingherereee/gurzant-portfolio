@@ -9,8 +9,8 @@ Read the existing 16-case catalog in assets/drone/projects.js and linked portfol
 - Test: deterministic flight unit tests; Vite production build. Physical GPU/browser tests pending (cloud browser lacks WebGL2).
 - Bugs / constraints: WebGL2 and reduced-motion fallback; photo panel and persisted filters expanded in phase 5.
 
-## Phases 2–5
-Pending, built in order; no invented case studies or metrics.
+## Build sequence
+Phases 1–6 are committed separately. No invented case studies or metrics.
 
 ## Phase 2 — Original expanded city
 - Done: six named districts plus Hill Viewpoint, separate departure pad, large map (manual diagonal crossing estimated ~2.9 minutes at 14 units/s, not measured on hardware), roads and bridges, original market shops, jharokha-inspired windows, string lights and painted signs, district landmarks, tractor/charpoys/dhaba/tubewell/mustard-field village, stadium/funfair/airport scenic builds. Real project art is shown on boards; Village and Hill are scenic rather than invented clients. Existing landing cards preserved. Nearby detail chunks are created on approach and hidden when distant.
@@ -18,7 +18,7 @@ Pending, built in order; no invented case studies or metrics.
 
 ## Phase 3 — Life & interiors
 - Done: nearby procedural pedestrians, five named fictional NPC roles with guide dialogue (not attributed quotes), vehicles and signals, chasing/scurrying dog meshes and birds, dismissible guide, openable house/studio/gallery/music-shop interior scenes with dedicated camera, real portrait/artwork in house/studio, Metro stations and moving elevated trains, shortened ride window with skip/fast travel.
-- Placeholders: street photography originals absent, explicitly labelled frames; house design is illustrative, not a claim about the actual home. No unlicensed album art or songs. Metro tunnels are a stylized window/fade, not explorable underground geometry; doors not individually animated yet. Packaging/process board abstract props; rooftop is labelled scenic room treatment.
+- Placeholders: street photography originals absent, explicitly labelled frames; house design is illustrative, not a claim about the actual home. No unlicensed album art or songs. Metro tunnels are a stylized window/fade, not explorable underground geometry; Phase 6 adds simplified station door slides. Packaging/process board abstract props; rooftop is labelled scenic room treatment.
 - Test: build and unit flight/ride helpers. GPU visuals and handset interactions not yet tested.
 
 ## Phase 4 — Nightlife, weather, spatial sound
@@ -28,5 +28,16 @@ Pending, built in order; no invented case studies or metrics.
 
 ## Phase 5 — Games, rewards, photo lab
 - Done: eight visible sequential race rings, timed best persisted; carry real case artwork to its matching district; photo-hunt of ten actual case boards; 15-second beat-tap game with best score; focal-point observation tool with no guessed correct answer; local storage stamps, delivery/race/photo/dance progress, unlocked orange/mint/black drone colours, light trail and hill fireworks route, three scenic secrets; filtered photo preview and PNG download. Mustard repeated geometry instanced, nearby scenery chunks created on approach, distant visibility disabled. Graphics toggle adjusts resolution and shadows; Low auto-selected on phones.
-- Placeholders: Gurzant's focal-point answer key pending (observations saved, no correctness score). No invented portfolio statistics. Claw machine is scenery, not a playable claw game; studio folding wall and train doors still simplified. Original gallery photos pending.
+- Placeholders: Gurzant's focal-point answer key pending (observations saved, no correctness score). No invented portfolio statistics. Claw machine is scenery, not a playable claw game; studio folding wall and train doors are simplified. Original gallery photos pending.
 - Test: deterministic flight, routes, metro interpolation, games/rewards persistence; build. Browser/device rendering, interaction through every path, 60fps/30fps, audio/listening and photo export on actual GPU remain unverified. No publish to production.
+
+## Phase 6 — Cinematic original open-world extension (requested after phase 5)
+- Done: original in-game phone with maps, labelled fictional brief scenarios derived from real project roles, messages, mission route and real final artwork/case links; project-exploration stars (unique reviewed actual projects, five-star cap); photo gallery (last ten small thumbnails stored on device); switchable original procedural radio stations; skippable first approach zone title/camera sweep; car/cycle/walk mode restricted to district land/highways; original stylized baraat, village kite festival, concert and rooftop fireworks unlocked by creative stars; ticker using the real case catalog. High-quality subtle bloom, existing sky movement, fog and water; Low disables bloom and lowers resolution/shadows.
+- Pending refinement: missions use generic explicitly fictional brief scenarios rather than actual client briefs (none supplied); car/cycle/walk is an original simplified simulation, not a full driving/character engine; train doors use basic station slides; claw machine remains scenic; no physics-engine obstacle collisions, wet roads use lower roughness and existing light sources rather than full screen-space reflections; no motion-blur pass (camera inertia and sweep are implemented). Gallery placeholders and focal-point answer keys still require owner originals/answers. No copied game IP or music.
+- Test: original unit test suite and build; real hardware GPU/60fps laptop/30fps mobile targets not verified. Production remains unchanged; final review branch only.
+
+## Final verification
+- 12 deterministic Node tests passed: physics, all district routes, camera states, boost, metro, stamp persistence, race, delivery, photography bookkeeping, dance, missions/stars, ride terrain and cinematics.
+- Three.js CPU geometry smoke test assembled all eight locations (seven districts plus launch), every six interior scene types, all weather mode state changes, game geometry and vehicle avatars without exceptions. This is not a rendered GPU test.
+- Static nearby district meshes batched by material (moving objects and image surfaces retained); repeated crop rows use InstancedMesh. Real case artwork used in original billboard and bus panels.
+- Normal site files remain unchanged from approved master. Branch-only source history and review deployment; no production ref change.

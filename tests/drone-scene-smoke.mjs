@@ -1,0 +1,31 @@
+/* CPU-side test: exercise actual Three scene geometry and streamed chunks, without pretending to test GPU shaders. */
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import * as T from 'three';
+function mockCanvas(){return {width:640,height:144,getContext:()=>({fillStyle:'',strokeStyle:'',font:'',lineWidth:1,textAlign:'',textBaseline:'',fillRect(){},strokeRect(){},fillText(){},createRadialGradient(){return {addColorStop(){}}}})}}
+globalThis.document={
+ createElement(tag){if(tag==='canvas')return mockCanvas();if(tag==='video')return {muted:false,loop:false,playsInline:false,src:'',play:()=>Promise.resolve(),pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}};return {}},
+ createElementNS(ns,tag){return {addEventListener(){},removeEventListener(){},set src(v){this._src=v},get src(){return this._src}}}
+};
+const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+try{
+ const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
+ const {DISTRICTS,CONTACT,LAUNCH}=await server.ssrLoadModule('/assets/drone/flight.js');
+ const {projects}=await server.ssrLoadModule('/assets/drone/projects.js');
+ const {buildInterior,INTERIORS}=await server.ssrLoadModule('/assets/drone/interiors.js');
+ const {createGameScene}=await server.ssrLoadModule('/assets/drone/game-scene.js');
+ const {createRides}=await server.ssrLoadModule('/assets/drone/cinematic.js');
+ const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:600,height:480})]));
+ const logo=new T.Texture({width:193,height:184});
+ const model=buildScene(null,textures,logo,true);
+ assert.equal(model.rotors.length,4);
+ for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
+ assert.equal(model.cityLife.groups.size,8);
+ model.environment('night','rain');model.setStars(5);model.update({x:CONTACT.x,y:8,z:CONTACT.z},25,model.camera);
+ model.environment('day','fog');model.environment('sunset','clear');
+ for(const i of INTERIORS){const room=buildInterior(i.id,textures,logo);room.resize(390,844);room.update(2);assert(room.scene.children.length>5);room.dispose();console.log('CPU interior assembly',i.name)}
+ const gs=createGameScene(model.scene,model.drone,textures);gs.update({x:0,y:8,z:-26},{index:0,done:false},null,{colour:'orange',trail:true},1);gs.reset();
+ const rides=createRides(model.scene,true);for(const mode of ['car','cycle','walk','drone'])rides.update({x:0,y:1,z:0,vx:1,vz:1},mode,1);
+ console.log('CPU scene / interiors / game geometry / ride assembly passed (GPU not tested).');
+ model.dispose();textures.forEach(t=>t.dispose());logo.dispose();
+}finally{await server.close()}

@@ -1,9 +1,10 @@
 // Original procedural scenery. No external model/texture dependencies or invented clients.
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
 export function createCityDetails(scene,textures,logo,lite){
- const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[];let night=false,wet=false;
+ const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[];let night=false,wet=false,starCount=0;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
  const mesh=(g,m,p,x,y,z)=>{const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);o.castShadow=!lite;o.receiveShadow=!lite;p.add(o);return o};
@@ -24,9 +25,16 @@ export function createCityDetails(scene,textures,logo,lite){
  function truck(p,x,z,c='#c24a36'){const g=new T.Group();p.add(g);g.position.set(x,0,z);box(g,0,1.1,0,2.2,2.1,5,c);box(g,0,1.8,1.35,2.2,1.1,2,'#f1c96e');box(g,0,1.9,2.38,1.7,.65,.12,'#274750');for(let i=-1;i<=1;i++)box(g,i*.65,1.65,-2.54,.45,.7,.13,palette[(i+3)%palette.length]);for(let s of [-1,1])for(let dz of [-1.55,1.5]){let o=cyl(g,s*1.09,.5,dz,.49,.49,.23,'#252827');o.rotation.z=Math.PI/2}return g}
  function boat(p,x,z){const g=new T.Group();p.add(g);g.position.set(x,-1.6,z);box(g,0,0,0,2.7,.55,6.3,'#b16d38');box(g,0,.3,0,2.35,.16,5.7,'#f5d49b');box(g,0,1.1,0,.12,1.8,.12,'#e7c995');mesh(new T.ConeGeometry(1.65,2.7,3), '#f2e8ce',g,0,1.4,0);moving.push({g,baseX:x,baseZ:z,boat:true});return g}
  function tower(p,x,z,w,h,d,c){box(p,x,h/2,z,w,h,d,c);for(let k=1;k<h;k+=2.8){box(p,x,k,z+d/2+.05,w*.74,.86,.12,'#4b929c');box(p,x+w/2+.05,k,z,.12,.86,d*.75,'#4b929c')}box(p,x,h+.18,z,w+.3,.36,d+.3,'#d7d2b3')}
+ function batchChunk(p){
+   const skip=new Set([...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g)]);
+   const groups=new Map(),removes=[];p.updateMatrixWorld(true);const inv=p.matrixWorld.clone().invert();
+   p.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.map||!o.geometry.attributes.uv)return;let n=o;while(n&&n!==p){if(skip.has(n))return;n=n.parent}const key=o.material.uuid;const entry=groups.get(key)||{material:o.material,geoms:[],cast:o.castShadow,receive:o.receiveShadow};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));entry.geoms.push(g);groups.set(key,entry);removes.push(o)});
+   for(const o of removes){o.removeFromParent();o.geometry.dispose()}
+   for(const entry of groups.values()){const merged=mergeGeometries(entry.geoms,false);entry.geoms.forEach(g=>g.dispose());if(merged){const m=new T.Mesh(merged,entry.material);m.castShadow=entry.cast;m.receiveShadow=entry.receive;p.add(m)}}
+ }
  function build(d){
   const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);
-  if(d.id==='launch'){for(let i=-2;i<=2;i++){box(p,i*15,1,-23,12,2,6,'#6c8792');sign(p,'AIR',i*15,2.5,-19.8,5,1.6)}return}
+  if(d.id==='launch'){for(let i=-2;i<=2;i++){box(p,i*15,1,-23,12,2,6,'#6c8792');sign(p,'AIR',i*15,2.5,-19.8,5,1.6)}batchChunk(p);return p}
   // Repeated architecture is deliberately shared and sparse in Low.
   for(let i=0;i<(lite?5:8);i++){const a=(i+.45)*Math.PI*2/(lite?5:8),x=Math.sin(a)*33,z=Math.cos(a)*33;shop(p,x,z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}
   lights(p,[-23,-25],[23,-25]);lights(p,[-23,25],[23,25]);truck(p,-16,12);truck(p,17,15,'#3d856d');
@@ -54,12 +62,15 @@ export function createCityDetails(scene,textures,logo,lite){
   if(d.id==='drinks'){const ring=mesh(new T.TorusGeometry(7,.13,8,40),'#e9ad68',p,39,8,-21);moving.push({g:ring,wheel:true});for(let i=0;i<12;i++){const a=i*Math.PI/6;box(p,39+Math.cos(a)*7,8+Math.sin(a)*7,-21,1.1,.85,1.2,palette[i%6])}box(p,39,3,-21,.35,6,.35,'#dde2d5');sign(p,'FUNFAIR',39,2,-18,6,1.3)}
   if(d.id==='studio'){box(p,-43,.6,0,12,.4,40,'#364449');for(let i=-3;i<=3;i++)box(p,-43,.83,i*5,.3,.025,2.5,'#f6dcb0');tower(p,-51,-17,3,8,3,'#b7bfc0');sign(p,'AIRPORT',-43,2,21,7,1.2)}
   // Seasonal lanterns; slow glow rather than flashes. A small scenic concert stage.
+  if(d.id==='village'){const g=new T.Group();p.add(g);g.position.set(-12,0,10);const t=truck(g,0,1,'#c48737');for(let i=0;i<8;i++){const a=box(g,-5+(i%4)*2,.75,4+Math.floor(i/4)*2,.44,1.5,.37,palette[i%6]);ball(g,a.position.x,1.72,a.position.z,.25,'#b9855b')}sign(g,'BARAAT / FESTIVAL',0,3,4,9,1.2);events.push({g,kind:'baraat',stars:2});for(let i=0;i<5;i++){const kite=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({color:palette[i],side:T.DoubleSide}));kite.rotation.z=Math.PI/4;kite.position.set(-10+i*4,13+i%2*2,9);g.add(kite)}}
+  if(d.id==='drinks'){const g=new T.Group();p.add(g);g.position.set(15,0,25);box(g,0,.65,0,11,1.3,7,'#5a486b');sign(g,'STREET CONCERT',0,3,3.6,8,1.6);for(let j=0;j<5;j++){box(g,-4+j*2,1.3,-1,.45,1.15,.35,palette[j]);ball(g,-4+j*2,2.15,-1,.25,'#b27b54')}events.push({g,kind:'concert',stars:3})}
   if(d.id==='village'||d.id==='contact'){for(let i=0;i<12;i++){const o=ball(p,-26+(i%6)*10,7+Math.floor(i/6)*2,-18+(i%3)*3,.31,mat('#ffc77d',true));lanterns.push({o,y:o.position.y,i})}}
   if(d.id==='contact'){box(p,23,1,-21,12,2,8,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
     for(let j=0;j<3;j++){const g=new T.Group();g.position.set(-18+j*17,24+j*3,-31);p.add(g);for(let k=0;k<42;k++){const phi=k*2.399963,the=Math.acos(1-2*(k+.5)/42),r=2;ball(g,Math.cos(phi)*Math.sin(the)*r,Math.cos(the)*r,Math.sin(phi)*Math.sin(the)*r,.07,mat(j%2?'#ff905c':'#ffe09f',true),6)}fireworks.push({g,j})}}
-  return p;
+  batchChunk(p);return p;
  }
  function environment(time,weather){night=time==='night';wet=weather==='rain';}
- function update(s,t){for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);if(dist<380&&!chunks.has(d.id))build(d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const l of lanterns){l.o.visible=night;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,chunks,dispose(){textTex.forEach(t=>t.dispose())}};
+ function setStars(count){starCount=count}
+ function update(s,t){for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);if(dist<380&&!chunks.has(d.id))build(d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.kind==='baraat'?-12+Math.sin(t*.11)*10:15}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
+ return {update,environment,setStars,chunks,dispose(){textTex.forEach(t=>t.dispose())}};
 }
