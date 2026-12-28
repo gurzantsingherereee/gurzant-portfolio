@@ -1,3 +1,5 @@
+import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,metroSample,metroTrain,METRO_SURFACE,TRACK_GAUGE} from './metro-network.js';
+import {roadRibbon} from './road-ribbon.js';
 import * as T from 'three';
 import {mountSportsCar,mountFleetVehicle} from './vehicle-assets.js';
 import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_SURFACE,tickFleet,vehicleFootprint,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
@@ -12,7 +14,7 @@ export const characters=[
  {id:'post',name:'Postman',line:'The Hill Viewpoint is a scenic route to the contact page.',district:'village'},
  {id:'performer',name:'Street performer',line:'The Night District has identity and motion work. Take a look around.',district:'drinks'}
 ];
-export function createCityLife(scene,lite,textures=new Map()){
+export function createCityLife(scene,lite,textures=new Map(),colliders=[]){
  const mats=new Map(),groups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[],railPillars=[];
  const m=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.82}));return mats.get(c)};
  const box=(g,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m(c));o.position.set(x,y,z);g.add(o);return o};
@@ -49,31 +51,40 @@ export function createCityLife(scene,lite,textures=new Map()){
  const roadG=new T.Group();scene.add(roadG);const artwork=[...textures.values()];
  const types=['sedan','suv','bus','sport','compact','cycle'],colors=['#b34c36','#315b7f','#e9bd64','#f38a2c','#d6d7cd','#54966a'];
  for(const [i,route] of trafficRoutes().entries())for(let k=0;k<(lite?Math.min(2,route.count):route.count);k++){
-  const special=route.id==='downtown-flyover-1'&&k===0,type=special?'sport':types[(i+k)%types.length],v=vehicle(scene,type,colors[(i+k)%colors.length]);
+  const special=route.id==='downtown-flyover-1'&&k===0,type=special?'sport':route.local?(i%3===0?'cycle':'compact'):types[(i+k)%types.length],v=vehicle(scene,type,colors[(i+k)%colors.length]);
   if(type==='bus'&&artwork.length){const t=artwork[(i+k)%artwork.length];for(let side of [-1,1]){const ad=new T.Mesh(new T.PlaneGeometry(3.8,.5),new T.MeshBasicMaterial({map:t}));ad.rotation.y=side*Math.PI/2;ad.position.set(side*1.083,.53,0);v.add(ad)}}
   vehicles.push({v,route,index:k,count:lite?Math.min(2,route.count):route.count,type,special,colour:colors[(i+k)%colors.length],fallback:v.children.slice()});
  }
- // Rail geometry and train motion share exactly the same trimmed, elevated centreline.
- for(const [i,route] of railRoutes().entries()){
-  const {start,end,len}=route,line=new T.Group();line.position.set((start.x+end.x)/2,0,(start.z+end.z)/2);line.rotation.y=Math.atan2(end.x-start.x,end.z-start.z);roadG.add(line);
-  const concrete='#8c9695',steel='#59686e';
-  box(line,0,2.81,0,3.5,.36,len,concrete);
-  for(let s of [-1,1])box(line,s*.72,RAIL_SURFACE-.065,0,.13,.13,len,steel);
-  for(let z=-len/2+.45;z<len/2;z+=.85)box(line,0,2.99,z,2.0,.12,.24,'#4c4541');
-  // Railway remains an independent elevated corridor. At crossings omit columns from the entire
-  // actual paved/sidewalk envelope; the continuous deck spans the crossing as an uninterrupted beam.
-  for(let z=-len/2+3;z<len/2;z+=15){
-   const x=line.position.x+Math.sin(line.rotation.y)*z,worldZ=line.position.z+Math.cos(line.rotation.y)*z;
-   if(distanceToRoadNetwork({x,z:worldZ})<ROAD_WIDTH/2+2.05+.8)continue;
-   box(line,0,1.28,z,.7,2.56,.8,concrete);box(line,0,2.51,z,3.4,.25,1.05,concrete);
-   railPillars.push(aabb(x,1.28,worldZ,1.08,2.56,1.08));
+ // Continuous elevated twin-track line, with curved rails, linked station platforms and access stairs.
+ const concrete='#a0a6a0',steel='#59686e',height=METRO_SURFACE;
+ const ribbon=(route,width,offset,y,depth,color)=>{const o=new T.Mesh(roadRibbon(route,width,offset,y,depth),m(color));roadG.add(o);return o};
+ ribbon(METRO_LOOP,7.4,0,height-.16,.62,concrete);
+ for(const side of [-1,1])ribbon(METRO_LOOP,.16,side*3.55,height+.3,.24,steel);
+ for(const track of METRO_TRACKS){
+  for(const side of [-1,1])ribbon(track.path,.13,side*TRACK_GAUGE,height,.12,steel);
+  for(let d=0;d<track.path.length;d+=lite?2.5:1.65){const p=metroSample(track.path,d),b=box(roadG,p.x,height-.10,p.z,2.1,.13,.24,'#4c4541');b.rotation.y=p.yaw;}
+ }
+ for(let d=7;d<METRO_LOOP.length;d+=17){
+  const p=metroSample(METRO_LOOP,d);
+  if(distanceToRoadNetwork(p)<ROAD_WIDTH/2+2.05+.9||colliders.some(b=>p.x>b.minX-1&&p.x<b.maxX+1&&p.z>b.minZ-1&&p.z<b.maxZ+1))continue;
+  box(roadG,p.x,(height-.7)/2,p.z,1.08,height-.7,1.08,concrete);const cross=box(roadG,p.x,height-.82,p.z,6.9,.32,1.3,concrete);cross.rotation.y=p.yaw;
+  railPillars.push(aabb(p.x,(height-.7)/2,p.z,1.08,height-.7,1.08));
+ }
+ for(const s of METRO_STATIONS){
+  const station=new T.Group();station.position.set(s.x,0,s.z);station.rotation.y=Math.atan2(s.dx,s.dz);roadG.add(station);
+  for(const side of [-1,1]){
+   box(station,side*4.65,height+.06,0,2.7,.30,14,concrete);box(station,side*3.43,height+.24,0,.12,.04,14,'#edc357');
+   box(station,side*4.65,height+2.55,0,2.9,.19,14.3,'#6d929b');
+   for(const z of [-5.7,0,5.7])box(station,side*5.82,height+1.4,z,.17,2.35,.17,steel);
+   for(const z of [-3,3])box(station,side*5.45,height+.55,z,.45,.48,1.8,'#42626b');
   }
-  for(const side of [-1,1]){box(line,side*1.64,3.19,0,.16,.25,len,steel);}
-  // Aligned end platforms; train door dwell occurs at each endpoint.
-  for(const z of [-len/2+5.8,len/2-5.8]){box(line,2.62,3.19,z,1.85,.30,11.6,'#b6b7a8');box(line,1.79,3.37,z,.055,.06,11.6,'#f4c86a');for(let d of [-4.5,4.5])box(line,3.1,4.3,z+d,.1,2,.1,steel);box(line,2.6,5.35,z,2.35,.16,11.8,'#78a6af')}
-  const train=new T.Group(),doors=[];scene.add(train);
-  for(let k=-1;k<=1;k++){let z=k*4.05;box(train,0,.99,z,2.35,1.62,3.85,'#e5d6ac');box(train,0,1.85,z,2.27,.15,3.78,'#ed6b32');for(let side of [-1,1]){box(train,side*1.185,1.28,z,.045,.57,2.92,'#467a8b');for(let leaf of [-1,1]){const door=box(train,side*1.21,.97,z+leaf*.24,.065,1.44,.46,'#dfb58d');doors.push({door,z:door.position.z,leaf})}for(const q of [-1.23,1.23])wheel(train,side*.72,.31,z+q,.30)}box(train,0,1.16,z+1.95,1.2,.84,.06,'#5d8a97');if(k<1)box(train,0,.69,z+2.025,1.6,.62,.20,'#38484c')}
-  trains.push({train,route,offset:i*4.2,doors});
+  for(let i=0;i<34;i++){const top=.08+(i+1)/34*(height+.21-.08);box(station,s.side*5.15,top/2,-19+(i+.5)*13/34,1.5,top,13/34+.02,concrete);}
+  for(const side of [-1,1])for(let i=0;i<7;i++){const f=i/6,top=.08+f*(height+.21-.08);box(station,s.side*5.15+side*.76,top+.50,-19+f*13,.09,.99,.09,steel);}
+ }
+ for(const [i,track] of METRO_TRACKS.entries()){
+  const train=new T.Group(),cars=[],doors=[];scene.add(train);
+  for(let k=-1;k<=1;k++){const car=new T.Group();train.add(car);cars.push({car,k});box(car,0,.99,0,2.35,1.62,3.85,'#e5d6ac');box(car,0,1.85,0,2.27,.15,3.78,'#ed6b32');for(let side of [-1,1]){box(car,side*1.185,1.28,0,.045,.57,2.92,'#467a8b');for(let leaf of [-1,1]){const door=box(car,side*1.21,.97,leaf*.24,.065,1.44,.46,'#dfb58d');doors.push({door,z:door.position.z,leaf})}for(const q of [-1.23,1.23])wheel(car,side*.72,.31,q,.30)}box(car,0,1.16,-1.95,1.2,.84,.06,'#5d8a97');}
+  trains.push({train,track,offset:i*25,doors,cars});
  }
   // Batch static rail pieces by material (ties, decks, pillars, platforms); no per-sleeper draw calls.
  roadG.updateMatrixWorld(true);const staticParts=new Map();roadG.traverse(o=>{if(!o.isMesh)return;const k=o.material.uuid,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(!staticParts.has(k))staticParts.set(k,{material:o.material,geometry:[]});staticParts.get(k).geometry.push(g);});
@@ -85,7 +96,8 @@ export function createCityLife(scene,lite,textures=new Map()){
   for(const b of birds){if(!b.obj.parent.visible)continue;const scatter=distanceToPad(s,b.d)<20?5:1;b.obj.position.set(Math.sin(t*.3+b.i)*13*scatter,7+b.i*.9+Math.sin(t+b.i),Math.cos(t*.3+b.i)*13*scatter);b.obj.rotation.y=t*.5+b.i;b.obj.children[0].rotation.z=Math.sin(t*9+b.i)*.5;b.obj.children[1].rotation.z=-Math.sin(t*9+b.i)*.5}
   const dt=lastTrafficTime===null?0:Math.min(.13,Math.max(0,t-lastTrafficTime));lastTrafficTime=t;tickFleet(vehicles,dt,t,s.walking?s:null);
   for(const v of vehicles){const p=v.pose;v.v.visible=p.visible&&Math.hypot(s.x-p.x,s.z-p.z)<290;v.v.position.set(p.x,p.y,p.z);v.v.rotation.y=p.yaw;if(!v.special&&v.type!=='cycle'&&!v.fleet&&!v.fleetLoading&&Math.hypot(s.x-p.x,s.z-p.z)<160){v.fleetLoading=true;mountFleetVehicle(v.v,v.type,lite,v.colour).then(model=>{if(!model)return;if(!active){model.root.removeFromParent();return;}v.fleet=model;v.fallback.forEach(o=>o.visible=false);v.v.userData.wheels=model.wheels}).catch(e=>console.warn('Original fleet fallback:',e?.message))}if(v.special&&!v.licensed&&!v.loading&&!lite&&Math.hypot(s.x-p.x,s.z-p.z)<65){v.loading=true;mountSportsCar(v.v,lite).then(model=>{if(!active){model.root.removeFromParent();return;}v.licensed=model;v.fallback.forEach(o=>o.visible=false);v.v.userData.wheels=model.wheels}).catch(e=>console.warn('Traffic sports car fallback:',e?.message))}for(const pivot of v.v.userData.wheels||[])pivot.rotation.x=-p.distance/.36}
-  for(const v of trains){const p=trainMotion(v.route,t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;v.train.position.set(p.x,RAIL_SURFACE,p.z);v.train.rotation.y=p.yaw}
+  for(const v of trains){const p=metroTrain(v.track,t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;for(const {car,k} of v.cars){const q=metroSample(v.track.path,p.along+k*4.05*v.track.direction);car.position.set(q.x,RAIL_SURFACE,q.z);car.rotation.y=q.yaw+(v.track.direction<0?Math.PI:0)}}
+
    signals.forEach((sig,i)=>sig.material.color.set(Math.floor(t/8+i)%2?'#ff5c42':'#64e484'));
  }
  function nearest(s){return npcs.filter(n=>!n.ambient).map(n=>({...n,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)})).sort((a,b)=>a.distance-b.distance)[0]||null}

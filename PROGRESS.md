@@ -100,3 +100,15 @@ Old Bazaar is rebuilt using the commissioned original detailed architecture and 
 - Explicit paved junction approaches and crosswalk clearance; autonomous traffic remains on reserved lanes. Rail remains on separate straight offset corridors with pillars kept outside roadway and sidewalk. Generic frontage placement avoids actual roads and rails. No new districts or project content changed.
 - Existing authored Palm Avenue, Old Bazaar, career rooms, downtown landmarks and case studies preserved; five new original architectural facade models replace generic infill within the playable city boundary.
 - Integrated 37 automated tests passed; CPU actual GLB, real road/rail geometry and map/interaction checks, renderer-double launch and all existing 7 district landing/metro/story/Palm Avenue paths, Vite build passed. Actual WebGL device visuals and FPS not verified.
+
+## Connected city street network
+- Corrected the two original Downtown approaches which terminated inside collision volumes. Added linked Bazaar perimeter streets, north/south cross streets, real bazaar main-street connections, Downtown west and north frontage, active boulevard junctions, exact Palm Avenue tie, a graded road bridge across the actual Downtown river, and two graded ramps joining both ends of the existing flyover. No new zones or changes to normal portfolio content.
+- Every road, connector and authored highway centerline belongs to one connected geometric component; every endpoint joins another same-height street. Shared real paths drive the pavement, walking and map coordinates; level-aware road snapping includes the bridge and ramps. Original local building collision bounds and Palm Avenue lot positions are preserved.
+- Local connector centerlines sampled against original Downtown/Bazaar building colliders and Palm villa footprints; no intersections found. Existing narrower authored streets retain their previously built facade clearances. Existing decorative skyline was set beyond the playable northern boundary, and the scenic boat moved clear of the new bridge. No added third-party assets.
+- 40 automated units including real route graph and graded surfaces, CPU scene and renderer-double DOM flow passed. Physical device/GPU visuals and FPS remain unverified. Waterfront extension deferred in favour of the user's connectivity correction.
+
+### Connected transport and city lighting
+- Implemented continuous twin-track elevated metro, all eight district stations, actual curved rail geometry, station access stairs, train dwell and synchronized route/mapping. New street and river crossing network connects existing flyover ramps and all district entrances.
+- Actual lights now illuminate nearby surfaces, windows change at night, and rain changes avenue road material.
+- Automated route joins, train geometry, walking surfaces, controls and CPU scene/runtime verification complete. GPU rendering and physical mobile/laptop FPS remain untested.
+- User-supplied Buick archive being audited separately; no raw marketplace model or unverified license has been added to the public site.

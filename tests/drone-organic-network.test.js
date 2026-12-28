@@ -11,7 +11,7 @@ const same=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<1e-8;
 test('organic roads preserve exact authored entrances; selected curves have smooth grades and modest length',()=>{
  const routes=roadRoutes();assert.equal(routes.length,ROAD_LINKS.length);assert(routes.filter(r=>r.curved).length>=8);
  for(const r of routes){
-  const old=segment(r.a,r.b,0,0,.058);assert(same(old.start,r.path.points[0]));assert(same(old.end,r.path.points.at(-1)));
+  const old=segment(r.a,r.b,0,0,.058);assert(same(old.start,r.path.points[0]));if(r.rerouted){assert(r.b===tech);assert(!same(old.end,r.path.points.at(-1)));continue}assert(same(old.end,r.path.points.at(-1)));
   assert(r.len>=old.len-1e-8&&r.len/old.len<1.15);
   if(!r.curved)continue;
   assert(r.path.points.length>30);assert(r.len>old.len+.08);
@@ -23,7 +23,7 @@ test('organic roads preserve exact authored entrances; selected curves have smoo
   assert(radius>16,'bend radius '+ids(r)+' '+radius);assert(Math.abs(samplePath(r.path,.01).yaw-Math.atan2(-old.n.dx,-old.n.dz))<.02);
  }
  const exact=roadSegment(tech,studio);assert(!exact.curved&&exact.path.points.length===2);assert(same(exact.start,AVENUE.start));assert(nearestPathPoint(AVENUE.end,exact.path).distance<1e-8);
- assert(!roadSegment(food,tech).curved);assert.equal(railSegment(tech,studio).offset,28);
+ assert(roadSegment(food,tech).rerouted);assert.equal(railSegment(tech,studio).offset,28);
 });
 test('continuous ribbons use path points, true world height, normals and path-following markings',()=>{
  for(const r of roadRoutes()){
@@ -47,6 +47,7 @@ test('walking, lake bypass and separate straight rail corridors remain geometric
  for(const r of roadRoutes())for(let f=.10;f<.91;f+=.08){const p=samplePath(r.path,r.len*f),s=walkSurface(p.x,p.z,{priorY:.06});assert(s,['water on',ids(r),f]);assert(['road','junction','landing pad'].includes(s.kind),s.kind)}
  const r=roadRoutes().find(r=>ids(r)==='drinks-beauty');
  for(let i=0;i<90;i++){const a=i*Math.PI/45,p={x:-140+20*Math.cos(a),z:-69+14*Math.sin(a)};assert(nearestPathPoint(p,r.path).distance>ROAD_WIDTH/2+2.06)}
- for(const rail of railRoutes()){assert.equal(rail.path.points.length,2);const r=roadSegment(rail.a,rail.b);if(r.bend>0)assert(rail.offset<0);else if(r.bend<0)assert(rail.offset>0)}
+ const rails=railRoutes();assert.equal(rails.length,8);for(let i=0;i<rails.length;i++){const r=rails[i],n=rails[(i+1)%rails.length];assert(r.path.points.length>2);assert(Math.hypot(r.end.x-n.start.x,r.end.z-n.start.z)<.01);}
+
  assert.equal(walkSurface(LAUNCH.x+8,LAUNCH.z,{priorY:.06}).kind,'junction');
 });

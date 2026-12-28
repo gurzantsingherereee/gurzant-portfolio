@@ -1,6 +1,7 @@
 // Shared road, rail and vehicle coordinates. Units are metres; Y is up.
 import { ROAD_LINKS,DISTRICTS,LAUNCH,CONTACT } from './flight.js';
-export const ROAD_WIDTH=13.5,RAIL_OFFSET=10.5,RAIL_SURFACE=3.12,LANE_OFFSET=2.7;
+import {METRO_SURFACE,metroRoutes,metroRide} from './metro-network.js';
+export const ROAD_WIDTH=13.5,RAIL_OFFSET=10.5,RAIL_SURFACE=METRO_SURFACE,LANE_OFFSET=2.7;
 const trim=d=>d.id==='food'?49:d.id==='tech'?44:0;
 const normal=(a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return{x:dz/l,z:-dx/l,dx:dx/l,dz:dz/l,length:l}};
 export function segment(a,b,minimum=0,offset=0,y=0){
@@ -24,6 +25,12 @@ const roadCache=new Map();
 export function roadSegment(a,b){
  const key=a.id+'-'+b.id;if(roadCache.has(key))return roadCache.get(key);
  const chord=segment(a,b,0,0,.058);if(!chord)return null;
+ // The old Downtown endpoints landed inside GLB towers. Lead into the actual frontage junctions instead.
+ const keyName=a.id+'-'+b.id,authoredApproach=keyName==='launch-tech'?[[a.x,a.z],[19,-13],[34,-27],[41,-36],[45,-42]]:keyName==='food-tech'?[[chord.start.x,chord.start.z],[44.6,-130],[51,-141],[73,-141],[93,-141],[109,-141]]:null;
+ if(authoredApproach){
+  const points=catmull(authoredApproach).map(([x,z])=>({x,z,y:.058})),p=path(points),result={...chord,start:points[0],end:points.at(-1),len:p.length,chordLength:chord.len,path:p,curved:true,rerouted:true,bend:0,trimStart:trim(a),trimEnd:trim(b)};
+  roadCache.set(key,result);return result;
+ }
  const [amplitude,skew,guardStart,guardEnd]=bendFor(a,b),active=chord.len-guardStart-guardEnd,curved=!!amplitude&&active>=24,points=[];
  const count=curved?Math.ceil(chord.len/1.4):1;
  for(let i=0;i<=count;i++){
@@ -50,7 +57,8 @@ export function samplePath(p,distance){
  return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t,yaw:Math.atan2(-n.dx,-n.dz),dx:n.dx,dz:n.dz};
 }
 export function offsetPath(points,offset){
- return points.map((p,i)=>{const n=normal(points[Math.max(0,i-1)],points[Math.min(points.length-1,i+1)]);return{x:p.x+n.x*offset,y:p.y,z:p.z+n.z*offset}})
+ const closed=points.length>3&&Math.hypot(points[0].x-points.at(-1).x,points[0].z-points.at(-1).z)<.001;const last=points.length-1;
+ return points.map((p,i)=>{const n=normal(points[closed&&(i===0||i===last)?last-1:Math.max(0,i-1)],points[closed&&(i===0||i===last)?1:Math.min(last,i+1)]);return{x:p.x+n.x*offset,y:p.y,z:p.z+n.z*offset}})
 }
 export function slicePath(p,start=0,end=p.length){
  const lo=Math.max(0,Math.min(p.length,start)),hi=Math.max(lo,Math.min(p.length,end));
@@ -62,7 +70,7 @@ export function slicePath(p,start=0,end=p.length){
 export function nearestPathPoint(p,route){
  let best=null;for(let i=1;i<route.points.length;i++){const a=route.points[i-1],b=route.points[i],n=normal(a,b),f=Math.max(0,Math.min(n.length,(p.x-a.x)*n.dx+(p.z-a.z)*n.dz)),x=a.x+n.dx*f,z=a.z+n.dz*f,d=Math.hypot(p.x-x,p.z-z);if(!best||d<best.distance)best={distance:d,x,z,y:a.y+(b.y-a.y)*f/n.length,yaw:Math.atan2(-n.dx,-n.dz),along:route.cumulative[i-1]+f}}return best;
 }
-export function distanceToRoadNetwork(p){let d=Infinity;for(const route of roadRoutes()){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
+export function distanceToRoadNetwork(p){let d=Infinity;for(const route of [...roadRoutes(),...districtStreetRoutes()]){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export function distanceToRailNetwork(p){let d=Infinity;for(const route of railRoutes()){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export const JUNCTION_RADIUS=16.8,JUNCTION_CLEAR=21.5;
 export function junctionApproach(route){return{start:route.trimStart===0?JUNCTION_CLEAR:0,end:route.trimEnd===0?JUNCTION_CLEAR:0}}
@@ -75,12 +83,69 @@ const DOWNTOWN=DISTRICTS.find(d=>d.id==='tech');
 const P=catmull([[-42,-43],[-27,-40],[-8,-39],[12,-42],[28,-40],[42,-33],[55,-21],[61,-6],[60,13],[55,32]]);
 export const downtownHighway=path(P.map(([x,y])=>({x:DOWNTOWN.x+x,z:DOWNTOWN.z-y,y:2.45})));
 function local(x,z,y=.045){return{x:DOWNTOWN.x+x,z:DOWNTOWN.z+z,y}}
+// Local streets share the same metre-coordinate paths for rendered pavement, walking, driving and map.
+// The four legacy approaches to the authored districts now terminate on actual street junctions.
+let localStreets;export function districtStreetRoutes(){
+ if(localStreets)return localStreets;
+ const food=DISTRICTS.find(d=>d.id==='food'),tech=DISTRICTS.find(d=>d.id==='tech'),studio=DISTRICTS.find(d=>d.id==='studio'),routes=[];
+ const add=(id,pts,width=6.4,opts={})=>{const p=path(pts.map(([x,z,y=.058])=>({x,z,y})));routes.push({id,path:p,width,sidewalk:opts.sidewalk??.85,authored:!!opts.authored,traffic:opts.traffic!==false,graded:!!opts.graded,nodeA:opts.a,nodeB:opts.b});};
+ const east=roadSegment(food,tech).start,west=roadSegment(DISTRICTS.find(d=>d.id==='beauty'),food).end;
+ // Perimeter lanes clear every existing shop row. North/south streets tie both side approaches into the main bazaar.
+ for(const [side,entry] of [[-1,west],[1,east]]){
+  const x=side*37,at=entry.z;
+  add('bazaar-entry-'+side,[[entry.x,entry.z],[x,at]],9,{a:'bazaar-external-'+side,b:'bazaar-side-'+side});
+  add('bazaar-perimeter-north-'+side,[[x,at],[x,-203.5]],6,{a:'bazaar-side-'+side,b:'bazaar-north-'+side});
+  add('bazaar-perimeter-south-'+side,[[x,at],[x,-85.5]],6,{a:'bazaar-side-'+side,b:'bazaar-south-'+side});
+  add('bazaar-north-cross-'+side,[[x,-203.5],[0,-203.5]],4.8,{sidewalk:.2,a:'bazaar-north-'+side,b:'bazaar-north-center'});
+  add('bazaar-south-cross-'+side,[[x,-85.5],[0,-85.5]],6.4,{a:'bazaar-south-'+side,b:'bazaar-south-center'});
+ }
+ add('bazaar-main-north',[[0,-203.5,.004],[0,-145,.004]],12.45,{authored:true,traffic:false,a:'bazaar-north-center',b:'food'});
+ add('bazaar-main-south',[[0,-145,.004],[0,-96,.004]],12.45,{authored:true,traffic:false,a:'food',b:'bazaar-launch-entry'});
+ add('bazaar-launch-tie',[[0,-96,.058],[0,-85.5,.058]],12.45,{authored:false,traffic:false,a:'bazaar-launch-entry',b:'bazaar-south-center'});
+ // Downtown: clear north and south frontage, existing north-south and east-west boulevard, continuous west ring.
+ const palm=roadSegment(tech,studio).start;
+ add('downtown-south-palm',[[109,-48],[116,-48],[palm.x,palm.z]],7.4,{a:'tech-boulevard-south',b:'tech-palm'});
+ add('downtown-west-ring',[[45,-42],[45,-90],[45,-141]],7.2,{a:'tech-west-south',b:'tech-west-north'});
+ add('downtown-north-west',[[45,-141],[55,-141],[109,-141]],7.4,{a:'tech-west-north',b:'tech-north',traffic:false});
+ add('downtown-north-boulevard',[[109,-141],[109,-132,.01]],9,{a:'tech-north',b:'tech-boulevard-north'});
+ add('downtown-main-north',[[109,-132,.01],[109,-90,.01]],10,{authored:true,traffic:false,a:'tech-boulevard-north',b:'tech-main'});
+ add('downtown-main-south',[[109,-90,.01],[109,-48,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-boulevard-south'});
+ add('downtown-main-west',[[109,-90,.01],[68,-90,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-boulevard-west'});
+ add('downtown-west-tie',[[68,-90,.01],[45,-90,.058]],5.6,{sidewalk:.2,a:'tech-boulevard-west',b:'tech-west-mid'});
+ add('downtown-main-east',[[109,-90,.01],[130,-90,.01]],10,{authored:true,traffic:false,a:'tech-main',b:'tech-river-west'});
+ // A genuinely continuous stone deck across the existing river; approach ramps stay on the original road.
+ add('downtown-river-bridge',[[130,-90,.01],[133,-90,.42],[161.5,-90,.42],[169,-90,.058],[174,-90,.058]],7.2,{graded:true,a:'tech-river-west',b:'tech-river-east'});
+ add('downtown-east-bank',[[174,-141],[174,-90]],7.2,{a:'tech-east-north',b:'tech-river-east'});
+ add('downtown-north-bank-tie',[[109,-141],[174,-141]],7.4,{a:'tech-north',b:'tech-east-north'});
+ // Existing flyover is unchanged. Graded pavement joins both of its previously hanging ends to the street ring.
+ const f=downtownHighway.points[0],l=downtownHighway.points.at(-1);
+ add('downtown-flyover-west-ramp',[[45,-42,.058],[55,-43,.58],[64,-45,1.55],[f.x,f.z,f.y]],7.2,{graded:true,a:'tech-west-south',b:'tech-highway-west'});
+ add('downtown-flyover-east-ramp',[[l.x,l.z,l.y],[169,-129,1.60],[171,-137,.62],[174,-145,.058]],10.5,{graded:true,a:'tech-highway-east',b:'tech-east-ramp'});
+ add('downtown-east-ramp-tie',[[174,-145],[174,-141]],7.2,{a:'tech-east-ramp',b:'tech-east-north'});
+ localStreets=routes;return routes;
+}
+export function localStreetFloor(x,z,priorY=null){
+ let best=null;for(const s of districtStreetRoutes()){
+  const h=nearestPathPoint({x,z},s.path),road=h.distance<=s.width/2+.06,side=!road&&h.distance<=s.width/2+s.sidewalk;
+  if(!road&&!side)continue;
+  if(priorY!==null&&Math.abs(h.y-priorY)>.48)continue;
+  const y=h.y+(side?.095:0),score=priorY===null?(road?0:1):Math.abs(y-priorY)+(side?.01:0);
+  if(!best||score<best.score)best={y,kind:road?'road':'sidewalk',score};
+ }return best&&{y:best.y,kind:best.kind}
+}
 let cachedTraffic;export function trafficRoutes(){
  if(cachedTraffic)return cachedTraffic;const routes=[];
  for(const road of roadRoutes())for(const sign of [-1,1]){
   const a=road.a,b=road.b,from=Math.max(0,26-road.trimStart),to=road.path.length-Math.max(0,26-road.trimEnd);if(to-from<8)continue;
   const trimmed=slicePath(road.path,from,to);let pts=offsetPath(trimmed.points,sign*LANE_OFFSET);if(sign<0)pts=pts.reverse();
   const lane=path(pts);routes.push({id:a.id+'-'+b.id+'-'+sign,path:lane,speed:road.curved?8.2:8.8,count:Math.max(1,Math.min(3,Math.floor(lane.length/24))),road});
+ }
+ for(const street of districtStreetRoutes()){
+  if(!street.traffic||street.path.length<14||street.graded)continue;
+  for(const sign of [-1,1]){
+   let pts=offsetPath(slicePath(street.path,3,street.path.length-3).points,sign*Math.min(2.7,street.width*.25));if(sign<0)pts=pts.reverse();
+   routes.push({id:'local-'+street.id+'-'+sign,path:path(pts),speed:4.2,count:1,local:true});
+  }
  }
  for(const s of [-1,1]){
   let pts=offsetPath(downtownHighway.points,s*2.5);if(s<0)pts.reverse();
@@ -94,7 +159,7 @@ let cachedTraffic;export function trafficRoutes(){
  ])routes.push({id,path:path(pts),speed:4.3,count:1});
  return cachedTraffic=routes;
 }
-let cachedRails;export function railRoutes(){return cachedRails??=ROAD_LINKS.map(([a,b])=>railSegment(a,b)).filter(seg=>seg&&seg.len>20).map(seg=>({...seg,path:path([seg.start,seg.end])}))}
+let cachedRails;export function railRoutes(){return cachedRails??=metroRoutes()}
 // Deterministic longitudinal kinematics: finite acceleration/deceleration, same-lane headway,
 // no teleporting cars across the playable space. Fade out as vehicles reach trimmed endpoints.
 export function vehicleMotion(route,t,index=0,count=route.count){
@@ -115,18 +180,10 @@ export function trainMotion(route,t,offset=0){
  const p=samplePath(route.path,dist);
  return{...p,yaw:p.yaw+(reverse?Math.PI:0),open:u<dwell,velocity:u<dwell?0:6*travel*(1-travel)*usable/run,distance:dist};
 }
-export function nearestRailRide(from,to,progress){
- const zones=[LAUNCH,...DISTRICTS,CONTACT],nearest=p=>zones.reduce((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)<Math.hypot(p.x-b.x,p.z-b.z)?a:b);
- const a=nearest(from),b=nearest(to),rails=railRoutes(),direct=rails.find(r=>(r.a.id===a.id&&r.b.id===b.id)||(r.a.id===b.id&&r.b.id===a.id));
- let seq=direct?[{r:direct,reverse:direct.b.id===a.id}]:[];
- if(!seq.length){for(const [x,y] of [[a,LAUNCH],[LAUNCH,b]]){if(x.id===y.id)continue;const r=rails.find(r=>(r.a.id===x.id&&r.b.id===y.id)||(r.a.id===y.id&&r.b.id===x.id));if(r)seq.push({r,reverse:r.b.id===x.id})}}
- if(!seq.length)return{position:[from.x,4,from.z],target:[to.x,4,to.z],underground:true,station:true};
- let t=Math.max(0,Math.min(.999999,progress))*seq.length,idx=Math.floor(t),f=t-idx,{r,reverse}=seq[idx],p=samplePath(r.path,r.path.length*(reverse?1-f:f)),sign=reverse?-1:1;
- return{position:[p.x,RAIL_SURFACE+1.45,p.z],target:[p.x+p.dx*20*sign,RAIL_SURFACE+1.35,p.z+p.dz*20*sign],underground:f<.09||f>.94,station:f<.10||f>.90};
-}
+export function nearestRailRide(from,to,progress){return metroRide(from,to,progress)}
 let cachedDriveLanes;export function driveLanes(){
  // Player navigation uses entire paved approaches; autonomous traffic still stops short of landing pads.
- return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
+ return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...districtStreetRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*Math.min(LANE_OFFSET,r.width*.25))))),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
 }
 export function closestRoad(p){
  let best=null;const groundLevel=Number.isFinite(p.y)&&p.y>=-.25&&p.y<3.1?p.y-.10:null;for(const route of driveLanes()){const hit=nearestPathPoint(p,route);if(!hit)continue;if(groundLevel!==null&&Math.abs(hit.y-groundLevel)>.55)continue;if(!best||hit.distance<best.distance)best=hit}return best;

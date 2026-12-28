@@ -1,7 +1,8 @@
+import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-network.js';
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
-import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS} from './traffic-paths.js';
+import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor} from './traffic-paths.js';
 import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
@@ -17,14 +18,17 @@ export function distanceToPath(x,z,points){
 }
 export function walkSurface(x,z,{priorY=null}={}){
  if(x<-LIMITS.x+R||x>LIMITS.x-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
+ const metro=metroWalkSurface(x,z,{priorY});if(metro)return metro;
  // Actual Downtown flyover is at Y=2.45. At ground level the same XY is UNDER the deck, not atop it.
- const high=distanceToPath(x,z,downtownHighway.points);
+ const high=distanceToPath(x,z,downtownHighway.points),local=localStreetFloor(x,z,priorY);
+ if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(2.45-priorY))return local;
  if(high&&high.d<=4.95&&(priorY===null||priorY>1.75))return {y:2.45,kind:'flyover'};
  const tx=x-tech.x,tz=z-tech.z;
  // Waterfront's river rectangle is x=19.5..48.5 in local model and z +/- 44.
- if(tx>19.65&&tx<48.35&&Math.abs(tz)<44.15)return null;
+ if(tx>19.65&&tx<48.35&&Math.abs(tz)<44.15)return local&&local.y>=.25?local:null;
  // Lake surface matches the existing ellipse in scene.js.
  if(((x-(beauty.x-27))/20.2)**2+((z-(beauty.z+21))/14.2)**2<1)return null;
+ if(local&&local.y>.25)return local;
  if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};
  // Same apron elevation and curved ribbons as scene.js. Do not invent sidewalks in trimmed junctions.
  if(pads.some(p=>p.id!=='food'&&p.id!=='tech'&&Math.hypot(x-p.x,z-p.z)<JUNCTION_RADIUS))return{y:.070,kind:'junction'};
@@ -33,7 +37,9 @@ export function walkSurface(x,z,{priorY=null}={}){
   if(hit.distance<ROAD_WIDTH/2+.08)return{y:.058,kind:'road'};
   if(hit.distance<ROAD_WIDTH/2+2.07&&hit.along>=j.start-.07&&hit.along<=p.path.length-j.end+.07)sidewalk=true;
  }
+ if(local&&local.kind==='road')return local;
  if(sidewalk)return{y:.153,kind:'sidewalk'};
+ if(local)return local;
  if(Math.abs(x-food.x)<7.9&&Math.abs(z-food.z)<57.5)return {y:Math.abs(x-food.x)<6.24?.004:.129,kind:Math.abs(x-food.x)<6.24?'road':'sidewalk'};
  if(Math.abs(tx+4)<4.9&&Math.abs(tz)<37||Math.abs(tz)<4.9&&tx>-38&&tx<18)return {y:.01,kind:'road'};
  // Continuous terrain is genuinely present under the rest of the city. District plazas are slightly raised.
@@ -109,7 +115,7 @@ export const bazaarPropBounds=OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','
  const c=Math.abs(Math.cos(p.yaw||0)),q=Math.abs(Math.sin(p.yaw||0)),w=(dims[0]*c+dims[2]*q)*scale,d=(dims[0]*q+dims[2]*c)*scale;
  return {minX:food.x+p.x-w/2,maxX:food.x+p.x+w/2,minY:p.y||0,maxY:(p.y||0)+dims[1]*scale,minZ:food.z+p.z-d/2,maxZ:food.z+p.z+d/2}
 });
-export const stationContexts=railRoutes().flatMap(r=>{const dx=r.end.x-r.start.x,dz=r.end.z-r.start.z,n=Math.hypot(dx,dz)||1,u={x:dx/n,z:dz/n},side={x:u.z,z:-u.x};return [[r.start,r.a,1],[r.end,r.b,-1]].map(([p,zone,dir])=>({name:zone.name,zone:zone.id,x:p.x+u.x*5.8*dir+side.x*2.62,z:p.z+u.z*5.8*dir+side.z*2.62,y:0}))});
+export const stationContexts=METRO_STATIONS.flatMap(s=>[{name:s.name,zone:s.zone,...s.access},{name:s.name,zone:s.zone,x:s.x+s.dz*s.side*4.7,z:s.z-s.dx*s.side*4.7,y:METRO_SURFACE+.21}]);
 export const MAP_MARGIN=22,MAP_SPAN=LIMITS.x*2+MAP_MARGIN*2;
 export function mapPercent(x,z){return {left:100*(x+LIMITS.x+MAP_MARGIN)/MAP_SPAN,top:100*(z-LIMITS.far+MAP_MARGIN)/(LIMITS.near-LIMITS.far+2*MAP_MARGIN)}}
 export function makeCityMap(doc){
@@ -119,8 +125,10 @@ export function makeCityMap(doc){
  svg.append(create('rect',{x:tech.x+19.5,y:tech.z-44,width:29,height:88,rx:1,fill:'#366273',opacity:.68}));
  svg.append(create('ellipse',{cx:beauty.x-27,cy:beauty.z+21,rx:20,ry:14,fill:'#366273',opacity:.68}));
  for(const road of roadPaths){svg.append(create('polyline',{points:road.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
+ for(const street of districtStreetRoutes())svg.append(create('polyline',{points:street.path.points.map(p=>p.x+','+p.z).join(' '),stroke:street.graded?'#9cbbc2':'#5a777d','stroke-width':street.width*.57,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
  // Rail lines are drawn separately (dashed), reflecting the actual elevated corridors rather than curved roads.
- for(const rail of railRoutes())svg.append(create('line',{x1:rail.start.x,y1:rail.start.z,x2:rail.end.x,y2:rail.end.z,stroke:'#a0aaa9','stroke-width':1.5,'stroke-dasharray':'4 5',opacity:.55}));
+ svg.append(create('polyline',{points:METRO_LOOP.points.map(p=>p.x+','+p.z).join(' '),stroke:'#79d8e4','stroke-width':2.2,fill:'none','stroke-linejoin':'round'}));
+ for(const s of METRO_STATIONS)svg.append(create('circle',{cx:s.x,cy:s.z,r:2.8,fill:'#b5f4ff',stroke:'#1b4b62','stroke-width':.6}));
  svg.append(create('line',{x1:AVENUE.start.x,y1:AVENUE.start.z,x2:AVENUE.end.x,y2:AVENUE.end.z,stroke:'#f1c897','stroke-width':5,'stroke-linecap':'round'}));
  svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
  for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));

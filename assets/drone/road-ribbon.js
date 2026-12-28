@@ -21,3 +21,10 @@ export function roadRibbon(route,width,offset=0,y=.058,depth=.035){
 export function roadStrip(route,from,to,width,offset,y,depth=0){
  if(to-from<=.01)return null;return roadRibbon(slicePath(route,from,to),width,offset,y,depth);
 }
+
+// Continuous graded deck, used by real ramp/bridge links. Width and UVs match road ribbons.
+export function gradedRoadRibbon(route,width,offset=0,raise=0,depth=.035){
+ const g=roadRibbon(route,width,offset,0,depth);if(!g)return null;const pos=g.attributes.position,n=route.points.length;
+ for(let i=0;i<pos.count;i++){const row=Math.floor((i%(n*2))/2);pos.setY(i,pos.getY(i)+route.points[row].y+raise)}
+ pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();return g;
+}
