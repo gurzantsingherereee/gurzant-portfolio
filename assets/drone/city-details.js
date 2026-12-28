@@ -36,7 +36,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
    for(const entry of groups.values()){const merged=mergeGeometries(entry.geoms,false);entry.geoms.forEach(g=>g.dispose());if(merged){const m=new T.Mesh(merged,entry.material);m.castShadow=entry.cast;m.receiveShadow=entry.receive;p.add(m)}}
  }
  function build(d){
-  const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);if(d.id==='food')return p;
+  const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);if(d.id==='food'||d.id==='tech')return p;
   if(d.id==='launch'){for(let i=-2;i<=2;i++){box(p,i*15,1,-23,12,2,6,'#6c8792');sign(p,'AIR',i*15,2.5,-19.8,5,1.6)}batchChunk(p);return p}
   // Repeated architecture is deliberately shared and sparse in Low.
   for(let i=0;i<(lite?5:8);i++){const a=(i+.45)*Math.PI*2/(lite?5:8),x=Math.sin(a)*33,z=Math.cos(a)*33;shop(p,x,z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}

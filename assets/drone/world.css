@@ -154,3 +154,21 @@
 @media(prefers-reduced-motion:reduce){.loader-pad img{animation:none}}
 .fast-travel{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:12px;padding:9px 12px;background:#172733ed;border:1px solid #fff4;border-radius:8px;white-space:nowrap;font-size:12px}
 .fast-travel button{min-height:30px;padding:5px 12px;background:#ff945b;color:#111e29}
+/* Coastal review: only the round map, zone and two actions by default. */
+.flight-hud .flight-brand,.flight-hud .flight-readout>div:not(:first-child){display:none}
+.flight-hud .flight-top{justify-content:flex-end}
+.flight-quick{display:flex;gap:7px}.flight-quick button{min-height:38px;background:#172530e8;border:1px solid #eef0f45c;border-radius:20px;padding:6px 18px;color:#fff}
+.flight-hud .flight-tools{display:none;position:absolute;right:0;top:48px;gap:7px;flex-wrap:wrap;width:min(390px,90vw);max-width:none;max-height:min(65vh,470px);overflow:auto;background:#182732f7;padding:13px;border-radius:12px;justify-content:flex-start}
+.flight-menu-open .flight-hud .flight-tools{display:flex}
+.flight-hud .flight-readout{left:16px;top:16px;max-width:55vw;padding:9px 13px;border-radius:20px}
+.flight-hud .flight-readout>div:first-child span{display:none}
+.flight-hud .flight-map{width:128px;padding:5px;border-radius:50%;background:#172530e8;border:1px solid #edf2f66d}
+.flight-hud .flight-map-plot{width:116px;height:116px;overflow:hidden;border-radius:50%;margin:0}
+.flight-hud .flight-map-head,.flight-hud .flight-map select,.flight-hud .flight-map [data-route]{display:none}
+.flight-menu-open .flight-hud .flight-map{border-radius:12px;width:155px}.flight-menu-open .flight-hud .flight-map-plot{margin:0 auto}
+.flight-menu-open .flight-hud .flight-map-head,.flight-menu-open .flight-hud .flight-map select,.flight-menu-open .flight-hud .flight-map [data-route]{display:block}
+.flight-hud .flight-map .flight-marker{height:17px;width:13px;border-radius:0;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%);background:#ff7035;box-shadow:none}
+.flight-hud .flight-controls.help-hidden,.flight-hud .creative-ticker:not(.near-landmark){display:none}
+.flight-hud .flight-controls{display:block;max-width:min(245px,50vw);font-size:10px}
+.flight-hud .flight-bottom{pointer-events:none}.flight-hud .flight-bottom>*{pointer-events:auto}
+@media(max-width:760px),(pointer:coarse){.flight-hud .flight-map{width:95px}.flight-hud .flight-map-plot{width:83px;height:83px}.flight-hud .flight-controls{display:none}.flight-hud .flight-tools{max-height:55vh}.flight-quick button{padding:5px 12px;min-height:34px}.flight-hud .flight-readout{top:10px;left:10px}}

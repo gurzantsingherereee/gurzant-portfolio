@@ -23,7 +23,7 @@ const HTML = `
 <div class="flight-hud" hidden>
  <div class="creative-ticker"><span data-stars>Creative stars 0/5</span><span class="ticker-work" data-news></span><span data-art-stream></span></div>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="low">Low</option><option value="high">High</option></select></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-quick"><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
  <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-land" data-land hidden>Press Space or tap to land<small data-landing-name></small></button>
  <div class="flight-bottom">
@@ -83,7 +83,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
     q('[data-error]').textContent=message;q('.flight-error').hidden=false;q('.flight-error button').focus();
   }
   for(const button of qa('[data-exit]'))on(button,'click',exit);
+  let helpTimer=0;function hideHelpLater(){clearTimeout(helpTimer);helpTimer=setTimeout(()=>q('.flight-controls').classList.add('help-hidden'),5000)}
+  hideHelpLater();on(q('[data-menu]'),'click',()=>{const show=overlay.classList.toggle('flight-menu-open');q('[data-menu]').setAttribute('aria-expanded',String(show));});
   on(document,'keydown',e=>{
+    if(e.key.toLowerCase()==='h'){q('.flight-controls').classList.toggle('help-hidden');return;}
     if(e.key==='Tab'){
       const focusables=qa('button:not([disabled]), input, a[href], canvas[tabindex]').filter(el=>!el.closest('[hidden]'));
       // Keep focus in the current overlay, and in the landing panel while it is open.
@@ -146,9 +149,9 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function switchCamera(){cameraMode=nextCamera(cameraMode);q('[data-camera]').textContent=CAMERA_MODES[cameraMode];firstFrame=true;canvas.focus()}
   on(q('[data-camera]'),'click',switchCamera);
   on(q('[data-map]'),'click',()=>{const el=q('.flight-map');el.hidden=!el.hidden;q('[data-map]').setAttribute('aria-pressed',String(!el.hidden))});
-  on(q('[data-quality]'),'change',e=>{lite=e.target.value==='low';if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1:1.65));renderer.shadowMap.enabled=!lite;resize();if(!lite&&model)queueHighGraphics(500)}});
+  on(q('[data-quality]'),'change',e=>{lite=e.target.value==='low';if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1:e.target.value==='medium'?1.25:1.65));renderer.shadowMap.enabled=!lite;resize();if(!lite&&model)queueHighGraphics(500)}});
   on(q('[data-skip-launch]'),'click',()=>{swept=true;q('[data-skip-launch]').textContent='City sweep skipped';q('[data-skip-launch]').disabled=true});
-  function endSweep(){swept=true;sweepElapsed=0;phase='flying';state.height=4.4;firstFrame=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;q('.robot-guide').hidden=false;queueHighGraphics(1800);canvas.focus()}
+  function endSweep(){swept=true;sweepElapsed=0;phase='flying';state.height=4.4;firstFrame=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;q('.robot-guide').hidden=true;hideHelpLater();queueHighGraphics(1800);canvas.focus()}
   on(q('[data-skip-sweep]'),'click',endSweep);
   function toast(t){q('.photo-notice').textContent=t;clearTimeout(photoTimer);photoTimer=setTimeout(()=>q('.photo-notice').textContent='',2300)}
   function capturePhoto(){
@@ -335,7 +338,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         q('[data-dest]').textContent='To '+dest.name;q('[data-dist]').textContent=distanceToPad(state,dest).toFixed(0)+' m';
         q('[data-route]').textContent=travel?'Skip / arrive':'Fly to district';q('[data-landing-name]').textContent=near.name;
         q('.flight-marker').style.left=((state.x+LIMITS.x)/(LIMITS.x*2)*100)+'%';
-        q('.flight-marker').style.top=((state.z-LIMITS.far)/(LIMITS.near-LIMITS.far)*100)+'%';
+        q('.flight-marker').style.top=((state.z-LIMITS.far)/(LIMITS.near-LIMITS.far)*100)+'%';q('.flight-marker').style.transform='translate(-50%,-50%) rotate('+(-state.yaw)+'rad)';q('.creative-ticker').classList.toggle('near-landmark',distanceToPad(state,zone)<18);
         q('[data-land]').hidden=phase!=='flying'||!canLand(state,near);
       }
     }

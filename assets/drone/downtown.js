@@ -1,0 +1,35 @@
+/* Stage 1 original coastal Downtown. The existing Downtown pad and panels remain authoritative.
+ * Compressed binary GLB is fetched only inside Drone Mode; one asset per sample block. */
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+import modelUrl from './downtown/downtown.glb.bin?url';
+import hdriUrl from './downtown/sunset.hdr?url';
+import layout from './downtown/layout.json';
+import {districtProjects} from './projects.js';
+import {aabb} from './collision.js';
+export function downtownColliders(d){return layout.colliders.map(([x,z,w,depth,h])=>aabb(d.x+x,h/2-.25,d.z+z,w,h,depth))}
+export function createDowntown(scene,textures,lite,d,waterMaterial){
+ const root=new T.Group();root.name='coastal-downtown-stage1';root.position.set(d.x,-.25,d.z);scene.add(root);
+ let closed=false;const owned=[],signs=[],materialMaps=[];
+ // Keep the existing art safe and accurately fitted; higher-resolution source replaces the square stream when ready.
+ for(const [id,x,z,y,w,h] of layout.billboards){
+  const item=districtProjects.tech.find(p=>p.id===id),fallback=textures.get(id);
+  const m=new T.MeshBasicMaterial({map:fallback||null,color:fallback?0xffffff:0x20292e,toneMapped:false,side:T.DoubleSide});
+  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),m);mesh.position.set(x,y,z-.21);mesh.rotation.y=Math.PI;root.add(mesh);owned.push(mesh);signs.push(mesh);
+  if(typeof Image!=='undefined'&&item?.image){const img=new Image();img.decoding='async';img.onload=()=>{if(closed)return;const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=lite?2:8;tex.needsUpdate=true;const a=img.naturalWidth/img.naturalHeight,aw=Math.min(w,h*a),ah=aw/a;mesh.geometry.dispose();mesh.geometry=new T.PlaneGeometry(aw,ah);m.map=tex;m.needsUpdate=true;materialMaps.push(tex)};img.src=item.image}
+ }
+ const ready=(async()=>{
+  const response=await fetch(modelUrl);if(!response.ok)throw Error('Downtown GLB unavailable');
+  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const gltf=await new GLTFLoader().parseAsync(bytes,'');if(closed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}
+  gltf.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=!lite;o.receiveShadow=true;if(o.material.name==='river water'&&waterMaterial){o.material.dispose();o.material=waterMaterial;o.castShadow=false;}});
+  root.add(gltf.scene);return root
+ })();
+ return{root,ready,dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose())}};
+}
+export async function loadDowntownHDR(renderer){
+ if(!renderer?.capabilities?.isWebGL2)return null;
+ const source=await new RGBELoader().loadAsync(hdriUrl);source.mapping=T.EquirectangularReflectionMapping;
+ const gen=new T.PMREMGenerator(renderer),target=gen.fromEquirectangular(source);gen.dispose();return{target,source,dispose(){target.dispose();source.dispose()}};
+}

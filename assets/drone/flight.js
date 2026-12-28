@@ -9,7 +9,7 @@ export const DISTRICTS=[
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
 export const PAD=DISTRICTS[0];
-export const LIMITS={x:205,near:205,far:-205,low:2.6,high:26};
+export const LIMITS={x:205,near:205,far:-205,low:2.6,high:60};
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const forwardVector=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});
@@ -41,7 +41,7 @@ export function cameraPose(s,mode,lookYaw=0,lookPitch=0){
  const back=mode===1?3.5:5.9,rise=mode===1?1.0:1.7;
  return {position:[s.x-f.x*back,s.y+rise+Math.sin(lookPitch)*back,s.z-f.z*back],target:[s.x+f.x*5.5,s.y+.22+Math.sin(lookPitch)*4,s.z+f.z*5.5]};
 }
-export function sweepPose(s,t){const x=clamp(t/5,0,1),a=x*Math.PI*.76;return {position:[s.x+Math.sin(a)*33,s.y+22-10*x,s.z+31*Math.cos(a)-72*x],target:[s.x,s.y*.4,s.z-100*x-14]}}
+export function sweepPose(s,t){const x=clamp(t/5,0,1),a=x*Math.PI*.6;return {position:[118+Math.sin(a)*63,72-20*x,-90+86*Math.cos(a)],target:[113,16,-90]}}
 const ORDER=[DISTRICTS[0],DISTRICTS[2],DISTRICTS[4],CONTACT,DISTRICTS[5],DISTRICTS[3],DISTRICTS[1]];
 export const ROAD_LINKS=[...ORDER.map(d=>[LAUNCH,d]),...ORDER.map((d,i)=>[d,ORDER[(i+1)%ORDER.length]])];
 export function roadDistance(s,a,b){const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(s.x-a.x-t*dx,s.z-a.z-t*dz)}
