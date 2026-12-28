@@ -2,6 +2,23 @@
   const one = (sel,scope=document) => scope.querySelector(sel);
   const list = (sel,scope=document) => Array.from(scope.querySelectorAll(sel));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  // Cursor click signature: pointer feedback, independent of clicks or navigation.
+  function burst(x,y) {
+    if(reduced.matches) return;
+    const el=document.createElement('span');
+    el.className='gs-click-burst';el.setAttribute('aria-hidden','true');
+    el.style.setProperty('--click-x',x+'px');el.style.setProperty('--click-y',y+'px');
+    document.body.append(el);setTimeout(()=>el.remove(),490);
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0||!e.target.closest('a,button,summary,[role="button"]'))return;
+    if(e.target.closest('[data-air-drone],.drone-interface'))return;
+    burst(e.clientX,e.clientY);
+  },{passive:true,capture:true});
+  document.addEventListener('click',e=>{
+    if(e.detail!==0||!e.target.closest('a,button,summary,[role="button"]'))return;
+    const r=e.target.closest('a,button,summary,[role="button"]').getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);
+  },{passive:true,capture:true});
   const header = one('.site-head');
   const menu = one('.mobile-toggle');
   function setMenu(state) {

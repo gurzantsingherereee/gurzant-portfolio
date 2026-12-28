@@ -1,5 +1,5 @@
 // The normal portfolio does not load the 3D engine, textures or Web Audio.
-import droneArt from './entry-drone.svg';
+import droneArt from './entry-drone.webp';
 const entry = document.querySelector('[data-drone-entry]');
 const drone = document.querySelector('[data-air-drone]');
 const stage = document.querySelector('[data-air-stage]');
@@ -78,7 +78,8 @@ if (entry) {
     drone.addEventListener('click',launch); // tap or keyboard
     drone.addEventListener('pointerdown',e=>{
       if(loading||stop||!e.isPrimary||e.button!==0||reduced.matches) return;
-      gesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+      const rect=drone.getBoundingClientRect();
+      gesture={id:e.pointerId,x:e.clientX,y:e.clientY,rect,moved:false};
       drone.setPointerCapture(e.pointerId);
       drone.classList.add('is-grabbed');
     });
@@ -86,9 +87,9 @@ if (entry) {
       if(!gesture||gesture.id!==e.pointerId) return;
       const x=e.clientX-gesture.x,y=e.clientY-gesture.y;
       if(Math.hypot(x,y)>18) gesture.moved=true;
-      const maxX=stage.clientWidth*.29,maxY=stage.clientHeight*.25;
-      drone.style.setProperty('--drag-x',Math.max(-maxX,Math.min(maxX,x))+'px');
-      drone.style.setProperty('--drag-y',Math.max(-maxY,Math.min(maxY,y))+'px');
+      const r=gesture.rect;
+      drone.style.setProperty('--drag-x',Math.max(8-r.left,Math.min(innerWidth-8-r.right,x))+'px');
+      drone.style.setProperty('--drag-y',Math.max(8-r.top,Math.min(innerHeight-8-r.bottom,y))+'px');
       drone.style.setProperty('--drag-tilt',Math.max(-13,Math.min(13,x*.16))+'deg');
     });
     drone.addEventListener('pointerup',e=>{

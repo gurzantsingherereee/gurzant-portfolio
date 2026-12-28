@@ -15,3 +15,5 @@ Select sunset/day/night and clear/rain/fog. Mute and volume control mechanical s
 
 ## Performance
 Lazy-loaded Three.js and textures, static geometry merged by material, artwork textures resized for WebGL, quality-dependent real shadows with contact shadows retained, reduced-motion and WebGL2 fallback.
+
+The homepage launch drone uses a transparent render of the same procedural body, arms, rotor guards, skids and G decal from the original city model. The image drifts over open page space and can be dragged before the portal transition.
