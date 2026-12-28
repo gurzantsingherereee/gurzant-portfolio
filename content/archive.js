@@ -3,7 +3,7 @@ const pdf = file => 'https://ugc.production.linktr.ee/' + file;
 const video = id => 'https://www.youtube.com/watch?v=' + id;
 const instagram = path => 'https://www.instagram.com/' + path;
 const ext = 'target="_blank" rel="noopener noreferrer"';
-const arrow = '<span aria-hidden="true">↗</span>';
+
 export const groups = [
   ['visuals','Product visuals','AI-assisted product visuals','A docking station in a pool of light, a mouse the size of a building. I used light and scale to give each product a different presence.',[
     ['dock-17','17-in-1 docking station','Connectivity and charging','Bestor docking station on a plinth, with callouts around the ports',pdf('84b4ea0f-9bf6-4d1f-aeb0-e47c6d9404b0_ggg.pdf')],
@@ -48,26 +48,65 @@ export const groups = [
   ]]
 ];
 
-function card([id, name, note, alt, href, pages=1], category) {
-  const platform = href.endsWith('.pdf') ? 'PDF' : href.includes('instagram.com') ? 'Instagram' : href.includes('youtube.com') ? 'YouTube' : 'Figma';
-  const label = id === 'february' ? 'Original link' : platform === 'PDF' ? 'Open PDF' : platform;
-  const poster = pages > 1 ? id + '-2' : id;
-  const dest = 'href="' + href + '" ' + ext;
-  const visual = alt ? '<a class="print-art" href="/folio/'+poster+'.webp" data-proof="'+id+'" data-pages="'+pages+'" aria-label="Enlarge '+name+' · '+note+'"><img loading="lazy" decoding="async" src="/folio/thumbs/'+poster+'.webp" alt="'+alt+'"><span aria-hidden="true">＋</span></a>'
-    : '<a '+dest+' class="print-art print-missing"><strong>28<br>Feburary</strong><small>Preview unavailable</small></a>';
-  return '<article class="print-item" data-piece="'+id+'" data-category="'+category+'">'+visual+
-    '<div class="print-meta"><div><h3>'+name+'</h3><p>'+note+'</p></div><a class="print-source" '+dest+' aria-label="'+label+' · '+name+'">'+label+' '+arrow+'</a></div></article>';
+const categories={
+  packaging:'packaging tech bestor',
+  visuals:'visuals tech bestor',
+  renders:'3d tech bestor',
+  films:'ai tech motion bestor',
+  posters:'posters social',
+  music:'music motion',
+  web:'product'
+};
+const labels={
+  packaging:'Packaging', visuals:'AI product visuals', renders:'3D render', films:'AI product film',
+  posters:'Unofficial artwork', music:'Music video', web:'Web design'
+};
+const pieces=groups.flatMap(([key,,,,rows])=>rows.map(([id,title,note,alt,url,pages=1])=>{
+  const reel=url.includes('instagram.com/reel/');
+  const player=id==='february'?'':reel?'instagram':url.includes('youtube.com')?'youtube':'';
+  const tags=categories[key]+(reel?' motion':'')+(id==='gigamouse'?' campaign':'');
+  const poster=pages>1?id+'-2':id;
+  const credit=key==='posters'?note.replace('Unofficial poster','Personal work'):key==='music'?'Aagni':key==='web'?'Figma Sites':'Bestor India';
+  const caption=key==='posters'?credit+(reel?' visualizer':id==='glitch-gabru'?' · Unofficial poster':' poster'):credit+' · '+labels[key];
+  return {id,title:id==='february'?'28 February':title,caption,alt,url,pages,poster,key,tags,player,note};
+}));
+const pointer='<svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+const play='<span class="watch-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3.8v16.4a1 1 0 0 0 1.5.86l13-8.2a1 1 0 0 0 0-1.72l-13-8.2A1 1 0 0 0 6 3.8"/></svg></span>';
+function tile(p,filmstrip=false){
+  const {id,poster,title,caption,note,key,tags,url,player,pages,alt}=p;
+  const words=[note,key==='posters'?'music artwork':'',id==='chehre'?'cherhe':'',id==='chargexpert'?'charge expert':'',id==='february'?'28 feburary':'',id==='portfolio'?'website figma':''].join(' ');
+  const extra=filmstrip?'screen-card':'project-tile';
+  const img='<img src="/folio/thumbs/'+poster+'.webp" loading="lazy" decoding="async" alt="'+alt+'" draggable="false">';
+  const controls=player?play:pages>1?'<span class="film-tag">'+pages+' sheets</span>':'';
+  const cover=alt?img+controls:'<div class="release-title">28 February<small>Original YouTube link only</small></div>';
+  const href='href="'+url+'" '+ext;
+  const trigger=alt?' data-preview="'+id+'" data-pages="'+pages+'" data-player="'+player+'" aria-haspopup="dialog"':'';
+  const style=alt?' style="--cover:url(/folio/thumbs/'+poster+'.webp)"':'';
+  return '<a class="'+extra+' piece" data-piece="'+id+'" data-cats="'+tags+'" data-keywords="'+words+'" '+href+trigger+'>'+
+    '<div class="project-stage proof-'+key+'"'+style+'>'+cover+'</div>'+
+    '<div class="project-info"><div><h3>'+title+'</h3><p>'+caption+'</p></div><span>'+pointer+'</span></div></a>';
 }
-
-export function archive(bestor=false) {
-  const list=bestor ? groups.slice(0,4) : groups;
-  const filters=[['all','All'],...list].map(([k,label])=>'<button type="button" data-shelf="'+k+'" aria-pressed="'+(k==='all')+'">'+label+'</button>').join('');
-  const sections=list.map(([k,,title,body,rows])=>'<section class="print-group print-'+k+'" data-chapter="'+k+'"><div class="print-lead"><h2>'+title+'</h2><p>'+body+'</p></div><div class="print-grid">'+rows.map(r=>card(r,k)).join('')+'</div></section>').join('\n');
-  return '<div class="print-archive" id="archive">'+
-    '<div class="print-controls" hidden><div role="group" aria-label="Choose work type">'+filters+'</div><input type="search" aria-label="Search the archive" placeholder="Search the archive"></div>'+
-    '<div class="print-status" role="status"></div><button class="print-reset" hidden>Show all work</button>'+sections+
-    '<div class="print-end">'+(bestor?'<a href="/projects/archive/">Posters, films and earlier work '+arrow+'</a>':'<a href="/projects/bestor/">Bestor India case study '+arrow+'</a>')+'<a href="https://linktr.ee/Gurzantsinghere" '+ext+'>My Linktree '+arrow+'</a></div>'+
-    '<dialog class="proof" aria-labelledby="proof-name"><div class="proof-top"><h2 id="proof-name"></h2><button type="button" data-dismiss aria-label="Close artwork">×</button></div>'+
-    '<div class="proof-frame"><img alt=""></div><div class="proof-bar"><button data-prev aria-label="Previous artwork">←</button><span aria-live="polite"></span><button data-next aria-label="Next artwork">→</button><button data-zoom aria-pressed="false">Zoom in</button><a '+ext+'>Original '+arrow+'</a></div></dialog></div>';
+const byId=new Map(pieces.map(p=>[p.id,p]));
+const viewer='<dialog class="proof" aria-labelledby="proof-name"><div class="proof-top"><div><h2 id="proof-name"></h2><p data-credit></p></div><button type="button" data-dismiss aria-label="Close preview">×</button></div>'+
+  '<div class="proof-frame"><img alt=""><div class="proof-player" hidden></div></div><div class="proof-bar"><button data-prev aria-label="Previous artwork">←</button><span aria-live="polite"></span><button data-next aria-label="Next artwork">→</button><button data-zoom aria-pressed="false">Zoom in</button><a '+ext+'></a></div></dialog>';
+function bestor(){
+  return '<nav class="piece-links" id="archive" aria-label="Bestor work">'+
+    groups.slice(0,4).map(([key,name])=>'<a href="#bestor-'+key+'">'+name+' ↓</a>').join('')+'</nav>'+
+    groups.slice(0,4).map(([key,,name])=>'<section class="collection" id="bestor-'+key+'"><h2>'+name+'</h2><div class="project-grid">'+pieces.filter(p=>p.key===key).map(p=>tile(p)).join('')+'</div></section>').join('');
 }
-
+function films(){
+  return '<section class="more-films" aria-labelledby="more-films-title"><div class="section-title"><h3 id="more-films-title">Product films, music videos &amp; reels</h3><div class="strip-controls"><button data-slide="-1" aria-label="Previous videos">←</button><button data-slide="1" aria-label="More videos">→</button></div></div>'+
+    '<div class="film-strip">'+pieces.filter(p=>p.player).sort((a,b)=>Number(a.player==='instagram')-Number(b.player==='instagram')).map(p=>tile(p,true)).join('')+'</div></section>';
+}
+export function portfolio(html){
+  const selected=new Set();
+  const result=html.replace(/<!-- pieces:([a-z0-9,\-]+) -->/g,(_,names)=>{
+    if(names==='viewer')return viewer;
+    if(names==='bestor')return bestor();
+    if(names==='films')return films();
+    const rows=names==='remaining'?pieces.filter(p=>!selected.has(p.id)):names.split(',').map(id=>byId.get(id));
+    return rows.map(p=>{if(!p||selected.has(p.id))throw Error('Missing or repeated work in '+names);selected.add(p.id);return tile(p)}).join('\n');
+  });
+  const size=result.match(/class="project-tile\b/g)?.length;
+  return result.replace('<!-- work-count -->',size+' pieces');
+}

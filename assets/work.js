@@ -5,10 +5,10 @@ const empty = document.getElementById('work-empty');
 const reset = document.querySelector('.clear-query');
 const buttons = [...document.querySelectorAll('[data-filter]')];
 const labels = new Map(buttons.map(btn=>[btn.dataset.filter,(btn.getAttribute('aria-label') || btn.textContent.trim())]));
-const normalise = s => s.normalize('NFKD').toLowerCase().replace(/[’'\u0300-\u036f]/g,'');
+const normalise = s => s.replace(/[–—-]/g,' ').normalize('NFKD').toLowerCase().replace(/[’'\u0300-\u036f]/g,'');
 const projects = [...document.querySelectorAll('.project-tile')].map(card=>{
   const tags = card.dataset.cats.split(' ');
-  const text = normalise([card.innerText || card.textContent,card.dataset.keywords,...tags.map(k=>labels.get(k))].join(' '));
+  const text = normalise([card.innerText || card.textContent,card.dataset.keywords,...tags,...tags.map(k=>labels.get(k))].join(' '));
   return {card,tags,text};
 });
 let category='all';
@@ -17,9 +17,12 @@ function render(persist=true) {
   let count=0;
   for (const {card,tags,text} of projects) {
     card.hidden = (category !== 'all' && !tags.includes(category)) || !terms.every(term=>text.includes(term));
-    if (!card.hidden) count++;
+    if (!card.hidden) {
+      count++;
+      if(count<=2) card.querySelectorAll('img').forEach(img=>img.loading='eager');
+    }
   }
-  results.textContent = count + (count===1?' project':' projects');
+  results.textContent = count + (count===1?' piece':' pieces');
   if (activeCategory) activeCategory.textContent = labels.get(category) || 'All work';
   empty.hidden = count !== 0;
   reset.hidden = category==='all' && !search.value;

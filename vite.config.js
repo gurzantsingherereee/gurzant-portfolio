@@ -1,4 +1,4 @@
-import { archive } from './content/archive.js';
+import { portfolio } from './content/archive.js';
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { copyFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ const previews = {
 export default defineConfig({
   base: './',
   plugins: [
-    { name:'portfolio-archive', transformIndexHtml:{order:'pre', handler(html) {
-      return html.replace(/<!-- archive:(bestor|all) -->/g, (_,scope)=>archive(scope==='bestor'));
+    { name:'portfolio-work', transformIndexHtml:{order:'pre', handler(html) {
+      return portfolio(html);
     }} },
     {name:'identity-first-load', transformIndexHtml(html) {
       const boot = "<script>(function(){var d=document.documentElement;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('gurzant-intro-v1'))return;sessionStorage.setItem('gurzant-intro-v1','1');d.classList.add('gs-intro');var start=performance.now(),ended=false;function leave(){if(ended)return;ended=true;setTimeout(function(){d.classList.add('gs-intro-done');setTimeout(function(){d.classList.remove('gs-intro','gs-intro-done')},250)},Math.max(0,1050-(performance.now()-start)))}window.addEventListener('load',leave,{once:true});setTimeout(leave,1800)}catch(e){d.classList.remove('gs-intro','gs-intro-done')}})();</script>";

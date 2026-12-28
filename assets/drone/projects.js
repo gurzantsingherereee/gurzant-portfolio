@@ -35,8 +35,8 @@ export const projects=[
  p('haldirams-motion','Haldiram’s in motion','Product GIFs, AI video & editing',poster,{video:bhujia,poster}),
  p('gan-charger','25W GaN charger','Marketplace graphics, PDP design',gan),
  p('studies','Studio studies','Art direction, product experiments',studies),
- p('posters','Posters & visualizers','Unofficial music artwork','/folio/thumbs/glitch-gabru.webp',{url:'/projects/archive/?type=posters#archive'}),
- p('aagni','Aagni','Music videos','/folio/thumbs/get-ready.webp',{url:'/projects/archive/?type=music#archive'}),
+ p('posters','Posters & visualizers','Unofficial music artwork','/folio/thumbs/glitch-gabru.webp',{url:'/work/?category=posters'}),
+ p('aagni','Aagni','Music videos','/folio/thumbs/get-ready.webp',{url:'/work/?category=music'}),
  p('briefvora','Briefvora','Product strategy, workflow design',null)
 ];
 const groups={food:['haldirams','act-ii','zydus'],beauty:['khoob','nat-habit','everyuth'],tech:['lloyd','havells','bestor','mutantishere'],drinks:['28-black','newatoms']};
