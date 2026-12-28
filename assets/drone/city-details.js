@@ -5,7 +5,7 @@ import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
-import {distanceToRoadNetwork,distanceToRailNetwork} from './traffic-paths.js';
+import {distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess} from './traffic-paths.js';
 export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],genericSites=[],placementRegistry=new Map();let night=false,wet=false,starCount=0;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
@@ -45,7 +45,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
    // Nearby generic facades are selected from the same district ring, not permitted on a curved road or rail corridor.
    for(const radius of [33,37,28,40]){if(location)break;for(const shift of [0,.17,-.17,.34,-.34,.52,-.52]){
     const x=Math.sin(a+shift)*radius,z=Math.cos(a+shift)*radius,w={x:d.x+x,z:d.z+z};
-    if(distanceToRoadNetwork(w)<15||distanceToRailNetwork(w)<6.2||generic.some(g=>Math.hypot(g.x-x,g.z-z)<11.5))continue;
+    if(distanceToRoadNetwork(w)<15||distanceToRailNetwork(w)<6.2||distanceToMetroAccess(w)<7.5||generic.some(g=>Math.hypot(g.x-x,g.z-z)<11.5))continue;
     location={x,z};break;
    }}
    if(location){generic.push(location);genericSites.push({x:d.x+location.x,z:d.z+location.z});shop(p,location.x,location.z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}

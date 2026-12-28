@@ -25,7 +25,8 @@ try{
  const infillReady=await model.infill.ready;assert(infillReady,'Actual citywide infill kit loads');assert(model.infill.root.userData.buildings>0);assert(model.infill.root.userData.instancedMeshes>20);assert(model.infillPlacements.every(p=>p.h>3));console.log('Five original city facade types instantiated with exact lot bounds, actual GLB parse.');
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
- const {distanceToRoadNetwork}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ const {distanceToRoadNetwork,stationPedestrianLinks,samplePath}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ for(const link of stationPedestrianLinks()){let hits=[];for(let d=0;d<link.path.length;d+=.5){const p=samplePath(link.path,d);const q=model.colliders.find(b=>p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&b.minY<1.4&&b.maxY>.1);if(q)hits.push([p.x.toFixed(1),p.z.toFixed(1),q]);}assert.equal(hits.length,0,'Station access obstruction: '+link.zone+' '+JSON.stringify(hits[0]||[]));}
  assert(model.cityLife.railPillars.length>15);
  for(const b of model.cityLife.railPillars)assert(distanceToRoadNetwork({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2})>9.59);
  assert(model.cityDetails.genericSites.length>12);for(const p of model.cityDetails.genericSites)assert(distanceToRoadNetwork(p)>=15);

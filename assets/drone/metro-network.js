@@ -30,10 +30,15 @@ function nearest(route,p){let best=null;for(let i=1;i<route.points.length;i++){c
 function offsetLoop(p,offset){const raw=p.points.slice(0,-1),out=[];for(let i=0;i<raw.length;i++){const u=n(raw[wrap(i-1,raw.length)],raw[(i+1)%raw.length]);out.push({x:raw[i].x+u.x*offset,z:raw[i].z+u.z*offset,y:METRO_SURFACE})}return makePath([...out,{...out[0]}])}
 export const METRO_TRACKS=[{id:'clockwise',direction:1,path:offsetLoop(METRO_LOOP,TRACK_OFFSET)},{id:'counterclockwise',direction:-1,path:offsetLoop(METRO_LOOP,-TRACK_OFFSET)}];
 export const METRO_STATIONS=stops.map((s,i)=>{
- const q=nearest(METRO_LOOP,s),at=metroSample(METRO_LOOP,q.along),d=byId(s.zone),nx=at.dz,nz=-at.dx;
- const side=(d.x-at.x)*nx+(d.z-at.z)*nz>0?1:-1;
- const access={x:at.x+nx*side*5.15-at.dx*19,z:at.z+nz*side*5.15-at.dz*19,y:.08};
- return{...s,id:'metro-'+s.zone,name:d.name,zone:d.id,index:i,along:q.along,x:at.x,z:at.z,y:METRO_SURFACE,dx:at.dx,dz:at.dz,side,access}
+ const q=nearest(METRO_LOOP,s);
+ // Place the platform on the closest genuinely straight portion of the running track.
+ const setbacks={launch:-21,beauty:20,food:18,tech:4,studio:0,contact:7,village:-12,drinks:15};
+ const along=wrap(q.along+setbacks[s.zone],METRO_LOOP.length),at=metroSample(METRO_LOOP,along),d=byId(s.zone),nx=at.dz,nz=-at.dx;
+ // Orient the stairs away from the actual paved lanes, rather than putting their bases in traffic.
+ const sides={launch:[1,-1],beauty:[-1,1],food:[1,1],tech:[1,1],studio:[-1,1],contact:[-1,1],village:[-1,1],drinks:[-1,1]};
+ const [side,accessDirection]=sides[s.zone];
+ const access={x:at.x+nx*side*5.15+at.dx*accessDirection*19,z:at.z+nz*side*5.15+at.dz*accessDirection*19,y:.08};
+ return{...s,id:'metro-'+s.zone,name:d.name,zone:d.id,index:i,along,x:at.x,z:at.z,y:METRO_SURFACE,dx:at.dx,dz:at.dz,side,accessDirection,access}
 });
 for(const track of METRO_TRACKS){track.stops=METRO_STATIONS.map(s=>({...s,along:nearest(track.path,s).along}));}
 function sliceLoop(from,to){return makePath([metroSample(METRO_LOOP,from),...METRO_LOOP.points.filter((p,i)=>METRO_LOOP.cumulative[i]>from+.001&&METRO_LOOP.cumulative[i]<to-.001),metroSample(METRO_LOOP,to)]);}
@@ -60,9 +65,9 @@ export function metroTrain(track,t,offset=0){
 export function metroWalkSurface(x,z,{priorY=null}={}){
  for(const s of METRO_STATIONS){
   const dx=x-s.x,dz=z-s.z,parallel=dx*s.dx+dz*s.dz,across=dx*s.dz-dz*s.dx;
-  const side=across*s.side;
+  const side=across*s.side,stair=-parallel*s.accessDirection;
   // Ground-access staircase, 34 low risers. Platforms are walkable only at the actual deck height.
-  if(Math.abs(side-5.15)<.75&&parallel>=-19.4&&parallel<=-5.99){const f=Math.max(0,Math.min(1,(parallel+19)/13)),y=.08+Math.floor(f*34)/34*(METRO_SURFACE+.21-.08);if(priorY===null||Math.abs(priorY-y)<.5)return{y,kind:'metro stairs'};}
+  if(Math.abs(side-5.15)<.75&&stair>=-19.4&&stair<=-5.99){const f=Math.max(0,Math.min(1,(stair+19)/13)),y=.08+Math.floor(f*34)/34*(METRO_SURFACE+.21-.08);if(priorY===null||Math.abs(priorY-y)<.5)return{y,kind:'metro stairs'};}
   if(Math.abs(parallel)<7&&side>3.2&&side<6.2&&(priorY===null||priorY>4.9))return{y:METRO_SURFACE+.21,kind:'metro platform'};
  }
  return undefined;

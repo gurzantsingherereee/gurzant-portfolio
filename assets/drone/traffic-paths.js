@@ -1,6 +1,6 @@
 // Shared road, rail and vehicle coordinates. Units are metres; Y is up.
 import { ROAD_LINKS,DISTRICTS,LAUNCH,CONTACT } from './flight.js';
-import {METRO_SURFACE,metroRoutes,metroRide} from './metro-network.js';
+import {METRO_SURFACE,METRO_STATIONS,metroRoutes,metroRide} from './metro-network.js';
 export const ROAD_WIDTH=13.5,RAIL_OFFSET=10.5,RAIL_SURFACE=METRO_SURFACE,LANE_OFFSET=2.7;
 const trim=d=>d.id==='food'?49:d.id==='tech'?44:0;
 const normal=(a,b)=>{const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return{x:dz/l,z:-dx/l,dx:dx/l,dz:dz/l,length:l}};
@@ -133,6 +133,24 @@ export function localStreetFloor(x,z,priorY=null){
   if(!best||score<best.score)best={y,kind:road?'road':'sidewalk',score};
  }return best&&{y:best.y,kind:best.kind}
 }
+// Station forecourts terminate at the closest actual ground street edge, not on a vehicle lane.
+let metroAccessCache;
+export function stationPedestrianLinks(){
+ if(metroAccessCache)return metroAccessCache;
+ const roads=[...roadRoutes().map(r=>({...r,width:ROAD_WIDTH,sidewalk:2.05})),...districtStreetRoutes().filter(r=>!r.graded)];
+ return metroAccessCache=METRO_STATIONS.map(s=>{
+  let best=null;
+  for(const r of roads){const hit=nearestPathPoint(s.access,r.path);if(hit.y>.19||!Number.isFinite(hit.distance))continue;if(!best||hit.distance<best.hit.distance)best={r,hit};}
+  const {r,hit}=best,dx=s.access.x-hit.x,dz=s.access.z-hit.z,dist=Math.hypot(dx,dz)||1,off=Math.min(dist-0.1,r.width/2+(r.sidewalk||.85)*.7);
+  const end={x:hit.x+dx/dist*Math.max(0,off),z:hit.z+dz/dist*Math.max(0,off),y:.11};
+  const start={...s.access,y:.11};
+  // Keep existing Creative Quarter and Night District landmarks outside the pedestrian corridor.
+  const detours={studio:[[177.8,43],[157.2,43]]};
+  const via=(detours[s.zone]||[]).map(([x,z])=>({x,z,y:.11}));
+  return{zone:s.zone,path:path([start,...via,end]),start,end,width:1.8,road:r.id||r.a.id+'-'+r.b.id};
+ });
+}
+export function distanceToMetroAccess(p){let best=Infinity;for(const r of stationPedestrianLinks()){const h=nearestPathPoint(p,r.path);if(h)best=Math.min(best,h.distance);}return best;}
 let cachedTraffic;export function trafficRoutes(){
  if(cachedTraffic)return cachedTraffic;const routes=[];
  for(const road of roadRoutes())for(const sign of [-1,1]){

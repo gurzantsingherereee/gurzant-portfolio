@@ -8,7 +8,7 @@ import {createCityLife} from './city-life.js';
 import {aabb} from './collision.js';
 import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import {createDowntown,downtownColliders,loadDowntownHDR} from './downtown.js';
-import {roadSegment,roadRoutes,districtStreetRoutes,samplePath,slicePath,distanceToRoadNetwork,distanceToRailNetwork,junctionApproach,JUNCTION_RADIUS,closestRoad} from './traffic-paths.js';
+import {roadSegment,roadRoutes,districtStreetRoutes,samplePath,slicePath,distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess,junctionApproach,JUNCTION_RADIUS,closestRoad} from './traffic-paths.js';
 import {roadRibbon,roadStrip,gradedRoadRibbon} from './road-ribbon.js';
 import {createCityInfill} from './city-infill.js';
 import {planInfillBuilding} from './infill-layout.js';
@@ -218,7 +218,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  // Infill urban blocks on spare corners plus a perimeter skyline; no outer sea visible.
  const buildingData=[],windowData=[],treeData=[],stallData=[];
  const zones=[LAUNCH,...DISTRICTS,CONTACT];
- const nearRoad=(x,z)=>distanceToRoadNetwork({x,z})<19||distanceToRailNetwork({x,z})<10.5;
+ const nearRoad=(x,z)=>distanceToRoadNetwork({x,z})<19||distanceToRailNetwork({x,z})<10.5||distanceToMetroAccess({x,z})<10.0;
  const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!inAvenueFootprint(x,z,10)&&!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
  for(let gx=-205;gx<=205;gx+=21)for(let gz=-205;gz<=205;gz+=21){
    const seed=(gx+300)*.57+gz,x=gx+(rnd(seed+200)-.5)*3.2,z=gz+(rnd(seed+201)-.5)*3.2;if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*7,w=9+rnd(n+17)*6,d=9+rnd(n+21)*5;

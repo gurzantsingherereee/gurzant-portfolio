@@ -2,7 +2,7 @@ import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
-import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor} from './traffic-paths.js';
+import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor,stationPedestrianLinks,distanceToMetroAccess} from './traffic-paths.js';
 import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
@@ -29,6 +29,7 @@ export function walkSurface(x,z,{priorY=null}={}){
  // Lake surface matches the existing ellipse in scene.js.
  if(((x-(beauty.x-27))/20.2)**2+((z-(beauty.z+21))/14.2)**2<1)return null;
  if(local&&local.y>.25)return local;
+ if(distanceToMetroAccess({x,z})<.92&&(priorY===null||priorY<.5))return {y:.12,kind:'metro footpath'};
  if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};
  // Same apron elevation and curved ribbons as scene.js. Do not invent sidewalks in trimmed junctions.
  if(pads.some(p=>p.id!=='food'&&p.id!=='tech'&&Math.hypot(x-p.x,z-p.z)<JUNCTION_RADIUS))return{y:.070,kind:'junction'};
@@ -128,6 +129,7 @@ export function makeCityMap(doc){
  for(const street of districtStreetRoutes())svg.append(create('polyline',{points:street.path.points.map(p=>p.x+','+p.z).join(' '),stroke:street.graded?'#9cbbc2':'#5a777d','stroke-width':street.width*.57,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
  // Rail lines are drawn separately (dashed), reflecting the actual elevated corridors rather than curved roads.
  svg.append(create('polyline',{points:METRO_LOOP.points.map(p=>p.x+','+p.z).join(' '),stroke:'#79d8e4','stroke-width':2.2,fill:'none','stroke-linejoin':'round'}));
+ for(const p of stationPedestrianLinks())svg.append(create('polyline',{points:p.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#bbe1d3','stroke-width':1,fill:'none','stroke-dasharray':'2 2'}));
  for(const s of METRO_STATIONS)svg.append(create('circle',{cx:s.x,cy:s.z,r:2.8,fill:'#b5f4ff',stroke:'#1b4b62','stroke-width':.6}));
  svg.append(create('line',{x1:AVENUE.start.x,y1:AVENUE.start.z,x2:AVENUE.end.x,y2:AVENUE.end.z,stroke:'#f1c897','stroke-width':5,'stroke-linecap':'round'}));
  svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
