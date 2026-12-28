@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mountSportsCar,mountFleetVehicle} from './vehicle-assets.js';
-import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_SURFACE,tickFleet,vehicleFootprint} from './traffic-paths.js';
+import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_SURFACE,tickFleet,vehicleFootprint,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import {aabb} from './collision.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -13,7 +13,7 @@ export const characters=[
  {id:'performer',name:'Street performer',line:'The Night District has identity and motion work. Take a look around.',district:'drinks'}
 ];
 export function createCityLife(scene,lite,textures=new Map()){
- const mats=new Map(),groups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[];
+ const mats=new Map(),groups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[],railPillars=[];
  const m=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.82}));return mats.get(c)};
  const box=(g,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m(c));o.position.set(x,y,z);g.add(o);return o};
  const sphere=(g,x,y,z,r,c)=>{const o=new T.Mesh(new T.SphereGeometry(r,8,6),m(c));o.position.set(x,y,z);g.add(o);return o};
@@ -60,7 +60,14 @@ export function createCityLife(scene,lite,textures=new Map()){
   box(line,0,2.81,0,3.5,.36,len,concrete);
   for(let s of [-1,1])box(line,s*.72,RAIL_SURFACE-.065,0,.13,.13,len,steel);
   for(let z=-len/2+.45;z<len/2;z+=.85)box(line,0,2.99,z,2.0,.12,.24,'#4c4541');
-  for(let z=-len/2+3;z<len/2;z+=18){box(line,0,1.28,z,.7,2.56,.8,concrete);box(line,0,2.51,z,3.4,.25,1.05,concrete)}
+  // Railway remains an independent elevated corridor. At crossings omit columns from the entire
+  // actual paved/sidewalk envelope; the continuous deck spans the crossing as an uninterrupted beam.
+  for(let z=-len/2+3;z<len/2;z+=15){
+   const x=line.position.x+Math.sin(line.rotation.y)*z,worldZ=line.position.z+Math.cos(line.rotation.y)*z;
+   if(distanceToRoadNetwork({x,z:worldZ})<ROAD_WIDTH/2+2.05+.8)continue;
+   box(line,0,1.28,z,.7,2.56,.8,concrete);box(line,0,2.51,z,3.4,.25,1.05,concrete);
+   railPillars.push(aabb(x,1.28,worldZ,1.08,2.56,1.08));
+  }
   for(const side of [-1,1]){box(line,side*1.64,3.19,0,.16,.25,len,steel);}
   // Aligned end platforms; train door dwell occurs at each endpoint.
   for(const z of [-len/2+5.8,len/2-5.8]){box(line,2.62,3.19,z,1.85,.30,11.6,'#b6b7a8');box(line,1.79,3.37,z,.055,.06,11.6,'#f4c86a');for(let d of [-4.5,4.5])box(line,3.1,4.3,z+d,.1,2,.1,steel);box(line,2.6,5.35,z,2.35,.16,11.8,'#78a6af')}
@@ -84,6 +91,6 @@ export function createCityLife(scene,lite,textures=new Map()){
  function nearest(s){return npcs.filter(n=>!n.ambient).map(n=>({...n,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)})).sort((a,b)=>a.distance-b.distance)[0]||null}
  function movingObstacles(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<24).map(v=>{const p=v.pose,f=vehicleFootprint(v.type),c=Math.abs(Math.cos(p.yaw)),q=Math.abs(Math.sin(p.yaw)),h=v.type==='bus'?2.5:1.6;return aabb(p.x,p.y+h/2,p.z,c*f.w+q*f.l,h,q*f.w+c*f.l)})}
  function pedestrianObstacles(s){return [...movingObstacles(s),...npcs.filter(n=>n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>aabb(n.d.x+n.obj.position.x,.85,n.d.z+n.obj.position.z,.45,1.7,.4))]}
- return{update,nearest,groups,vehicles,trains,movingObstacles,pedestrianObstacles,dispose(){active=false;roadG.removeFromParent();for(const v of vehicles)v.v.removeFromParent();for(const v of trains)v.train.removeFromParent()}};
+ return{update,nearest,groups,vehicles,trains,movingObstacles,pedestrianObstacles,railPillars,dispose(){active=false;roadG.removeFromParent();for(const v of vehicles)v.v.removeFromParent();for(const v of trains)v.train.removeFromParent()}};
 }
 export function ridePose(a,b,progress){return nearestRailRide(a,b,progress)}

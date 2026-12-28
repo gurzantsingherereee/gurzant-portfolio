@@ -1,5 +1,5 @@
 import {mountSportsCar} from './vehicle-assets.js';
-import {closestRoad} from './traffic-paths.js';
+import {closestRoad,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import * as T from 'three';
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,distanceToPad,clamp} from './flight.js';
 export const RIDES=['drone','car','bike','cycle','walk'];
@@ -12,7 +12,7 @@ export function reviewMission(progress,id){progress.reviewed??=[];if(!progress.r
 export function zoneCinematicPose(s,p,t){const f=clamp(t/3,0,1),a=f*Math.PI*.8;return {position:[s.x+Math.sin(a)*18,s.y+8+12*Math.sin(Math.PI*f),s.z+20*Math.cos(a)],target:[p.x,Math.max(2,s.y*.25),p.z-9]}}
 export function groundAllowed(s){
  if([LAUNCH,...DISTRICTS,CONTACT].some(p=>distanceToPad(s,p)<(p===LAUNCH?20:49)))return true;
- for(const [a,b] of ROAD_LINKS){const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz,t=clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/len,0,1);if(Math.hypot(s.x-a.x-t*dx,s.z-a.z-t*dz)<7.9)return true}return false
+ return distanceToRoadNetwork(s)<ROAD_WIDTH/2+2.05
 }
 export function createRides(scene,lite){
  const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.72});

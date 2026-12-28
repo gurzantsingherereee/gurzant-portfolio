@@ -5,8 +5,9 @@ import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
+import {distanceToRoadNetwork,distanceToRailNetwork} from './traffic-paths.js';
 export function createCityDetails(scene,textures,logo,lite,colliders=[]){
- const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],placementRegistry=new Map();let night=false,wet=false,starCount=0;
+ const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],genericSites=[],placementRegistry=new Map();let night=false,wet=false,starCount=0;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
  const mesh=(g,m,p,x,y,z)=>{const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);o.castShadow=!lite;o.receiveShadow=!lite;p.add(o);return o};
@@ -39,7 +40,16 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
   const p=new T.Group();p.name='streamed-'+d.id;p.position.set(d.x,0,d.z);scene.add(p);chunks.set(d.id,p);if(d.id==='food'||d.id==='tech')return p;
   if(d.id==='launch'){for(let i=-2;i<=2;i++){box(p,i*15,1,-23,12,2,6,'#6c8792');sign(p,'AIR',i*15,2.5,-19.8,5,1.6)}batchChunk(p);return p}
   // Repeated architecture is deliberately shared and sparse in Low.
-  for(let i=0;i<(lite?5:8);i++){const a=(i+.45)*Math.PI*2/(lite?5:8),x=Math.sin(a)*33,z=Math.cos(a)*33;shop(p,x,z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}
+  const generic=[];for(let i=0;i<(lite?5:8);i++){
+   const a=(i+.45)*Math.PI*2/(lite?5:8);let location=null;
+   // Nearby generic facades are selected from the same district ring, not permitted on a curved road or rail corridor.
+   for(const radius of [33,37,28,40]){if(location)break;for(const shift of [0,.17,-.17,.34,-.34,.52,-.52]){
+    const x=Math.sin(a+shift)*radius,z=Math.cos(a+shift)*radius,w={x:d.x+x,z:d.z+z};
+    if(distanceToRoadNetwork(w)<15||distanceToRailNetwork(w)<6.2||generic.some(g=>Math.hypot(g.x-x,g.z-z)<11.5))continue;
+    location={x,z};break;
+   }}
+   if(location){generic.push(location);genericSites.push({x:d.x+location.x,z:d.z+location.z});shop(p,location.x,location.z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}
+  }
   lights(p,[-23,-25],[23,-25]);lights(p,[-23,25],[23,25]);streetProp(p,'Rickshaw',-16,12);streetProp(p,'ScooterRed',17,15);streetProp(p,'TeaCart',-18,10,.3);streetProp(p,'MarketStall',18,8,-.3);
   const items=districtProjects[d.id]||[];items.forEach((item,i)=>billboard(p,item,(i-(items.length-1)/2)*13,5,-21,11,7.8));
   if(d.id==='food'){
@@ -75,5 +85,5 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[]){
  function environment(time,weather){night=time==='night';wet=weather==='rain';}
  function setStars(count){starCount=count}
  function update(s,t){const pending=[LAUNCH,...DISTRICTS,CONTACT].filter(d=>!chunks.has(d.id)&&distanceToPad(s,d)<380).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(pending)build(pending);for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const dist=distanceToPad(s,d);const p=chunks.get(d.id);if(p)p.visible=dist<460}for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.kind==='baraat'?-12+Math.sin(t*.11)*10:15}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,setStars,chunks,interactionPoints,dispose(){frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
+ return {update,environment,setStars,chunks,interactionPoints,genericSites,dispose(){frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
 }

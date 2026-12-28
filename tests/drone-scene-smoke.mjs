@@ -25,6 +25,13 @@ try{
  const infillReady=await model.infill.ready;assert(infillReady,'Actual citywide infill kit loads');assert(model.infill.root.userData.buildings>0);assert(model.infill.root.userData.instancedMeshes>20);assert(model.infillPlacements.every(p=>p.h>3));console.log('Five original city facade types instantiated with exact lot bounds, actual GLB parse.');
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
+ const {distanceToRoadNetwork}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ assert(model.cityLife.railPillars.length>15);
+ for(const b of model.cityLife.railPillars)assert(distanceToRoadNetwork({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2})>9.59);
+ assert(model.cityDetails.genericSites.length>12);for(const p of model.cityDetails.genericSites)assert(distanceToRoadNetwork(p)>=15);
+ for(const p of model.infillPlacements)assert(distanceToRoadNetwork({x:p.lotX,z:p.lotZ})>=19 || Math.hypot(p.lotX,p.lotZ)>205);
+ console.log('Organic road/rail clearances, storefront and new infill parcels passed (CPU).');
+
  const ave=await model.avenue.ready;assert(ave,'real hero villa and CC0 lamp/barrier models load');assert.equal(model.avenue.root.userData.villaInstances,8);
  let avenueMeshCount=0;model.avenue.root.traverse(x=>{if(x.isInstancedMesh)avenueMeshCount++});assert(avenueMeshCount>=12);assert.equal(model.interactionPoints.filter(p=>p.type==='gate').length,8);
  assert(await model.avenueRoad.ready,'actual road PBR maps decoded');assert(model.avenueRoad.material.map&&model.avenueRoad.material.normalMap&&model.avenueRoad.material.aoMap&&model.avenueRoad.material.roughnessMap);

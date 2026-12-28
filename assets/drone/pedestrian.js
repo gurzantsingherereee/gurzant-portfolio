@@ -1,12 +1,12 @@
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
-import {roadSegment,downtownHighway,ROAD_WIDTH,railRoutes} from './traffic-paths.js';
+import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS} from './traffic-paths.js';
 import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
 const pads=[LAUNCH,...DISTRICTS,CONTACT],R=.34,HEIGHT=1.72;
-const roadPaths=ROAD_LINKS.map(([a,b])=>roadSegment(a,b)).filter(Boolean);
+const roadPaths=roadRoutes();
 function nearSegment(x,z,a,b){
  const dx=b.x-a.x,dz=b.z-a.z,n=dx*dx+dz*dz||1;
  const f=clamp(((x-a.x)*dx+(z-a.z)*dz)/n,0,1);
@@ -26,11 +26,14 @@ export function walkSurface(x,z,{priorY=null}={}){
  // Lake surface matches the existing ellipse in scene.js.
  if(((x-(beauty.x-27))/20.2)**2+((z-(beauty.z+21))/14.2)**2<1)return null;
  if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};
- for(const p of roadPaths){
-  const hit=nearSegment(x,z,p.start,p.end);
-  if(hit.d<ROAD_WIDTH/2+.08)return{y:.058,kind:'road'};
-  if(hit.d<ROAD_WIDTH/2+2.07)return{y:.153,kind:'sidewalk'};
+ // Same apron elevation and curved ribbons as scene.js. Do not invent sidewalks in trimmed junctions.
+ if(pads.some(p=>p.id!=='food'&&p.id!=='tech'&&Math.hypot(x-p.x,z-p.z)<JUNCTION_RADIUS))return{y:.070,kind:'junction'};
+ let sidewalk=false;for(const p of roadPaths){
+  const hit=nearestPathPoint({x,z},p.path),j=junctionApproach(p);
+  if(hit.distance<ROAD_WIDTH/2+.08)return{y:.058,kind:'road'};
+  if(hit.distance<ROAD_WIDTH/2+2.07&&hit.along>=j.start-.07&&hit.along<=p.path.length-j.end+.07)sidewalk=true;
  }
+ if(sidewalk)return{y:.153,kind:'sidewalk'};
  if(Math.abs(x-food.x)<7.9&&Math.abs(z-food.z)<57.5)return {y:Math.abs(x-food.x)<6.24?.004:.129,kind:Math.abs(x-food.x)<6.24?'road':'sidewalk'};
  if(Math.abs(tx+4)<4.9&&Math.abs(tz)<37||Math.abs(tz)<4.9&&tx>-38&&tx<18)return {y:.01,kind:'road'};
  // Continuous terrain is genuinely present under the rest of the city. District plazas are slightly raised.
@@ -115,7 +118,9 @@ export function makeCityMap(doc){
  // Real current road segments (including trimmed entrances and exact curved flyover) and water surfaces.
  svg.append(create('rect',{x:tech.x+19.5,y:tech.z-44,width:29,height:88,rx:1,fill:'#366273',opacity:.68}));
  svg.append(create('ellipse',{cx:beauty.x-27,cy:beauty.z+21,rx:20,ry:14,fill:'#366273',opacity:.68}));
- for(const road of roadPaths){svg.append(create('line',{x1:road.start.x,y1:road.start.z,x2:road.end.x,y2:road.end.z,stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round'}))}
+ for(const road of roadPaths){svg.append(create('polyline',{points:road.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
+ // Rail lines are drawn separately (dashed), reflecting the actual elevated corridors rather than curved roads.
+ for(const rail of railRoutes())svg.append(create('line',{x1:rail.start.x,y1:rail.start.z,x2:rail.end.x,y2:rail.end.z,stroke:'#a0aaa9','stroke-width':1.5,'stroke-dasharray':'4 5',opacity:.55}));
  svg.append(create('line',{x1:AVENUE.start.x,y1:AVENUE.start.z,x2:AVENUE.end.x,y2:AVENUE.end.z,stroke:'#f1c897','stroke-width':5,'stroke-linecap':'round'}));
  svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
  for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));

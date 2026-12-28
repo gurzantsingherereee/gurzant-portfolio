@@ -235,7 +235,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(!RIDES.includes(mode)||!['flying','landed','takingoff'].includes(phase))return;
     const road=mode==='drone'||mode==='walk'?null:closestRoad(state);
     const spawn=mode==='walk'?safeWalkSpawn(state,walkObstacles(),pedestrianFloor):null;
-    if((mode==='walk'&&!spawn)||(road&&road.distance>65)){toast('No safe nearby street. Fly toward dry land or a district first.');return}
+    if((mode==='walk'&&!spawn)||(mode!=='drone'&&mode!=='walk'&&(!road||road.distance>65))){toast('No safe nearby street. Fly toward dry land or a district first.');return}
     const previousHeight=state.y;if(phase==='landed')closePanel();closeDialog();clearInput();phase='flying';automatic=null;rideMode=mode;state.walking=mode==='walk';walkingReturn=false;state.vx=state.vz=0;
     if(spawn){state.x=spawn.x;state.z=spawn.z;state.y=spawn.y}
     else if(road){state.x=road.x;state.z=road.z;state.yaw=road.yaw;state.y=road.y+.1}

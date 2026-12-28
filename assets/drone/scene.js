@@ -8,7 +8,8 @@ import {createCityLife} from './city-life.js';
 import {aabb} from './collision.js';
 import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import {createDowntown,downtownColliders,loadDowntownHDR} from './downtown.js';
-import {roadSegment,closestRoad} from './traffic-paths.js';
+import {roadSegment,roadRoutes,samplePath,distanceToRoadNetwork,distanceToRailNetwork,junctionApproach,JUNCTION_RADIUS,closestRoad} from './traffic-paths.js';
+import {roadRibbon,roadStrip} from './road-ribbon.js';
 import {createCityInfill} from './city-infill.js';
 import {planInfillBuilding} from './infill-layout.js';
 import {AVENUE,isAvenueRoad,inAvenueFootprint,toLocal} from './avenue/layout.js';
@@ -153,24 +154,46 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  }
  function streamBase(s){const d=[LAUNCH,...DISTRICTS,CONTACT].filter(x=>!baseDistricts.has(x.id)&&distanceToPad(s,x)<400).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(d)district(d,d===LAUNCH?22:d===CONTACT?50:51);for(const x of [LAUNCH,...DISTRICTS,CONTACT]){const p=baseDistricts.get(x.id);if(p)p.visible=distanceToPad(s,x)<500}}
  district(LAUNCH,22);
- // Roads and raised bridges connect the waterfront districts.
+ // One geographic road network. Continuous world-coordinate ribbons use the exact shared route source.
+ function ribbon(geometry,material){if(!geometry)return null;return mesh(geometry,material,staticRoot,0,0,0,false)}
  function bridge(a,b,width=13.5){
-   const route=roadSegment(a,b);if(!route)return;const {start,end,len:l}=route,p=new T.Group();p.position.set((start.x+end.x)/2,.018,(start.z+end.z)/2);p.rotation.y=Math.atan2(end.x-start.x,end.z-start.z);staticRoot.add(p);
+   const route=roadSegment(a,b);if(!route)return;const p=route.path,l=p.length,approach=junctionApproach(route),from=approach.start,to=l-approach.end;
    if(isAvenueRoad(a,b)){
-    // Split the existing road along its actual centreline, no second asphalt mesh or z fighting.
-    const length=AVENUE.length,offset=isAvenueRoad(a,b)&&a.id==='tech'?-l/2+length/2:l/2-length/2;
-    box(width,.035,length,avenueRoad.material,p,0,.022,offset);
-    const rem=l-length;if(rem>.01)box(width,.035,rem,asphalt,p,0,.022,offset+(a.id==='tech'?1:-1)*(length+rem)/2);
-   }else box(width,.035,l+.3,asphalt,p,0,.022,0);
-   for(const side of [-1,1]){box(2.05,.13,l+.3,concrete,p,side*(width/2+1.12),.07,0);box(.18,.13,l+.3,stone,p,side*(width/2+.04),.10,0)}
-   for(let z=-l/2+4;z<l/2-4;z+=7){if(isAvenueRoad(a,b)&&(a.id==='tech'?z<-l/2+AVENUE.length:z>l/2-AVENUE.length))continue;box(.14,.018,3.1,white,p,0,.052,z);}
-   for(let z=-l/2+14;z<l/2-12;z+=24)for(const side of [-1,1]){if(isAvenueRoad(a,b)&&(a.id==='tech'?z<-l/2+AVENUE.length:z>l/2-AVENUE.length))continue;box(.13,3.0,.13,steel,p,side*(width/2+1.2),1.55,z);box(.45,.10,.26,lit,p,side*(width/2+1.2),3.08,z)}
+    // Retain Palm Avenue's exact 39m PBR section and the unaltered connector centreline.
+    const breakAt=a.id==='tech'?AVENUE.length:l-AVENUE.length;
+    ribbon(roadStrip(p,0,breakAt,width,0,.058,.035),a.id==='tech'?avenueRoad.material:asphalt);
+    ribbon(roadStrip(p,breakAt,l,width,0,.058,.035),a.id==='tech'?asphalt:avenueRoad.material);
+   }else ribbon(roadRibbon(p,width,0,.058,.035),asphalt);
+   for(const side of [-1,1]){
+    ribbon(roadStrip(p,from,to,2.05,side*(width/2+1.12),.153,.13),concrete);
+    ribbon(roadStrip(p,from,to,.18,side*(width/2+.04),.183,.13),stone);
+   }
+   const inAvenue=d=>isAvenueRoad(a,b)&&(a.id==='tech'?d<AVENUE.length:d>l-AVENUE.length);
+   for(let d=Math.max(from+2,4);d<to-3;d+=7){
+    if(inAvenue(d))continue;ribbon(roadStrip(p,d-1.5,d+1.5,.14,0,.079,.018),white)
+   }
+   // Crosswalks outside the shared approach apron, before autonomous cars enter their reserved lanes.
+   for(const d of [route.trimStart===0?22.5:null,route.trimEnd===0?l-22.5:null]){
+    if(d===null||d<1.2||d>l-1.2||inAvenue(d))continue;
+    for(let side=-5;side<=5;side+=1.1)ribbon(roadStrip(p,d-.9,d+.9,.6,side,.082,0),white)
+   }
+   for(let d=Math.max(from+1,14);d<to-2;d+=24){
+    if(inAvenue(d))continue;
+    const q=samplePath(p,d),yaw=Math.atan2(q.dx,q.dz);
+    for(const side of [-1,1]){
+     const offset=side*(width/2+1.2),x=q.x+q.dz*offset,z=q.z-q.dx*offset;
+     box(.13,3,.13,steel,staticRoot,x,1.57,z);const lamp=box(.45,.10,.26,lit,staticRoot,x,3.12,z);lamp.rotation.y=yaw;
+     colliders.push(aabb(x,1.5,z,.16,3,.16))
+    }
+   }
  }
  ROAD_LINKS.forEach(([a,b])=>bridge(a,b));
+ // Shared paved junction aprons suppress overlapping road surfaces and keep sidewalks/kerbs out of vehicle approach paths.
+ for(const d of [LAUNCH,...DISTRICTS,CONTACT])if(d.id!=='food'&&d.id!=='tech')cyl(JUNCTION_RADIUS,JUNCTION_RADIUS,.014,asphalt,staticRoot,d.x,.063,d.z,48);
  // Infill urban blocks on spare corners plus a perimeter skyline; no outer sea visible.
  const buildingData=[],windowData=[],treeData=[],stallData=[];
  const zones=[LAUNCH,...DISTRICTS,CONTACT];
- const nearRoad=(x,z)=>ROAD_LINKS.some(([a,b])=>roadDistance({x,z},a,b)<19);
+ const nearRoad=(x,z)=>distanceToRoadNetwork({x,z})<19||distanceToRailNetwork({x,z})<10.5;
  const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!inAvenueFootprint(x,z,10)&&!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
  for(let gx=-205;gx<=205;gx+=21)for(let gz=-205;gz<=205;gz+=21){
    const seed=(gx+300)*.57+gz,x=gx+(rnd(seed+200)-.5)*3.2,z=gz+(rnd(seed+201)-.5)*3.2;if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*7,w=9+rnd(n+17)*6,d=9+rnd(n+21)*5;
@@ -249,7 +272,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
- district(dd,51);cityDetails=createCityDetails(scene,textures,logo,lite,colliders);const cityLife=createCityLife(scene,lite,textures);
+ district(dd,51);cityDetails=createCityDetails(scene,textures,logo,lite,colliders);const cityLife=createCityLife(scene,lite,textures);colliders.push(...(cityLife.railPillars||[]));
  function update(s,elapsed,cam){
   streamBase(s);avenue.update(s);if(downtown)downtown.root.visible=distanceToPad(s,dd)<240;if(oldBazaar){oldBazaar.root.visible=distanceToPad(s,DISTRICTS[0])<230;if(oldBazaar.root.visible)oldBazaar.update(s,elapsed,weather,time)}cityDetails.update(s,elapsed,weather,time);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));

@@ -48,7 +48,7 @@ try{
  change('[data-radio]','coast');assert.equal(document.querySelector('[data-radio]').value,'coast');
  console.log('Launch, takeoff, skip, HUD, mute, camera, map, and radio controls passed');
  // Walk from actual street terrain, step via W/S and turn A/D, then context-open the district from on foot.
- assert(document.querySelector('.flight-city-map'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
+ assert(document.querySelector('.flight-city-map'));assert([...document.querySelectorAll('.flight-city-map polyline')].filter(el=>(el.getAttribute('points')||'').split(' ').length>30).length>=10);click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
  const walkMarker=document.querySelector('.flight-marker'),beginTop=walkMarker.style.top;
  function key(type,k){document.querySelector('.flight-canvas').dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true}))}
  key('keydown','w');steps(12);key('keyup','w');steps(4);assert.notEqual(walkMarker.style.top,beginTop,'walk W moves map marker');
