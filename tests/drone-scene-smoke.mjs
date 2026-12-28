@@ -43,7 +43,7 @@ try{
 
  const ave=await model.avenue.ready;assert(ave,'real hero villa and CC0 lamp/barrier models load');assert.equal(model.avenue.root.userData.villaInstances,8);
  let avenueMeshCount=0;model.avenue.root.traverse(x=>{if(x.isInstancedMesh)avenueMeshCount++});assert(avenueMeshCount>=12);assert.equal(model.interactionPoints.filter(p=>p.type==='gate').length,8);
- assert(await model.avenueRoad.ready,'actual road PBR maps decoded');assert(model.avenueRoad.material.map&&model.avenueRoad.material.normalMap&&model.avenueRoad.material.aoMap&&model.avenueRoad.material.roughnessMap);
+ assert(await model.avenueRoad.ready,'actual road PBR maps decoded');assert(await model.roadMaterial.ready,'actual citywide road PBR maps decoded');assert(model.roadMaterial.material.map&&model.roadMaterial.material.normalMap&&model.roadMaterial.material.roughnessMap);assert.equal(model.roadMaterial.material.map.repeat.x,1);assert(model.pavingMaterial.map);assert(model.avenueRoad.material.map&&model.avenueRoad.material.normalMap&&model.avenueRoad.material.aoMap&&model.avenueRoad.material.roughnessMap);
  console.log('Palm Avenue actual villa/lamp/barrier GLBs, instancing, 8 gate interactions and road PBR map decoding passed (CPU only).');
 
  const {createOldBazaar}=await server.ssrLoadModule('/assets/drone/old-bazaar.js');const manual=new T.Scene(),bazaar=createOldBazaar(manual,textures,true,DISTRICTS[0]);const resolved=await bazaar.ready;assert(resolved,'original GLB assets parse');assert(bazaar.colliders.length>=35);let instanced=0;bazaar.root.traverse(x=>{if(x.isInstancedMesh)instanced++});assert(instanced>20);bazaar.update({x:0,z:0,y:4},2,'rain','night');bazaar.dispose();console.log('Actual authored GLB parse, instancing, rain and colliders passed (CPU)');

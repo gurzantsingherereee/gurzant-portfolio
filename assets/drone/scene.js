@@ -1,3 +1,4 @@
+import {projectWorldUV,cityRoadPBR,originalPaverTexture} from './road-materials.js';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -66,7 +67,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
  const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map(),colliders=[];let foam=null,oldBazaar=null,downtown=null,closed=false,pureSky=null,pureSkyLoading=false;const frontageInstances=[],hdrPresets=new Map(),hdrLoading=new Set();
- const avenueRoad=createAvenueRoad(lite,cityWet);const avenue=createPalmAvenue(scene,lite,colliders);
+ const avenueRoad=createAvenueRoad(lite,cityWet);const roadMaterial=cityRoadPBR(avenueRoad,asphalt,lite);const paving=mat('#dedbd2',.88,.02),pavingMap=originalPaverTexture();paving.map=pavingMap;extraTextures.push(pavingMap);if(!lite)citySurface(paving,'concrete',cityWet);const avenue=createPalmAvenue(scene,lite,colliders);
  const staticRoot=new T.Group();scene.add(staticRoot);
  const streetLightPositions=LAMP_PLACEMENTS.map(p=>toWorld(p.x,p.z,3.7));
  const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;const groundCtx=terrainCanvas.getContext('2d');groundCtx.fillStyle='#a6a083';groundCtx.fillRect(0,0,512,512);for(let i=0;i<3200;i++){groundCtx.fillStyle=i%3?'#77735718':'#d9cc991e';groundCtx.fillRect(rnd(i+31)*512,rnd(i+104)*512,2+rnd(i+302)*7,1+rnd(i+99)*4)}const groundTex=new T.CanvasTexture(terrainCanvas);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(40,40);extraTextures.push(groundTex);
@@ -169,7 +170,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
     ribbon(roadStrip(p,breakAt,l,width,0,.058,.035),a.id==='tech'?asphalt:avenueRoad.material);
    }else if(oldBazaarJoin<l-.1)ribbon(roadStrip(p,0,oldBazaarJoin,width,0,.058,.035),asphalt);else ribbon(roadRibbon(p,width,0,.058,.035),asphalt);
    for(const side of [-1,1]){
-    for(const [start,end] of decorationSpans(route,from,to,side*(width/2+1.12),2.05))ribbon(roadStrip(p,start,end,2.05,side*(width/2+1.12),.153,.13),concrete);
+    for(const [start,end] of decorationSpans(route,from,to,side*(width/2+1.12),2.05))ribbon(roadStrip(p,start,end,2.05,side*(width/2+1.12),.153,.13),paving);
     for(const [start,end] of decorationSpans(route,from,to,side*(width/2+.04),.18))ribbon(roadStrip(p,start,end,.18,side*(width/2+.04),.183,.13),stone);
    }
    const inAvenue=d=>isAvenueRoad(a,b)&&(a.id==='tech'?d<AVENUE.length:d>l-AVENUE.length);
@@ -203,7 +204,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   for(let d=3;!id.startsWith('downtown-main-')&&d<road.length-2;d+=6)if(isDecorationAllowed(street,d,0,.12,true))ribbon(gradedRoadRibbon(slicePath(road,d-1.15,d+1.15),.12,0,raise+.017,0),white);
   const from=Math.min(4,road.length*.18),to=road.length-from;
   for(const side of [-1,1]){
-   if(to>from+.5&&street.sidewalk>0)for(const [lo,hi] of decorationSpans(street,from,to,side*(w/2+street.sidewalk/2),street.sidewalk))ribbon(gradedRoadRibbon(slicePath(road,lo,hi),street.sidewalk,side*(w/2+street.sidewalk/2),.10,.13),concrete);
+   if(to>from+.5&&street.sidewalk>0)for(const [lo,hi] of decorationSpans(street,from,to,side*(w/2+street.sidewalk/2),street.sidewalk))ribbon(gradedRoadRibbon(slicePath(road,lo,hi),street.sidewalk,side*(w/2+street.sidewalk/2),.10,.13),paving);
    if(deck){
     // Guardrails follow grade; keep the roadway center clear, and make the over-water deck physically solid.
     const r=slicePath(road,from,to);
@@ -249,7 +250,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,x=Math.cos(a)*25,z=Math.sin(a)*25;box(2.3,1.2,1.6,wood,staticRoot,x,.6,z);box(2.7,.14,2,orange,staticRoot,x,2.3,z);for(const s of [-1,1])box(.08,2.1,.08,steel,staticRoot,x+s,1.2,z);palm(staticRoot,x*1.2,z*1.2,i)}
  // Batch all static opaque pieces, keeping the real artwork and contact shadows intact.
  staticRoot.updateMatrixWorld(true);
- const list=[];staticRoot.traverse(o=>{if(o.isMesh&&!o.material.transparent){const k=o.material.uuid+'-'+o.castShadow;const b=batches.get(k)||{m:o.material,cast:o.castShadow,geometries:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);b.geometries.push(g);batches.set(k,b);list.push(o)}});
+ const list=[];staticRoot.traverse(o=>{if(o.isMesh&&!o.material.transparent){const k=o.material.uuid+'-'+o.castShadow;const b=batches.get(k)||{m:o.material,cast:o.castShadow,geometries:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(o.material===asphalt)projectWorldUV(g,4);else if(o.material===paving)projectWorldUV(g,2.4);b.geometries.push(g);batches.set(k,b);list.push(o)}});
  for(const o of list){o.removeFromParent();o.geometry.dispose()}
  for(const b of batches.values()){const g=mergeGeometries(b.geometries,false);b.geometries.forEach(v=>v.dispose());if(g){const o=new T.Mesh(g,b.m);o.castShadow=b.cast;o.receiveShadow=!lite;scene.add(o)}}
  // Animated ocean with analytic sun glints and ripples, shaded by the same sky.
@@ -313,5 +314,5 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   if(Math.abs(s.x-lastShadowX)>4||Math.abs(s.z-lastShadowZ)>4){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,transport,avenue,avenueRoad,walkSurface:avenue.walkSurface,interactionPoints:avenue.interactionPoints,infill:infillInstances,infillPlacements,cityLighting,setGraphics(tier){quality=tier;key.castShadow=tier!=='low';const size=tier==='high'?2048:1024;if(key.shadow.mapSize.x!==size){key.shadow.mapSize.set(size,size);key.shadow.map?.dispose();key.shadow.map=null;key.shadow.needsUpdate=true}if(tier!=='low'&&!hdrEnabled){hdrEnabled=true;environment(time,weather)}},enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;cityLighting?.dispose();downtown?.dispose();hdrPresets.forEach(h=>h.dispose());pureSky?.dispose();avenue.dispose();avenueRoad.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,transport,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:avenue.walkSurface,interactionPoints:avenue.interactionPoints,infill:infillInstances,infillPlacements,cityLighting,setGraphics(tier){quality=tier;key.castShadow=tier!=='low';const size=tier==='high'?2048:1024;if(key.shadow.mapSize.x!==size){key.shadow.mapSize.set(size,size);key.shadow.map?.dispose();key.shadow.map=null;key.shadow.needsUpdate=true}if(tier!=='low'&&!hdrEnabled){hdrEnabled=true;environment(time,weather)}},enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;cityLighting?.dispose();downtown?.dispose();hdrPresets.forEach(h=>h.dispose());pureSky?.dispose();avenue.dispose();roadMaterial.dispose();avenueRoad.dispose();paving.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }
