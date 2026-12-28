@@ -1,14 +1,32 @@
-import {ORGANIC_V2,organicRuntimeFloor} from './planning/organic-runtime.js';
+import {ORGANIC_V2,organicRuntimeFloor,activeTerrain} from './planning/organic-runtime.js';
 import {organicMinimap,organicMapPercent} from './planning/organic-plan.js';
 import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-network.js';
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
 import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor,stationPedestrianLinks,distanceToMetroAccess,HIGHWAY_DECK,HIGHWAY_WIDTH,HIGHWAY_MEDIAN} from './traffic-paths.js';
-import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
+import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
-const pads=[LAUNCH,...DISTRICTS,CONTACT],R=.34,HEIGHT=1.72;
+import architecture from './planning/organic-architecture-data.json' with {type:'json'};
+import backlots from './planning/organic-backlot-data.json' with {type:'json'};
+const pads=[LAUNCH,...DISTRICTS,CONTACT],R=.34,HEIGHT=1.72,STEP=.24;
+const physicalLots=new Map([...architecture.lots,...backlots.lots].map(l=>[l.id,l.corners||l.building?.corners]));
+const boxKey=b=>[b.minX,b.maxX,b.minY,b.maxY,b.minZ,b.maxZ].map(x=>x.toFixed(4)).join(',');
+const bazaarBoxes=new Map();
+for(let i=0;i<OLD_BAZAAR_LAYOUT.houses.length;i++){
+ const h=OLD_BAZAAR_LAYOUT.houses[i],old=OLD_BAZAAR_COLLIDERS[i],s=h.scale||1,c=Math.cos(h.yaw),n=Math.sin(h.yaw);
+ // Decoded original House_2/3/4 actual geometry below pedestrian head height:
+ // X +/-4.37, Z -3.295..4.165; the larger +5.13 awning overhang is above the walker.
+ const corners=[[-4.38,-3.31],[4.38,-3.31],[4.38,4.18],[-4.38,4.18]].map(([x,z])=>({x:food.x+h.x+s*(x*c+z*n),z:food.z+h.z+s*(-x*n+z*c)}));
+ const key=boxKey({...old,minX:old.minX+food.x,maxX:old.maxX+food.x,minZ:old.minZ+food.z,maxZ:old.maxZ+food.z});
+ bazaarBoxes.set(key,corners);
+}
+const walkBoxCache=new WeakMap();
+export function prepareWalkObstacles(obstacles=[]){return obstacles.map(b=>{if(walkBoxCache.has(b))return walkBoxCache.get(b);
+ const corners=physicalLots.get(b.id)||(!b.id&&[b.minX,b.maxX,b.minY,b.maxY,b.minZ,b.maxZ].every(Number.isFinite)&&b.minZ<food.z+63&&b.maxZ>food.z-63?bazaarBoxes.get(boxKey(b)):null);
+ const out=corners?.length>=3?{...b,corners,minX:Math.min(...corners.map(p=>p.x)),maxX:Math.max(...corners.map(p=>p.x)),minZ:Math.min(...corners.map(p=>p.z)),maxZ:Math.max(...corners.map(p=>p.z))}:b;
+ walkBoxCache.set(b,out);return out;});}
 const roadPaths=roadRoutes();
 function nearSegment(x,z,a,b){
  const dx=b.x-a.x,dz=b.z-a.z,n=dx*dx+dz*dz||1;
@@ -50,13 +68,76 @@ export function walkSurface(x,z,{priorY=null}={}){
  const raised=pads.some(p=>p===LAUNCH?Math.abs(x-p.x)<23.45&&Math.abs(z-p.z)<23.45:p!==food&&p!==tech&&Math.abs(x-p.x)<41.9&&Math.abs(z-p.z)<41.9);
  return{y:raised?.015:-.10,kind:raised?'plaza':'ground'};
 }
+// Use the actual road/sidewalk triangle sampler at the walker's previous elevation.
+// Dry terrain remains a genuine floor even where there is no road, and layer selection
+// never teleports through a flyover, raised deck, or onto an overhead metro platform.
+export function resolvePedestrianFloor(x,z,{priorY=null,spawnFromY=null}={},{
+ terrain=activeTerrain(),roadSurface=null,authoredSurface=null,fallback=walkSurface
+}={}){
+ if(x<LIMITS.minX+R||x>LIMITS.maxX-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
+ const wet=terrain?.waterAt(x,z,R),dryY=terrain&&!wet?terrain.heightAt(x,z):null;
+ const candidates=[];const add=(q,actual=false)=>{if(!q||!Number.isFinite(q.y))return;
+  // Genuine bridges/piers and tagged elevated surfaces may be over water; terrain may not.
+  if(wet&&!(q.kind==='bridge'||q.kind==='raised road'||q.kind==='marina pier'||q.kind==='metro stairs'||q.kind==='metro platform'||actual&&q.y>=wet.level+.18))return;
+  if(!candidates.some(v=>Math.abs(v.y-q.y)<.012&&v.kind===q.kind))candidates.push({...q,actual});
+ };
+ const base=fallback?.(x,z,{priorY});const metro=metroWalkSurface(x,z,{priorY});add(metro,true);
+ if(Number.isFinite(priorY)){
+  const hint=priorY-.025;
+  // At an accessible riser, the real metro staircase is the walking top above
+  // the coincident dry terrain. Preferring lowest delta would keep feet below
+  // every upward riser and strand the walker beneath the station.
+  if(metro&&Math.abs(metro.y-hint)<=.43)return {...metro,actual:true};
+  const actual=roadSurface?.sampleKind?.(x,z,hint,true);add(actual,true);
+  // Actual authored Palm paths and station access are retained where tagged road triangles
+  // omit their geometry. Do not override a physically separated flyover with the ground.
+  const custom=authoredSurface?.(x,z,{priorY});if(custom&&Math.abs(custom.y-hint)<=.5&&!wet)add(custom,true);
+  if(base&&(/metro|landing pad|marina pier/.test(base.kind)||!roadSurface||base.kind==='sidewalk'&&!actual&&!wet&&Math.abs(base.y-(dryY??base.y))<.24))add(base,true);
+  if(wet&&base&&(/bridge|raised road/.test(base.kind))&&!roadSurface)add(base,true);
+  // A nearby real road/kerb covers the lower terrain; stand on that visible top
+  // rather than walking slightly inside the asphalt. A separated deck is never selected here.
+  if(Number.isFinite(dryY)&&!(actual&&actual.y>=dryY&&actual.y-dryY<=.32&&Math.abs(actual.y-hint)<=.43))add({y:dryY,kind:'ground'},true);
+  if(!candidates.length)return null;
+  candidates.sort((a,b)=>Math.abs(a.y-hint)-Math.abs(b.y-hint)||Number(b.actual)-Number(a.actual)||b.y-a.y);
+  const best=candidates[0];return Math.abs(best.y-hint)<=.50?best:null;
+ }
+ // Switch from air onto the highest actual walkable layer beneath the aircraft,
+ // never a surface above it. On ordinary no-history queries prefer ground.
+ const layers=roadSurface?.sampleLayers?.(x,z,true)||[];
+ for(const q of layers)add(q,true);
+ if(!layers.length&&roadSurface?.sampleKind){for(const q of [base?.y,dryY].filter(Number.isFinite))add(roadSurface.sampleKind(x,z,q,true),true)}
+ if(base&&(!roadSurface||/metro|landing pad|marina pier/.test(base.kind)))add(base,true);
+ const custom=authoredSurface?.(x,z,{priorY:null});if(custom&&!wet)add(custom,true);
+ if(Number.isFinite(dryY))add({y:dryY,kind:'ground'},true);
+ if(wet&&terrain){const pier=terrain.surfaceAt(x,z,{priorY:wet.level+.43,radius:R});if(pier?.kind==='marina pier')add(pier,true)}
+ if(Number.isFinite(spawnFromY)){const below=candidates.filter(q=>q.y<=spawnFromY+.05).sort((a,b)=>b.y-a.y);return below[0]||null;}
+ if(Number.isFinite(dryY))candidates.sort((a,b)=>Math.abs(a.y-dryY)-Math.abs(b.y-dryY)||b.y-a.y);
+ return candidates[0]||null;
+}
+function polygonDistance(p,corners){let inside=false,min=Infinity;for(let i=0,j=corners.length-1;i<corners.length;j=i++){
+ const a=corners[j],b=corners[i];if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)inside=!inside;
+ min=Math.min(min,nearSegment(p.x,p.z,{...a,y:0},{...b,y:0}).d);
+ }return inside?0:min;}
+function intersectsWalker(p,b,r){
+ if(b.kind==='transport-deck'&&p.y>=b.maxY-.12)return false;
+ if(!(p.x>b.minX-r&&p.x<b.maxX+r&&p.z>b.minZ-r&&p.z<b.maxZ+r&&p.y+.10<b.maxY&&p.y+HEIGHT>b.minY))return false;
+ if(b.corners?.length>=3&&polygonDistance(p,b.corners)>=r)return false;
+ return true;
+}
+function stepOnLowKerb(p,obstacles){
+ const hit=obstacles.filter(b=>intersectsWalker(p,b,R));if(!hit.length)return p;
+ // A real raised kerb or low median can be stepped onto, not silently passed through.
+ // Walls, building volumes and guardrails still block at their full pedestrian height.
+ if(hit.some(b=>b.maxY-p.y>STEP||b.minY>p.y+.12))return null;
+ const stepped={...p,y:Math.max(...hit.map(b=>b.maxY))+.025};return pedestrianClear(stepped,obstacles)?stepped:null;
+}
 export function pedestrianClear(p,obstacles=[],r=R){
- return !obstacles.some(b=>!(b.kind==='transport-deck'&&p.y>=b.maxY-.12)&&p.x>b.minX-r&&p.x<b.maxX+r&&p.z>b.minZ-r&&p.z<b.maxZ+r&&p.y+.10<b.maxY&&p.y+HEIGHT>b.minY);
+ return !obstacles.some(b=>intersectsWalker(p,b,r));
 }
 export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42){
  const accept=(x,z)=>{
-  const flat=surface(x,z,{priorY:s.walking?s.y:null});if(!flat)return null;
-  const p={x,z,y:flat.y+.025,kind:flat.kind};return pedestrianClear(p,obstacles)?p:null;
+  const onGround=s.walking||['car','bike','cycle','walk'].includes(s.rideMode);const flat=surface(x,z,{priorY:onGround?s.y:null,spawnFromY:onGround?null:s.y});if(!flat)return null;
+  const p={x,z,y:flat.y+.025,kind:flat.kind};return stepOnLowKerb(p,obstacles);
  };
  // Preserve position when stepping off above solid ground; otherwise find nearby dry, unoccupied pavement.
  let result=accept(s.x,s.z);if(result)return result;
@@ -79,7 +160,7 @@ export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface){
  const tryAt=(x,z)=>{
   const surf=surface(x,z,{priorY:s.y});
   if(!surf||Math.abs(s.y-(surf.y+.025))>.43)return false;
-  const p={x,z,y:surf.y+.025};if(!pedestrianClear(p,obstacles))return false;
+  const p=stepOnLowKerb({x,z,y:surf.y+.025},obstacles);if(!p||Math.abs(s.y-p.y)>.43)return false;
   Object.assign(s,p);return true;
  };
  // Substeps keep collision stable even at a low frame rate. Slide along blocked walls.

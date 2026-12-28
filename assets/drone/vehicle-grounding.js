@@ -29,9 +29,10 @@ export function createRoadSurfaceSampler(scene){
   }
  });}
  addRoot(scene);
+ function sampleLayers(x,z,allowSidewalk=true){const hits=[];for(const {a,b,c,den,kind} of grid.get(key(x,z))||[]){if(kind==='sidewalk'&&!allowSidewalk)continue;const u=((z-a.z)*(c.x-a.x)-(x-a.x)*(c.z-a.z))/den,v=((b.z-a.z)*(x-a.x)-(b.x-a.x)*(z-a.z))/den;if(u<-.001||v<-.001||u+v>1.001)continue;hits.push({y:a.y+(b.y-a.y)*u+(c.y-a.y)*v,kind});}return hits.sort((a,b)=>b.y-a.y);}
  function sampleKind(x,z,expectedY,allowSidewalk=true){if(!Number.isFinite(expectedY))return null;let best=null,delta=.42;for(const {a,b,c,den,kind} of grid.get(key(x,z))||[]){if(kind==='sidewalk'&&!allowSidewalk)continue;const u=((z-a.z)*(c.x-a.x)-(x-a.x)*(c.z-a.z))/den,v=((b.z-a.z)*(x-a.x)-(b.x-a.x)*(z-a.z))/den;if(u<-.001||v<-.001||u+v>1.001)continue;const y=a.y+(b.y-a.y)*u+(c.y-a.y)*v,d=Math.abs(y-expectedY);if(d<delta-.001||Math.abs(d-delta)<.001&&best&&y>best.y){best={y,kind};delta=d;}}return best;}
  function sample(x,z,expectedY){return sampleKind(x,z,expectedY,false)?.y??null}
- return{sample,sampleKind,addRoot,get count(){return count}};
+ return{sample,sampleKind,sampleLayers,addRoot,get count(){return count}};
 }
 function pathPitch(path,d){if(!path||!Number.isFinite(d))return 0;const a=sampleLane(path,Math.max(0,d-1.25)),b=sampleLane(path,Math.min(path.length,d+1.25));return clamp(Math.atan2(b.y-a.y,Math.max(.001,Math.hypot(b.x-a.x,b.z-a.z))),-.20,.20)}
 // Fit a rigid wheel plane. A discontinuity/another deck is NOT solved by

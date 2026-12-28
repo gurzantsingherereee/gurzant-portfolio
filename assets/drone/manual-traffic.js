@@ -21,31 +21,48 @@ export function makeGroundColliderIndex(cell=12){
  return{sync,nearby,get count(){return count}}
 }
 function staticCollision(p,shape,boxes){
- for(const b of boxes||[]){if(b.kind==='transport-deck'&&p.y>=b.maxY-.18)continue;if(b.maxY-p.y<.075||b.minY>p.y+shape.h)continue;
-  const obstacle={x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,y:b.minY,yaw:0},f={w:b.maxX-b.minX,l:b.maxZ-b.minZ,h:b.maxY-b.minY};
-  if(obb(p,obstacle,shape,f))return obstacle;
+ for(const b of boxes||[]){
+  const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2,fwd=forward(p.yaw),rt=right(p.yaw);
+  // Evaluate the actual tilted body plane at the overlapping deck section,
+  // not the vehicle centre at the bottom of a ramp. A deck below the wheels
+  // supports the ride; a separate overhead deck still blocks insufficient clearance.
+  const d={x:cx-p.x,z:cz-p.z},atY=p.y+clamp(dot(d,fwd),-shape.l/2,shape.l/2)*Math.sin(p.pitch||0)+clamp(dot(d,rt),-shape.w/2,shape.w/2)*Math.sin(p.roll||0);
+  if(b.kind==='transport-deck'&&atY>=b.maxY-(p.groundKind==='road'?.42:.18))continue;
+  if(b.kind==='transport-median'&&b.maxY-atY<=.22)continue; // low mountable raised kerb
+  if(b.maxY-atY<.075||b.minY>atY+shape.h)continue;
+  const obstacle={x:cx,z:cz,y:b.minY,yaw:b.groundYaw??0},f={w:b.groundWidth??b.maxX-b.minX,l:b.groundLength??b.maxZ-b.minZ,h:b.maxY-b.minY};
+  if(obb({...p,y:atY},obstacle,shape,f))return {...obstacle,bounds:b};
  }return null;
+}
+const DRIVE_KINDS=new Set(['road','sidewalk','flyover','bridge','raised road','ground','quay','plaza','landing pad','junction','walk path','metro footpath','marina pier']);
+export function resolveGroundRideSurface(x,z,expectedY,{surface,terrain,bounds,authored}={}){
+ if(bounds&&(x<bounds.minX||x>bounds.maxX||z<bounds.far||z>bounds.near))return null;
+ const water=terrain?.waterAt(x,z),hint=Number.isFinite(expectedY)?expectedY:terrain?.heightAt(x,z);
+ const road=surface?.sampleKind(x,z,hint);if(road&&(!water||road.kind==='road'&&road.y>=water.level+.19))return road;
+ if(water)return null; // actual elevated triangles only; never imply a road across water
+ const special=authored?.(x,z,{priorY:hint});if(special&&DRIVE_KINDS.has(special.kind)&&Math.abs(special.y-hint)<.42)return special;
+ const y=terrain?.heightAt(x,z);return Number.isFinite(y)&&Math.abs(y-hint)<.42?{y,kind:'ground'}:null;
 }
 function physicalSurface(p,shape,query,previous,speed,mode){
  const f=forward(p.yaw),r=right(p.yaw),points=[];
  for(const a of shape.axleX?[-shape.axleX,shape.axleX]:[0])for(const b of [shape.front,-shape.rear]){
   const xx=p.x+r.x*a+f.x*b,zz=p.z+r.z*a+f.z*b,expected=previous.y-.1+b*Math.sin(previous.pitch||0)+a*Math.sin(previous.roll||0),q=query(xx,zz,expected);
-  if(!q||!Number.isFinite(q.y)||!['road','sidewalk','flyover','bridge','raised road'].includes(q.kind)||Math.abs(q.y-expected)>.36)return{blocked:'surface'};
+  if(!q||!Number.isFinite(q.y)||!DRIVE_KINDS.has(q.kind)||Math.abs(q.y-expected)>.42)return{blocked:'surface'};
   points.push({a,b,y:q.y,kind:q.kind});
  }
  const center=query(p.x,p.z,previous.y-.1);if(!center||!Number.isFinite(center.y))return{blocked:'surface'};
- const sidewalk=points.some(q=>q.kind==='sidewalk')||center.kind==='sidewalk';
+ const sidewalk=points.some(q=>q.kind==='sidewalk')||center.kind==='sidewalk',offroad=points.some(q=>!['road','bridge','raised road','flyover','junction'].includes(q.kind))||!['road','bridge','raised road','flyover','junction'].includes(center.kind);
  const oldSide=previous.groundKind==='sidewalk';
  // A mountable physical kerb at walking pace, not an instant climb onto stairs.
- if(sidewalk&&!oldSide&&Math.abs(speed)>2.8)return{blocked:'kerb'};
+ const slowKerb=sidewalk&&!oldSide&&Math.abs(speed)>2.8;
  const avg=f=>{const a=points.filter(f);return a.reduce((x,v)=>x+v.y,0)/a.length};
  const front=avg(q=>q.b>0),rear=avg(q=>q.b<0),pitch=Math.atan2(front-rear,shape.front+shape.rear),roll=shape.axleX?Math.atan2(avg(q=>q.a>0)-avg(q=>q.a<0),shape.axleX*2):0;
  if(Math.abs(pitch)>.26||Math.abs(roll)>.25)return{blocked:'step'};
  const ground=(front*shape.rear+rear*shape.front)/(shape.front+shape.rear);
  if(Math.abs(ground-(previous.y-.1))>.19)return{blocked:'step'};
- return{y:ground+.1,pitch,roll,groundKind:sidewalk?'sidewalk':'road',groundHeight:ground};
+ return{y:ground+.1,pitch,roll,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb};
 }
-function speedLimit(mode,road,kind,damage){const shape=groundShape(mode),r=road?.lane?.road??road?.lane;const limit=kind==='sidewalk'?2.8:r?.kind==='expressway'?13.5:r?.kind==='arterial'?9:r?.kind==='collector'?7:5.5;return Math.min(shape.max,limit)*(1-.30*Math.min(1,damage?.total||0))}
+function speedLimit(mode,road,kind,damage){const shape=groundShape(mode),r=road?.lane?.road??road?.lane;const limit=kind==='sidewalk'?2.8:kind==='ground'?4.8:r?.kind==='expressway'?13.5:r?.kind==='arterial'?9:r?.kind==='collector'?7:5.5;return Math.min(shape.max,limit)*(1-.30*Math.min(1,damage?.total||0))}
 export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0}={}){
  const shape=groundShape(mode);dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
@@ -54,26 +71,28 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  const wrongWay=road&&road.distance<1.6&&Math.cos((s.yaw||0)-road.yaw)<-.55&&Math.abs(speed)>1.5;
  if(wrongWay)onRule('keep-left');
  const wanted=throttle>0?limit*throttle:throttle<0?-shape.reverse*Math.abs(throttle):0;
- const effective=wrongWay?Math.sign(wanted)*Math.min(3,Math.abs(wanted)):wanted;
+ const effective=wanted;
  const rate=Math.sign(effective)!==Math.sign(speed)||Math.abs(effective)<Math.abs(speed)?shape.brake:shape.accel;
  speed+=clamp(effective-speed,-rate*dt,rate*dt);if(Math.abs(speed)<.03)speed=0;
  const pieces=Math.max(1,Math.ceil(Math.max(Math.abs(speed)*dt/.25,Math.abs(steer)*dt/.08))),step=dt/pieces;
  const origin={x:s.x,z:s.z};let hit=false;
  for(let i=0;i<pieces;i++){
   const prev={...s},steering=steer+(i===0?clamp(input.swipeYaw||0,-.16,.16)/Math.max(step,.015):0);
-  const turnRate=(mode==='car'?1.05:1.55)*Math.min(1,Math.abs(speed)/2.5)*Math.sign(speed||1);
+  const turnRate=(mode==='car'?1.05:1.55)*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.sign(speed||1);
   const yaw=(s.yaw||0)+clamp(steering,-1,1)*turnRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
-  if(!signalAllows(candidate,prev)){speed=0;onRule('yield');break}
+  if(!signalAllows(candidate,prev))onRule('yield'); // courtesy warning, not an invisible wall
   const ground=physicalSurface(candidate,shape,surfaceAt,prev,speed,mode);
-  if(ground.blocked){speed=0;onRule(ground.blocked==='kerb'?'slow-kerb':'surface');break}
-  Object.assign(candidate,ground);
+  if(ground.blocked){speed=0;onRule(ground.blocked==='step'?'step':'surface');
+   // Steering adjustment at rest is allowed only if all wheels and body remain clear.
+   const turned={...prev,yaw},rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break}
+  Object.assign(candidate,ground);if(ground.slowKerb){speed=clamp(speed,-2,2.8);onRule('slow-kerb');}
   const body={...candidate,y:candidate.y-.1};
   const wall=staticCollision(body,shape,staticBoxes);
   let other=null;for(const v of traffic){if(!v?.pose?.visible)continue;const p=v.pose;if(Math.hypot(p.x-body.x,p.z-body.z)>9)continue;if(obb(body,p,shape,v.shape)){other=v;break}}
   if(wall||other){const target=other?.pose||wall,relative=other?Math.abs(speed)+Math.max(0,(other.pose.velocity||0)*-Math.cos(yaw-(other.pose.yaw||0))):Math.abs(speed);const side=damageDirection(body,target);
-   if(mode==='car'&&relative>.75&&(s.lastImpactAt===undefined||now-s.lastImpactAt>.45)){s.rideDamage=applyRideDamage(s.rideDamage,side,relative);s.lastImpactAt=now;onImpact({other,side,impact:relative,player:body,npcSide:other?damageDirection(other.pose,body):null});}
+   if(mode==='car'&&relative>.75&&(s.lastImpactAt===undefined||now-s.lastImpactAt>.45)){s.rideDamage=applyRideDamage(s.rideDamage,side,relative);s.lastImpactAt=now;onImpact({other,wall,side,impact:relative,player:body,npcSide:other?damageDirection(other.pose,body):null});}
    // Stay at previous non-overlapping pose. No object tunneling/repeated impacts.
-   speed=0;hit=true;break;
+   speed=0;hit=true;const turned={...prev,yaw};const rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break;
   }
   Object.assign(s,candidate);if(s.groundKind==='sidewalk'){speed=clamp(speed,-2,2.8);onRule('sidewalk');}
  }
@@ -81,6 +100,6 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
 }
 export function safeGroundSpawn(road,mode,{surfaceAt,staticBoxes=[],traffic=[]}={}){
  if(!road||typeof surfaceAt!=='function')return null;const shape=groundShape(mode),f=forward(road.yaw||0);
- for(const offset of [0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked||ground.groundKind==='sidewalk')continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideMode:mode};}
+ for(const offset of road.exact?[0]:[0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked)continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideMode:mode};}
  return null
 }

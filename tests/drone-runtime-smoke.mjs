@@ -1,6 +1,7 @@
 /* Test actual Drone Mode DOM setup, transitions and controls using CPU Three scenes
    with a renderer double. This is NOT a real WebGL or FPS benchmark. */
 import assert from 'node:assert/strict';
+import * as T from 'three';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
@@ -47,6 +48,27 @@ try{
  click('[data-mute]');assert(muted);click('[data-mute]');assert(!muted);click('[data-camera]');assert.equal(document.querySelector('[data-camera]').textContent,'Close');click('[data-map]');assert(!visible('.flight-map'));click('[data-map]');assert(visible('.flight-map'));
  change('[data-radio]','coast');assert.equal(document.querySelector('[data-radio]').value,'coast');
  console.log('Launch, takeoff, skip, HUD, mute, camera, map, and radio controls passed');
+ // Actual entry-point free landing: take off, fly away from departure pad,
+ // stop above safe terrain, land in place without opening a portfolio panel.
+ key('keydown','w');steps(8);key('keyup','w');steps(7);
+ assert(visible('[data-land]'),'free landing available away from project pads');
+ const freeXY={x:lastWalk.x,z:lastWalk.z};assert(Math.hypot(freeXY.x,freeXY.z-5)>5,'away from departure pad');
+ click('[data-land]');steps(20);assert(visible('[data-land]'));assert(document.querySelector('[data-land]').textContent.includes('take off'));assert(!visible('.flight-panel'),'free landing is not a project-panel visit');
+ assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'free landing holds the exact local position');assert(lastWalk.y<1.1,'physical ground contact');
+ click('[data-land]');steps(15);assert(lastWalk.y>=2.6,'free takeoff restores flight clearance');assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'vertical takeoff preserves position');
+ console.log('Free off-pad ground landing / exact point / no project panel / vertical takeoff passed');
+ // Actual entry/UI rooftop regression, using one visible test-only building mesh
+ // registered below the airborne drone inside the real assembled scene.
+ key('keydown','e');steps(24);key('keyup','e');steps(5);assert(lastWalk.y>9);
+ const roofXY={x:lastWalk.x,z:lastWalk.z};const testRoof=new T.Mesh(new T.BoxGeometry(6,6,6),new T.MeshBasicMaterial({color:'#d0b197'}));testRoof.position.set(roofXY.x,3,roofXY.z);testRoof.name='Test-only verified rooftop';liveScene.scene.add(testRoof);
+ const support={minX:roofXY.x-3,maxX:roofXY.x+3,minY:0,maxY:6,minZ:roofXY.z-3,maxZ:roofXY.z+3};liveScene.colliders.push(support);steps(4);
+ assert(visible('[data-land]')&&document.querySelector('[data-landing-name]').textContent.includes('rooftop'),'visible roof eligible');
+ click('[data-land]');steps(35);assert(!visible('.flight-panel'));assert(Math.abs(lastWalk.y-6.23)<.08,'land on actually rendered rooftop, no ground teleport');
+ click('[data-land]');steps(15);assert(lastWalk.y>=8.6,'rooftop takeoff above roof, not global ground height');assert(Math.hypot(lastWalk.x-roofXY.x,lastWalk.z-roofXY.z)<.001);
+ liveScene.scene.remove(testRoof);liveScene.colliders.splice(liveScene.colliders.indexOf(support),1);testRoof.geometry.dispose();testRoof.material.dispose();
+ console.log('Free rooftop actual entry / visible fixture surface / exact elevated takeoff passed');
+
+
  // Walk from actual street terrain, step via W/S and turn A/D, then context-open the district from on foot.
  assert(document.querySelector('.flight-city-map'));assert([...document.querySelectorAll('.flight-city-map polyline')].filter(el=>(el.getAttribute('points')||'').split(' ').length>30).length>=10);click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
  const walkMarker=document.querySelector('.flight-marker'),beginTop=walkMarker.style.top;

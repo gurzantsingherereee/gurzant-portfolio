@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
-import {advanceGroundRide,groundShape,makeGroundColliderIndex,applyRideDamage,safeGroundSpawn} from '../assets/drone/manual-traffic.js';
+import {advanceGroundRide,groundShape,makeGroundColliderIndex,applyRideDamage,safeGroundSpawn,resolveGroundRideSurface} from '../assets/drone/manual-traffic.js';
 import {renderVehicleDamage,clearVehicleDamage} from '../assets/drone/vehicle-damage.js';
 import {createRoadSurfaceSampler} from '../assets/drone/vehicle-grounding.js';
 const road=(x,z,y)=>({y:0,kind:'road'}),route=s=>({distance:0,yaw:0,lane:{road:{kind:'local'}}});
@@ -31,4 +31,14 @@ test('static index avoids full city scan; safe spawn rejects occupied road and c
  const spawn=safeGroundSpawn({x:0,y:0,z:0,yaw:0},'car',{surfaceAt:road,traffic:[{pose:{x:0,y:0,z:0,yaw:0,visible:true},shape:groundShape('car')}]});assert(spawn&&Math.abs(spawn.z)>4.2);
  const baseGeom=new T.BoxGeometry(2,1,4,2,2,2),a=new T.Group(),b=new T.Group(),m=new T.MeshStandardMaterial(),A=new T.Mesh(baseGeom,m),B=new T.Mesh(baseGeom,m);a.add(A);b.add(B);A.position.y=.65;B.position.y=.65;
  renderVehicleDamage(a,{front:.65});assert.notEqual(A.geometry,baseGeom);assert.equal(B.geometry,baseGeom);assert(a.getObjectByName('original-impact-scuffs'));renderVehicleDamage(b,{rear:.45});assert.notEqual(B.geometry,baseGeom);clearVehicleDamage(a);assert.equal(A.geometry,baseGeom);assert.notEqual(B.geometry,baseGeom);clearVehicleDamage(b);
+});
+
+test('same-place offroad spawn, physical curb and bridge deck, signal courtesy; preserve water/overhead/rail barriers',()=>{
+ const scene=new T.Scene(),make=(x,y,z,w,l)=>{const o=new T.Mesh(new T.PlaneGeometry(w,l));o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.userData.trafficRoadSurface=true;scene.add(o);};make(0,.06,0,6,8);make(0,1.0,-8,6,8);
+ const sampler=createRoadSurfaceSampler(scene),terrain={heightAt:()=>0,waterAt:(x,z)=>z<-5?{level:.1}:null},bounds={minX:-30,maxX:30,far:-30,near:30},query=(x,z,y)=>resolveGroundRideSurface(x,z,y,{surface:sampler,terrain,bounds});
+ assert.equal(query(5,0,0).kind,'ground');assert.equal(query(0,-8,1).kind,'road');assert.equal(query(0,-8,0),null);assert.equal(query(31,0,0),null);assert.equal(query(0,0,6),null);
+ const spawn=safeGroundSpawn({x:12,z:3,y:0,yaw:0,exact:true},'car',{surfaceAt:query});assert(spawn);assert.equal(spawn.x,12);assert.equal(spawn.z,3);
+ const notices=[];run(spawn,{forward:1},{surfaceAt:query,signalAllows:()=>false,onRule:c=>notices.push(c)},40);assert(spawn.z<2);assert(notices.includes('yield'));
+ const guard=base();run(guard,{forward:1},{staticBoxes:[{kind:'transport-guardrail',minX:-3,maxX:3,minY:0,maxY:.7,minZ:-4.2,maxZ:-3.8,groundWidth:.14,groundLength:6,groundYaw:Math.PI/2}]},80);assert(guard.z>-1.9);assert(guard.rideCollision);
+ const under=base();run(under,{forward:1},{staticBoxes:[{kind:'transport-deck',minX:-3,maxX:3,minY:.9,maxY:1.5,minZ:-6,maxZ:-5}]},80);assert(under.z>-2.8);assert(under.rideCollision);
 });

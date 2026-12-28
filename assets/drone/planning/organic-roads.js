@@ -160,7 +160,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   if(start!==null&&b-start>.15)parts.push([start,b]);return parts
  }
  function decorated(r,a,b,width,offset,raise,depth,m,paint=false){for(const [lo,hi] of spans(r,a,b,offset,width,paint))add(organicRoadRibbon(r,lo,hi,{width,offset,raise,depth}),m)}
- function pushDeck(q,width,depth,step){const b=aabb(q.x,q.y-depth/2,q.z,Math.abs(q.dx)*step+Math.abs(q.dz)*width,depth,Math.abs(q.dz)*step+Math.abs(q.dx)*width);b.kind='transport-deck';colliders.push(b);created.push(b);stats.deckBounds++}
+ function pushDeck(q,width,depth,step){const b=aabb(q.x,q.y-depth/2,q.z,Math.abs(q.dx)*step+Math.abs(q.dz)*width,depth,Math.abs(q.dz)*step+Math.abs(q.dx)*width);Object.assign(b,{kind:'transport-deck',groundYaw:Math.atan2(q.dx,q.dz),groundWidth:width,groundLength:step});colliders.push(b);created.push(b);stats.deckBounds++}
  function pierClear(r,p,x,z,h){
   if(h<1.0)return false;if(railNear(x,z,4.0))return false;
   for(const row of near(x,z)){if(row.r.id===r.id&&gradeDeck(r))continue;const q=hit(row,x,z);if(q.y<1.4&&q.distance<q.width/2+1.9)return false}
@@ -217,7 +217,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
     // Raised .70m median exists only on the actual four-lane carriageway; narrow ramps use a center line.
     const halves=[];let start=null;for(let d=a;d<=b+.001;d+=.7){const ok=organicSample(r,d).width>=13.65;if(ok&&start===null)start=d;if(!ok&&start!==null){halves.push([start,d-.3]);start=null}}if(start!==null)halves.push([start,b]);
     for(const [lo,hi] of halves){if(hi-lo<.2)continue;decorated(r,lo,hi,.70,()=>0,.17,.19,median);
-     for(let d=lo+.5;d<hi;d+=2.2)if(decorationOK(r,d,0,.70)){const p=organicSample(r,d),b=aabb(p.x,p.y+.095,p.z,Math.abs(p.dx)*2.25+Math.abs(p.dz)*.70,.19,Math.abs(p.dz)*2.25+Math.abs(p.dx)*.70);b.kind='transport-median';colliders.push(b);created.push(b)}
+     for(let d=lo+.5;d<hi;d+=2.2)if(decorationOK(r,d,0,.70)){const p=organicSample(r,d),b=aabb(p.x,p.y+.095,p.z,Math.abs(p.dx)*2.25+Math.abs(p.dz)*.70,.19,Math.abs(p.dz)*2.25+Math.abs(p.dx)*.70);Object.assign(b,{kind:'transport-median',groundYaw:Math.atan2(p.dx,p.dz),groundWidth:.70,groundLength:2.25});colliders.push(b);created.push(b)}
     }
     for(let d=a+2.5;d<b-2;d+=6.8)if(organicSample(r,d).width<13.65&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:.032,depth:0}),yellow);
     for(const side of [-1,1]){
@@ -240,7 +240,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
     const portions=[];let st=null;for(let d=start;d<=end+.001;d+=1){const q=organicSample(r,d),edgeX=q.x+q.dz*off(q),edgeZ=q.z-q.dx*off(q),wetBridgeEdge=r.id.includes('river-bridge')&&[-1.25,0,1.25].some(delta=>{const p=organicSample(r,d+delta),o=off(p);return waterAt(terrain,p.x+p.dz*o,p.z-p.dx*o)}),ok=(r.id.includes('river-bridge')?wetBridgeEdge:q.y-surfaceHeight(terrain,edgeX,edgeZ)>.48)&&decorationOK(r,d,off(q),.14);if(ok&&st===null)st=d;if(!ok&&st!==null){portions.push([st,Math.max(st,d-.3)]);st=null}}if(st!==null)portions.push([st,end]);
     for(const [lo,hi] of portions){if(hi-lo<.2)continue;add(organicRoadRibbon(r,lo,hi,{width:.14,offset:off,raise:.70,depth:.13}),steel);add(organicRoadRibbon(r,lo,hi,{width:.09,offset:off,raise:.36,depth:.08}),steel);stats.guardrails++;
      for(let d=lo+.5;d<hi;d+=lite?3.9:2.8){const p=organicSample(r,d),o=off(p),x=p.x+p.dz*o,z=p.z-p.dx*o;box(x,p.y+.34,z,.12,.68,.12,steel);}
-     for(let d=lo+1;d<hi;d+=2.05){const p=organicSample(r,d),o=off(p),x=p.x+p.dz*o,z=p.z-p.dx*o,b=aabb(x,p.y+.35,z,Math.abs(p.dx)*2.18+Math.abs(p.dz)*.14,.70,Math.abs(p.dz)*2.18+Math.abs(p.dx)*.14);colliders.push(b);created.push(b)}
+     for(let d=lo+1;d<hi;d+=2.05){const p=organicSample(r,d),o=off(p),x=p.x+p.dz*o,z=p.z-p.dx*o,b=aabb(x,p.y+.35,z,Math.abs(p.dx)*2.18+Math.abs(p.dz)*.14,.70,Math.abs(p.dz)*2.18+Math.abs(p.dx)*.14);Object.assign(b,{kind:'transport-guardrail',groundYaw:Math.atan2(p.dx,p.dz),groundWidth:.14,groundLength:2.18});colliders.push(b);created.push(b)}
     }
    }
    const deckStep=lite?3.0:2.4;for(let d=a+deckStep/2;d<b;d+=deckStep){const p=organicSample(r,d);if(p.y-surfaceHeight(terrain,p.x,p.z)>.82)pushDeck(p,p.width,dep,deckStep+.24)}
