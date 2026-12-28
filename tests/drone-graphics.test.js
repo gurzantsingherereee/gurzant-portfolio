@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {QualityGovernor,QUALITY_SETTINGS} from '../assets/drone/graphics-quality.js';
+test('auto quality only lowers after sustained poor measured active FPS',()=>{const g=new QualityGovernor();assert.equal(g.tier,'high');for(let i=0;i<500;i++)g.sample(1/60);assert.equal(g.tier,'high');for(let i=0;i<360;i++)g.sample(1/22);assert.equal(g.tier,'low');assert(g.fps<=23);assert(!QUALITY_SETTINGS.low.ao);});
+test('manual modes are preserved and hidden/transition frames do not count',()=>{const g=new QualityGovernor();g.choose('high');for(let i=0;i<360;i++)g.sample(1/15);assert.equal(g.tier,'high');g.choose('auto');for(let i=0;i<200;i++)g.sample(.1,false);assert.equal(g.tier,'high');const mobile=new QualityGovernor({mobile:true});assert.equal(mobile.tier,'low');assert.equal(mobile.target,30)});

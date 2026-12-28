@@ -196,3 +196,5 @@
 .air-walking .flight-joystick-label{font-size:0}
 .air-walking .flight-joystick-label:after{content:'Walk';font-size:10px}
 @media(max-width:760px),(pointer:coarse){.flight-context{bottom:25%;min-height:40px;max-width:80%;font-size:11px}}
+
+.flight-quality-readout{font:600 9px/1.25 system-ui,sans-serif;color:#b4d0d4;max-width:100px;white-space:nowrap}.flight-menu-open .flight-tools label:has([data-quality]){min-width:82px}

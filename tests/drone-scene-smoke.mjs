@@ -11,6 +11,7 @@ globalThis.document={
 };
 const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
 try{
+ const {hdrSunDirection}=await server.ssrLoadModule('/assets/drone/sky-light.js');const {HDRLoader}=await import('three/addons/loaders/HDRLoader.js');const fs=await import('node:fs/promises');const raw=await fs.readFile('assets/drone/downtown/sky-clear-1k.hdr');const parsed=new HDRLoader().parse(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));const sky=new T.DataTexture(parsed.data,parsed.width,parsed.height,T.RGBAFormat,parsed.type);sky.flipY=true;const sunlight=hdrSunDirection(sky);assert.equal(parsed.width,1024);assert.equal(parsed.height,512);assert(Number.isFinite(sunlight.peak)&&sunlight.peak>0);assert(Number.isFinite(sunlight.azimuth));assert(sunlight.elevation>=0);sky.dispose();console.log('Actual CC0 1k clear-sky HDR decoded; finite peak sun direction.');
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {DISTRICTS,CONTACT,LAUNCH}=await server.ssrLoadModule('/assets/drone/flight.js');
  const {projects}=await server.ssrLoadModule('/assets/drone/projects.js');

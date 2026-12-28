@@ -22,6 +22,8 @@ import {readProgress,saveProgress,stamp,rewards,RINGS,raceStep,startRace,makePos
 import {createGameScene} from './game-scene.js';
 import {stars,missionFor,reviewMission,zoneCinematicPose,groundAllowed,createRides,RIDES} from './cinematic.js';
 import {resolveMovement,safeCamera} from './collision.js';
+import {QualityGovernor,QUALITY_SETTINGS} from './graphics-quality.js';
+import {SKY_CREDIT} from './sky-light.js';
 import './world.css';
 
 const HTML = `
@@ -29,7 +31,7 @@ const HTML = `
 <div class="flight-hud" hidden>
  <div class="creative-ticker"><span data-stars>Creative stars 0/5</span><span class="ticker-work" data-news></span><span data-art-stream></span></div>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-credits>Credits</button><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-credits>Credits</button><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
  <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-context" data-interact hidden><small>E / TAP</small><span data-context-label></span></button>
  <button class="flight-land" data-land hidden>Press Space or tap to land<small data-landing-name></small></button>
@@ -61,7 +63,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const storage=(()=>{try{return window.localStorage}catch{return {getItem:()=>null,setItem:()=>{}}}})();
   const progress=readProgress(storage),persist=()=>saveProgress(storage,progress),posters=makePosters(districtProjects);
   let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(progress.stamps), muted=false, state=freshFlight(), transition=null;
-  let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,outputPass=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
+  let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,aoPass=null,outputPass=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
   let audio=null;
   function restorePage(){overlay.remove();priorInert.forEach(([n,b])=>n.inert=b);document.body.style.overflow=oldOverflow}
   try {
@@ -71,11 +73,11 @@ export async function startDrone({entry,onExit,runtime={}}) {
   let walkingReturn=false,activeContext=null,cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0;
   let last=0,lastHud=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
   const mobile=matchMedia('(pointer: coarse)').matches;
-  let lite=runtime.forceLow===true||mobile || (navigator.hardwareConcurrency || 8)<=4 || (navigator.deviceMemory || 8)<=4;
-  q("[data-quality]").value=lite?"low":"high";
+  const governor=new QualityGovernor({mobile,weak:runtime.forceLow===true||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4});
+  if(runtime.forceLow===true)governor.choose('low');let lite=governor.tier==='low';q('[data-quality]').value=governor.mode;
   function exit() {
     if(disposed)return;
-    disposed=true;clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
+    disposed=true;clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
     qa('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     if(model){const geometries=new Set(),materials=new Set();model.scene.traverse(o=>{
       if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);
@@ -192,7 +194,14 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function switchCamera(){cameraMode=nextCamera(cameraMode);q('[data-camera]').textContent=CAMERA_MODES[cameraMode];firstFrame=true;canvas.focus()}
   on(q('[data-camera]'),'click',switchCamera);
   on(q('[data-map]'),'click',()=>{const el=q('.flight-map');el.hidden=!el.hidden;q('[data-map]').setAttribute('aria-pressed',String(!el.hidden))});
-  on(q('[data-quality]'),'change',e=>{lite=e.target.value==='low';if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1:e.target.value==='medium'?1.25:1.65));renderer.shadowMap.enabled=!lite;resize();if(!lite&&model)queueHighGraphics(500)}});
+  function applyGraphics(tier,notify=false){
+    const settings=QUALITY_SETTINGS[tier];lite=tier==='low';q('[data-fps]').textContent=(governor.fps?governor.fps+' FPS · ':'')+tier;
+    if(renderer){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.pixelRatio));renderer.shadowMap.enabled=!lite;model?.setGraphics?.(tier);
+      if(aoPass)aoPass.enabled=tier==='high';resize();if(settings.post&&model)queueHighGraphics(500)}
+    if(notify)toast('Graphics adjusted to '+tier+' for smoother flight.');
+  }
+  on(q('[data-quality]'),'change',e=>{const tier=governor.choose(e.target.value);applyGraphics(tier)});
+
   on(q('[data-skip-launch]'),'click',()=>{swept=true;q('[data-skip-launch]').textContent='City sweep skipped';q('[data-skip-launch]').disabled=true});
   function endSweep(){swept=true;sweepElapsed=0;phase='flying';state.height=4.4;firstFrame=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;q('.robot-guide').hidden=true;hideHelpLater();queueHighGraphics(1800);canvas.focus()}
   on(q('[data-skip-sweep]'),'click',endSweep);
@@ -256,12 +265,30 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-walk]'),'click',()=>setRide(rideMode==='walk'?'drone':'walk'));
   function rideDialog(){const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car, ride a motorcycle or cycle. Walk on sidewalks, roads and open plazas. E/tap interacts nearby; F steps off or returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=m+(m===rideMode?' · active':'');w.append(b);on(b,'click',()=>setRide(m))}showDialog('Switch ride',w)}
   on(q('[data-ride]'),'click',rideDialog);
-  on(q('[data-credits]'),'click',()=>{const w=document.createElement('div'),p=document.createElement('p');p.textContent=CAR_CREDIT.name+' by '+CAR_CREDIT.author+' — '+CAR_CREDIT.changes;w.append(p);for(const [label,url] of [['Original model',CAR_CREDIT.source],[CAR_CREDIT.license,CAR_CREDIT.licenseUrl],...AVENUE_CREDITS.map(c=>[c.name+' ('+c.license+')',c.source])]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';w.append(a,document.createElement('br'))}showDialog('Asset credits',w)});
+  on(q('[data-credits]'),'click',()=>{const w=document.createElement('div'),p=document.createElement('p');p.textContent=CAR_CREDIT.name+' by '+CAR_CREDIT.author+' — '+CAR_CREDIT.changes;w.append(p);for(const [label,url] of [['Original model',CAR_CREDIT.source],[CAR_CREDIT.license,CAR_CREDIT.licenseUrl],...[...AVENUE_CREDITS,SKY_CREDIT].map(c=>[c.name+' ('+c.license+')',c.source])]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';w.append(a,document.createElement('br'))}showDialog('Asset credits',w)});
   function endZoneIntro(){zoneIntro=null;phase='flying';firstFrame=true;q('.zone-cinematic').hidden=true;q('.flight-hud').hidden=false;canvas.focus()}
   on(q('[data-skip-zone]'),'click',endZoneIntro);
   function startZoneIntro(d){zoneSeen.add(d.id);zoneIntro={d,elapsed:0};phase='zone-intro';q('[data-zone-title]').textContent=d.name;q('[data-zone-event]').textContent=d.id==='village'&&stars(progress)>=2?'Baraat & kite festival unlocked':d.id==='drinks'&&stars(progress)>=3?'Street concert unlocked':d.id==='contact'&&stars(progress)>=5?'Rooftop fireworks unlocked':'Explore the real portfolio work';q('.zone-cinematic').hidden=false;q('.flight-hud').hidden=true}
-  function queueHighGraphics(delay=6500){clearTimeout(graphicsTimer);if(lite||composer)return;graphicsTimer=setTimeout(()=>{if(disposed||lite||!model||composer)return;try{model.enableHDR?.();composer=new EffectComposer(renderer);renderPass=new RenderPass(model.scene,model.camera);bloom=new UnrealBloomPass(new T.Vector2(overlay.clientWidth,overlay.clientHeight),.13,.28,.93);outputPass=new OutputPass();composer.addPass(renderPass);composer.addPass(bloom);composer.addPass(outputPass);resize()}catch(e){console.warn('Optional high graphics skipped',e?.message);composer=null}},delay)}
-  function renderFrame(scene,camera){if(!lite&&composer&&renderPass){try{renderPass.scene=scene;renderPass.camera=camera;composer.render();return}catch(e){console.warn('AIR high graphics fallback',e?.message);lite=true;q('[data-quality]').value='low'}}renderer.render(scene,camera)}
+  let aoAttempted=false;
+  async function queueAO(){
+    if(aoAttempted||governor.tier!=='high'||!renderer?.capabilities?.isWebGL2||!composer||disposed)return;aoAttempted=true;
+    try{const {GTAOPass}=await import('three/addons/postprocessing/GTAOPass.js');if(disposed||!composer)return;
+      aoPass=new GTAOPass(model.scene,model.camera,overlay.clientWidth,overlay.clientHeight);aoPass.blendIntensity=.42;
+      aoPass.updateGtaoMaterial({radius:2.1,thickness:.45,distanceFallOff:1,samples:8,screenSpaceRadius:false});
+      aoPass.updatePdMaterial({samples:8,radius:3});composer.insertPass(aoPass,1);resize();
+    }catch(e){console.warn('Optional ambient occlusion skipped',e?.message);aoPass?.dispose();aoPass=null;}
+  }
+  function queueHighGraphics(delay=6500){
+    clearTimeout(graphicsTimer);if(lite)return;if(composer){queueAO();return}
+    graphicsTimer=setTimeout(()=>{if(disposed||lite||!model||composer)return;try{model.enableHDR?.();composer=new EffectComposer(renderer);renderPass=new RenderPass(model.scene,model.camera);bloom=new UnrealBloomPass(new T.Vector2(overlay.clientWidth,overlay.clientHeight),.17,.31,.97);outputPass=new OutputPass();composer.addPass(renderPass);composer.addPass(bloom);composer.addPass(outputPass);resize();queueAO()}catch(e){console.warn('Optional high graphics skipped',e?.message);composer=null}},delay);
+  }
+  function renderFrame(scene,camera){
+    if(!lite&&composer&&renderPass){
+      renderPass.scene=scene;renderPass.camera=camera;if(aoPass){aoPass.scene=scene;aoPass.camera=camera;aoPass.enabled=governor.tier==='high'&&scene===model.scene&&camera.position.y<38;}
+      try{composer.render();return}catch(e){console.warn('AIR graphics fallback',e?.message);if(aoPass?.enabled){aoPass.enabled=false;try{composer.render();aoPass.dispose();composer.removePass(aoPass);aoPass=null;return}catch{}}governor.choose('low');q('[data-quality]').value='low';applyGraphics('low');}
+    }renderer.render(scene,camera);
+  }
+
 
   function updateGameHud(now){const h=q('.game-hud'),status=q('[data-game-status]');if(race&&!race.done){h.hidden=false;status.textContent='Ring race · '+race.index+'/'+RINGS.length+' · '+((now-race.start)/1000).toFixed(1)+' s'}else if(delivery&&!delivery.done){h.hidden=false;status.textContent='Deliver '+delivery.item.name+' → '+delivery.target.name}else h.hidden=true}
   on(q('[data-game-cancel]'),'click',()=>{race=null;delivery=null;q('.game-hud').hidden=true});
@@ -377,13 +404,14 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function resize(){
     if(!renderer||!model)return;
     const w=overlay.clientWidth,h=overlay.clientHeight;
-    renderer.setSize(w,h,false);if(composer){composer.setSize(w,h)}interior?.resize(w,h);model.camera.aspect=w/Math.max(1,h);model.camera.fov=w<h?64:47;model.camera.updateProjectionMatrix();
+    renderer.setSize(w,h,false);if(composer){composer.setPixelRatio(Math.min(window.devicePixelRatio||1,QUALITY_SETTINGS[governor.tier].pixelRatio));composer.setSize(w,h);if(aoPass)aoPass.setSize(Math.max(128,Math.ceil(w*.67)),Math.max(128,Math.ceil(h*.67)))}interior?.resize(w,h);model.camera.aspect=w/Math.max(1,h);model.camera.fov=w<h?64:47;model.camera.updateProjectionMatrix();
   }
   on(window,'resize',resize);
   function frame(now){
     if(disposed||phase==='error')return;
     try{
-    const dt=last?Math.min((now-last)/1000,.13):0;last=now;elapsed+=dt;
+    const rawDt=last?(now-last)/1000:0,dt=Math.min(rawDt,.13);last=now;elapsed+=dt;
+    const performanceResult=governor.sample(rawDt,phase==='flying'&&!document.hidden&&q('[data-dialog]').hidden);if(performanceResult){q('[data-fps]').textContent=performanceResult.fps+' FPS · '+performanceResult.tier;if(performanceResult.changed)applyGraphics(performanceResult.tier,true)}
     if(!document.hidden){
       if(phase==='interior'&&interior){interior.update(elapsed);interior.camera.lookAt(Math.sin(roomAngle)*7,1.8,-3);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}
       if(phase==='metro'&&ride){ride.elapsed+=dt;const p=ridePose(ride.from,ride.to,ride.elapsed/ride.duration);state.x=p.position[0];state.z=p.position[2];state.y=p.position[1];model.camera.position.fromArray(p.position);model.camera.lookAt(...p.target);model.drone.visible=false;model.update(state,elapsed,model.camera);renderFrame(model.scene,model.camera);audio?.motor(0,false);audio?.ambient({train:1});q('[data-train-status]').textContent=(p.underground?'Underground':p.station?'Station':'Elevated line')+' / '+ride.to.name;overlay.classList.toggle('metro-tunnel',p.underground);if(ride.elapsed>=ride.duration){overlay.classList.remove('metro-tunnel');arrive()}raf=requestAnimationFrame(frame);return}
@@ -435,8 +463,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
   try{
     watchdog=setTimeout(()=>{if(loading&&!disposed)error('Flight initialization timed out. Return to the portfolio and try again.')},14000);
     const opts={canvas,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'};renderer=runtime.createRenderer?runtime.createRenderer(opts):new T.WebGLRenderer(opts);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1.25:1.7));renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
-    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,QUALITY_SETTINGS[governor.tier].pixelRatio));renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
     const progressBar=q('progress');progressBar.max=4;progressBar.value=1;q('[data-loading]').textContent='Launch systems online';
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;

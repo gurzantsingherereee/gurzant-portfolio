@@ -4,3 +4,4 @@
 - Campaigns: only pre-existing portfolio's project image sources, unchanged, fitted to display proportions. No new claims.
 - Three view renders: Blender CPU images of the same authored block with HDRI and campaign planes; surrounding terrain/hills are offline context proxies, not added playable content. Not browser captures.
 - Pending review: all other districts, dedicated rainy-night/day art direction, playable rooftop pads, live moving cars/boats/helicopters/pedestrians, verified PBR texture maps and LOD/instancing of this sample specifically, full hardware FPS. Static assets are clearly a stage-one art test.
+- sky-clear-1k.hdr: original official 1K Qwantani Sunset (Pure Sky) by Greg Zaal/Jarod Guest, Poly Haven CC0, https://polyhaven.com/a/qwantani_sunset_puresky; exact source MD5 fe79b1b213166a70871eaddf7fce8c4e verified. Visible sky only; user supplied quarry/golf HDRIs remain lighting/reflection maps.
