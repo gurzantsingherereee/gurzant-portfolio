@@ -39,9 +39,9 @@ try{
    const spots=points.filter(([x,z])=>{const d=Math.hypot(x-target.x,z-target.z),dot=(x-target.x)*forward.x+(z-target.z)*forward.z;return d>2.0&&d<5.8&&dot/d>.88}).sort((a,b)=>Math.hypot(a[0]-target.x,a[1]-target.z)-Math.hypot(b[0]-target.x,b[1]-target.z)).slice(0,110);
    assert(spots.some(([x,z])=>{const eye=new T.Vector3(x,1.65,z),dir=target.clone().sub(eye),distance=dir.length(),ray=new T.Raycaster(eye,dir.normalize(),0,distance+.03);return ray.intersectObjects(mesh,false).some(hit=>hit.object===o&&hit.distance<=distance+.02)&&!ray.intersectObjects(mesh,false).some(hit=>hit.object!==o&&hit.distance<distance-.035&&!hit.object.material.transparent)}),id+' has no clear reachable artwork view');
   }
-  assert.equal(m.motionCount,id==='studio'?1:id==='disco'||id==='gallery'?2:0);
-  const expected=id==='gallery'?15:id==='studio'?9:id==='disco'?2:id==='cafe'?2:id==='office-bestor'?1:id==='office-loveinstore'?2:0;assert.equal(faces.length,expected);
+  assert.equal(m.motionCount,id==='studio'||id==='retail-demo'?1:id==='disco'||id==='gallery'?2:0);
+  const expected=id==='gallery'||id==='retail-demo'?15:id==='studio'?9:id==='disco'?2:id==='cafe'?2:id==='office-bestor'||id==='office-shftx'?1:id==='office-loveinstore'?2:0;assert.equal(faces.length,expected);
   m.update(1);m.update(3.5);rows.push({room:id,drawMeshes:mesh.length,triangles,lights,reachableCells:seen.size,walkableCells:keys.size,originalArtworks:faces.length,motion:m.motionCount});m.dispose();
  }
- console.log(JSON.stringify(rows,null,2));console.log('PASS: all eight non-house rooms, physical access and unobstructed original portfolio views.');textures.forEach(t=>t.dispose());logo.dispose();
+ console.log(JSON.stringify(rows,null,2));console.log('PASS: all nine non-house rooms, physical access and unobstructed original portfolio views.');textures.forEach(t=>t.dispose());logo.dispose();
 }finally{await server.close()}
