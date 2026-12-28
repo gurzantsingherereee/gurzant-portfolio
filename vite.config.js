@@ -1,9 +1,22 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { copyFileSync } from 'node:fs';
+// Reuse the fingerprinted artwork for each new case study's link preview.
+const previews = {
+  lloyd: 'wine-scale', havells: 'havells-pendant', zydus: 'complan',
+  haldirams: 'dilruba-detail', 'nat-habit': 'nat-habit-rosemary'
+};
 export default defineConfig({
   base: './',
-  plugins: [{ name: 'social-preview', apply: 'build', writeBundle({dir}) {
+  plugins: [{ name: 'social-preview', apply: 'build',
+    transformIndexHtml(html,{path,bundle}) {
+      const key=previews[path.match(/^\/projects\/([^/]+)\//)?.[1]];
+      if (!key) return html;
+      const asset=Object.keys(bundle).find(file=>file.startsWith('assets/'+key+'-') && file.endsWith('.webp') && file.length===key.length+21);
+      if (!asset) return html;
+      return html.replace('/share.webp"', '/'+asset+'"');
+    },
+    writeBundle({dir}) {
     copyFileSync(resolve(import.meta.dirname, 'assets/portrait.webp'), resolve(dir, 'share.webp'));
   }}],
   build:{outDir:'dist',rollupOptions:{input:{

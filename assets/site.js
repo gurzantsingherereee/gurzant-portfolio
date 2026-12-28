@@ -112,7 +112,55 @@
     const num = n => String(n).padStart(2,'0');
     let finish=finishes[0], view=views[0], multiple=false;
 
+    const copyBtn=one('.copy-layout',range);
+    const field=one('.share-field',range);
+    const copyText=one('span',copyBtn);
+    let copiedTimer;
+
+    function viewURL() {
+      const url=new URL(location.href);
+      url.searchParams.set('finish',finish.dataset.finish);
+      url.searchParams.set('view',view.dataset.view);
+      if (multiple) url.searchParams.set('compare','all');
+      else url.searchParams.delete('compare');
+      return url;
+    }
+    copyBtn.addEventListener('click',async()=>{
+      const link=viewURL();
+      link.search=new URLSearchParams(['finish','view','compare']
+        .filter(k=>link.searchParams.has(k)).map(k=>[k,link.searchParams.get(k)]));
+      link.hash='viewer';
+      clearTimeout(copiedTimer);
+      try {
+        await navigator.clipboard.writeText(link.href);
+        copyText.textContent='Copied';
+        status.textContent='View link copied';
+        copiedTimer=setTimeout(()=>{copyText.textContent='Copy link';},2000);
+      } catch {
+        field.hidden=false;
+        field.value=link.href;
+        field.select();
+        status.textContent='Select and copy the view link';
+      }
+    });
+
+    // Use the small matching product shot while a full layout is in flight.
+    for (const frame of frames) {
+      const art=one('img',frame);
+      const thumb=one('img',finishes.find(f=>f.dataset.finish===frame.dataset.model));
+      frame.style.setProperty('--finish-preview','url("'+thumb.src+'")');
+      art.addEventListener('load',()=>frame.classList.remove('pending','unavailable'));
+      art.addEventListener('error',()=>{
+        frame.classList.remove('pending');
+        frame.classList.add('unavailable');
+      });
+      if (!art.complete) frame.classList.add('pending');
+    }
+
     function render(updateURL=true) {
+      clearTimeout(copiedTimer);
+      copyText.textContent='Copy link';
+      field.hidden=true;
       const key=finish.dataset.finish, layout=view.dataset.view;
       for (const option of finishes)
         option.setAttribute('aria-pressed',String(!multiple && option===finish));
@@ -129,13 +177,7 @@
       }
       const subject = multiple?'All four finishes':finish.textContent.trim()+' '+finish.dataset.code;
       status.textContent=subject+' · '+view.textContent;
-      if (!updateURL) return;
-      const url=new URL(location.href);
-      url.searchParams.set('finish',key);
-      url.searchParams.set('view',layout);
-      if (multiple) url.searchParams.set('compare','all');
-      else url.searchParams.delete('compare');
-      history.replaceState(history.state,'',url);
+      if (updateURL) history.replaceState(history.state,'',viewURL());
     }
     function restore() {
       const q=new URLSearchParams(location.search);
