@@ -1,11 +1,16 @@
 // Deterministic furnishing placement on the same centerlines as the drivable world.
 // No changes to the graph, campaign content, road widths or terrain.
+import {makeArchitectureCorridors,corridorConflict} from './planning/organic-block-architecture.js';
 export const STREET_ASSET_BOUNDS={
  WaterManhole:[.691,.068,.691],UtilityCabinet:[.52,1.119,.432],MetalWasteBin:[.67,.972,.554],
  StreetBench:[1.862,.867,.67],MarketCrate:[.506,.254,.406],TrafficSignal:[.49,3.995,.77],
  TrafficSignalArm:[1.855,4.277,.77],WayfindingPole:[1.03,2.845,.38],ReflectiveBollard:[.26,.94,.26],
  Guardrail4m:[4.035,1.045,.377],StormDrain:[.785,.078,.426],BusShelter:[4.14,2.71,1.85],SlowSign:[.73,2.545,.38]
 };
+// Measured actual local GLB extents, including non-centred signal heads and negative flush drain base.
+export const STREET_ASSET_EXTENTS=Object.freeze({
+ WaterManhole:[[-.346,-.068,-.346],[.346,0,.346]],UtilityCabinet:[[-.261,0,-.217],[.261,1.121,.217]],MetalWasteBin:[[-.344,0,-.278],[.327,.972,.278]],StreetBench:[[-.932,0,-.336],[.932,.867,.336]],MarketCrate:[[-.253,0,-.203],[.253,.255,.203]],TrafficSignal:[[-.246,0,-.241],[.246,3.996,.531]],TrafficSignalArm:[[-.191,0,-.301],[1.666,4.278,.471]],WayfindingPole:[[-.515,0,-.191],[.515,2.846,.191]],ReflectiveBollard:[[-.131,0,-.131],[.131,.94,.131]],Guardrail4m:[[-2.018,0,-.170],[2.018,1.045,.208]],StormDrain:[[-.393,0,-.214],[.393,.078,.214]],BusShelter:[[-2.071,-.001,-.925],[2.071,2.711,.925]],SlowSign:[[-.365,0,-.191],[.365,2.546,.191]]
+});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const overlap=(a,b,p=0)=>a.minX<b.maxX+p&&a.maxX>b.minX-p&&a.minZ<b.maxZ+p&&a.maxZ>b.minZ-p;
 const distBox=(p,b)=>Math.hypot(Math.max(b.minX-p.x,0,p.x-b.maxX),Math.max(b.minZ-p.z,0,p.z-b.maxZ));
@@ -17,22 +22,25 @@ function sample(path,d){
  return{x:a.x+dx*t,z:a.z+dz*t,y:(a.y??.058)+((b.y??.058)-(a.y??.058))*t,dx:dx/k,dz:dz/k};
 }
 export function streetAssetBox(p){
- const [w,,d]=STREET_ASSET_BOUNDS[p.name],c=Math.cos(p.yaw),s=Math.sin(p.yaw);
- const hx=(Math.abs(w*c)+Math.abs(d*s))/2,hz=(Math.abs(w*s)+Math.abs(d*c))/2;
- return{minX:p.x-hx,maxX:p.x+hx,minZ:p.z-hz,maxZ:p.z+hz};
+ const [lo,hi]=STREET_ASSET_EXTENTS[p.name],c=Math.cos(p.yaw),s=Math.sin(p.yaw),corners=[lo[0],hi[0]].flatMap(x=>[lo[2],hi[2]].map(z=>({x:p.x+c*x+s*z,z:p.z-s*x+c*z})));
+ return{minX:Math.min(...corners.map(v=>v.x)),maxX:Math.max(...corners.map(v=>v.x)),minZ:Math.min(...corners.map(v=>v.z)),maxZ:Math.max(...corners.map(v=>v.z)),minY:(p.y||0)+lo[1],maxY:(p.y||0)+hi[1]};
 }
-function makeCorridors(roads,widthAt,rails,railClearance){
- const list=[];for(const r of roads){if(!r.path?.points?.length)continue;let samples=[];for(let d=0;d<lengthOf(r.path);d+=.65)samples.push({...sample(r.path,d),half:widthAt(r,d)/2});samples.push({...sample(r.path,lengthOf(r.path)),half:widthAt(r,lengthOf(r.path))/2});list.push({id:r.id,samples,rail:false});}
- rails.forEach((r,i)=>{const points=Array.isArray(r)?r:(r.path?.points||r.points||[]);if(!points.length)return;let ss=[];for(let j=1;j<points.length;j++){const a=points[j-1],b=points[j],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.65));for(let k=0;k<=n;k++)ss.push({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n,half:railClearance});}list.push({id:'rail-'+i,samples:ss,rail:true})});
- return list.map(c=>{const h=Math.max(...c.samples.map(q=>q.half))+1;return{...c,bounds:{minX:Math.min(...c.samples.map(q=>q.x))-h,maxX:Math.max(...c.samples.map(q=>q.x))+h,minZ:Math.min(...c.samples.map(q=>q.z))-h,maxZ:Math.max(...c.samples.map(q=>q.z))+h}}});
+function makeCorridors(roads,widthAt,rails,railClearance,lanePaths,accessPaths){
+ const sampled=roads.map(r=>({...r,widthSamples:r.path.cumulative.map(d=>widthAt(r,d))}));
+ return [
+  ...makeArchitectureCorridors(sampled,.25),
+  ...makeArchitectureCorridors(rails.map((r,i)=>({id:'rail-'+i,width:railClearance*2,path:Array.isArray(r)?{points:r}:r.path||r})),.25),
+  ...makeArchitectureCorridors(lanePaths.map((r,i)=>({id:'lane-'+i,width:2.6,path:r.path||r})),.20),
+  ...makeArchitectureCorridors(accessPaths.map((r,i)=>({id:'metro-access-'+i,width:r.width||1.45,path:r.path||r})),.20)
+ ];
 }
 export function planOrganicStreetDetails(graph,{
- lots=[],rails=[],fixed=[],protectedArea=()=>false,widthAt=(r,d)=>r.width,sidewalkAt=defaultWalk,
+ lots=[],rails=[],lanePaths=[],accessPaths=[],fixed=[],protectedArea=()=>false,widthAt=(r,d)=>r.width,sidewalkAt=defaultWalk,
  // Match gradedRoadRibbon(...,.10,.13); adapter can supply actual surveyed sidewalk height.
- sidewalkHeight=(r,d,p)=>p.y+.10,railClearance=3.0,busBayAt=()=>false,limit=420
+ sidewalkHeight=(r,d,p)=>p.y+.10,railClearance=4.1,busBayAt=()=>false,limit=420
 }={}){
  const {roads,nodes={},anchors=[],bounds={minX:-232,maxX:232,minZ:-232,maxZ:232}}=graph;
- const corridors=makeCorridors([...roads,...(graph.pedestrianLinks||[])],(r,d)=>r.kind==='walk'?r.width:widthAt(r,d),rails,railClearance),reserved=[...fixed,...lots.map(l=>l.bounds||l)],accepted=[],rejected={},occupied=[];
+ const corridors=makeCorridors([...roads,...(graph.pedestrianLinks||[])],(r,d)=>r.kind==='walk'?r.width:widthAt(r,d),rails,railClearance,lanePaths,accessPaths),reserved=[...fixed,...lots.map(l=>l.bounds||l)],accepted=[],rejected={},occupied=[];
  const streets=roads.filter(r=>!r.grade&&!r.authored&&!r.id.startsWith('existing-')&&['arterial','collector','local'].includes(r.kind));
  const atNode=new Map();for(const r of streets)for(const n of [r.a,r.b])if(n){const a=atNode.get(n)||[];a.push(r);atNode.set(n,a)}
  const nodePoints=Object.entries(nodes).map(([id,p])=>({id,...p}));const junctions=nodePoints.filter(n=>(atNode.get(n.id)?.length||0)>=3);
@@ -43,10 +51,10 @@ export function planOrganicStreetDetails(graph,{
   const isManhole=name==='WaterManhole',drain=name==='StormDrain';
   // +Z front faces road from the furnishing band. Pole faces arriving traffic.
   let yaw=Math.atan2(-side*p.dz,side*p.dx),extent=dep/2,off;
-  if(name==='TrafficSignal'){yaw=Math.atan2(p.dx,p.dz)+(r.a===junction?0:Math.PI);extent=Math.max(w,dep)/2}
+  if(name==='TrafficSignal'){yaw=Math.atan2(p.dx,p.dz)+(r.a===junction?0:Math.PI);extent=.246}
   if(isManhole){off=side*Math.min(half*.32,1.45)}
   else if(drain){off=side*(half-.32)}
-  else{if(sw<extent*2+1.35)return fail('sidewalk-clearance');off=side*(half+sw-extent-.12)}
+  else{const clear=name==='TrafficSignal'?1.15:1.35;if(sw<extent*2+clear)return fail('sidewalk-clearance');off=side*(half+sw-extent-.04)}
   const x=p.x+p.dz*off,z=p.z-p.dx*off;
   const y=isManhole?p.y+.003:drain?p.y-.078+.003:sidewalkHeight(r,d,p);
   const item={id:'infra-'+r.id+'-'+name+'-'+d.toFixed(2)+'-'+side,name,x,y,z,yaw,road:r.id,along:d,side,roadSurface,junction,kind:name==='TrafficSignal'?'signal':roadSurface?'surface':name==='BusShelter'?'shelter':'furniture'};
@@ -56,7 +64,7 @@ export function planOrganicStreetDetails(graph,{
   if(reserved.some(q=>q&&overlap(b,q,.15)))return fail('fixed-or-plot');
   if(occupied.some(q=>overlap(b,q,.55)))return fail('furniture-clearance');
   // Avoid every road corridor; only flush surface details may overlap their own road.
-  for(const c of corridors){if(c.id===r.id&&roadSurface)continue;if(!overlap(b,c.bounds))continue;for(const q of c.samples)if(distBox(q,b)<q.half+.25)return fail(c.rail?'rail':'road');}
+  for(const c of corridors){if(roadSurface&&(c.id===r.id||c.id.startsWith('lane-')))continue;if(!overlap(b,c.bounds))continue;if(corridorConflict(b,[c]))return fail(c.id.startsWith('rail-')?'rail':'road-or-lane');}
   // Preserve junction approach/apron and crossings, including non-signalised intersections.
   if(junctions.some(n=>n.id!==junction&&distBox(n,b)<8))return fail('junction');
   if(!junction&&nodePoints.some(n=>distBox(n,b)<5))return fail('node');

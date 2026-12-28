@@ -38,8 +38,13 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
  })();
  return{root,ready,dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose())}};
 }
-export async function loadDowntownHDR(renderer,preset='sunset'){
- if(!renderer?.capabilities?.isWebGL2)return null;
- const source=await new RGBELoader().loadAsync(preset==='night'?moonlightUrl:sunsetUrl);source.mapping=T.EquirectangularReflectionMapping;
- const gen=new T.PMREMGenerator(renderer),target=gen.fromEquirectangular(source);gen.dispose();return{target,source,dispose(){target.dispose();source.dispose()}};
+export async function loadDowntownHDR(renderer,preset='sunset',{prepare=()=>true}={}){
+ if(!renderer?.capabilities?.isWebGL2||!prepare())return null;
+ const source=await new RGBELoader().loadAsync(preset==='night'?moonlightUrl:sunsetUrl);
+ // A pending decode must not allocate a float render target after downgrade/Exit.
+ if(!prepare()){source.dispose();return null}
+ source.mapping=T.EquirectangularReflectionMapping;let gen;
+ try{gen=new T.PMREMGenerator(renderer);const target=gen.fromEquirectangular(source);return{target,source,dispose(){target.dispose();source.dispose()}}}
+ catch(e){source.dispose();throw e}
+ finally{gen?.dispose()}
 }

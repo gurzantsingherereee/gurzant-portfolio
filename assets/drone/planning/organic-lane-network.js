@@ -259,7 +259,7 @@ export function createOrganicTraffic(network,{maxVehicles=36,lite=false,seed=531
    if(obstacles?.length)for(const o of obstacles)if(vehicleOverlap(p,{...o,visible:o.visible!==false,yaw:o.yaw??0},shape,o.footprint||vehicleSpec(o.type)))return true;return false;}
  function poseAt(v,arc,s,speed){const p=sampleLane(arc.path,s);return{...p,visible:true,velocity:speed,distance:v.odometer,alpha:clamp(v.age/.8,0,1),lane:arc.kind==='lane'?arc.id:arc.kind==='bay'?arc.lane:arc.toLane,arc:arc.id,type:v.type}}
  function release(v){for(const [j,owner] of reservations)if(owner===v.id)reservations.delete(j)}
- function reset(v){release(v);v.active=false;v.pose={...v.pose,visible:false,velocity:0,alpha:0};v.arc=null;v.dist=0;v.speed=0;v.wait=0;v.bay=null;v.pending=null;v.junctionDelay=0;v.lastBayLane=null;v.age=0;v.leftJunction=null;v.previousRoad=null}
+ function reset(v){release(v);v.active=false;v.pose={...v.pose,visible:false,velocity:0,alpha:0};v.arc=null;v.dist=0;v.speed=0;v.wait=0;v.bay=null;v.pending=null;v.junctionDelay=0;v.lastBayLane=null;v.age=0;v.leftJunction=null;v.previousRoad=null;v.damage=null}
  function spawn(v,observer,pedestrian,obstacles){
   const selected=network.lanes.filter(l=>l.spawnTypes.includes(v.type)&&l.path.length>vehicleSpec(v.type).l*1.55);
   if(!selected.length)return false;
@@ -278,7 +278,7 @@ export function createOrganicTraffic(network,{maxVehicles=36,lite=false,seed=531
    if(v.type==='bus'&&!v.bay){const bay=network.bays.find(b=>b.lane===arc.id&&v.dist<b.start-.01&&v.lastBayLane!==arc.id);if(bay)v.bay={bay,phase:'approach'}}
    if(v.bay?.phase==='approach')stopAt=v.bay.bay.start;
   }else if(arc.kind==='bay'&&!v.bay.stopped)stopAt=v.bay.bay.stop;
-  const shape=vehicleSpec(v.type),max=Math.min(shape.speed,arc.speed??3.5),nextSpeed=Math.min(max,v.speed+2.6*dt),ds=nextSpeed*dt;
+  const shape=vehicleSpec(v.type),max=Math.min(shape.speed,arc.speed??3.5)*(1-.35*(v.damage?.total||0)),nextSpeed=Math.min(max,v.speed+2.6*dt),ds=nextSpeed*dt;
   const dest=Math.min(stopAt,v.dist+ds),travel=dest-v.dist,pose=poseAt(v,arc,dest,nextSpeed);
   if(blocked(v,pose,pedestrian,obstacles)){v.speed=0;v.pose={...v.pose,velocity:0};return;}
   v.dist=dest;v.odometer+=travel;v.speed=nextSpeed;v.pose={...pose,distance:v.odometer};

@@ -11,7 +11,23 @@ try{
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {GREENERY_ROOTS,GREENERY_BUDGETS,createGreeneryLayer}=await server.ssrLoadModule('/assets/drone/greenery.js');
  const {AVENUE,AVENUE_HOUSES,CROSSINGS,BUS_STOP,toWorld}=await server.ssrLoadModule('/assets/drone/avenue/layout.js');
- const {distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ const {distanceToRoadNetwork}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ const {ORGANIC_CITY}=await server.ssrLoadModule('/assets/drone/planning/organic-plan.js');
+ const {METRO_LOOP,METRO_ACCESS_PATHS}=await server.ssrLoadModule('/assets/drone/metro-network.js');
+ // Actual V3 road widths vary from narrow local streets to expressways. An old fixed
+ // centreline offset (11.4m / 8.6m / 5m) is neither necessary nor sufficient.
+ // Independently check a true, rotation-independent radial enclosing footprint
+ // against continuous full-width road, rail and access segments (+ physical sidewalk).
+ function pointSegment(p,a,b){const dx=b.x-a.x,dz=b.z-a.z,den=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/den));return Math.hypot(p.x-a.x-dx*t,p.z-a.z-dz*t)}
+ const sidewalk=r=>r.grade||r.kind==='expressway'||r.kind==='walk'?0:r.id==='existing-palm-avenue'?2.05:r.id.startsWith('existing-downtown-main-')?0:r.id.includes('west-tie')?.2:r.kind==='arterial'?1.85:r.kind==='collector'?1.5:r.kind==='local'?1.12:0;
+ function continuousSegments(routes,halfWidth){const out=[];for(const r of routes){const path=r.path?.points||r.points||[];for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],half=halfWidth(r,i);out.push({a,b,half,id:r.id||r.zone||'path',minX:Math.min(a.x,b.x)-half-8,maxX:Math.max(a.x,b.x)+half+8,minZ:Math.min(a.z,b.z)-half-8,maxZ:Math.max(a.z,b.z)+half+8})}}return out}
+ const roadSegments=continuousSegments([...ORGANIC_CITY.roads,...ORGANIC_CITY.pedestrianLinks],(r,i)=>Math.max(r.widthSamples?.[i-1]??r.width,r.widthSamples?.[i]??r.width)/2+sidewalk(r)+.10);
+ const railSegments=continuousSegments([{id:'actual-metro',path:METRO_LOOP}],()=>4.9);
+ const accessSegments=continuousSegments(METRO_ACCESS_PATHS,(r)=>((r.width||1.45)/2)+.9);
+ function clearFootprint(p,radius,segs,label){for(const s of segs){if(p.x<s.minX||p.x>s.maxX||p.z<s.minZ||p.z>s.maxZ)continue;const gap=pointSegment(p,s.a,s.b)-s.half-radius;assert(gap>=.09,p.id+' actual '+label+' footprint overlaps '+s.id+' by '+(-gap).toFixed(3)+'m');}}
+ function rootRadius(source,name){const v=new T.Vector3(),inverse=source.matrixWorld.clone().invert(),root=source.getObjectByName(name);let radius=0;root.traverse(o=>{if(!o.isMesh)return;const m=inverse.clone().multiply(o.matrixWorld),pos=o.geometry.attributes.position;for(let i=0;i<pos.count;i++){v.fromBufferAttribute(pos,i).applyMatrix4(m);radius=Math.max(radius,Math.hypot(v.x,v.z));}});return radius;}
+ function actualFallbackRadius(mesh,p,i){const v=new T.Vector3(),m=new T.Matrix4(),product=new T.Matrix4();mesh.getMatrixAt(i,m);product.multiplyMatrices(mesh.matrixWorld,m);let rad=0;const a=mesh.geometry.attributes.position;for(let j=0;j<a.count;j++){v.fromBufferAttribute(a,j).applyMatrix4(product);rad=Math.max(rad,Math.hypot(v.x-p.x,v.z-p.z))}return rad;}
+
  const {projects}=await server.ssrLoadModule('/assets/drone/projects.js');
  const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:600,height:480})])),logo=new T.Texture({width:193,height:184});
  for(const lite of [false,true]){
@@ -21,7 +37,18 @@ try{
   assert(await model.avenue.ready,'Existing villa fallback geometry loaded');assert(await model.greenery.avenue.ready);assert(await model.greenery.city.ready);
   const a=model.greenery.avenue,c=model.greenery.city;
   assert(c.placements.length>3,'Generic replacement candidates available');
-  for(const p of c.placements){assert(distanceToRoadNetwork(p)>=11.4);assert(distanceToRailNetwork(p)>=8.6);assert(distanceToMetroAccess(p)>=5.0);}
+  source.updateMatrixWorld(true);
+  const measured=new Map([...new Set(c.placements.map(p=>p.name))].map(n=>[n,rootRadius(source,n)]));
+  const laneSegments=continuousSegments([...model.organicLaneNetwork.lanes,...model.organicLaneNetwork.turns],()=>1.4);
+  let oldThresholdFailures=0,minRoad=Infinity,minClear=Infinity;
+  for(const p of c.placements){
+   const exactRadius=measured.get(p.name)*p.scale;assert(Number.isFinite(p.radius)&&p.radius+1e-5>=exactRadius,p.id+' real decoded canopy exceeds planned radius');
+   clearFootprint(p,p.radius,roadSegments,'road/sidewalk');clearFootprint(p,p.radius,railSegments,'rail');clearFootprint(p,p.radius,accessSegments,'station access');clearFootprint(p,p.radius,laneSegments,'directed vehicle lane');
+   const d=distanceToRoadNetwork(p);minRoad=Math.min(minRoad,d);if(d<11.4)oldThresholdFailures++;
+  }
+  // The actual cheap silhouettes remain at every site, so their vertices must fit too.
+  model.scene.updateMatrixWorld(true);for(const name of ['generic-tree-fallback-trunk','generic-tree-fallback-crown']){const fallback=model.scene.getObjectByName(name);assert(fallback);assert.equal(fallback.count,model.greenery.sites.length);for(let i=0;i<fallback.count;i++){const p=model.greenery.sites[i],r=actualFallbackRadius(fallback,p,i);assert(r<=p.radius+.02,p.id+' actual fallback geometry exceeds full tree radius');}}
+  console.log(JSON.stringify({tier,actualClearanceSites:c.placements.length,obsoleteFixedOffsetRejections:oldThresholdFailures,minRoadCenterline:minRoad,measuredModelRadiuses:Object.fromEntries(measured)}));
   for(const p of a.placements.filter(p=>p.name==='FlowerVerge')){
    assert(Math.abs(p.x)>AVENUE.roadWidth/2+2.0);assert(CROSSINGS.every(z=>Math.abs(z-p.z)>.9));
    assert(AVENUE_HOUSES.every(h=>Math.abs(h.z-p.z)>1.55));

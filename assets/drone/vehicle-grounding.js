@@ -20,19 +20,18 @@ export function createRoadSurfaceSampler(scene){
  const grid=new Map(),cell=4,vec=new T.Vector3(),added=new WeakSet();let count=0;
  const key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
  function addRoot(root){root.updateWorldMatrix(true,true);root.traverse(o=>{
-  if(!o.isMesh||added.has(o)||!o.userData.trafficRoadSurface&&!o.name.endsWith('-paved-layby'))return;added.add(o);
+  const road=o.userData.trafficRoadSurface||o.name.endsWith('-paved-layby'),sidewalk=o.userData.trafficSidewalkSurface||o.name.endsWith('-relocated-sidewalk');if(!o.isMesh||added.has(o)||!road&&!sidewalk)return;added.add(o);const kind=road?'road':'sidewalk';
   const p=o.geometry.attributes.position,idx=o.geometry.index,n=idx?idx.count:p.count;
   const point=i=>{vec.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(o.matrixWorld);return{x:vec.x,y:vec.y,z:vec.z}};
   for(let i=0;i<n;i+=3){const a=point(i),b=point(i+1),c=point(i+2),den=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);if(den<=1e-7)continue;
-   const row={a,b,c,den};count++;
+   const row={a,b,c,den,kind};if(kind==='road')count++;
    for(let x=Math.floor(Math.min(a.x,b.x,c.x)/cell);x<=Math.floor(Math.max(a.x,b.x,c.x)/cell);x++)for(let z=Math.floor(Math.min(a.z,b.z,c.z)/cell);z<=Math.floor(Math.max(a.z,b.z,c.z)/cell);z++){const k=x+','+z;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(row);}
   }
  });}
  addRoot(scene);
- function sample(x,z,expectedY){if(!Number.isFinite(expectedY))return null;let best=null,delta=.42;for(const {a,b,c,den} of grid.get(key(x,z))||[]){const u=((z-a.z)*(c.x-a.x)-(x-a.x)*(c.z-a.z))/den,v=((b.z-a.z)*(x-a.x)-(b.x-a.x)*(z-a.z))/den;if(u<-.001||v<-.001||u+v>1.001)continue;const y=a.y+(b.y-a.y)*u+(c.y-a.y)*v,d=Math.abs(y-expectedY);if(d<delta-.001||Math.abs(d-delta)<.001&&best!==null&&y>best){best=y;delta=d;}}
-  return best;
- }
- return{sample,addRoot,get count(){return count}};
+ function sampleKind(x,z,expectedY,allowSidewalk=true){if(!Number.isFinite(expectedY))return null;let best=null,delta=.42;for(const {a,b,c,den,kind} of grid.get(key(x,z))||[]){if(kind==='sidewalk'&&!allowSidewalk)continue;const u=((z-a.z)*(c.x-a.x)-(x-a.x)*(c.z-a.z))/den,v=((b.z-a.z)*(x-a.x)-(b.x-a.x)*(z-a.z))/den;if(u<-.001||v<-.001||u+v>1.001)continue;const y=a.y+(b.y-a.y)*u+(c.y-a.y)*v,d=Math.abs(y-expectedY);if(d<delta-.001||Math.abs(d-delta)<.001&&best&&y>best.y){best={y,kind};delta=d;}}return best;}
+ function sample(x,z,expectedY){return sampleKind(x,z,expectedY,false)?.y??null}
+ return{sample,sampleKind,addRoot,get count(){return count}};
 }
 function pathPitch(path,d){if(!path||!Number.isFinite(d))return 0;const a=sampleLane(path,Math.max(0,d-1.25)),b=sampleLane(path,Math.min(path.length,d+1.25));return clamp(Math.atan2(b.y-a.y,Math.max(.001,Math.hypot(b.x-a.x,b.z-a.z))),-.20,.20)}
 // Fit a rigid wheel plane. A discontinuity/another deck is NOT solved by

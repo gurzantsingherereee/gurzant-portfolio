@@ -1,0 +1,17 @@
+// Verify original residents in the actual rendered scene structure, not GPS or browser GPU.
+import fs from 'node:fs';import {gunzipSync} from 'node:zlib';import assert from 'node:assert/strict';import {createServer} from 'vite';import * as T from 'three';
+import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';installGLTFTestTransport();
+const cv=()=>{const ctx={createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),measureText:s=>({width:s.length*8})};return{width:512,height:512,getContext:()=>new Proxy(ctx,{get:(o,k)=>k in o?o[k]:()=>{}})}};
+globalThis.document={createElement(tag){return tag==='canvas'?cv():{play:async()=>{},pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}}},createElementNS(){return {addEventListener(){},removeEventListener(){},set src(v){this._src=v},get src(){return this._src}}}};
+const cache=JSON.parse(gunzipSync(fs.readFileSync('assets/drone/planning/organic-lane-cache-data.json.gz')));
+const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
+try{
+ const load=n=>server.ssrLoadModule('/assets/drone/'+n+'.js');const [{buildScene},{projects},{DISTRICTS},{RESIDENTS},{makePersonalBike}]=await Promise.all(['scene','projects','flight','npc-characters','ronin-inspired-bike'].map(load));
+ const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})]));const logo=new T.Texture(),m=buildScene(null,textures,logo,true,{deferHDR:true,laneCache:cache});let time=0;
+ for(const d of DISTRICTS){let s={x:d.x,y:1.5,z:d.z};m.camera.position.set(d.x,4,d.z+4);m.camera.lookAt(d.x,0,d.z);for(let i=0;i<5;i++)m.update(s,time+=.20,m.camera);}
+ m.scene.updateMatrixWorld(true);const out=[];
+ for(const r of RESIDENTS){const o=m.scene.getObjectByName('NPC '+r.id);assert(o,r.id+' actual resident missing');const p=o.getWorldPosition(new T.Vector3()),s={x:p.x+.1,z:p.z+.1,y:p.y+1.5};m.update(s,time+=.2,m.camera);const found=m.cityLife.nearest(s);assert(found&&found.distance<1,r.id+' accessible interaction');out.push({id:r.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),near:found.id})}
+ const dog=m.scene.getObjectByName('Goldie · original stylised golden retriever');assert(dog);let n=0;m.scene.traverse(o=>{if(o.name===dog.name)n++});assert.equal(n,1);
+ const bike=makePersonalBike(true);assert.equal(bike.userData.wheels.length,2);const bounds=new T.Box3().setFromObject(bike);assert(bounds.min.y>=-.02&&bounds.max.z-bounds.min.z>1.85&&bounds.max.z-bounds.min.z<2.25);
+ console.log(JSON.stringify({actualNamedResidents:out,uniqueGoldie:n,bikeBounds:bounds},null,2));m.dispose();
+}finally{await server.close()}

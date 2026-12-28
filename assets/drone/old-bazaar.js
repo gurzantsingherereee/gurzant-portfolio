@@ -116,7 +116,7 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  box(0,-.25,0,100,.46,120,ground);
  mesh(new T.PlaneGeometry(12.45,117),asphalt,0,.004,0,0,-Math.PI/2).userData.trafficRoadSurface=true;
  for(const side of [-1,1]){
-  box(side*7.35,.064,0,2.12,.13,116,sidewalkMat);
+  box(side*7.35,.064,0,2.12,.13,116,sidewalkMat).userData.trafficSidewalkSurface=true;
   const g=new T.BoxGeometry(.20,.19,1.5);ownGeo.add(g);
   for(let k=0;k<2;k++){
    const curbs=new T.InstancedMesh(g,k===0?curbLight:curbDark,38);

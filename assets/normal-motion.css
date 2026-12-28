@@ -1,0 +1,10 @@
+/* Native source ratios avoid artificial black bars and retain all artwork. */
+.motion-room .screen{background:transparent;display:flex;justify-content:center;align-items:center}
+.motion-room .screen video{display:block;width:auto;height:auto;max-width:100%;max-height:68svh;aspect-ratio:auto;object-fit:contain;border-radius:14px}
+.case-haldirams-motion .gallery :is(.feature-loop,.test,.food) video,
+.case-bestor .gallery .rotate video{width:auto;height:auto;max-width:100%;max-height:68svh;aspect-ratio:auto;object-fit:contain;margin-inline:auto}
+.case-bestor .turn-view{width:fit-content;max-width:100%;margin-inline:auto}
+@media(max-width:780px){
+ .motion-room .screen video{max-height:62svh}
+ .case-bestor .gallery .rotate video,.case-haldirams-motion .gallery :is(.feature-loop,.test,.food) video{max-height:65svh}
+}

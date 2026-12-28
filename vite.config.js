@@ -27,6 +27,7 @@ export default defineConfig({
   }}],
   build:{outDir:'dist',rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/'))return 'drone-engine';}},input:{
     'bestor':resolve(import.meta.dirname,'projects/bestor/index.html'),
+    'archive':resolve(import.meta.dirname,'projects/archive/index.html'),
     'haldirams-motion':resolve(import.meta.dirname,'projects/haldirams-motion/index.html'),
     'havells':resolve(import.meta.dirname,'projects/havells/index.html'),
     'lloyd':resolve(import.meta.dirname,'projects/lloyd/index.html'),

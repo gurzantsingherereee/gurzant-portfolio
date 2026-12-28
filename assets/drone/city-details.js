@@ -143,8 +143,16 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
  function billboard(p,item,x,y,z,w=12,h=8){colliders.push(aabb(p.position.x+x,y,p.position.z+z,w+.5,h+.5,.55));const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26)}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
  function shop(p,x,z,name,c,i=0){
   const placements=placementRegistry.get(p)||[];const model=['House_2','House_3','House_4'][i%3];placements.push({model,x,y:0,z,yaw:0,scale:1});placementRegistry.set(p,placements);
-  colliders.push(aabb(p.position.x+x,5.1,p.position.z+z,8.95,10.2,8.4));
-  sign(p,name,x,2.9,z+3.4,6.9,.55,i%2?'#854937':'#2e5254');interactionPoints.push({name,zone:p.name.replace('streamed-',''),x:p.position.x+x,z:p.position.z+z+4.8,y:0});
+  // House_2/3/4 actual GLB wall signboard front is +3.52m at y=2.89 (awning extends
+  // to +5.13 below it). Mount the name just outside the signboard, not inside the wall.
+  const h={House_2:7.86,House_3:10.51,House_4:13.16}[model],wx=p.position.x+x,wz=p.position.z+z;
+  colliders.push({minX:wx-4.545,maxX:wx+4.545,minZ:wz-3.425,maxZ:wz+5.131,minY:0,maxY:h});
+  sign(p,name,x,2.89,z+3.54,6.9,.49,i%2?'#854937':'#2e5254');
+  // Real storefront threshold is the shutter/entry at x=-2.02, z=+3.42. The walk-up
+  // interaction is immediately beyond the awning, so a pedestrian can reach it without
+  // traversing the conservative whole-building collision box.
+  const room={'DISCO / AIR':'disco','CHAI CAFE':'cafe','CREATIVE STUDIO':'studio','PUNJABI DHABA':'cafe','ROOFTOP CAFE':'cafe'}[name];
+  const entry={name,zone:p.name.replace('streamed-',''),x:wx-2.02,z:wz+5.46,y:ground(wx-2.02,wz+5.46),type:room?'door':'shop',...(room?{room,door:{x:wx-2.02,y:0,z:wz+3.42}}:{})};interactionPoints.push(entry);
  }
  // Freestanding city objects may never be placed across a vehicle lane or metro corridor.
  function roadsidePlacement(p,x,z,w,d,y0=0,y1=3){

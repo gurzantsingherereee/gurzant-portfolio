@@ -201,3 +201,74 @@
 @media(max-width:760px),(pointer:coarse){.flight-context{bottom:25%;min-height:40px;max-width:80%;font-size:11px}}
 
 .flight-quality-readout{font:600 9px/1.25 system-ui,sans-serif;color:#b4d0d4;max-width:100px;white-space:nowrap}.flight-menu-open .flight-tools label:has([data-quality]){min-width:82px}
+/* Media never crops portfolio artwork. Status stays in the contextual control area. */
+.flight-motion-play{margin-top:8px;min-height:38px}
+.flight-motion-fallback{font-size:12px;line-height:1.45;margin:.45rem 0;color:#495349}
+[data-motion-status],[data-room-motion-status]{color:#f6e5cc;font-size:11px;max-width:230px;line-height:1.35}
+[data-room-motion-status]{flex:1 1 100%;max-width:none;text-align:center}
+
+/* Actual VisualViewport geometry (iOS Safari landscape, notch and toolbar changes).
+   Keep viewport cover local to Drone Mode and pin every HUD control within the
+   physical safe-area. No 100vw-sized overflow, zoom or forced orientation. */
+.drone-interface{
+  inset:auto;left:var(--flight-vp-left,0px);top:var(--flight-vp-top,0px);
+  width:var(--flight-vp-width,100%);height:var(--flight-vp-height,100%);max-width:100%;
+  --air-top:max(12px,calc(env(safe-area-inset-top,0px) + 8px));
+  --air-right:max(12px,calc(env(safe-area-inset-right,0px) + 8px));
+  --air-bottom:max(12px,calc(env(safe-area-inset-bottom,0px) + 8px));
+  --air-left:max(12px,calc(env(safe-area-inset-left,0px) + 8px));
+  overscroll-behavior:none;contain:layout paint size;
+}
+.drone-interface .flight-hud{inset:var(--air-top) var(--air-right) var(--air-bottom) var(--air-left);padding:0;display:block}
+.drone-interface .flight-hud .flight-top{position:absolute;top:0;right:0;left:0}
+.drone-interface .flight-hud .flight-readout{position:absolute;top:0;left:0;max-width:calc(100% - 176px);padding:9px 12px;overflow:hidden}
+.drone-interface .flight-readout>div{min-width:0;overflow:hidden}
+.drone-interface .flight-readout [data-zone]{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drone-interface .flight-hud .flight-bottom{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:end}
+.drone-interface .flight-hud .flight-tools{right:0;top:48px;width:min(390px,100%);max-width:100%;max-height:min(470px,calc(var(--flight-vp-height,100dvh) - var(--air-top) - var(--air-bottom) - 56px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.drone-interface .flight-panel{inset:calc(var(--air-top) + 52px) var(--air-right) var(--air-bottom) var(--air-left);max-width:100%}
+.drone-interface .flight-dialog{width:min(430px,calc(100% - var(--air-left) - var(--air-right)));max-height:calc(100% - var(--air-top) - var(--air-bottom));overscroll-behavior:contain}
+.drone-interface .interior-hud{bottom:var(--air-bottom);width:min(700px,calc(100% - var(--air-left) - var(--air-right)))}
+.drone-interface .photo-notice,.drone-interface .fast-travel,.drone-interface .sweep-label{bottom:var(--air-bottom);max-width:calc(100% - var(--air-left) - var(--air-right));white-space:normal}
+.drone-interface .flight-loading{padding:var(--air-top) var(--air-right) var(--air-bottom) var(--air-left);overflow:auto;overscroll-behavior:contain}
+.drone-interface .flight-quick{min-width:0;flex-shrink:0}.drone-interface .flight-quick button{white-space:nowrap}
+@media(pointer:coarse),(max-width:760px){
+ .drone-interface .flight-hud .flight-readout{max-width:calc(100% - 154px);min-width:0;top:0;left:0}
+ .drone-interface .flight-quick button{min-height:44px;padding:7px 11px;font-size:13px}
+ .drone-interface .flight-quick [data-story-status]{display:none!important}
+ .drone-interface .flight-hud .flight-map{position:absolute;bottom:auto;top:56px;left:0;width:90px;height:90px;padding:5px}
+ .drone-interface .flight-hud .flight-map-plot{width:78px;height:78px}
+ .drone-interface .flight-hud .flight-bottom{position:absolute;inset:0;display:block;pointer-events:none}
+ .drone-interface .flight-hud .flight-joystick{position:absolute;bottom:0;left:0;width:clamp(82px,22dvh,106px);height:clamp(82px,22dvh,106px);margin:0}
+ .drone-interface .flight-hud .flight-height{position:absolute;bottom:0;right:0;max-width:94px;gap:6px;margin:0}
+ .drone-interface .flight-height button{min-width:62px;min-height:44px;padding:6px 9px}
+ .drone-interface .flight-hud .flight-tools{max-height:calc(var(--flight-vp-height,100dvh) - var(--air-top) - var(--air-bottom) - 54px)}
+ .drone-interface.flight-menu-open .flight-hud .flight-map{width:141px;height:auto;padding:6px;z-index:2}
+ .drone-interface.flight-menu-open .flight-hud .flight-map-plot{width:127px;height:127px}
+ .drone-interface .flight-hud .flight-controls{display:none}
+ .drone-interface .flight-panel{inset:calc(var(--air-top) + 52px) var(--air-right) var(--air-bottom) var(--air-left)!important}
+ .drone-interface .flight-projects{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .drone-interface .creative-ticker{bottom:0;left:50%;max-width:calc(100% - 202px)}
+ .drone-interface .game-hud{top:calc(var(--air-top) + 104px);max-width:calc(100% - var(--air-left) - var(--air-right))}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
+ .drone-interface .flight-hud .flight-map{width:74px;height:74px;top:50px}
+ .drone-interface .flight-hud .flight-map-plot{width:62px;height:62px}
+ .drone-interface .loader-pad{height:93px;margin-bottom:2px}
+ .drone-interface .loader-pad img{width:142px}
+ .drone-interface .flight-loading h2{font-size:25px;margin:6px 0 4px}
+ .drone-interface .flight-loading progress{margin:5px auto}
+ .drone-interface .flight-loading .flight-cancel{margin-top:4px;min-height:38px}
+ .drone-interface .flight-dialog{padding:13px}
+}
+@media(max-width:480px){.drone-interface .flight-projects{grid-template-columns:1fr}}
+
+/* Let scrollers consume a touch gesture inside the locked page; only the
+   canvas/joystick own continuous touch movement. Align dialogs to the safe
+   rectangle's centre even when the notch is on only one landscape side. */
+.drone-interface{touch-action:auto}
+.drone-interface .flight-dialog,.drone-interface .interior-hud,.drone-interface .photo-notice,.drone-interface .fast-travel,.drone-interface .sweep-label{
+ left:calc((100% + var(--air-left) - var(--air-right))/2)
+}
+.drone-interface .flight-dialog{top:calc((100% + var(--air-top) - var(--air-bottom))/2)}
+.drone-interface .flight-hud .flight-readout{pointer-events:none}

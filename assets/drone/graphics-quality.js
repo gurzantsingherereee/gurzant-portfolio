@@ -2,7 +2,7 @@
 export const TIERS=['low','medium','high'];
 export const QUALITY_SETTINGS={
  low:{pixelRatio:1,shadowSize:1024,post:false,ao:false},
- medium:{pixelRatio:1.2,shadowSize:1024,post:true,ao:false},
+ medium:{pixelRatio:1.1,shadowSize:1024,post:false,ao:false},
  high:{pixelRatio:1.55,shadowSize:2048,post:true,ao:true}
 };
 export class QualityGovernor{
@@ -24,4 +24,37 @@ export class QualityGovernor{
   else this.weakWindows=0;
   return{fps:this.fps,changed:false,tier:this.tier};
  }
+}
+
+
+// Cap actual framebuffer pixels (DPR is not CSS width), then adapt within the selected
+// tier. Mobile starts low, and poor auto-mode frames can still reduce fill cost below
+// Low without changing the viewpoint, collision, projects or the CSS HUD.
+export class RenderBudget{
+ constructor({mobile=false,weak=false}={}){this.mobile=mobile;this.weak=weak;this.scale=1;this.slow=0;this.fast=0;this.longFrames=0;this.target=mobile?30:60;this.lastTier=null}
+ reset(tier,force=false){if(force||tier!==this.lastTier){this.scale=1;this.slow=0;this.fast=0;this.longFrames=0;this.lastTier=tier;}}
+ pixelRatio(w,h,dpr,tier='low'){
+  const max=QUALITY_SETTINGS[tier].pixelRatio,cssPixels=Math.max(1,w*h);
+  // Budget ~250k/400k/620k pixels on touch devices even if hardware advertises DPR 3.
+  const cap=this.mobile?({low:250000,medium:400000,high:620000}[tier]):this.weak?750000:({low:1200000,medium:2100000,high:3100000}[tier]);
+  const base=Math.min(dpr||1,max,Math.sqrt(cap/cssPixels),this.mobile&&tier==='low'?.86:Infinity);
+  return Math.max(.50,Math.min(max,base*this.scale));
+ }
+ observe(fps,mode='auto'){
+  if(mode!=='auto'||!Number.isFinite(fps)||fps<=0)return false;
+  const old=this.scale;if(fps<this.target*.83){this.slow++;this.fast=0;if(this.slow>=2){this.scale=Math.max(.60,this.scale*.86);this.slow=0}}
+  else if(fps>=this.target*.96){this.fast++;this.slow=0;if(this.fast>=4){this.scale=Math.min(1,this.scale+.08);this.fast=0}}
+  else{this.slow=0;this.fast=0}
+  return Math.abs(this.scale-old)>.001;
+ }
+ // A heavily overloaded visible phone may deliver <2 FPS. The ordinary FPS
+ // sample rejects very long intervals as background/suspension events. Handle
+ // repeated active long frames separately rather than waiting forever.
+ observeFrame(delta,active,mode='auto'){
+  if(!active||mode!=='auto'||!Number.isFinite(delta)||delta<=0){this.longFrames=0;return false;}
+  if(delta<=.16){this.longFrames=0;return false;}
+  this.longFrames++;if(this.longFrames<3)return false;this.longFrames=0;
+  const old=this.scale;this.scale=Math.max(.60,this.scale*.80);return this.scale<old-.001;
+ }
+ frameInterval(){return 1000/this.target}
 }

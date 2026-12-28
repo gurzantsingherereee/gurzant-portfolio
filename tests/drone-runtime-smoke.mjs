@@ -19,19 +19,19 @@ function context(){return{fillStyle:'',strokeStyle:'',font:'',textAlign:'',textB
 win.HTMLCanvasElement.prototype.getContext=function(kind){return kind==='2d'?context():null};
 win.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AAAA';
 win.HTMLCanvasElement.prototype.toBlob=fn=>fn(new win.Blob(['image'],{type:'image/png'}));
-win.HTMLMediaElement.prototype.pause=function(){};win.HTMLMediaElement.prototype.play=()=>Promise.resolve();win.HTMLMediaElement.prototype.load=function(){};
+let mediaPlays=0;win.HTMLMediaElement.prototype.pause=function(){};win.HTMLMediaElement.prototype.play=()=>{mediaPlays++;return Promise.resolve()};win.HTMLMediaElement.prototype.load=function(){};
 globalThis.Image=class{constructor(){this.naturalWidth=320;this.naturalHeight=240;}set src(v){this._src=v}get src(){return this._src}};
 const server=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom'});
 const click=s=>{const el=document.querySelector(s);assert(el,s);el.click()};
 const visible=s=>{const el=document.querySelector(s);return !!el&&!el.hidden&&!el.closest('[hidden]')};
 const change=(s,value)=>{const e=document.querySelector(s);assert(e,s);e.value=value;e.dispatchEvent(new win.Event('change',{bubbles:true}))};
-let stopped=0,muted=false,renders=0;
+let stopped=0,muted=false,renders=0,liveScene=null,lastWalk=null;
 try{
  const {startDrone}=await server.ssrLoadModule('/assets/drone/world.js');
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {DISTRICTS,CONTACT}=await server.ssrLoadModule('/assets/drone/flight.js');
  const renderer=()=>({setSize(){},setPixelRatio(){},shadowMap:{},render(){renders++},dispose(){},forceContextLoss(){}});
- const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>buildScene(null,t,l,low,opts),createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
+ const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{lastWalk={...s};return update(s,...rest)};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
  async function start(rt=runtime){
   let done=false,error=null,result;
   const p=startDrone({entry:document.querySelector('#entry'),onExit(){stopped++},runtime:rt}).then(v=>{done=true;result=v},e=>{done=true;error=e});
@@ -43,7 +43,7 @@ try{
  assert(visible('.flight-hud'),'HUD mounted after launch');
  assert.equal(document.querySelectorAll('.flight-map-pad').length,7);
  steps(15);if(visible('.sweep-label'))click('[data-skip-sweep]');steps(3);
- assert(visible('.flight-hud'),'flight controls visible');assert(renders>0);
+ assert(visible('.flight-hud'),'flight controls visible');assert(renders>0);assert.equal(mediaPlays,0,'entry never decodes campaign videos');click('[data-motion-outdoor]');assert.equal(document.querySelector('[data-motion-outdoor]').getAttribute('aria-pressed'),'true');click('[data-motion-outdoor]');assert.equal(document.querySelector('[data-motion-outdoor]').getAttribute('aria-pressed'),'false');
  click('[data-mute]');assert(muted);click('[data-mute]');assert(!muted);click('[data-camera]');assert.equal(document.querySelector('[data-camera]').textContent,'Close');click('[data-map]');assert(!visible('.flight-map'));click('[data-map]');assert(visible('.flight-map'));
  change('[data-radio]','coast');assert.equal(document.querySelector('[data-radio]').value,'coast');
  console.log('Launch, takeoff, skip, HUD, mute, camera, map, and radio controls passed');
@@ -57,6 +57,15 @@ try{
 
  change('[data-district]','food');click('[data-route]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);assert(!visible('.fast-travel'));assert(visible('[data-land]'));console.log('Fast district flight / skip and arrival passed');
  click('[data-walk]');steps(3);assert(visible('[data-interact]'),'pad context prompt from on foot');click('[data-interact]');assert(visible('.flight-panel'));assert(document.querySelector('[data-takeoff]').textContent.includes('Return to street'));click('[data-takeoff]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);
+ // Direct door registration test: insert one fixture into actual scene interaction records at
+ // the currently walked safe surface, not a fictional production exterior.
+ click('[data-walk]');steps(2);key('keydown','w');steps(24);key('keyup','w');steps(2);
+ const door={name:'TEST WALK-IN CAFE',room:'cafe',zone:'launch',x:lastWalk.x,y:lastWalk.y,z:lastWalk.z};
+ liveScene.interactionPoints=[...liveScene.interactionPoints,door];steps(2);assert(visible('[data-interact]'));assert(document.querySelector('[data-context-label]').textContent.includes('Enter TEST WALK-IN CAFE'));
+ const beforeDoor={x:lastWalk.x,z:lastWalk.z,y:lastWalk.y};click('[data-interact]');assert(visible('.interior-hud'));assert.equal(document.querySelector('[data-room-exit]').textContent,'Exit to street');
+ click('[data-room-forward]');click('[data-room-right]');steps(2);click('[data-room-mute]');assert(muted);click('[data-room-mute]');assert(!muted);click('[data-room-exit]');steps(2);
+ assert(document.querySelector('.drone-interface').classList.contains('air-walking'));assert(!visible('.flight-panel'));assert(Math.hypot(lastWalk.x-beforeDoor.x,lastWalk.z-beforeDoor.z)<.001,'return to actual walking entrance');
+ liveScene.interactionPoints=liveScene.interactionPoints.filter(p=>p!==door);click('[data-walk]');steps(2);console.log('Direct doorway context / room movement / exact walk return passed (registered test fixture).');
  console.log('Walk controls, street return, true map marker, and contextual district interaction passed');
  click('[data-avenue]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);assert(document.querySelector('[data-zone]').textContent.includes('Palm Avenue'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);console.log('Palm Avenue direct review route and actual walkable surface passed');
 
@@ -65,8 +74,9 @@ try{
    click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',d.id);
    const board=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Board metro');assert(board);board.click();assert(visible('.metro-window'));click('[data-train-arrive]');steps(2);if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);
    assert(visible('[data-land]'),'land prompt '+d.id);click('[data-land]');steps(15);assert(visible('.flight-panel'),'panel '+d.id);assert.equal(document.querySelector('#flight-panel-title').textContent,d.name+'.');
+   for(const player of document.querySelectorAll('.flight-motion')){const v=player.querySelector('video'),b=player.querySelector('button');assert.equal(v.getAttribute('src'),null);const before=mediaPlays;b.click();assert.equal(mediaPlays,before+1);assert(v.getAttribute('src'));b.click();assert.equal(v.getAttribute('src'),null);}
    const facilities=[...document.querySelectorAll('.flight-projects article.flight-contact button')].filter(b=>!['Ride metro'].includes(b.textContent));
-   for(const b of facilities){b.click();assert(visible('.interior-hud'),'interior '+b.textContent);steps(2);click('[data-room-exit]');assert(visible('.flight-panel'))}
+   for(const b of facilities){const before=mediaPlays;b.click();assert(visible('.interior-hud'),'interior '+b.textContent);steps(2);assert.equal(mediaPlays,before,'room entry must not play a video');if(visible('[data-room-motion]')){click('[data-room-motion]');assert.equal(mediaPlays,before+1);if(visible('[data-room-next-motion]')){click('[data-room-next-motion]');assert.equal(mediaPlays,before+2)}click('[data-room-motion]');assert.equal(document.querySelector('[data-room-motion]').textContent,'Play room motion')}click('[data-room-exit]');assert(visible('.flight-panel'))}
    click('[data-takeoff]');steps(12);console.log('Land / panel / takeoff / metro:',d.name,'rooms:',facilities.length);
  }
  click('[data-phone]');assert(visible('[data-dialog]'));const messages=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Messages');messages.click();assert(visible('[data-dialog]'));assert(document.querySelector('[data-dialog-content]').textContent.includes('GAME FICTION'));click('[data-dialog-close]');
@@ -91,7 +101,7 @@ try{
  assert(document.querySelector('[data-dialog-content]').textContent.includes('Career route complete'));
  assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).career.completed.length,5);
  click('[data-dialog-close]');click('[data-room-exit]');click('[data-takeoff]');steps(12);
- console.log('Five career routes / real timeline archives / original offices / progress persistence passed');
+ console.log('Five career routes / real timeline archives / original offices / progress persistence passed; opt-in motion controls and silent gallery entry passed.');
 
  click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,1);assert(!document.querySelector('main').inert);
  await start();assert(visible('.flight-hud'));click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,2);

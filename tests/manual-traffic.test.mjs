@@ -1,0 +1,34 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
+import {advanceGroundRide,groundShape,makeGroundColliderIndex,applyRideDamage,safeGroundSpawn} from '../assets/drone/manual-traffic.js';
+import {renderVehicleDamage,clearVehicleDamage} from '../assets/drone/vehicle-damage.js';
+import {createRoadSurfaceSampler} from '../assets/drone/vehicle-grounding.js';
+const road=(x,z,y)=>({y:0,kind:'road'}),route=s=>({distance:0,yaw:0,lane:{road:{kind:'local'}}});
+const base=()=>({x:0,z:0,y:.1,yaw:0,vx:0,vz:0,groundSpeed:0,groundKind:'road'});
+const run=(s,input,opts={},ticks=30)=>{for(let i=0;i<ticks;i++)advanceGroundRide(s,input,1/30,{surfaceAt:road,nearestRoad:route,now:i/30,...opts});return s};
+test('ground throttle smooth acceleration/brake, capped speeds, reverse, no teleport steering',()=>{
+ const s=base(),notices=[];run(s,{forward:1,boost:true},{onRule:c=>notices.push(c)},90);assert(s.z<0);assert(s.groundSpeed<=5.5&&s.groundSpeed>0);assert(notices.includes('speed-limit'));const before=s.z;run(s,{forward:0},{},60);assert(s.z<before&&Math.abs(s.groundSpeed)<.1);run(s,{forward:-1},{},60);assert(s.groundSpeed<0&&s.groundSpeed>=-3.5);assert.equal(s.y,.1);
+});
+test('same-level actual kerb road/sidewalk sampler, slow crawl, no water or decks, no high step',()=>{
+ const scene=new T.Scene(),put=(x,y,z,w,l,kind)=>{const o=new T.Mesh(new T.PlaneGeometry(w,l));o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.userData[kind]=true;scene.add(o)};
+ put(0,0,0,8,8,'trafficRoadSurface');put(0,.135,-5,8,2,'trafficSidewalkSurface');put(0,5,-5,8,2,'trafficRoadSurface');
+ const q=createRoadSurfaceSampler(scene), surface=(x,z,y)=>q.sampleKind(x,z,y);
+ assert.equal(q.sample(0,-5,0),null);assert.equal(q.sampleKind(0,-5,0).kind,'sidewalk');assert.equal(q.sampleKind(0,-5,5).kind,'road');
+ const s=base();s.z=-1.7;run(s,{forward:.35},{surfaceAt:surface},50);assert(s.z<-2.2);assert(s.groundSpeed<=2.8);assert(s.y<.45);assert(s.groundKind==='sidewalk');
+ const high=base();high.z=-1.7;high.groundSpeed=5.5;const notices=[];run(high,{forward:1},{surfaceAt:surface,onRule:c=>notices.push(c)},10);assert(notices.includes('kerb')||notices.includes('slow-kerb'));
+ const wet=base();run(wet,{forward:1},{surfaceAt:(x,z)=>z<-2?null:{y:0,kind:'road'}},90);assert(wet.z>-2.01);assert.equal(wet.groundSpeed,0);
+ const steps=base();run(steps,{forward:1},{surfaceAt:(x,z)=>({y:z<-2?.7:0,kind:'road'})},90);assert(steps.z>-2);assert.equal(steps.groundSpeed,0);
+});
+test('swept car-car collision is non-overlapping and damages both, level-separated car ignored',()=>{
+ const s=base(),npc={id:1,pose:{x:0,y:0,z:-7,yaw:Math.PI,velocity:2,visible:true},shape:groundShape('car')};let impact=null,otherDamage=null;
+ run(s,{forward:1},{traffic:[npc],onImpact:e=>{impact=e;otherDamage=applyRideDamage(otherDamage,e.npcSide,e.impact)}},120);
+ assert(impact?.other?.id===1);assert(s.rideDamage.total>0);assert(otherDamage.total>0);assert(s.z>-7+groundShape('car').l-.02);assert.equal(s.groundSpeed,0);
+ const upper=base();run(upper,{forward:1},{traffic:[{...npc,pose:{...npc.pose,y:6.5}}]},120);assert(upper.z<-7);assert(!upper.rideDamage);
+});
+test('static index avoids full city scan; safe spawn rejects occupied road and car body, damage geometry isolated',()=>{
+ const boxes=[{minX:-2,maxX:2,minY:0,maxY:3,minZ:-9,maxZ:-8}];const index=makeGroundColliderIndex();index.sync(boxes);assert(index.nearby({x:0,z:0},10).has(boxes[0]));
+ boxes.push({minX:90,maxX:91,minY:0,maxY:3,minZ:100,maxZ:101});index.sync(boxes);assert.equal(index.count,2);assert.equal(index.nearby({x:0,z:0},10).size,1);
+ const s=base();run(s,{forward:1},{staticBoxes:[boxes[0]]},90);assert(s.z>-5.8);assert.equal(s.groundSpeed,0);
+ const spawn=safeGroundSpawn({x:0,y:0,z:0,yaw:0},'car',{surfaceAt:road,traffic:[{pose:{x:0,y:0,z:0,yaw:0,visible:true},shape:groundShape('car')}]});assert(spawn&&Math.abs(spawn.z)>4.2);
+ const baseGeom=new T.BoxGeometry(2,1,4,2,2,2),a=new T.Group(),b=new T.Group(),m=new T.MeshStandardMaterial(),A=new T.Mesh(baseGeom,m),B=new T.Mesh(baseGeom,m);a.add(A);b.add(B);A.position.y=.65;B.position.y=.65;
+ renderVehicleDamage(a,{front:.65});assert.notEqual(A.geometry,baseGeom);assert.equal(B.geometry,baseGeom);assert(a.getObjectByName('original-impact-scuffs'));renderVehicleDamage(b,{rear:.45});assert.notEqual(B.geometry,baseGeom);clearVehicleDamage(a);assert.equal(A.geometry,baseGeom);assert.notEqual(B.geometry,baseGeom);clearVehicleDamage(b);
+});

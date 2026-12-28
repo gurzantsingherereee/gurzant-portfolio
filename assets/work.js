@@ -19,7 +19,7 @@ function render(persist=true) {
     card.hidden = (category !== 'all' && !tags.includes(category)) || !terms.every(term=>text.includes(term));
     if (!card.hidden) count++;
   }
-  results.textContent = count + (count===1?' project':' projects');
+  results.textContent = count + (count===1?' work':' works');
   if (activeCategory) activeCategory.textContent = labels.get(category) || 'All work';
   empty.hidden = count !== 0;
   reset.hidden = category==='all' && !search.value;
@@ -35,13 +35,15 @@ function render(persist=true) {
 }
 function restore() {
   const args=new URLSearchParams(location.search);
-  category=labels.has(args.get('category'))?args.get('category'):'all';
-  search.value=args.get('q') || '';
+  const old={renders:'3d',films:'motion',web:'product',brand:'identity'};
+  const requested=args.get('category') || args.get('type');
+  category=labels.has(requested)?requested:(old[requested]||'all');
+  search.value=args.get('q') || args.get('find') || '';
   render(false);
 }
 for (const btn of buttons) btn.addEventListener('click',()=>{category=btn.dataset.filter;render();});
 search.addEventListener('input',()=>render());
-reset.addEventListener('click',()=>{category='all';search.value='';render();buttons[0].focus({preventScroll:true});});
+reset.addEventListener('click',()=>{category='all';search.value='';render();buttons.find(btn=>btn.dataset.filter==='all')?.focus({preventScroll:true});});
 window.addEventListener('pageshow',restore);
 restore();
 

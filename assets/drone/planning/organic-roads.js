@@ -265,6 +265,6 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  }
  for(const link of graph.pedestrianLinks||[]){add(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.04,depth:.05}),walkMat);stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).
- for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;group.add(o)}}
+ for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;if(m===walkMat&&walkMat!==concrete)o.userData.trafficSidewalkSurface=true;group.add(o)}}
  return{group,stats,colliders:created,dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});group.removeFromParent()}};
 }

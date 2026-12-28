@@ -19,7 +19,7 @@ for(const side of [-1,1]){
   const model=['House_2','House_3','House_4'][(i*2+(side===1?1:0))%3];
   houses.push({model,x,y:0,z,yaw,scale:1});
   const board=names[(i+(side===1?4:0))%names.length];
-  signs.push({x:x-side*3.48,y:2.89,z,yaw,primary:i%2?board[0]:board[1],secondary:board[2],color:['#704835','#35584d','#826340','#764139'][i%4]});
+  signs.push({x:x-side*3.56,y:2.89,z,yaw,primary:i%2?board[0]:board[1],secondary:board[2],color:['#704835','#35584d','#826340','#764139'][i%4]});
   if(i%3===1){props.push({model:'MarketStall',x:side*8.03,y:.14,z:z+2.62,yaw,scale:.92});props.push({model:'Crates',x:side*7.6,y:.14,z:z+4.05,yaw,scale:.9})}
   if(i%4===2)props.push({model:'TeaCart',x:side*7.60,y:.14,z:z-2.65,yaw,scale:.92});
   if(i%3===0)props.push({model:i%2?'ScooterRed':'ScooterBlue',x:side*6.90,y:.04,z:z+1.2,yaw:side*.25,scale:1});
