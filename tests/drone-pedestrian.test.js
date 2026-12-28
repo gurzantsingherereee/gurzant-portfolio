@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DISTRICTS,LAUNCH} from '../assets/drone/flight.js';
-import {downtownHighway,trafficRoutes,tickFleet} from '../assets/drone/traffic-paths.js';
+import {downtownHighway,trafficRoutes,tickFleet,HIGHWAY_DECK} from '../assets/drone/traffic-paths.js';
 import {walkSurface,safeWalkSpawn,advanceWalk,pedestrianClear,walkCameraPose,nearContext,mapPercent,bazaarPropBounds,stationContexts} from '../assets/drone/pedestrian.js';
 test('walker stands on road, sidewalk and elevated highway without falling in water',()=>{
  const bazaar=DISTRICTS.find(d=>d.id==='food'),tech=DISTRICTS.find(d=>d.id==='tech');
@@ -9,7 +9,7 @@ test('walker stands on road, sidewalk and elevated highway without falling in wa
  assert.equal(walkSurface(bazaar.x+7.3,bazaar.z+20).kind,'sidewalk');
  assert.equal(walkSurface(tech.x+34,tech.z+8,{priorY:0}),null);
  const h=downtownHighway.points[Math.floor(downtownHighway.points.length/2)];
- assert.equal(walkSurface(h.x,h.z,{priorY:2.48}).y,2.45);
+ assert.equal(walkSurface(h.x,h.z,{priorY:HIGHWAY_DECK+.03}).y,HIGHWAY_DECK);
  const s=safeWalkSpawn({x:tech.x+34,z:tech.z+8,y:6});assert(s);assert(walkSurface(s.x,s.z));assert(pedestrianClear(s));
  assert(bazaarPropBounds.length>30);assert(stationContexts.length>=8);
 });

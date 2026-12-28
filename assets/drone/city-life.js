@@ -51,7 +51,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[]){
  const roadG=new T.Group();scene.add(roadG);const artwork=[...textures.values()];
  const types=['sedan','suv','bus','sport','compact','cycle'],colors=['#b34c36','#315b7f','#e9bd64','#f38a2c','#d6d7cd','#54966a'];
  for(const [i,route] of trafficRoutes().entries())for(let k=0;k<(lite?Math.min(2,route.count):route.count);k++){
-  const special=route.id==='downtown-flyover-1'&&k===0,type=special?'sport':route.local?(i%3===0?'cycle':'compact'):types[(i+k)%types.length],v=vehicle(scene,type,colors[(i+k)%colors.length]);
+  const special=route.id==='downtown-flyover-1'&&k===0,type=special?'sport':route.highway?(route.outer&&k===0?'bus':['sedan','suv','compact'][(i+k)%3]):route.local?(i%3===0?'cycle':'compact'):types[(i+k)%types.length],v=vehicle(scene,type,colors[(i+k)%colors.length]);
   if(type==='bus'&&artwork.length){const t=artwork[(i+k)%artwork.length];for(let side of [-1,1]){const ad=new T.Mesh(new T.PlaneGeometry(3.8,.5),new T.MeshBasicMaterial({map:t}));ad.rotation.y=side*Math.PI/2;ad.position.set(side*1.083,.53,0);v.add(ad)}}
   vehicles.push({v,route,index:k,count:lite?Math.min(2,route.count):route.count,type,special,colour:colors[(i+k)%colors.length],fallback:v.children.slice()});
  }

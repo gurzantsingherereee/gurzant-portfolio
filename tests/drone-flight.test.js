@@ -47,10 +47,10 @@ import {ROAD_LINKS,FAST_TRAVEL_SECONDS,travelPose,LAUNCH} from '../assets/drone/
 test('adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact',()=>{const ring=ROAD_LINKS.filter(([a])=>a!==LAUNCH);for(const [a,b] of ring){const t=distanceToPad(a,b)/13.5;assert(t>=8&&t<=10.5,t)}assert((LIMITS.near-LIMITS.far)/13.5<=31)});
 test('automatic travel arrives within five seconds and clears elevated obstacles',()=>{const start=freshFlight(),dest=DISTRICTS[0];assert(FAST_TRAVEL_SECONDS<5);const mid=travelPose(start,dest,.5,24);assert(mid.y>=24);const end=travelPose(start,dest,1,24);assert.equal(end.x,dest.x);assert.equal(end.z,dest.z);assert.equal(end.y,4.4)});
 
-import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,samplePath,RAIL_SURFACE,closestRoad,downtownHighway} from '../assets/drone/traffic-paths.js';
+import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,samplePath,RAIL_SURFACE,closestRoad,downtownHighway,HIGHWAY_DECK} from '../assets/drone/traffic-paths.js';
 test('traffic follows actual lane paths, elevated downtown and braking rules',()=>{
  const routes=trafficRoutes();assert(routes.length>20);const fly=routes.find(r=>r.id==='downtown-flyover-1');assert(fly);assert(downtownHighway.length>90);
- for(const route of routes){for(let t=0;t<40;t+=.13){for(let i=0;i<route.count;i++){const p=vehicleMotion(route,t,i);assert(Number.isFinite(p.yaw));assert(p.velocity>=0&&p.velocity<=route.speed*1.2);const at=samplePath(route.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);assert(Math.abs(at.y-p.y)<.001);if(route.id.includes('flyover'))assert.equal(p.y,2.45)}}}
+ for(const route of routes){for(let t=0;t<40;t+=.13){for(let i=0;i<route.count;i++){const p=vehicleMotion(route,t,i);assert(Number.isFinite(p.yaw));assert(p.velocity>=0&&p.velocity<=route.speed*1.2);const at=samplePath(route.path,p.distance);assert(Math.hypot(at.x-p.x,at.z-p.z)<.001);assert(Math.abs(at.y-p.y)<.001);if(route.highway)assert(p.y>=.058-1e-8&&p.y<=HIGHWAY_DECK+1e-8)}}}
  const start=vehicleMotion(fly,0,0);assert.equal(start.velocity,0);assert(!start.visible);
  assert(closestRoad({x:fly.path.points[10].x,z:fly.path.points[10].z}).distance<.001);
 });

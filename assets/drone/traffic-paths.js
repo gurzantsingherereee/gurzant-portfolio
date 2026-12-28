@@ -70,7 +70,7 @@ export function slicePath(p,start=0,end=p.length){
 export function nearestPathPoint(p,route){
  let best=null;for(let i=1;i<route.points.length;i++){const a=route.points[i-1],b=route.points[i],n=normal(a,b),f=Math.max(0,Math.min(n.length,(p.x-a.x)*n.dx+(p.z-a.z)*n.dz)),x=a.x+n.dx*f,z=a.z+n.dz*f,d=Math.hypot(p.x-x,p.z-z);if(!best||d<best.distance)best={distance:d,x,z,y:a.y+(b.y-a.y)*f/n.length,yaw:Math.atan2(-n.dx,-n.dz),along:route.cumulative[i-1]+f}}return best;
 }
-export function distanceToRoadNetwork(p){let d=Infinity;for(const route of [...roadRoutes(),...districtStreetRoutes()]){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
+export function distanceToRoadNetwork(p){let d=Infinity;for(const route of [...roadRoutes(),...districtStreetRoutes(),{path:downtownHighway}]){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export function distanceToRailNetwork(p){let d=Infinity;for(const route of railRoutes()){const hit=nearestPathPoint(p,route.path);if(hit)d=Math.min(d,hit.distance)}return d}
 export const JUNCTION_RADIUS=16.8,JUNCTION_CLEAR=21.5;
 export function junctionApproach(route){return{start:route.trimStart===0?JUNCTION_CLEAR:0,end:route.trimEnd===0?JUNCTION_CLEAR:0}}
@@ -80,8 +80,16 @@ function catmull(points){
 }
 // EXACT authored Blender GLB flyover centre line: Blender Y is -Three Z.
 const DOWNTOWN=DISTRICTS.find(d=>d.id==='tech');
-const P=catmull([[-42,-43],[-27,-40],[-8,-39],[12,-42],[28,-40],[42,-33],[55,-21],[61,-6],[60,13],[55,32]]);
-export const downtownHighway=path(P.map(([x,y])=>({x:DOWNTOWN.x+x,z:DOWNTOWN.z-y,y:2.45})));
+const originalP=catmull([[-42,-43],[-27,-40],[-8,-39],[12,-42],[28,-40],[42,-33],[55,-21],[61,-6],[60,13],[55,32]]);
+export const originalDowntownHighway=path(originalP.map(([x,y])=>({x:DOWNTOWN.x+x,z:DOWNTOWN.z-y,y:2.45})));
+export const HIGHWAY_DECK=6.50,HIGHWAY_WIDTH=14.2,HIGHWAY_DEPTH=.58,HIGHWAY_MEDIAN=.70,HIGHWAY_LANES=[1.95,5.10],RAMP_WIDTH=10.5;
+// Relocate the south frontage by several metres to clear the original tower collision envelopes.
+const newHighway=catmull([[71,-43],[85,-43.5],[100,-44.7],[112,-45.5],[124,-46.7],[135,-49],[145,-53],[155,-58],[165,-65],[172,-77],[174,-90],[173,-105],[168,-122]]);
+export const downtownHighway=path(newHighway.map(([x,z])=>({x,z,y:HIGHWAY_DECK})));
+function gradedApproach(points,{reverse=false,flatStart=0,flatEnd=0}={}){
+ const p=path(catmull(points).map(([x,z])=>({x,z,y:0}))),rise=HIGHWAY_DECK-.058,usable=p.length-flatStart-flatEnd;
+ return p.points.map((q,i)=>{const d=p.cumulative[i],u=Math.max(0,Math.min(1,(d-flatStart)/usable));return [q.x,q.z,.058+rise*(reverse?1-u:u)]});
+}
 function local(x,z,y=.045){return{x:DOWNTOWN.x+x,z:DOWNTOWN.z+z,y}}
 // Local streets share the same metre-coordinate paths for rendered pavement, walking, driving and map.
 // The four legacy approaches to the authored districts now terminate on actual street junctions.
@@ -116,12 +124,14 @@ let localStreets;export function districtStreetRoutes(){
  // A genuinely continuous stone deck across the existing river; approach ramps stay on the original road.
  add('downtown-river-bridge',[[130,-90,.01],[133,-90,.42],[161.5,-90,.42],[169,-90,.058],[174,-90,.058]],7.2,{graded:true,a:'tech-river-west',b:'tech-river-east'});
  add('downtown-east-bank',[[174,-141],[174,-90]],7.2,{a:'tech-east-north',b:'tech-river-east'});
- add('downtown-north-bank-tie',[[109,-141],[174,-141]],7.4,{a:'tech-north',b:'tech-east-north'});
+ add('downtown-north-bank-tie',[[109,-141],[123,-138.5],[161,-138.5],[174,-141]],7.4,{a:'tech-north',b:'tech-east-north'});
  // Existing flyover is unchanged. Graded pavement joins both of its previously hanging ends to the street ring.
- const f=downtownHighway.points[0],l=downtownHighway.points.at(-1);
- add('downtown-flyover-west-ramp',[[45,-42,.058],[55,-43,.58],[64,-45,1.55],[f.x,f.z,f.y]],7.2,{graded:true,a:'tech-west-south',b:'tech-highway-west'});
- add('downtown-flyover-east-ramp',[[l.x,l.z,l.y],[169,-129,1.60],[171,-137,.62],[174,-145,.058]],10.5,{graded:true,a:'tech-highway-east',b:'tech-east-ramp'});
- add('downtown-east-ramp-tie',[[174,-145],[174,-141]],7.2,{a:'tech-east-ramp',b:'tech-east-north'});
+ const f=downtownHighway.points[0],l=downtownHighway.points.at(-1),entry=samplePath(roadSegment(LAUNCH,tech).path,22);
+ // West ramp diverges from the actual launch road at grade, then climbs after the exit gore.
+ add('downtown-flyover-west-ramp',gradedApproach([[entry.x,entry.z],[entry.x+12,entry.z+3],[45,-13],[57,-30],[63,-40],[f.x,f.z]],{flatStart:15}),RAMP_WIDTH,{graded:true,traffic:false,a:'tech-west-ramp',b:'tech-highway-west'});
+ // North bank approach remains clear of the river, buildings and metro corridor.
+ add('downtown-flyover-east-ramp',gradedApproach([[l.x,l.z],[166,-134],[158,-147],[140,-150.5],[123,-151],[109,-151]],{reverse:true,flatStart:12,flatEnd:2}),RAMP_WIDTH,{graded:true,traffic:false,a:'tech-highway-east',b:'tech-east-ramp'});
+ add('downtown-east-ramp-tie',[[109,-151],[109,-141]],7.2,{a:'tech-east-ramp',b:'tech-north'});
  localStreets=routes;return routes;
 }
 export function localStreetFloor(x,z,priorY=null){
@@ -166,8 +176,16 @@ let cachedTraffic;export function trafficRoutes(){
   }
  }
  for(const s of [-1,1]){
-  let pts=offsetPath(downtownHighway.points,s*2.5);if(s<0)pts.reverse();
-  routes.push({id:'downtown-flyover-'+s,path:path(pts),speed:8,count:4});
+  const ramps=districtStreetRoutes().filter(r=>r.id.startsWith('downtown-flyover-'));
+  const full=path([...ramps[0].path.points.slice(0,-1),...downtownHighway.points,...ramps[1].path.points.slice(1)]);
+  let pts=offsetPath(full.points,s*HIGHWAY_LANES[0]);if(s<0)pts=pts.reverse();
+  routes.push({id:'downtown-flyover-'+s,path:path(pts),speed:9.4,count:5,highway:true});
+  // Explicit lane taper: the outside lane joins the inside lane before each one-lane ramp,
+  // so NPC cars and buses traverse the full connected approach rather than disappearing at a deck end.
+  const westLen=ramps[0].path.length,eastStart=westLen+downtownHighway.length;
+  const innerPts=offsetPath(full.points,s*HIGHWAY_LANES[0]),outerPts=offsetPath(full.points,s*HIGHWAY_LANES[1]);
+  pts=innerPts.map((p,i)=>{const d=full.cumulative[i],u=Math.max(0,Math.min(1,(d-westLen)/18,(eastStart-d)/18)),f=u*u*(3-2*u);return{x:p.x+(outerPts[i].x-p.x)*f,y:p.y,z:p.z+(outerPts[i].z-p.z)*f}});if(s<0)pts=pts.reverse();
+  routes.push({id:'downtown-highway-outer-'+s,path:path(pts),speed:9.4,count:3,highway:true,outer:true});
  }
  // Keep vehicles away from the landing ring and junction crosswalks.
  for(const [id,pts] of [
@@ -204,7 +222,7 @@ let cachedDriveLanes;export function driveLanes(){
  return cachedDriveLanes??=[...roadRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*LANE_OFFSET)))),...districtStreetRoutes().flatMap(r=>[-1,1].map(s=>path(offsetPath(r.path.points,s*Math.min(LANE_OFFSET,r.width*.25))))),...trafficRoutes().filter(r=>r.id.startsWith('downtown-')).map(r=>r.path)]
 }
 export function closestRoad(p){
- let best=null;const groundLevel=Number.isFinite(p.y)&&p.y>=-.25&&p.y<3.1?p.y-.10:null;for(const route of driveLanes()){const hit=nearestPathPoint(p,route);if(!hit)continue;if(groundLevel!==null&&Math.abs(hit.y-groundLevel)>.55)continue;if(!best||hit.distance<best.distance)best=hit}return best;
+ let best=null;const groundLevel=Number.isFinite(p.y)&&(p.levelAware||p.y>=-.25&&p.y<3.1)?p.y-.10:null;for(const route of driveLanes()){const hit=nearestPathPoint(p,route);if(!hit)continue;if(groundLevel!==null&&Math.abs(hit.y-groundLevel)>.65)continue;if(!best||hit.distance<best.distance)best=hit}return best;
 }
 // Oriented vehicle footprints (metres); separated by height so flyovers don't conflict.
 export function vehicleFootprint(type){return type==='bus'?{w:2.4,l:7.5}:type==='cycle'?{w:.8,l:2}:type==='compact'?{w:1.95,l:3.5}:{w:2.05,l:4.65}}

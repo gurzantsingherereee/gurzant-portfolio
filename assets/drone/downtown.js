@@ -10,6 +10,7 @@ import layout from './downtown/layout.json';
 import {districtProjects} from './projects.js';
 import {citySurface} from './surface-shaders.js';
 import {aabb} from './collision.js';
+import {removeLegacyHighway} from './transport.js';
 export function downtownColliders(d){return layout.colliders.map(([x,z,w,depth,h])=>aabb(d.x+x,h/2-.25,d.z+z,w,h,depth))}
 export function createDowntown(scene,textures,lite,d,waterMaterial,weather={value:0}){
  const root=new T.Group();root.name='coastal-downtown-stage1';root.position.set(d.x,-.25,d.z);scene.add(root);
@@ -25,7 +26,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
   const response=await fetch(modelUrl);if(!response.ok)throw Error('Downtown GLB unavailable');
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const gltf=await new GLTFLoader().parseAsync(bytes,'');if(closed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}
-  gltf.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
+  let removed=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;if(waterMaterial)removed+=removeLegacyHighway(o,d);o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
    // Original baked distant skyline is decorative only; shift it beyond the playable north boundary
    // so the newly connected north frontage is not concealed by noncolliding towers.
    const pos=o.geometry.attributes.position;let changed=false;
@@ -33,7 +34,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
     else if(o.material.name!=='river water'&&x>25&&x<45&&z>-1&&z<7){pos.setZ(i,z+10);changed=true}}
    if(changed){pos.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()}
   }if(o.material.name==='river water'&&waterMaterial){o.material.dispose();o.material=waterMaterial;o.castShadow=false;}});
-  root.add(gltf.scene);return root
+  root.userData.legacyHighwayTrianglesRemoved=removed;root.add(gltf.scene);return root
  })();
  return{root,ready,dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose())}};
 }

@@ -2,7 +2,7 @@ import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
-import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor,stationPedestrianLinks,distanceToMetroAccess} from './traffic-paths.js';
+import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor,stationPedestrianLinks,distanceToMetroAccess,HIGHWAY_DECK,HIGHWAY_WIDTH,HIGHWAY_MEDIAN} from './traffic-paths.js';
 import {OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
@@ -19,10 +19,10 @@ export function distanceToPath(x,z,points){
 export function walkSurface(x,z,{priorY=null}={}){
  if(x<-LIMITS.x+R||x>LIMITS.x-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
  const metro=metroWalkSurface(x,z,{priorY});if(metro)return metro;
- // Actual Downtown flyover is at Y=2.45. At ground level the same XY is UNDER the deck, not atop it.
+ // Actual Downtown flyover is at Y=6.50. At ground level the same XY is UNDER the deck, not atop it.
  const high=distanceToPath(x,z,downtownHighway.points),local=localStreetFloor(x,z,priorY);
- if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(2.45-priorY))return local;
- if(high&&high.d<=4.95&&(priorY===null||priorY>1.75))return {y:2.45,kind:'flyover'};
+ if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(HIGHWAY_DECK-priorY))return local;
+ if(high&&high.d<=HIGHWAY_WIDTH/2-.15&&(priorY===null||Math.abs(priorY-HIGHWAY_DECK)<.73))return {y:HIGHWAY_DECK,kind:'flyover'};
  const tx=x-tech.x,tz=z-tech.z;
  // Waterfront's river rectangle is x=19.5..48.5 in local model and z +/- 44.
  if(tx>19.65&&tx<48.35&&Math.abs(tz)<44.15)return local&&local.y>=.25?local:null;
@@ -48,7 +48,7 @@ export function walkSurface(x,z,{priorY=null}={}){
  return{y:raised?.015:-.10,kind:raised?'plaza':'ground'};
 }
 export function pedestrianClear(p,obstacles=[],r=R){
- return !obstacles.some(b=>p.x>b.minX-r&&p.x<b.maxX+r&&p.z>b.minZ-r&&p.z<b.maxZ+r&&p.y+.10<b.maxY&&p.y+HEIGHT>b.minY);
+ return !obstacles.some(b=>!(b.kind==='transport-deck'&&p.y>=b.maxY-.12)&&p.x>b.minX-r&&p.x<b.maxX+r&&p.z>b.minZ-r&&p.z<b.maxZ+r&&p.y+.10<b.maxY&&p.y+HEIGHT>b.minY);
 }
 export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42){
  const accept=(x,z)=>{
