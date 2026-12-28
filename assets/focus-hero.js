@@ -7,7 +7,9 @@ if(hero){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  let active=0;
  const select=index=>{
-  active=(index+slides.length)%slides.length;
+  const next=(index+slides.length)%slides.length;
+  if(next!==active&&!reduced.matches)hero.dataset.impression=hero.dataset.impression==='b'?'a':'b';
+  active=next;
   for(let i=0;i<slides.length;i++){
    const selected=i===active;
    slides[i].hidden=!selected;
@@ -19,6 +21,7 @@ if(hero){
   }
   floats.forEach(product=>{product.hidden=Number(product.dataset.focusFloat)!==active;});
   hero.style.setProperty('--focus-color',slides[active].dataset.color);
+  hero.style.setProperty('--focus-ink',slides[active].dataset.ink);
   live.textContent='Featured project: '+slides[active].dataset.project;
  };
  thumbs.forEach((button,index)=>{

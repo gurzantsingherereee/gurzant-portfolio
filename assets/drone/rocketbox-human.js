@@ -6,6 +6,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {fitHumanGait,soleOffset} from './human-gait.js';
+import shoeProfiles from './humans/sole-contacts.json' with {type:'json'};
 import manifest from './humans/manifest.json' with {type:'json'};
 const modelUrls={
  './humans/Business_Female_01.glb':new URL('./humans/Business_Female_01.glb',import.meta.url).href,
@@ -58,20 +60,10 @@ function disposeOwned(root){
 function releaseClone(rec){
  if(!rec)return;rec.mixer?.stopAllAction();rec.mixer?.uncacheRoot(rec.model);if(rec.accessories)disposeOwned(rec.accessories);
  const bones=new Set();rec.model?.traverse(o=>{if(o.isSkinnedMesh)bones.add(o.skeleton)});bones.forEach(s=>s.dispose());rec.model?.removeFromParent();
- const ch=rec.group.userData.character;if(ch){ch.mesh.visible=true;ch.animate=rec.fallback;delete ch.realMesh}
-}
-function fittedClip(clip,root){
- const c=clip.clone(),pelvis=root.getObjectByName('Bip01_Pelvis')||root.getObjectByName('Bip01 Pelvis');
- // Source motion remains authentic, but world movement belongs to gameplay.
- // Preserve relative vertical hip movement; do not let original root travel
- // move a pedestrian off the accepted collision/road position.
- c.tracks=c.tracks.filter(track=>!/^(Bip01|Root)\.position$/i.test(track.name));
- for(const tr of c.tracks)if(pelvis&&/Bip01[_ ]Pelvis\.position$/i.test(tr.name)){
-  const v=tr.values,y0=v[1];for(let i=0;i<v.length;i+=3){v[i]=pelvis.position.x;v[i+1]=pelvis.position.y+v[i+1]-y0;v[i+2]=pelvis.position.z}
- }return c
+ const ch=rec.group.userData.character;if(ch){ch.mesh.visible=true;ch.animate=rec.fallback;delete ch.realMesh;delete ch.speak;delete ch.realPose;delete ch.riderContact}
 }
 function defaultLoad(file){const url=modelUrls['./humans/'+file];if(!url)return Promise.reject(Error('Missing human asset '+file));const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);return loader.loadAsync(url)}
-export function createHumanUpgrader({lite=true,limit=lite?3:4,load=defaultLoad,enabled=typeof globalThis.WebGL2RenderingContext==='function'||typeof window!=='undefined'&&typeof window.WebGL2RenderingContext==='function'}={}){
+export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,load=defaultLoad,enabled=typeof globalThis.WebGL2RenderingContext==='function'||typeof window!=='undefined'&&typeof window.WebGL2RenderingContext==='function'}={}){
  const sources=new Map(),clips=new Map(),active=new Map();let stopped=false,serial=Promise.resolve(),generation=0;
  function trim(){
   // Every active clone shares geometry/materials with its original, so only
@@ -101,21 +93,41 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,load=defaultLoad,e
   const ch=group?.userData?.character;if(!ch?.mesh||active.has(group))return;
   const variant=ch.variant,id=HUMAN_ROLES[variant]||HUMAN_ROLES.ambient,row=metadata.get(id);if(!row)return;
   const source=request(id),rec={group,id,source,fallback:ch.animate,model:null,cancelled:false,accessories:null,mixer:null};active.set(group,rec);
-  Promise.all([source.ready,motion(row.gender)]).then(([src,anims])=>{
-   if(!src||stopped||rec.cancelled||!active.has(group)||!anims.some(a=>a.name==='idle'))return;
+  Promise.all([source.ready,ch.seatPose?Promise.resolve([]):motion(row.gender)]).then(([src,anims])=>{
+   if(!src||stopped||rec.cancelled||!active.has(group)||(!ch.seatPose&&!anims.some(a=>a.name==='idle')))return;
    const model=rec.model=cloneRig(src);model.name='AIR-real-human-'+variant;model.updateMatrixWorld(true);
    rec.accessories=originalPagg(model,variant);model.rotation.y=Math.PI;model.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite;if(o.material?.transparent){o.material.alphaTest=Math.max(.02,o.material.alphaTest||0);o.renderOrder=2}}});
-   group.add(model);const mixer=rec.mixer=new T.AnimationMixer(model),actions=new Map(anims.map(a=>[a.name,mixer.clipAction(fittedClip(a,model))]));let current=actions.get('idle'),last=null;
-   current.play();mixer.update(0);ch.mesh.visible=false;ch.realMesh=model;ch.animate=(time,speed=0,phase=0)=>{
-    const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);last=time;
-    const target=actions.get(speed>.15?'walk':'idle')||current;
-    if(target!==current){target.reset().fadeIn(.18).play();current.fadeOut(.18);current=target}
-    current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.4,1.5):1;mixer.update(delta)
+   group.add(model);
+   if(ch.seatPose){const result=ch.seatPose(model);if(!result||result.errors.some(e=>e.handError>.04||e.footError>.04)){releaseClone(rec);rec.model=null;rec.accessories=null;return}ch.riderContact=result;ch.mesh.visible=false;ch.realMesh=model;ch.realPose='riding';ch.animate=()=>{};return}
+   const mixer=rec.mixer=new T.AnimationMixer(model),actions=new Map(),rows=shoeProfiles[id],trackMap=new Map(anims.map(a=>[a.name,a]));
+   source.fits??=new Map();function action(name){
+    if(actions.has(name))return actions.get(name);if(!trackMap.has(name))return null;
+    if(!source.fits.has(name))source.fits.set(name,fitHumanGait(trackMap.get(name),src));
+    const a=mixer.clipAction(source.fits.get(name));actions.set(name,a);return a;
+   }
+   const baseY=model.position.y-(ch.floorClearance??floorClearance);let current=action('idle'),last=null,speakingFor=0;
+   function ground(){let y=0,weight=0;for(const [name,a] of actions){const w=a.getEffectiveWeight();if(!w||!a.enabled)continue;y+=w*soleOffset(rows?.[name],a.time/a.getClip().duration);weight+=w}model.position.y=baseY+(weight?y/weight:0)}
+   current.play();mixer.update(0);ground();ch.mesh.visible=false;ch.realMesh=model;ch.realPose='idle';
+   let blend=null;
+   function moveTo(name){
+    const next=action(name)||current;if(next===current)return;
+    const from=new Map();for(const a of actions.values())from.set(a,a.isScheduled()&&a.enabled?a.getEffectiveWeight():0);
+    if(!next.isScheduled())next.reset().play();next.enabled=true;next.setEffectiveWeight(from.get(next)||0);current=next;ch.realPose=next.getClip().name;blend={from,elapsed:0}
+   }
+   function blendPose(dt){if(!blend)return;blend.elapsed+=dt;const u=Math.min(1,blend.elapsed/.20),w=u*u*(3-2*u);
+    for(const [a,v] of blend.from){a.setEffectiveWeight(v+(Number(a===current)-v)*w);if(u===1&&a!==current)a.stop()}if(u===1)blend=null
+   }
+   ch.speak=()=>{if(!trackMap.has('talk'))return;speakingFor=Math.min(3,trackMap.get('talk').duration);moveTo('talk')};
+   ch.animate=(time,speed=0,phase=0)=>{
+    const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);if(last===null&&phase&&current.getClip().name==='idle')current.time=((phase%1)+1)%1*current.getClip().duration;last=time;
+    if(speed>.15)speakingFor=0;else speakingFor=Math.max(0,speakingFor-delta);
+    moveTo(speed>.15?'walk':speakingFor>0?'talk':'idle');
+    current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.38,1.6):1;blendPose(delta);mixer.update(delta);ground()
    };
   }).catch(e=>{if(!stopped)console.warn('Optional posed human fallback:',e?.message)});
  }
  return{
-  setActive(groups=[]){if(!enabled||stopped)return;const desired=new Set(groups.filter(Boolean).slice(0,limit));for(const g of active.keys())if(!desired.has(g))remove(g);for(const g of desired)mount(g);trim()},
+  setActive(groups=[]){if(!enabled||stopped)return;if(groups.length===active.size&&groups.length<=limit&&groups.every(g=>active.has(g)))return;const desired=new Set(groups.filter(Boolean).slice(0,limit));for(const g of active.keys())if(!desired.has(g))remove(g);for(const g of desired)mount(g);trim()},
   get activeCount(){return active.size},get cachedCount(){return sources.size},
   dispose(){stopped=true;for(const g of [...active.keys()])remove(g);for(const v of sources.values())if(v.scene)disposeOwned(v.scene);sources.clear();clips.clear()}
  };

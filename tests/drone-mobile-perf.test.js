@@ -75,3 +75,61 @@ test('target changes rebase from last draw; graphics tier changes keep the same 
  assert(!p.accept(172,desktop.frameInterval()));assert(p.accept(184,desktop.frameInterval()));assert(!p.accept(185,desktop.frameInterval()));
  desktop.reset('low',true);assert(!p.accept(191,desktop.frameInterval()));assert(p.accept(201,desktop.frameInterval()));
 });
+
+test('spatial broad phase preserves order, streamed appends, in-place edits, multilevel/oversized bounds and projected footprints',async()=>{
+ const {SceneColliderList,createColliderQuery}=await import('../assets/drone/spatial-colliders.js');
+ const source=new SceneColliderList(),q=createColliderQuery({cell:2});
+ const far=box(100,104,0,5,60,65),wide=box(-500,500,-5,0,-500,500),edge=box(-4,.4,0,3,0,2),roof=box(-3,1,10,12,-.2,2),newWall=box(-3,1,0,3,-.2,2);
+ source.push(far,wide,edge,roof);q.sync(source);
+ assert.deepEqual(q.near(0,0,0),[wide,edge,roof]);
+ source.push(newWall);q.sync(source);assert.deepEqual(q.near(0,0,0),[wide,edge,roof,newWall]);
+ source.splice(2,1,far);q.sync(source);assert.deepEqual(q.near(0,0,0),[wide,roof,newWall]);
+ source.splice(3,1);source.push(edge);q.sync(source);assert.deepEqual(q.near(0,0,0),[wide,newWall,edge]);
+ assert.deepEqual(q.rect(-500,-500,500,500),[far,wide,far,newWall,edge]);
+ const projected=createColliderQuery({projectBatch:bs=>bs.map(b=>({...b,minX:b.minX+500,maxX:b.maxX+500}))});
+ projected.sync([edge]);assert.deepEqual(projected.near(0,0,1),[]);assert.equal(projected.near(500,0,1).length,1);
+ source.reverse();q.sync(source);assert.deepEqual(q.near(0,0,0),[edge,newWall,wide]);
+});
+
+
+test('mobile Auto trials Medium only after sustained full-scale active cadence across refresh rates',()=>{
+ for(const hz of refreshRates){
+  const g=new QualityGovernor({mobile:true}),b=new RenderBudget({mobile:true}),p=new FramePacer(),changes=[];let previous=null,draws=0;
+  b.reset('low');const interval=b.frameInterval();
+  for(let i=0;i<hz*38;i++){
+   const now=i*1000/hz;if(!p.accept(now,interval))continue;draws++;
+   if(previous!==null){const result=g.sample((now-previous)/1000,true,{scale:b.scale});if(result?.changed){changes.push({tier:result.tier,time:now/1000});b.reset(result.tier)}else if(result)b.observe(result.fps,g.mode);}
+   previous=now;
+  }
+  assert.equal(draws,30*38);assert.equal(changes.length,1,JSON.stringify(changes));
+  assert.equal(changes[0].tier,'medium');assert(changes[0].time>=14&&changes[0].time<17,JSON.stringify(changes));
+  assert.equal(g.tier,'medium');assert(!g.trial,'stable trial must settle');assert.equal(b.scale,1);assert.equal(b.frameInterval(),1000/30);
+ }
+});
+const advanceQuality=(g,seconds,dt=1/30,active=true,scale=1)=>{const changes=[];for(let i=0;i<Math.ceil(seconds/dt);i++){const r=g.sample(dt,active,{scale});if(r?.changed)changes.push(r.tier)}return changes;};
+test('mobile trial requires full scale and consecutive active windows; paused and low-resolution time cannot qualify',()=>{
+ const g=new QualityGovernor({mobile:true});
+ advanceQuality(g,40,1/30,true,.95);assert.equal(g.tier,'low');
+ advanceQuality(g,10);assert.equal(g.tier,'low');
+ advanceQuality(g,60,1/30,false);assert.equal(g.tier,'low');assert.equal(g.goodWindows,0);
+ advanceQuality(g,10);assert.equal(g.tier,'low');
+ assert.deepEqual(advanceQuality(g,6),['medium']);assert(g.trial);
+});
+test('bad Medium probe retreats quickly and cannot oscillate during active retry cooldown or suspension',()=>{
+ const g=new QualityGovernor({mobile:true});advanceQuality(g,16);assert(g.trial);
+ assert.deepEqual(advanceQuality(g,4.2,1/19),['low']);assert.equal(g.tier,'low');assert(!g.trial);
+ const cooldown=g.cooldown;assert(cooldown>57&&cooldown<=60);
+ advanceQuality(g,120,1/30,false);assert.equal(g.cooldown,cooldown);
+ assert.deepEqual(advanceQuality(g,60),[]);assert.equal(g.tier,'low');
+ assert.deepEqual(advanceQuality(g,16),['medium']);assert(g.trial);
+ // Repeated overload (>160ms including sub-2 FPS frames) must not leave
+ // Medium forever waiting on an ordinary 2-second valid-sample window.
+ assert.deepEqual(advanceQuality(g,3,1),['low']);assert(g.cooldown>59);
+});
+test('marginal trial cannot stay unvalidated indefinitely; stable Medium later degrades, manual choices never auto-change',()=>{
+ const marginal=new QualityGovernor({mobile:true});advanceQuality(marginal,16);assert(marginal.trial);
+ assert.deepEqual(advanceQuality(marginal,12,1/28),['low']);
+ const stable=new QualityGovernor({mobile:true});advanceQuality(stable,26);assert.equal(stable.tier,'medium');assert(!stable.trial);
+ assert.deepEqual(advanceQuality(stable,5,1/23),['low']);
+ for(const tier of ['low','medium','high']){const g=new QualityGovernor({mobile:true});g.choose(tier);assert.deepEqual(advanceQuality(g,35),[]);assert.deepEqual(advanceQuality(g,6,1),[]);assert.equal(g.tier,tier);}
+});

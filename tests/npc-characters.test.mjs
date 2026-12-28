@@ -30,3 +30,7 @@ test('NPC visit memory persists independently and fictional dialogues identify t
  const restored=JSON.parse(JSON.stringify(p));assert.equal(registerVisit(restored,'chai'),3);assert.equal(restored.npcVisits.shop,1);
  const dialogue=residentDialogue(RESIDENTS[0],3);assert.match(dialogue.caption,/GAME FICTION/);assert.equal(dialogue.projectId,'haldirams');assert.match(dialogue.greeting,/again/);
 });
+test('Same resident attire shares immutable fallback geometry but not bone pose or visit identity',()=>{
+ const a=makePerson('ambient','#336b58'),b=makePerson('ambient','#336b58'),c=makePerson('ambient','#486d68'),p=a.userData.character,q=b.userData.character;
+ assert.equal(p.mesh.geometry,q.mesh.geometry);assert.notEqual(p.mesh.geometry,c.userData.character.mesh.geometry);assert.notEqual(p.mesh.skeleton,q.mesh.skeleton);const knee=q.mesh.skeleton.getBoneByName('leftKnee'),before=knee.quaternion.clone();p.animate(1.3,1.1);assert(knee.quaternion.equals(before));assert(!p.mesh.skeleton.getBoneByName('leftKnee').quaternion.equals(before)||!p.mesh.skeleton.getBoneByName('rightKnee').quaternion.equals(before))
+});

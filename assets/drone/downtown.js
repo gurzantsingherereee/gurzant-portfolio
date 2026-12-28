@@ -8,25 +8,33 @@ import sunsetUrl from './avenue/sunset_512.hdr?url';
 import moonlightUrl from './avenue/moonlight_512.hdr?url';
 import layout from './downtown/layout.json';
 import {districtProjects} from './projects.js';
+import {buildStreetCampaign,DOWNTOWN_CAMPAIGN_MOUNTS,removeBakedCampaignFrames} from './campaign-board.js';
 import {citySurface} from './surface-shaders.js';
 import {aabb} from './collision.js';
 import {removeLegacyHighway} from './transport.js';
 export function downtownColliders(d){return layout.colliders.map(([x,z,w,depth,h])=>aabb(d.x+x,h/2-.25,d.z+z,w,h,depth))}
 export function createDowntown(scene,textures,lite,d,waterMaterial,weather={value:0}){
  const root=new T.Group();root.name='coastal-downtown-stage1';root.position.set(d.x,-.25,d.z);scene.add(root);
- let closed=false;const owned=[],signs=[],materialMaps=[];
- // Keep the existing art safe and accurately fitted; higher-resolution source replaces the square stream when ready.
+ let closed=false;const materialMaps=[];
+ // The baked sign planes were shallow overlays interrupted by the tower's
+ // mullions. Replace only their original substrate with a structural,
+ // native-aspect frame mounted well beyond the projecting measured trim.
  for(const [id,x,z,y,w,h] of layout.billboards){
-  const item=districtProjects.tech.find(p=>p.id===id),fallback=textures.get(id);
-  const m=new T.MeshBasicMaterial({map:fallback||null,color:fallback?0xffffff:0x20292e,toneMapped:false,side:T.DoubleSide});
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),m);mesh.position.set(x,y,z-.21);mesh.rotation.y=Math.PI;root.add(mesh);owned.push(mesh);signs.push(mesh);
-  if(typeof Image!=='undefined'&&item?.image){const img=new Image();img.decoding='async';img.onload=()=>{if(closed)return;const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=lite?2:8;tex.needsUpdate=true;const a=img.naturalWidth/img.naturalHeight,aw=Math.min(w,h*a),ah=aw/a;mesh.geometry.dispose();mesh.geometry=new T.PlaneGeometry(aw,ah);m.map=tex;m.needsUpdate=true;materialMaps.push(tex)};img.src=item.image}
+  const item=districtProjects.tech.find(p=>p.id===id);if(!item)continue;
+  const board=buildStreetCampaign(item,textures.get(id),w,h,{supportDepth:1.8});
+  const mount=DOWNTOWN_CAMPAIGN_MOUNTS[id];board.root.position.set(mount.x,y,mount.z);board.root.rotation.y=mount.yaw;root.add(board.root);
+  if(typeof Image!=='undefined'&&item.image){const img=new Image();img.decoding='async';img.onload=()=>{if(closed||!img.naturalWidth||!img.naturalHeight)return;const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=lite?2:8;tex.needsUpdate=true;board.replaceTexture(tex);materialMaps.push(tex)};img.src=item.image}
  }
  const ready=(async()=>{
   const response=await fetch(modelUrl);if(!response.ok)throw Error('Downtown GLB unavailable');
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const gltf=await new GLTFLoader().parseAsync(bytes,'');if(closed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}
-  let removed=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;if(waterMaterial)removed+=removeLegacyHighway(o,d);if(o.material.name==='weathered asphalt')o.userData.trafficRoadSurface=true;o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
+  let removed=0,bakedFrames=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;bakedFrames+=removeBakedCampaignFrames(o,layout.billboards);
+  // Four authored façade glazing materials were nearly mirror-smooth. A
+  // modest roughness floor softens concentrated sun/HDR highlights without
+  // changing diffuse colour, artist artwork, tone mapping or warm lit panes.
+  if(o.material.isMeshStandardMaterial&&/^glass [0-3]$/.test(o.material.name))o.material.roughness=Math.max(.30,o.material.roughness);
+  if(waterMaterial)removed+=removeLegacyHighway(o,d);if(o.material.name==='weathered asphalt')o.userData.trafficRoadSurface=true;o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
    // Original baked distant skyline is decorative only; shift it beyond the playable north boundary
    // so the newly connected north frontage is not concealed by noncolliding towers.
    const pos=o.geometry.attributes.position;let changed=false;
@@ -34,7 +42,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
     else if(o.material.name!=='river water'&&x>25&&x<45&&z>-1&&z<7){pos.setZ(i,z+10);changed=true}}
    if(changed){pos.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()}
   }if(o.material.name==='river water'&&waterMaterial){o.material.dispose();o.material=waterMaterial;o.castShadow=false;}});
-  root.userData.legacyHighwayTrianglesRemoved=removed;root.add(gltf.scene);return root
+  root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;root.add(gltf.scene);return root
  })();
  return{root,ready,dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose())}};
 }

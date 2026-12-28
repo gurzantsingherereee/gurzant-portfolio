@@ -1,0 +1,47 @@
+// Pose the already licensed player skin onto the existing motorcycle geometry.
+// Analytic contact IK runs only once on mounting, not on the driving frame.
+import * as T from 'three';
+import {PERSONAL_BIKE_DIMENSIONS} from './ronin-inspired-bike.js';
+const v=(x,y,z)=>new T.Vector3(x,y,z);
+export function seatRealPlayer(model,bike){
+ const get=n=>model.getObjectByName('Bip01_'+n),pelvis=get('Pelvis');if(!pelvis)return null;
+ model.updateWorldMatrix(true,true);bike.updateWorldMatrix(true,true);
+ const world=(x,y,z)=>bike.localToWorld(v(x,y,z));
+ const bikeQ=bike.getWorldQuaternion(new T.Quaternion()),quat=o=>o.getWorldQuaternion(new T.Quaternion());
+ const setQ=(b,q)=>{b.quaternion.copy(quat(b.parent).invert().multiply(q));b.updateWorldMatrix(true,true)};
+ const pos=b=>b.getWorldPosition(new T.Vector3());
+ // Rest sole/palm axes from the same real skin; preserved independently of
+ // thigh/calf twists so boots do not point into the ground or the motor.
+ const contacts=[['L',-1],['R',1]].map(([side,s])=>{
+  const b=k=>get(side+'_'+k),foot=b('Foot'),hand=b('Hand'),middle=b('Finger2')||b('Finger1');
+  return {s,thigh:b('Thigh'),calf:b('Calf'),foot,hand,arm:b('UpperArm'),forearm:b('Forearm'),toe:b('Toe0'),middle,footQ:quat(foot),handQ:quat(hand),palm:middle?pos(middle).sub(pos(hand)):v(0,-.04,-.04)};
+ });
+ function aim(bone,child,target){
+  const a=pos(child).sub(pos(bone)).normalize(),b=target.clone().sub(pos(bone)).normalize();if(a.lengthSq()<.5||b.lengthSq()<.5)return;
+  const turn=new T.Quaternion().setFromUnitVectors(a,b);setQ(bone,turn.multiply(quat(bone)))
+ }
+ function solve(a,b,c,target,bend){
+  const start=pos(a),l1=pos(b).distanceTo(start),l2=pos(c).distanceTo(pos(b)),delta=target.clone().sub(start),n=delta.length(),dir=delta.normalize();
+  const d=Math.min(l1+l2-.0001,Math.max(Math.abs(l1-l2)+.0001,n)),along=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-along*along));
+  bend.addScaledVector(dir,-bend.dot(dir)).normalize();const joint=start.clone().addScaledVector(dir,along).addScaledVector(bend,h),tip=start.clone().addScaledVector(dir,d);
+  aim(a,b,joint);aim(b,c,tip);return pos(c).distanceTo(target)
+ }
+ // Lean the torso a little into the existing real handlebar. Bike and rider
+ // share a parent, so banking/road pitch moves the finished pose together.
+ const pelvisTarget=world(0,PERSONAL_BIKE_DIMENSIONS.seatHeight+.085,.34);
+ const shift=pelvisTarget.clone().sub(pos(pelvis));const parentInverse=quat(model.parent).invert();model.position.add(shift.applyQuaternion(parentInverse));model.updateWorldMatrix(true,true);
+ const leanAxis=v(1,0,0).applyQuaternion(bikeQ),spine=get('Spine');if(spine)setQ(spine,new T.Quaternion().setFromAxisAngle(leanAxis,-.54).multiply(quat(spine)));
+ const head=get('Head');if(head)setQ(head,new T.Quaternion().setFromAxisAngle(leanAxis,.54).multiply(quat(head)));
+ const errors=[];
+ for(const c of contacts){
+  const {s,thigh,calf,foot,hand,arm,forearm,palm}=c;
+  if(![thigh,calf,foot,hand,arm,forearm].every(Boolean))return null;
+  const peg=world(s*.214,.397,.16),ankle=world(s*.214,.397+.102,.16+.055);
+  const footError=solve(thigh,calf,foot,ankle,v(s*.72,.06,-.90).applyQuaternion(bikeQ));setQ(foot,c.footQ);
+  const palmDirection=v(-s*.25,-.26,-1).normalize().applyQuaternion(bikeQ),palmLength=palm.length()||.06,grip=world(s*.345,1.04,-.392),wrist=grip.clone().addScaledVector(palmDirection,-palmLength);
+  const handError=solve(arm,forearm,hand,wrist,v(s*.6,-.60,.42).applyQuaternion(bikeQ));
+  const rotatePalm=new T.Quaternion().setFromUnitVectors(palm.clone().normalize(),palmDirection);setQ(hand,rotatePalm.multiply(c.handQ));
+  errors.push({handError,footError,gripError:c.middle?pos(c.middle).distanceTo(grip):handError,pegError:pos(foot).add(v(0,-.102,-.055).applyQuaternion(bikeQ)).distanceTo(peg)});
+ }
+ return {errors,pelvisError:pos(pelvis).distanceTo(pelvisTarget)};
+}

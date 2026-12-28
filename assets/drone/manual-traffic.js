@@ -5,6 +5,10 @@ const dot=(a,b)=>a.x*b.x+a.z*b.z;
 const forward=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)}),right=yaw=>({x:Math.cos(yaw),z:-Math.sin(yaw)});
 export const RIDE_SHAPES={car:{w:2.15,l:4.65,h:1.55,axleX:.84,front:1.35,rear:1.35,accel:4.1,brake:8.2,max:16,reverse:3.5},bike:{w:.85,l:2.25,h:2.08,axleX:0,front:.91,rear:.91,accel:3.4,brake:7,max:13,reverse:1.8},cycle:{w:.65,l:2.15,h:2.05,axleX:0,front:.93,rear:.93,accel:2.4,brake:5,max:6,reverse:1.1}};
 export const groundShape=mode=>RIDE_SHAPES[mode]||RIDE_SHAPES.car;
+// Closing mismatch at an actual swept contact. Speeds are signed so a car
+// backing into a parked car, and two cars closing head-on, stay correct.
+// Previously two cars moving together were treated as a stationary rear-end.
+export function relativeRideImpact(yaw,speed,otherYaw=0,otherSpeed=0){return Math.sqrt(Math.max(0,speed*speed+otherSpeed*otherSpeed-2*speed*otherSpeed*Math.cos(yaw-otherYaw)))}
 export function damageDirection(p,other){const f=forward(p.yaw),r=right(p.yaw),d={x:other.x-p.x,z:other.z-p.z},along=dot(d,f),side=dot(d,r);return Math.abs(along)>=Math.abs(side)?along>=0?'front':'rear':side>=0?'right':'left'}
 export function applyRideDamage(old,side,impact){const d={front:0,rear:0,left:0,right:0,...old},amount=clamp((impact-.65)/11,0,.62);if(amount>0){d[side]=clamp(d[side]+amount,0,1);}d.total=Math.min(1,(d.front+d.rear+d.left+d.right)/1.55);return d}
 function obb(a,b,fa,fb){
@@ -89,7 +93,7 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
   const body={...candidate,y:candidate.y-.1};
   const wall=staticCollision(body,shape,staticBoxes);
   let other=null;for(const v of traffic){if(!v?.pose?.visible)continue;const p=v.pose;if(Math.hypot(p.x-body.x,p.z-body.z)>9)continue;if(obb(body,p,shape,v.shape)){other=v;break}}
-  if(wall||other){const target=other?.pose||wall,relative=other?Math.abs(speed)+Math.max(0,(other.pose.velocity||0)*-Math.cos(yaw-(other.pose.yaw||0))):Math.abs(speed);const side=damageDirection(body,target);
+  if(wall||other){const target=other?.pose||wall,relative=other?relativeRideImpact(yaw,speed,other.pose.yaw||0,other.pose.velocity||0):Math.abs(speed);const side=damageDirection(body,target);
    if(mode==='car'&&relative>.75&&(s.lastImpactAt===undefined||now-s.lastImpactAt>.45)){s.rideDamage=applyRideDamage(s.rideDamage,side,relative);s.lastImpactAt=now;onImpact({other,wall,side,impact:relative,player:body,npcSide:other?damageDirection(other.pose,body):null});}
    // Stay at previous non-overlapping pose. No object tunneling/repeated impacts.
    speed=0;hit=true;const turned={...prev,yaw};const rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break;

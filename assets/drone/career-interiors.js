@@ -1,61 +1,79 @@
 import * as T from 'three';
 import {careerForRoom} from './career-story.js';
-// Original modular office sets: no copied real employer reception, logo, or floorplan.
+// Fictional room sets anchored to the public career chapters. Original
+// architectural details and workspaces, not copied employer floorplans.
 const schemes={
- 'office-bestor':{wall:'#ddd4c4',floor:'#76675a',accent:'#c55d3e',desk:'#95684d',display:'#263d47',light:'#ffd7ac',archive:'PRODUCT DESIGN / ARCHIVE',props:'product'},
- 'office-shftx':{wall:'#aebac8',floor:'#475563',accent:'#6d91bb',desk:'#384c57',display:'#182939',light:'#a8dfff',archive:'CREATIVE LEADERSHIP / ROOM',props:'process'},
- 'office-loveinstore':{wall:'#ddd2bc',floor:'#82796b',accent:'#af7954',desk:'#6b554b',display:'#292d35',light:'#f7d4a0',archive:'E-COMMERCE / WORKROOM',props:'retail'}
+ 'office-bestor':{accent:'#9e674d',fabric:'#a7a99b',desktop:'#93745a',panel:'#394b50',archive:'PRODUCT DESIGN / ARCHIVE',props:'product'},
+ 'office-shftx':{accent:'#587482',fabric:'#788e92',desktop:'#796d61',panel:'#31424d',archive:'CREATIVE LEADERSHIP / ROOM',props:'process'},
+ 'office-loveinstore':{accent:'#8c7a58',fabric:'#a9aa9b',desktop:'#967d64',panel:'#4d4f41',archive:'E-COMMERCE / WORKROOM',props:'retail'}
 };
-export function buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures,own}){
- const ch=careerForRoom(type),s=schemes[type];if(!ch||!s)return false;
- // Layer architectural details in front of existing shared interior shell.
- box(0,3,-9.69,15.8,5.95,.18,s.wall);box(0,-.03,-2,15.6,.12,16,s.floor);
- const metal=new T.MeshStandardMaterial({color:'#939ba0',metalness:.65,roughness:.28});
- const glass=new T.MeshStandardMaterial({color:'#709ead',metalness:.1,roughness:.18,transparent:true,opacity:.22,side:T.DoubleSide});
- const vinyl=new T.MeshStandardMaterial({color:'#252c33',roughness:.4});
- // Floor joints, raised ceiling fixtures, warm integrated architectural wash.
- for(let x=-7;x<8;x+=1.35)box(x,.04,-2,.017,.008,15,'#877e74');
- for(let z=-9;z<6;z+=1.35)box(0,.04,z,15,.008,.017,'#877e74');
- for(let x=-6;x<=6;x+=3){box(x,5.18,-3,.055,.12,12,'#3e4852');box(x,5.09,-3,.22,.08,6,new T.MeshStandardMaterial({color:s.light,emissive:s.light,emissiveIntensity:.55,roughness:.35}))}
- const key=new T.PointLight(s.light,28,14,2);key.position.set(-4,4.5,-5);scene.add(key);
- const fill=new T.PointLight('#aacbff',12,11,2);fill.position.set(4,4,-1);scene.add(fill);
- // Distinct reception sign & framed story archive.
- box(0,4.72,-9.47,12,.95,.1,s.display);label(ch.place.toUpperCase(),0,4.72,-9.38,11.5,.72);
- label('ORIGINAL GAME-FICTION OFFICE',0,3.95,-9.42,6,.52);
- box(4.35,2.62,-9.43,5.45,1.8,.1,s.display);label(s.archive,4.35,3.15,-9.29,5.1,.65);
- label('ROLE / TIMELINE ARCHIVE',4.35,2.3,-9.29,5.1,.55);
- // Glass division with frames, floor-to-ceiling windows; transparent surfaces have physical sheen.
- for(let i=0;i<3;i++){const z=-6+i*2.65;box(-7.35,2.75,z,.085,4.9,2.5,glass);box(-7.41,2.75,z+1.3,.13,5.05,.08,metal)}
- box(-7.4,5.18,-3.35,.16,.14,8,metal);box(-7.4,.35,-3.35,.16,.14,8,metal);
- function desk(x,z,shade=s.desk){
-  box(x,.95,z,3.3,.17,1.6,shade);for(const dx of [-1.4,1.4])for(const dz of [-.62,.62])box(x+dx,.46,z+dz,.12,.86,.12,metal);
-  box(x,.99,z-.08,1.3,.06,.78,vinyl);box(x,1.28,z-.42,.16,.55,.16,metal);
-  box(x,1.69,z-.42,1.4,.84,.105,vinyl);
-  box(x,1.69,z-.35,1.29,.73,.035,s.display);
-  box(x,.99,z+.42,.7,.06,.32,'#29353c');box(x+.64,1.01,z+.43,.15,.09,.22,'#2e363e');
-  box(x,0.69,z+1.18,.64,.15,.62,vinyl);box(x,1.14,z+1.42,.67,.77,.12,vinyl);cyl(x,.35,z+1.18,.07,.62,metal);
-  for(let j=0;j<4;j++){const a=j*Math.PI*.5;const o=box(x+Math.cos(a)*.13,.14,z+1.18+Math.sin(a)*.13,.31,.09,.08,metal);o.rotation.y=-a;mesh(new T.SphereGeometry(.075,8,6),vinyl,x+Math.cos(a)*.3,.11,z+1.18+Math.sin(a)*.3)}
+export function buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures,kit}){
+ const ch=careerForRoom(type),s=schemes[type];if(!ch||!s||!kit)return false;
+ const {mat,rounded,wood,metal,brass,rug,plant,sofa,table,chair,link,cylinder}=kit;
+ const accent=mat(s.accent,.78),cloth=kit.textured('fabric',s.fabric,2,2),
+  dark=mat('#2d3637',.56),board=mat(s.panel,.82),surface=kit.textured('wood',s.desktop,2,1),
+  plastic=mat('#424848',.52),pale=mat('#c2b8a6',.89);
+ // Slim plaster/wood-paneled rear reception wall with restrained lettering.
+ box(0,1.87,-9.68,14.9,3.42,.08,mat('#ddd5c7'));
+ for(const side of [-1,1])for(let i=0;i<10;i++)box(side*(5.25+i*.23),1.86,-9.61,.105,3.38,.10,surface);
+ label(ch.place.toUpperCase(),0,3.18,-9.59,7.7,.39);
+ label('ORIGINAL GAME-FICTION OFFICE',0,2.77,-9.59,4.8,.24);
+ rounded(0,1.72,-9.59,4.55,1.67,.13,board,.045);
+ label(s.archive,0,1.71,-9.49,4.29,.37);
+ // Finer metal-framed office windows have translucent glazing. They face
+ // the shared architectural shell, not a fabricated real employer outlook.
+ const glass=new T.MeshStandardMaterial({color:'#abc8ca',metalness:.05,roughness:.36,transparent:true,opacity:.20,side:T.DoubleSide});
+ for(const side of [-1,1]){
+  for(let i=0;i<4;i++){
+   const z=-7.6+i*3.25;box(side*7.68,2.07,z,.038,2.54,3.05,glass);box(side*7.64,2.07,z-1.58,.10,2.68,.075,metal);
+  }
+  box(side*7.64,.82,-2.74,.10,.075,13.0,metal);box(side*7.64,3.39,-2.74,.10,.075,13.0,metal);
  }
- for(const x of [-4.75,-.75])for(const z of [-5.5,-1.4])desk(x,z);
- // Archive island at right, with desk objects designed for chapter. No authored client copy.
- box(4.35,.53,-5.2,4.5,1.04,2.15,s.desk);box(4.35,1.11,-5.2,4.6,.13,2.3,s.accent);
- for(let j=0;j<4;j++){box(2.7+j*1.1,.53,-4.07,1.03,.83,.05,s.display);box(2.7+j*1.1,.77,-4.02,.5,.08,.06,metal)}
+ function workstation(x,z,yaw){
+  rug(x,z+.25,3.25,2.68,'#969284');
+  // Desk, modesty rail and chamfered edges scaled against 1.65m camera.
+  rounded(x,.755,z,2.62,.105,1.25,surface,.035,yaw);
+  for(const a of [-1,1])for(const b of [-1,1])link([x+a*1.10,.72,z+b*.48],[x+a*1.10,.035,z+b*.48],.032,metal);
+  box(x,.43,z-.50,2.23,.53,.075,dark);
+  rounded(x,.84,z-.08,1.1,.05,.78,plastic,.025);
+  box(x,1.01,z-.39,.12,.37,.115,metal);rounded(x,1.245,z-.39,1.07,.64,.09,dark,.045);
+  box(x,1.245,z-.335,.99,.56,.024,mat(s.panel,.48));
+  rounded(x,.83,z+.27,.72,.047,.30,plastic,.012);rounded(x+.56,.84,z+.30,.125,.06,.20,mat('#313836',.46),.022);
+  rounded(x-.86,.85,z+.27,.36,.08,.29,pale,.015);box(x-.91,.90,z+.28,.03,.016,.21,brass);
+  cylinder(x+.91,.84,z-.33,.14,.15,.055,metal);
+  link([x+.91,.87,z-.33],[x+.91,1.25,z-.30],.019,metal);link([x+.91,1.25,z-.30],[x+.66,1.38,z-.22],.019,metal);
+  cylinder(x+.66,1.36,z-.22,.13,.17,.12,metal);
+  // Five-star task chair, separate real upholstered seat and back.
+  rounded(x,.49,z+1.02,.61,.17,.60,cloth,.06);rounded(x,.91,z+1.29,.60,.67,.16,cloth,.07);
+  for(const side of [-1,1]){link([x+side*.30,.48,z+1.05],[x+side*.30,.72,z+1.05],.023,metal);rounded(x+side*.30,.72,z+1.05,.10,.06,.46,plastic,.025)}
+  cylinder(x,.28,z+1.02,.038,.048,.34,metal);
+  for(let k=0;k<5;k++){const a=k*2*Math.PI/5,dx=Math.cos(a)*.32,dz=Math.sin(a)*.32;link([x,.11,z+1.02],[x+dx,.10,z+1.02+dz],.025,metal);const wheel=mesh(new T.SphereGeometry(.057,8,5),dark,x+dx,.064,z+1.02+dz);wheel.scale.y=.85}
+ }
+ for(const x of [-4.78,4.78])for(const z of [-4.85,-.70])workstation(x,z,0);
+ // Front waiting/lounge groups stay out of the direct entrance-to-story aisle.
+ for(const side of [-1,1]){sofa(side*6.12,4.08,2.6,-side*Math.PI/2,cloth);table(side*4.86,4.08,.52,.47);plant(side*7.03,5.18,.26,1)}
+ // Rear display alternatives use only existing public case-study artwork or
+ // deliberately generic fictional presentation props.
  if(s.props==='product'){
-  const tex=textures.get('bestor');if(tex){box(0,2.5,-9.38,4.65,2.3,.11,s.display);screen(tex,0,2.5,-9.24,4.45,2.1)}
-  for(let j=0;j<3;j++){box(3+j*1.25,1.42,-5.2,.86,.48,.9,vinyl);for(let k=0;k<3;k++)box(2.72+j*1.25+k*.27,1.42,-4.72,.12,.12,.045,metal)}
+  const tex=textures.get('bestor');if(tex){rounded(-4.87,2.14,-9.59,3.0,2.34,.12,board,.05);screen(tex,-4.87,2.14,-9.50,2.80,2.13)}
+  label('Public Bestor portfolio case',-4.87,.89,-9.48,3.0,.27);
+  rounded(4.9,.55,-7.82,2.95,1.05,1.4,surface,.04);
+  rounded(4.9,1.10,-7.82,3.08,.10,1.48,accent,.025);
+  for(let j=0;j<3;j++){rounded(3.93+j*.96,1.34,-7.84,.68,.43,.55,plastic,.045);for(let i=0;i<3;i++)box(3.74+j*.96+i*.19,1.35,-7.55,.085,.083,.02,metal)}
  }else if(s.props==='process'){
-  box(0,2.5,-9.37,4.7,2.3,.11,s.display);
-  for(let j=0;j<3;j++){box(-1.45+j*1.45,2.6,-9.28,1.27,1.65,.12,['#e1a75d','#96b5ba','#d2c7ac'][j]);for(let k=0;k<3;k++)box(-1.45+j*1.45,2.85-k*.27,-9.19,.81,.06,.055,'#344652')}
-  label('LEAD / PLAN / CREATE',0,1.21,-9.23,4.45,.55);
-  for(let j=0;j<4;j++)box(3+j*.67,1.21+j*.035,-5.2,.56,.12+j*.07,.78,['#c6a36d','#8ca5a5','#b0c0cc','#ddbca2'][j])
+  rounded(-4.87,2.12,-9.59,3.08,2.16,.10,board,.03);
+  for(let j=0;j<3;j++){rounded(-5.80+j*.94,2.20,-9.49,.78,1.43,.055,mat(['#ded2be','#9fb4b1','#ba9d80'][j]),.011);
+   for(let k=0;k<3;k++)box(-5.80+j*.94,2.47-k*.28,-9.45,.51,.045,.015,dark)}
+  label('LEAD / PLAN / CREATE',-4.87,1.00,-9.48,2.95,.24);
  }else {
-  box(0,2.5,-9.37,4.7,2.3,.11,s.display);label('PRODUCT / DISPLAY SYSTEMS',0,3.2,-9.22,4.45,.6);
-  for(let j=0;j<4;j++){box(-1.55+j*1.05,2.44,-9.19,.84,1.12,.12,['#be7c4c','#a3b79f','#d9c69d','#d69977'][j]);box(-1.55+j*1.05,2.44,-9.08,.48,.12,.045,'#ece7d7')}
-  for(let j=0;j<4;j++)box(3+j*.85,1.39,-5.2,.64,.43+j*.13,.7,['#b8865c','#d6bc91','#8e9f92','#c69a75'][j])
+  // These are existing public portfolio case assets. The room itself does
+  // not claim that the employer's actual office displays these images.
+  for(const [id,x] of [['haldirams',-4.87],['everyuth',4.87]]){
+   const tex=textures.get(id);if(!tex)continue;
+   rounded(x,2.02,-9.59,3.18,2.12,.12,board,.05);screen(tex,x,2.02,-9.49,2.94,1.94);label('Public portfolio work',x,.84,-9.49,2.9,.26);
+  }
  }
- for(const [x,z] of [[6.5,2.7],[-6.7,-8],[6,-8]]){cyl(x,.35,z,.27,.7,'#a28c78');for(let j=0;j<5;j++){const a=j*1.257;const leaf=mesh(new T.SphereGeometry(.33,12,8),'#426c4e',x+Math.cos(a)*.32,1.15+j%2*.12,z+Math.sin(a)*.32);leaf.scale.set(.65,1.65,.65);leaf.rotation.z=Math.cos(a)*.5}}
- // Flat original relief timeline along the side of the set.
- box(-5.3,2.5,-9.36,3.6,1.9,.13,s.display);label(ch.title.toUpperCase(),-5.3,3.08,-9.19,3.4,.52);
- label('PUBLIC ROLE / CAREER STORY',-5.3,2.33,-9.19,3.3,.5);
+ label(ch.title.toUpperCase(),0,.74,-9.49,4.5,.30);
+ plant(-6.88,-8.22,.28,1.08);plant(6.83,-8.22,.28,1.1);
  return true;
 }

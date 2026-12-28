@@ -5,23 +5,75 @@ export const QUALITY_SETTINGS={
  medium:{pixelRatio:1.1,shadowSize:1024,post:false,ao:false},
  high:{pixelRatio:1.55,shadowSize:2048,post:true,ao:true}
 };
+// A 30 Hz ceiling cannot prove spare GPU time. Only try the next tier after
+// a long stable run; an unsuccessful trial retreats and waits before trying
+// again. Never choose High automatically on a phone.
+export const MOBILE_AUTO_POLICY=Object.freeze({stableWindows:6,trialGoodWindows:3,trialMaxWindows:4,retrySeconds:60,minScale:.98});
 export class QualityGovernor{
  constructor({mobile=false,weak=false}={}){
-  this.mode='auto';this.preferred=mobile||weak?'low':'high';this.tier=this.preferred;this.target=mobile?30:60;this.samples=[];this.secs=0;this.weakWindows=0;this.fps=null;this.readyDelay=2.6;
+  this.mode='auto';this.mobile=mobile;this.preferred=mobile||weak?'low':'high';this.tier=this.preferred;this.target=mobile?30:60;this.fps=null;
+  this.cooldown=0;this.trial=false;this.trialWindows=0;this.trialGoodWindows=0;this.longFrames=0;this.resetWindow();this.readyDelay=2.6;
  }
- choose(mode){if(mode!=='auto'&&!TIERS.includes(mode))return this.tier;this.mode=mode;this.samples=[];this.secs=0;this.weakWindows=0;this.readyDelay=1.8;this.tier=mode==='auto'?this.preferred:mode;return this.tier}
- resetWindow(){this.samples=[];this.secs=0;this.readyDelay=1.8;this.weakWindows=0}
- sample(delta,active=true){
-  if(!active||!Number.isFinite(delta)||delta<=0||delta>.75){this.resetWindow();return null}
+ choose(mode){
+  if(mode!=='auto'&&!TIERS.includes(mode))return this.tier;
+  this.mode=mode;this.cooldown=0;this.trial=false;this.trialWindows=0;this.trialGoodWindows=0;this.resetWindow();this.tier=mode==='auto'?this.preferred:mode;return this.tier;
+ }
+ resetWindow(){
+  this.samples=[];this.secs=0;this.readyDelay=1.8;this.weakWindows=0;
+  this.goodWindows=0;this.trialGoodWindows=0;this.eligibleWindow=true;this.longFrames=0;
+ }
+ changeTier(tier,trial=false,failed=false){
+  this.tier=tier;this.trial=trial;this.trialWindows=0;this.resetWindow();
+  if(failed)this.cooldown=MOBILE_AUTO_POLICY.retrySeconds;
+  return{fps:this.fps,changed:true,tier:this.tier};
+ }
+ sample(delta,active=true,{scale=NaN}={}){
+  if(!active||!Number.isFinite(delta)||delta<=0){this.resetWindow();return null}
+  const mobileAuto=this.mobile&&this.mode==='auto';
+  if(mobileAuto){
+   // Only active time consumes retry cooldown. Hidden tabs and long blocked
+   // callbacks cannot manufacture enough elapsed play to re-try a failed tier.
+   this.cooldown=Math.max(0,this.cooldown-Math.min(delta,.13));
+   if(delta>.16&&this.tier==='medium'){
+    if(++this.longFrames>=3){this.fps=Math.max(1,Math.round(1/delta));return this.changeTier('low',false,true)}
+   }else this.longFrames=0;
+  }
+  if(delta>.75){
+   const longFrames=this.longFrames;this.resetWindow();this.longFrames=longFrames;return null;
+  }
   if(this.readyDelay>0){this.readyDelay-=delta;return null}
   this.samples.push(delta);this.secs+=delta;
+  this.eligibleWindow=this.eligibleWindow&&Number.isFinite(scale)&&scale>=MOBILE_AUTO_POLICY.minScale&&this.cooldown===0;
   if(this.secs<2.0||this.samples.length<9)return null;
-  const count=this.samples.length,avg=this.secs/count,ordered=this.samples.slice().sort((a,b)=>a-b),p90=ordered[Math.min(count-1,Math.floor(count*.90))];
-  this.fps=Math.round(1/avg);this.secs=0;this.samples=[];
-  // Only automatically lower auto-mode, and require two sustained bad windows to avoid startup/texture spikes.
-  const weak=avg>1/(this.target*.76)||p90>1/(this.target*.59);
-  if(this.mode==='auto'&&weak){this.weakWindows++;if(this.weakWindows>=2&&this.tier!=='low'){this.tier=TIERS[TIERS.indexOf(this.tier)-1];this.weakWindows=0;this.readyDelay=2;return{fps:this.fps,changed:true,tier:this.tier}}}
-  else this.weakWindows=0;
+  const count=this.samples.length,avg=this.secs/count,ordered=this.samples.slice().sort((a,b)=>a-b),p90=ordered[Math.min(count-1,Math.floor(count*.90))],max=ordered.at(-1),eligible=this.eligibleWindow;
+  this.fps=Math.round(1/avg);this.secs=0;this.samples=[];this.eligibleWindow=true;
+  if(this.mode!=='auto')return{fps:this.fps,changed:false,tier:this.tier};
+  if(mobileAuto){
+   // 90th percentile tolerates the ideal 144/165 Hz display's non-integer
+   // 30 Hz slots (27.8/34.7 ms or 30.3/36.4 ms) but not repeated lost frames.
+   const stable=avg<=1/(this.target*.98)&&p90<=1.18/this.target&&max<=1.55/this.target,good=eligible&&stable;
+   const weak=avg>1/(this.target*.86)||p90>1.42/this.target;
+   if(this.tier==='low'){
+    if(good&&++this.goodWindows>=MOBILE_AUTO_POLICY.stableWindows)return this.changeTier('medium',true);
+    if(!good)this.goodWindows=0;
+   }else if(this.tier==='medium'){
+    if(this.trial){
+     this.trialWindows++;
+     this.trialGoodWindows=good?this.trialGoodWindows+1:0;
+     if(weak||Number.isFinite(scale)&&scale<.90)return this.changeTier('low',false,true);
+     if(this.trialGoodWindows>=MOBILE_AUTO_POLICY.trialGoodWindows){this.trial=false;this.trialWindows=0;}
+     else if(this.trialWindows>=MOBILE_AUTO_POLICY.trialMaxWindows)return this.changeTier('low',false,true);
+    }else{
+     this.weakWindows=weak?this.weakWindows+1:0;
+     if(this.weakWindows>=2)return this.changeTier('low',false,true);
+    }
+   }
+  }else{
+   // Existing desktop policy: lower only after two sustained weak windows.
+   const weak=avg>1/(this.target*.76)||p90>1/(this.target*.59);
+   this.weakWindows=weak?this.weakWindows+1:0;
+   if(this.weakWindows>=2&&this.tier!=='low')return this.changeTier(TIERS[TIERS.indexOf(this.tier)-1]);
+  }
   return{fps:this.fps,changed:false,tier:this.tier};
  }
 }

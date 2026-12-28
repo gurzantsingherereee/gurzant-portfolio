@@ -45,3 +45,9 @@
 .case-archive-callout a{align-self:start;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:860px){.brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-parent{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.brand-parent>.brand-tile:first-child{grid-column:1/-1}.brand-logo{height:86px}}
 @media(max-width:520px){.brand-logo{height:72px;padding:14px}.brand-meta{padding:8px}.brand-meta b{font-size:13px}.brand-meta small{font-size:10px}.brand-grid{gap:7px}.archive-entries{grid-template-columns:1fr}.archive-entry{padding:10px}.archive-entry .proof-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-entry h3{font-size:18px}}
+
+/* Preserve the established two-column card grid, but give each real archive
+   deliverable its own section; filter changes suppress empty section headings. */
+.work-group:not(:first-child){margin-top:clamp(44px,7vw,100px)}
+.work-group-title{font-size:clamp(21px,2.4vw,33px);font-weight:650;letter-spacing:-.04em;margin:0 0 20px}
+.work-group[hidden]{display:none!important}

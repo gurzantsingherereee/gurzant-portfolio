@@ -141,7 +141,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   const c=document.createElement('canvas');c.width=768;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,768,256);ctx.strokeStyle='#f4ca76';ctx.lineWidth=11;ctx.strokeRect(15,15,738,226);ctx.font='bold 68px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=fg;ctx.fillText(text,384,127,708);
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;textTex.push(tex);return mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.03);
  };
- function billboard(p,item,x,y,z,w=12,h=8){colliders.push(aabb(p.position.x+x,y,p.position.z+z,w+.5,h+.5,.55));const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26)}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
+ function billboard(p,item,x,y,z,w=12,h=8){colliders.push(aabb(p.position.x+x,y,p.position.z+z,w+.5,h+.5,.55));const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26).userData.campaignPoster=item.id}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
  function shop(p,x,z,name,c,i=0){
   const placements=placementRegistry.get(p)||[];const model=['House_2','House_3','House_4'][i%3];placements.push({model,x,y:0,z,yaw:0,scale:1});placementRegistry.set(p,placements);
   // House_2/3/4 actual GLB wall signboard front is +3.52m at y=2.89 (awning extends
@@ -180,7 +180,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
    box(holder,u*w,0,-.10,.11,h*.69,.09,'#5f5140');
    for(const v of [-.31,.31])box(holder,u*w,v*h,-f.mountDepth*.5,.11,.13,f.mountDepth,'#5f5140');
   }
-  const material=new T.MeshBasicMaterial({map:tex,side:T.FrontSide,toneMapped:false,fog:false}),geo=new T.PlaneGeometry(w,h);const face=mesh(geo,material,holder,0,0,.096);face.name='Campaign artwork '+item.id;
+  const material=new T.MeshBasicMaterial({map:tex,side:T.FrontSide,toneMapped:false,fog:false}),geo=new T.PlaneGeometry(w,h);const face=mesh(geo,material,holder,0,0,.096);face.name='Campaign artwork '+item.id;face.userData.campaignPoster=item.id;face.userData.campaignHost=f.hostCollider;
   const squareStream=tex.isCanvasTexture&&tex.image?.width===tex.image?.height;
   if(squareStream){const uv=geo.getAttribute('uv'),uw=Math.min(1,a),vh=Math.min(1,1/a);for(let i=0;i<uv.count;i++)uv.setXY(i,(1-uw)/2+uv.getX(i)*uw,(1-vh)/2+uv.getY(i)*vh);uv.needsUpdate=true;}
   const rec={...f,id:item.id,face,material,w,h,native:false,requested:false};campaignMounts.push(rec);

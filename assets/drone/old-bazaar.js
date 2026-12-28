@@ -7,6 +7,7 @@ import architectureUrl from './bazaar/architecture.glb?url';
 import propsUrl from './bazaar/street-props.glb?url';
 import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS} from './bazaar/layout.js';
 import {districtProjects} from './projects.js';
+import {buildStreetCampaign,BAZAAR_CAMPAIGN_MOUNTS} from './campaign-board.js';
 import {streamBudget} from './streaming-policy.js';
 export {OLD_BAZAAR_COLLIDERS,OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 
@@ -156,24 +157,19 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  }
  // Old bazaar gateway and original real campaign hoardings. Artwork fits its exact native aspect ratio, no stretch.
  const frame=material('#635144',{metalness:.35,roughness:.56}),panel=material('#dad0b6');
- const billboardPositions=[{x:-8.55,y:5.75,z:-23,yaw:Math.PI/2,w:5.3,h:5.4},{x:8.55,y:5.70,z:-1,yaw:-Math.PI/2,w:5.1,h:5.0},{x:-8.55,y:5.7,z:23,yaw:Math.PI/2,w:5.1,h:5.0}];
  const items=districtProjects.food||[];
- for(let i=0;i<items.length;i++){
-  const item=items[i],p=billboardPositions[i];if(!p)continue;
-  // Mount poles, an oversized brass surround and use existing streamed art as immediate fallback.
-  const holder=new T.Group();holder.position.set(p.x,p.y,p.z);holder.rotation.y=p.yaw;root.add(holder);
-  const panelGeo=new T.BoxGeometry(p.w+.16,p.h+.16,.16);ownGeo.add(panelGeo);const panelMesh=new T.Mesh(panelGeo,frame);holder.add(panelMesh);
-  const poleGeo=new T.BoxGeometry(.12,2.9,.15);ownGeo.add(poleGeo);for(const side of [-1,1]){const pole=new T.Mesh(poleGeo,frame);pole.position.set(side*p.w*.43,-p.h/2-1.27,.02);holder.add(pole)}
-  const imageMat=new T.MeshBasicMaterial({map:textures?.get(item.id)||null,color:'#fff'});ownMats.add(imageMat);
-  const imageGeo=new T.PlaneGeometry(1,1);ownGeo.add(imageGeo);const pic=new T.Mesh(imageGeo,imageMat);pic.position.z=.092;holder.add(pic);
-  const fit=(aw,ah)=>{const ratio=aw/ah;const w=Math.min(p.w-.16,(p.h-.16)*ratio);pic.scale.set(w,w/ratio,1)};
-  fit(1,1);
+ for(const p of BAZAAR_CAMPAIGN_MOUNTS){
+  const item=items.find(x=>x.id===p.id);if(!item)continue;
+  // Entire native artwork is now in front of balcony grilles, planters and
+  // sill trim. Cantilevers reach the brick wall without obstructing the road.
+  const board=buildStreetCampaign(item,textures?.get(item.id),p.w,p.h,{supportDepth:1.70,frameMaterial:frame,upperAnchorDrop:p.upperAnchorDrop||0});
+  const holder=board.root;holder.position.set(p.x,p.y,p.z);holder.rotation.y=p.yaw;root.add(holder);
+  holder.traverse(o=>{if(o.geometry)ownGeo.add(o.geometry)});ownMats.add(board.face.material);
   if(item.image){
-   // Explicitly load the original existing case-study image; no stretch/crop, max anisotropy.
-   new T.TextureLoader().load(item.image,tex=>{if(disposed){tex.dispose();return}tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;addTexture(tex);imageMat.map=tex;imageMat.needsUpdate=true;fit(tex.image.width||1,tex.image.height||1)},undefined,()=>{/* streamed project fallback stays visible */});
+   new T.TextureLoader().load(item.image,tex=>{if(disposed){tex.dispose();return}tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;addTexture(tex);ownGeo.delete(board.face.geometry);board.replaceTexture(tex);ownGeo.add(board.face.geometry)},undefined,()=>{/* native-fit streamed art stays visible */});
   }
   const headTex=addTexture(textureCanvas(768,96,(c,w,h)=>{c.fillStyle='#38433d';c.fillRect(0,0,w,h);c.fillStyle='#f4e3c1';c.font='bold 38px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(item.name.toUpperCase(),w/2,h/2,w-36)}));
-  if(headTex){const mat=new T.MeshBasicMaterial({map:headTex});ownMats.add(mat);const geo=new T.PlaneGeometry(p.w,.39);ownGeo.add(geo);const tag=new T.Mesh(geo,mat);tag.position.set(0,p.h/2+.26,.10);holder.add(tag)}
+  if(headTex){const mat=new T.MeshBasicMaterial({map:headTex,toneMapped:false,fog:false});ownMats.add(mat);const geo=new T.PlaneGeometry(board.w,.39);ownGeo.add(geo);const tag=new T.Mesh(geo,mat);tag.position.set(0,board.h/2+.26,.10);holder.add(tag)}
  }
  // Original power cables, street festoon lights, fabric pennants. Cables sit above vehicle height.
  const wireMat=material('#3b3c32',{roughness:.58}),bulb=material('#f3d6a0',{emissive:'#db9b55',emissiveIntensity:.65});headlightMats.push(bulb);
@@ -185,7 +181,9 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
    const mat=material(['#b85c3e','#cdab62','#6d9282','#8b748c'][j%4],{side:T.DoubleSide});mesh(geo,mat,p.x,p.y,p.z,.15);
   }else for(let j=1;j<12;j++){const p=line.getPoint(j/12);mesh(new T.SphereGeometry(.086,7,5),bulb,p.x,p.y-.09,p.z)}
  }
- for(const z of [-43,-22,-5,16,39]){cable(z,8.55,1.05,false);cable(z+1.8,8.9,.78,true)}
+ // Crossing decorative strings now use the gaps between creative panels,
+ // not the image planes or the camera corridor in front of them.
+ for(const z of [-43,-32,7,16,39]){cable(z,8.55,1.05,false);cable(z+1.8,8.9,.78,true)}
  const archTexture=addTexture(textureCanvas(1024,180,(c,w,h)=>{c.fillStyle='#763f31';c.fillRect(0,0,w,h);c.strokeStyle='#dabe83';c.lineWidth=9;c.strokeRect(15,15,w-30,h-30);c.fillStyle='#f3e2af';c.textAlign='center';c.font='bold 78px "Noto Sans Gurmukhi","Nirmala UI",sans-serif';c.fillText('ਪੁਰਾਣਾ ਬਜ਼ਾਰ',w/2,86);c.font='bold 30px sans-serif';c.fillText('OLD BAZAAR · ORIGINAL VIRTUAL DISTRICT',w/2,144)}));
  if(archTexture){const mat=new T.MeshBasicMaterial({map:archTexture});ownMats.add(mat);box(0,12.2,56,14,2.05,.22,frame);mesh(new T.PlaneGeometry(13.8,1.93),mat,0,12.2,56.13);for(const side of [-1,1])box(side*7.05,6.08,56,.35,12.15,.35,frame)}
  // Batch fixed street-detail meshes by material. Signs, photo boards, instanced kerbs and transparent

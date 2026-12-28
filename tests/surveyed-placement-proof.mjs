@@ -18,7 +18,16 @@ try{
    mesh.geometry.computeBoundingBox();for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,local);const actual=mesh.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(mesh.matrixWorld,local)),center=actual.getCenter(new T.Vector3());const p=lamps.reduce((a,b)=>Math.hypot(a.x-center.x,a.z-center.z)<=Math.hypot(b.x-center.x,b.z-center.z)?a:b);seen.add(p.id);primitiveInstances++;assert(actual.min.x>=p.bounds.minX-.025&&actual.max.x<=p.bounds.maxX+.025&&actual.min.z>=p.bounds.minZ-.025&&actual.max.z<=p.bounds.maxZ+.025,p.id+' actual primitive exceeds surveyed footprint')}
   }
   assert.equal(seen.size,lamps.length);
-  const gallery=[];for(const [id,p] of m.galleryPlans){const zone=ORGANIC_CITY.anchors.find(z=>z.id===id);assert.equal(p.missing.length,0,id+' missing gallery item');assert.equal(p.placements.length,(districtProjects[id]||[]).length);for(const f of p.placements){assert.equal(survey.conflict(f.bounds),null,f.id+' gallery road collision');const holder=m.scene.getObjectByName('Surveyed gallery '+f.item.id);assert(holder,f.id+' actual mounted geometry');const plane=holder.children.find(o=>o.name==='District gallery artwork '+f.item.id);assert(plane,f.id+' original image plane');const pos=plane.getWorldPosition(new T.Vector3()),eye=new T.Vector3(zone.x,1.72,zone.z),dir=pos.clone().sub(eye),dist=dir.length();const ray=new T.Raycaster(eye,dir.normalize(),0,dist+.03);const hits=ray.intersectObject(holder,true);assert(hits[0]?.object===plane,f.id+' own frame blocks image');
+  const gallery=[];for(const [id,p] of m.galleryPlans){const zone=ORGANIC_CITY.anchors.find(z=>z.id===id);assert.equal(p.missing.length,0,id+' missing gallery item');assert.equal(p.placements.length,(districtProjects[id]||[]).length);for(const f of p.placements){
+   // Visibility is player/camera streamed. Simulate an actual visitor on this
+   // pad looking at this work, rather than raycasting an intentionally hidden
+   // district while the stream is still centred on the last toured district.
+   const viewer={x:zone.x,y:1.72,z:zone.z,walking:true,rideMode:'walk'};
+   m.camera.position.set(viewer.x,viewer.y,viewer.z);m.camera.lookAt(f.x,f.y+f.h*.5,f.z);
+   m.camera.updateMatrixWorld(true);
+   for(let i=0;i<3;i++)m.update(viewer,clock+=.25,m.camera);
+   m.scene.updateMatrixWorld(true);
+   assert.equal(survey.conflict(f.bounds),null,f.id+' gallery road collision');const holder=m.scene.getObjectByName('Surveyed gallery '+f.item.id);assert(holder,f.id+' actual mounted geometry');const plane=holder.children.find(o=>o.name==='District gallery artwork '+f.item.id);assert(plane,f.id+' original image plane');const pos=plane.getWorldPosition(new T.Vector3()),eye=new T.Vector3(zone.x,1.72,zone.z),dir=pos.clone().sub(eye),dist=dir.length();const ray=new T.Raycaster(eye,dir.normalize(),0,dist+.03);const hits=ray.intersectObject(holder,true);assert(hits[0]?.object===plane,f.id+' own frame blocks image');
    // Actual visible static mesh rays from landing-pad eye to centre and four display quarters.
    const staticMeshes=[];m.scene.traverse(o=>{if(!o.isMesh||!o.visible)return;let n=o,ok=true;while(n){if(!n.visible||n===m.drone||/vehicle|train car|walker|pedestrian|rain/i.test(n.name||'')){ok=false;break}n=n.parent}if(ok)staticMeshes.push(o)});
    const blocked=[];const w=plane.geometry.parameters.width,h=plane.geometry.parameters.height;

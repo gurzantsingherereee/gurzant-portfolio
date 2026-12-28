@@ -30,6 +30,16 @@
 .focus-product-shape{display:block;position:relative;aspect-ratio:var(--crop-ratio);width:100%;overflow:visible}
 .focus-product-shape img{position:absolute;width:var(--crop-width);height:auto;max-width:none;left:var(--crop-x);top:var(--crop-y);clip-path:var(--crop-clip);user-select:none}
 .focus-live,.focus-masks{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+/* Gallery press proof: campaign inks at the seam, unprinted space behind the title.
+   No raster artwork, SVG filters, motion timers, or blend layer over the project. */
+.focus-hero{--focus-ink:#16264e}
+.focus-press{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:hidden;pointer-events:none;z-index:0}
+.focus-press-impression{transform-origin:78% 48%;animation:focus-impression-a 3.2s cubic-bezier(.17,.65,.22,1) both}
+.focus-hero[data-impression="b"] .focus-press-impression{animation-name:focus-impression-b}
+@keyframes focus-impression-a{from{opacity:.4;transform:translate(11px,-6px) rotate(.85deg)}to{opacity:1;transform:none}}
+@keyframes focus-impression-b{from{opacity:.4;transform:translate(11px,-6px) rotate(.85deg)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.focus-press-impression{animation:none!important}}
+@media(forced-colors:active){.focus-press{display:none}}
 @media(max-width:1000px) and (min-width:781px){
  .focus-hero{min-height:calc(100svh - 76px)}
  .focus-message h1{font-size:clamp(51px,7.1vw,75px)}

@@ -214,10 +214,10 @@ function chooseTurn(v,network,random,excluded=new Set()){const l=network.laneMap
 // green corresponds to one real incoming road direction; yellow/all-red admit
 // no new crossing. All incomplete/unmapped signal heads remain dark.
 export function createJunctionSignals(network,reservations){
- const controls=new Map(),heads=new Map();
+ const controls=new Map(),heads=new Map(),listeners=new Set(),manualRegions=[];const notify=()=>{for(const fn of listeners)fn()};
  const keyFor=l=>l.roadId+':'+l.direction;
  function configure(placements=[]){
-  controls.clear();heads.clear();const candidates=new Map();
+  controls.clear();heads.clear();manualRegions.length=0;const candidates=new Map();
   for(const p of placements){if(p.kind!=='signal'||!p.junction||!p.road)continue;
    const incoming=network.lanes.filter(l=>{if(l.roadId!==p.road||l.direction!==p.side||(l.direction===1?l.road.b:l.road.a)!==p.junction)return false;
     // Dense graphs split an original road at intermediate true junctions.
@@ -237,16 +237,31 @@ export function createJunctionSignals(network,reservations){
    const offset=Number(id.replace(/^j/,''))||0,control={id,approaches,index:offset%approaches.length,phase:'green',elapsed:offset%4};
    controls.set(id,control);for(const h of c.heads)if(approaches.includes(h.key))heads.set(h.id,{control,key:h.key});
   }
-  return{junctions:controls.size,heads:heads.size,unpowered:placements.filter(p=>p.kind==='signal').length-heads.size};
+  for(const c of controls.values()){
+   const region={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity,minY:Infinity,maxY:-Infinity};
+   for(const turn of network.turns)if(turn.junction===c.id)for(const q of turn.path.points){region.minX=Math.min(region.minX,q.x-1.55);region.maxX=Math.max(region.maxX,q.x+1.55);region.minZ=Math.min(region.minZ,q.z-1.55);region.maxZ=Math.max(region.maxZ,q.z+1.55);region.minY=Math.min(region.minY,q.y-.7);region.maxY=Math.max(region.maxY,q.y+.7)}
+   manualRegions.push(region);
+  }
+  notify();return{junctions:controls.size,heads:heads.size,unpowered:placements.filter(p=>p.kind==='signal').length-heads.size};
  }
- function update(dt){for(const c of controls.values()){
-  c.elapsed+=dt;if(c.phase==='green'&&c.elapsed>=6){c.phase='yellow';c.elapsed=0;}
+ function update(dt){let changed=false;for(const c of controls.values()){
+  const was=c.phase;c.elapsed+=dt;if(c.phase==='green'&&c.elapsed>=6){c.phase='yellow';c.elapsed=0;}
   else if(c.phase==='yellow'&&c.elapsed>=1.5){c.phase='red';c.elapsed=0;}
   else if(c.phase==='red'&&c.elapsed>=1.25&&!reservations.has(c.id)){c.index=(c.index+1)%c.approaches.length;c.phase='green';c.elapsed=0;}
- }}
- return{configure,update,allow(turn,lane){const c=controls.get(turn.junction);return!c||(c.phase==='green'&&c.approaches[c.index]===keyFor(lane));},
+  if(c.phase!==was)changed=true;
+ }if(changed)notify()}
+ function manualAllows(p,prev){
+  const y=prev.y-.1;let inRegion=false;
+  for(const b of manualRegions)if(p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ&&y>=b.minY&&y<=b.maxY){inRegion=true;break}
+  if(!inRegion)return true;
+  const opts={levelAware:true,priorY:y,maxDistance:1.5},arc=network.closestLane(p,opts)?.lane;
+  if(arc?.kind!=='turn')return true;const c=controls.get(arc.junction);if(!c)return true;
+  const l=network.laneMap.get(arc.fromLane);if(c.phase==='green'&&c.approaches[c.index]===keyFor(l))return true;
+  return network.closestLane(prev,opts)?.lane?.id===arc.id;
+ }
+ return{configure,update,manualAllows,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn)},allow(turn,lane){const c=controls.get(turn.junction);return!c||(c.phase==='green'&&c.approaches[c.index]===keyFor(lane));},
  signalState(p){const h=heads.get(typeof p==='string'?p:p?.id);if(!h)return null;return h.control.approaches[h.control.index]===h.key?h.control.phase:'red';},
- reset(){for(const c of controls.values()){c.index=0;c.phase='green';c.elapsed=0;}},
+ reset(){for(const c of controls.values()){c.index=0;c.phase='green';c.elapsed=0;}notify()},
  snapshot(){return[...controls.values()].map(c=>({...c,approaches:[...c.approaches],reserved:reservations.has(c.id)}));}
  };
 }
@@ -311,5 +326,5 @@ export function createOrganicTraffic(network,{maxVehicles=36,lite=false,seed=531
   let n=Math.max(1,Math.ceil(dt/.045));for(let i=0;i<n;i++){signals.update(dt/n);for(const v of slots)if(v.active)step(v,dt/n,pedestrian,obstacles);}
   return slots;
  }
- return{network,vehicles:slots,poses:slots,update,configureSignals:signals.configure,signalState:signals.signalState,signalSnapshot:signals.snapshot,reset(){for(const v of slots)reset(v);signals.reset()},reservationCount:()=>reservations.size,maxVehicles:count};
+ return{network,vehicles:slots,poses:slots,update,configureSignals:signals.configure,signalState:signals.signalState,subscribeSignals:signals.subscribe,manualSignalAllows:signals.manualAllows,signalSnapshot:signals.snapshot,reset(){for(const v of slots)reset(v);signals.reset()},reservationCount:()=>reservations.size,maxVehicles:count};
 }

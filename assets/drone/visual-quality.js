@@ -27,16 +27,15 @@ export function supportsReflection(renderer){
 export function makeVisualReadability(){
  const original=new Map();let environment=false;
  const apply=(m,b)=>{m.metalness=environment?b:Math.min(b,.52)};
+ const onDispose=e=>{const m=e.target;m.metalness=original.get(m);original.delete(m);m.removeEventListener('dispose',onDispose)};
+ function track(m){
+  if(!m?.isMeshStandardMaterial||m.userData?.excludeVisualFallback||!Number.isFinite(m.metalness)||original.has(m)||m.metalness<=.52)return;
+  const b=m.metalness;original.set(m,b);apply(m,b);m.addEventListener('dispose',onDispose);
+ }
  return{
-  scan(root){root?.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material||[])){if(!m?.isMeshStandardMaterial||m.userData?.excludeVisualFallback||!Number.isFinite(m.metalness))continue;
-    // Never touch artwork/unlit materials or modify original albedo maps, roughness,
-    // emissions, names or textures. Reduce only excessive metallic energy when
-    // environment rendering is unavailable, restoring original value afterwards.
-    if(!original.has(m)&&m.metalness>.52)original.set(m,m.metalness);
-    if(original.has(m))apply(m,original.get(m));
-  }})},
-  setEnvironment(value){environment=!!value;for(const [m,b] of original)apply(m,b)},
-  dispose(){for(const [m,b] of original)m.metalness=b;original.clear()},
+  track,scan(root){root?.traverse(o=>{if(o.isMesh){if(Array.isArray(o.material)){for(const m of o.material)track(m)}else track(o.material)}})},
+  setEnvironment(value){const on=!!value;if(on===environment)return;environment=on;for(const [m,b] of original)apply(m,b)},
+  dispose(){for(const [m,b] of original){m.removeEventListener('dispose',onDispose);m.metalness=b}original.clear()},
   get size(){return original.size}
  };
 }

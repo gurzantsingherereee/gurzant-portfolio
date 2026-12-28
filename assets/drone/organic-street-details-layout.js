@@ -21,9 +21,19 @@ function sample(path,d){
  const a=path.points[i-1],b=path.points[i],l=path.cumulative[i]-path.cumulative[i-1]||1,t=(d-path.cumulative[i-1])/l,dx=b.x-a.x,dz=b.z-a.z,k=Math.hypot(dx,dz)||1;
  return{x:a.x+dx*t,z:a.z+dz*t,y:(a.y??.058)+((b.y??.058)-(a.y??.058))*t,dx:dx/k,dz:dz/k};
 }
+function corridorProjection(q,path){let best=null;for(let i=1;i<path.points.length;i++){const a=path.points[i-1],b=path.points[i],dx=b.x-a.x,dz=b.z-a.z,t=clamp(((q.x-a.x)*dx+(q.z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),distance=Math.hypot(q.x-a.x-t*dx,q.z-a.z-t*dz);if(!best||distance<best.distance){const along=path.cumulative[i-1]+t*(path.cumulative[i]-path.cumulative[i-1]);best={distance,along,remaining:path.length-along,y:a.y+t*(b.y-a.y)}}}return best}
 export function streetAssetBox(p){
  const [lo,hi]=STREET_ASSET_EXTENTS[p.name],c=Math.cos(p.yaw),s=Math.sin(p.yaw),corners=[lo[0],hi[0]].flatMap(x=>[lo[2],hi[2]].map(z=>({x:p.x+c*x+s*z,z:p.z-s*x+c*z})));
  return{minX:Math.min(...corners.map(v=>v.x)),maxX:Math.max(...corners.map(v=>v.x)),minZ:Math.min(...corners.map(v=>v.z)),maxZ:Math.max(...corners.map(v=>v.z)),minY:(p.y||0)+lo[1],maxY:(p.y||0)+hi[1]};
+}
+// Distinct ground plinth, narrow stem and elevated head. A single full-height
+// rectangular collider would catch people on invisible air beneath the visor.
+export function trafficSignalObstacles(p){
+ const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+ return [['base',.38,.38,0,.12,0],['post',.18,.18,.12,3.85,-.035],['head',.492,.53,2.70,3.995,.265]].map(([part,w,d,lo,hi,zOff])=>{
+  const x=p.x+s*zOff,z=p.z+c*zOff,dx=(Math.abs(c)*w+Math.abs(s)*d)/2,dz=(Math.abs(s)*w+Math.abs(c)*d)/2;
+  return {id:p.id+'-'+part,kind:'traffic-signal-'+part,minX:x-dx,maxX:x+dx,minZ:z-dz,maxZ:z+dz,minY:p.y+lo,maxY:p.y+hi,groundWidth:w,groundLength:d,groundYaw:p.yaw};
+ });
 }
 function makeCorridors(roads,widthAt,rails,railClearance,lanePaths,accessPaths){
  const sampled=roads.map(r=>({...r,widthSamples:r.path.cumulative.map(d=>widthAt(r,d))}));
@@ -37,7 +47,7 @@ function makeCorridors(roads,widthAt,rails,railClearance,lanePaths,accessPaths){
 export function planOrganicStreetDetails(graph,{
  lots=[],rails=[],lanePaths=[],accessPaths=[],fixed=[],protectedArea=()=>false,widthAt=(r,d)=>r.width,sidewalkAt=defaultWalk,
  // Match gradedRoadRibbon(...,.10,.13); adapter can supply actual surveyed sidewalk height.
- sidewalkHeight=(r,d,p)=>p.y+.10,railClearance=4.1,busBayAt=()=>false,limit=420
+ sidewalkHeight=(r,d,p)=>p.y+.10,signalNetwork=null,signalSurvey=null,signalTerrain=null,railClearance=4.1,busBayAt=()=>false,limit=420
 }={}){
  const {roads,nodes={},anchors=[],bounds={minX:-232,maxX:232,minZ:-232,maxZ:232}}=graph;
  const corridors=makeCorridors([...roads,...(graph.pedestrianLinks||[])],(r,d)=>r.kind==='walk'?r.width:widthAt(r,d),rails,railClearance,lanePaths,accessPaths),reserved=[...fixed,...lots.map(l=>l.bounds||l)],accepted=[],rejected={},occupied=[];
@@ -45,7 +55,7 @@ export function planOrganicStreetDetails(graph,{
  const atNode=new Map();for(const r of streets)for(const n of [r.a,r.b])if(n){const a=atNode.get(n)||[];a.push(r);atNode.set(n,a)}
  const nodePoints=Object.entries(nodes).map(([id,p])=>({id,...p}));const junctions=nodePoints.filter(n=>(atNode.get(n.id)?.length||0)>=3);
  function fail(why){rejected[why]=(rejected[why]||0)+1;return false}
- function add(r,d,side,name,{junction=null,roadSurface=false,outer=false}={}){
+ function add(r,d,side,name,{junction=null,roadSurface=false,verge=0}={}){
   if(accepted.length>=limit)return false;
   const p=sample(r.path,d),half=widthAt(r,d)/2,sw=sidewalkAt(r,d),[w,h,dep]=STREET_ASSET_BOUNDS[name];
   const isManhole=name==='WaterManhole',drain=name==='StormDrain';
@@ -54,11 +64,20 @@ export function planOrganicStreetDetails(graph,{
   if(name==='TrafficSignal'){yaw=Math.atan2(p.dx,p.dz)+(r.a===junction?0:Math.PI);extent=.246}
   if(isManhole){off=side*Math.min(half*.32,1.45)}
   else if(drain){off=side*(half-.32)}
+  else if(name==='TrafficSignal'&&verge){off=side*(half+sw+extent+verge)}
   else{const clear=name==='TrafficSignal'?1.15:1.35;if(sw<extent*2+clear)return fail('sidewalk-clearance');off=side*(half+sw-extent-.04)}
   const x=p.x+p.dz*off,z=p.z-p.dx*off;
-  const y=isManhole?p.y+.003:drain?p.y-.078+.003:sidewalkHeight(r,d,p);
+  const y=verge?signalTerrain?.heightAt(x,z):isManhole?p.y+.003:drain?p.y-.078+.003:sidewalkHeight(r,d,p);
+  // A freestanding verge post must be supported by dry, approximately level
+  // ground, not hovering beyond a raised deck or submerged by a road fill.
+  if(verge&&(!Number.isFinite(y)||Math.abs(y-p.y)>.48))return fail('verge-grade');
   const item={id:'infra-'+r.id+'-'+name+'-'+d.toFixed(2)+'-'+side,name,x,y,z,yaw,road:r.id,along:d,side,roadSurface,junction,kind:name==='TrafficSignal'?'signal':roadSurface?'surface':name==='BusShelter'?'shelter':'furniture'};
   item.bounds=streetAssetBox(item);const b=item.bounds;
+  if(name==='TrafficSignal'&&signalNetwork){
+   if(!signalSurvey||!signalTerrain||signalSurvey.fit(b,{margin:.22,waterMargin:.5}))return fail('physical-survey');
+   if(verge){const corners=[b.minX,b.maxX].flatMap(xx=>[b.minZ,b.maxZ].map(zz=>signalTerrain.heightAt(xx,zz)));if(corners.some(h=>!Number.isFinite(h)||Math.abs(h-y)>.085))return fail('verge-footing')}
+   item.footing=verge?'verge':'sidewalk';item.sidewalkWidth=sw;
+  }
   if(b.minX<bounds.minX||b.maxX>bounds.maxX||b.minZ<bounds.minZ||b.maxZ>bounds.maxZ)return fail('bounds');
   if([item,{x:b.minX,z:b.minZ},{x:b.maxX,z:b.minZ},{x:b.maxX,z:b.maxZ},{x:b.minX,z:b.maxZ}].some(protectedArea))return fail('protected');
   if(reserved.some(q=>q&&overlap(b,q,.15)))return fail('fixed-or-plot');
@@ -73,15 +92,31 @@ export function planOrganicStreetDetails(graph,{
  // Select ONLY major at-grade junctions. A pole per approaching arm where a sidewalk
  // actually exists and the complete pole/head footprint can clear all other arms.
  for(const n of junctions){
-  const rs=atNode.get(n.id);
-  if(!rs.some(r=>r.kind==='arterial')&&rs.length<4)continue;
-  for(const r of rs){
-   const len=lengthOf(r.path),setback=Math.max(8,widthAt(r,0)/2+4);
-   if(len<setback+6)continue;
-   // left-driving: approaching pole at left edge; try alternate only if clear.
-   const side=r.a===n.id?-1:1;
-   for(const extra of [0,1.5,3]){const d=r.a===n.id?setback+extra:len-setback-extra;if(d>2&&d<len-2&&add(r,d,side,'TrafficSignal',{junction:n.id}))break}
+  const rs=atNode.get(n.id);if(!rs.some(r=>r.kind==='arterial')&&rs.length<4)continue;
+  if(signalNetwork&&!rs.some(r=>r.kind==='arterial'||r.kind==='collector'))continue; // No signals on quiet residential-only grids.
+  const actual=signalNetwork?.nodes.find(j=>Math.abs(j.y-n.y)<.24&&Math.hypot(j.x-n.x,j.z-n.z)<.55);
+  const approaches=actual?new Map(actual.incoming.map(id=>signalNetwork.laneMap.get(id)).filter(l=>l.spawnable&&l.next.length).map(l=>[l.roadId+':'+l.direction,l])):null;
+  // Restrict this pass to real authored endpoints on non-grade streets. If
+  // even one live direction (including a ramp or midroad arm) is unsupported,
+  // this junction remains unsignalised with its existing turn reservations.
+  if(signalNetwork&&(!approaches||approaches.size<3||[...approaches.values()].some(l=>!rs.some(r=>r.id===l.roadId&&(l.direction===1?r.b:r.a)===n.id))))continue;
+  const before=accepted.length;
+  const arms=approaches?[...approaches.values()].map(l=>({r:rs.find(r=>r.id===l.roadId),side:l.direction,l})):rs.map(r=>({r,side:r.a===n.id?-1:1,l:null}));
+  for(const {r,side,l} of arms){
+   const len=lengthOf(r.path),atStart=r.a===n.id,setback=Math.max(8,widthAt(r,atStart?0:len)/2+4);
+   if(len<setback+5)continue;let placed=false;
+   for(const verge of (signalNetwork?[0,.20,.60,1.15]:[0])){
+    for(const extra of (signalNetwork?[0,1.5,3,-1,4.5,6]:[0,1.5,3])){
+     const d=atStart?setback+extra:len-setback-extra;if(d<=2||d>=len-2)continue;
+     if(l){const c=sample(r.path,d),q=corridorProjection(c,l.path);if(!q||q.distance>6.8||q.remaining>12||q.along<.28||Math.abs(c.y-q.y)>.48)continue;}
+     if(add(r,d,side,'TrafficSignal',{junction:n.id,verge})){placed=true;break}
+    }
+    if(placed)break;
+   }
   }
+  // Atomic groups only: no fake, unlit or wrong-way signals on half-equipped
+  // junctions. The same verified objects feed the renderer and controller.
+  if(approaches&&accepted.length-before!==approaches.size){occupied.length=before;accepted.length=before;fail('incomplete-signal-group')}
  }
  for(const r of streets){
   const len=lengthOf(r.path);if(len<24)continue;

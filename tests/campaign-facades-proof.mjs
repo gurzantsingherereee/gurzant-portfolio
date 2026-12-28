@@ -9,6 +9,7 @@ import {createServer} from 'vite';
 import {createHash} from 'node:crypto';
 import * as T from 'three';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
+import {panelTriangles,frontmostHost,gridVisibility} from './campaign-visibility-geometry.mjs';
 const root=process.cwd(),args=process.argv.slice(2),tiers=args.includes('--low')?[true]:args.includes('--high')?[false]:[true,false];
 const rounded=x=>Math.round(x*100)/100,xyz=p=>[p.x,p.y,p.z].map(rounded);
 function nativeWebP(buffer){
@@ -92,6 +93,11 @@ try{
     assert(im>=0,'assigned GLB host not in active world: '+c.id);
     const geom=fullInfill.children.length?fullInfill:m.infill.root;
     const localList=m.infillPlacements.map((p,i)=>p.model===c.model?i:-1).filter(i=>i>=0);
+    const host=panelTriangles(face,[geom],{filter:(o,i)=>o.name==='infill-'+c.model&&(o.userData.worldIndices||o.userData.placementIndices||localList)[i]===im,minZ:-4,maxZ:8,marginX:6,marginY:5});
+    const clearance=frontmostHost(host,.025);assert(clearance.front<-.07,c.id+' host geometry pierces artwork: '+JSON.stringify(clearance));
+    const eyes=[];for(const off of [-3,0,3]){const p=roadPoint(road,Math.max(.02,c.along+off));for(const y of [1.72,4.1]){const v=host.local(new T.Vector3(p.x,p.y+y,p.z));if(v.z>2&&v.z<22)eyes.push(v);}}
+    assert(eyes.length>=3,c.id+' missing measured street viewpoints');
+    const detailed=gridVisibility(host,eyes,{samples:17});assert(detailed.every(v=>v.blocked===0),c.id+' adjacent architecture covers actual screen: '+JSON.stringify(detailed));
     const backDistance=[];
     const backing=new T.Raycaster();for(const ux of [-.34,.34])for(const vy of [-.31,.31]){
       const site=face.localToWorld(new T.Vector3(width*ux,height*vy,0));backing.set(site,normal.clone().negate());backing.near=.012;backing.far=3.5;
@@ -116,7 +122,7 @@ try{
      sight={eye:xyz(origin),distance:rounded(dist),facing:rounded(dot),alongOffset:ds,laneOffset:lateral,clearInteriorQuarters:clearQuarters};break outer;
     }
     if(!sight)console.error('OCCLUDED',tier,c.id,c.lot,c.road,xyz(world),last);
-    results.push({id:c.id,zone:c.zone,host:c.lot,road:c.road,displayMetres:[rounded(width),rounded(height)],target:xyz(world),backingDepths:backDistance,cantileverReach:rounded(c.mountDepth+.096),sight});
+    results.push({id:c.id,zone:c.zone,host:c.lot,road:c.road,displayMetres:[rounded(width),rounded(height)],target:xyz(world),hostClearance:rounded(-clearance.front),denseHostRays:detailed.reduce((n,v)=>n+v.total,0),backingDepths:backDistance,cantileverReach:rounded(c.mountDepth+.096),sight});
     assert(backDistance.every(d=>d!==null&&d<=c.mountDepth+.096+.01),c.id+' cantilever fails to reach its actual assigned host: '+backDistance+' vs '+c.mountDepth);
    }
    const failures=results.filter(c=>!c.sight).map(c=>c.id);report.tiers.push({tier,existingImages:real.length,mounts:results.length,unobstructedStaticStreetSightlines:results.length-failures.length,results});

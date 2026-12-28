@@ -132,7 +132,7 @@ function collides(b,others){return others.some(c=>b.minX<c.maxX&&b.maxX>c.minX&&
 // Keep signatures explicit; graph JSON and terrain/metro modules remain the sole authoritative route data.
 export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false,railPaths=null,terrain=null,busBays=[]}={}){
  const group=new T.Group();group.name='AIR organic shared roads';root.add(group);
- const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0},created=[];
+ const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[]},created=[];
  const asphalt=materials.asphalt,concrete=materials.concrete||materials.paving,stone=materials.stone||concrete,white=materials.white,steel=materials.steel,yellow=materials.yellow||white,walkMat=materials.paver||concrete,median=materials.median||concrete,palm=materials.avenueRoad?.material||materials.avenueRoad||asphalt;
  const allMats=[asphalt,concrete,stone,white,steel];if(allMats.some(m=>!m))throw new Error('Missing organic road materials');
  const add=(g,m)=>{if(!g)return;stats.foldRepairs+=g.userData.foldRepairs||0;const k=m.uuid;let v=batches.get(k);if(!v){v={m,gs:[]};batches.set(k,v)}if(g.index){const q=g.toNonIndexed();g.dispose();g=q}v.gs.push(g)};
@@ -160,6 +160,85 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   if(start!==null&&b-start>.15)parts.push([start,b]);return parts
  }
  function decorated(r,a,b,width,offset,raise,depth,m,paint=false){for(const [lo,hi] of spans(r,a,b,offset,width,paint))add(organicRoadRibbon(r,lo,hi,{width,offset,raise,depth}),m)}
+ // Low concrete medians use a realistic chamfered cross-section and tapered noses.
+ // The old white ribbon and independently sampled collider chain disagreed at merge openings.
+ // Use a single deterministic plan for visible sections and collider footprints on both tiers.
+ const medianMat=new T.MeshStandardMaterial({name:'weathered highway median',vertexColors:true,roughness:.91,metalness:0});
+ const medianPos=[],medianColors=[],medianWidth=.70,medianHeight=.166,medianNose=2.3;
+ const gradeRaise=r=>.003+roads.indexOf(r)*.00012;
+ // The renderer divides a long highway into surveyed routes. At true two-leg,
+ // four-lane through joins, allow the shared continuation through the decoration
+ // clipping test, and use the same end cross-section on both pieces. At actual
+ // access junctions (including two-leg ramp transitions) retain a tapered break.
+ const medianThrough=new Map(),endPoint=(r,end)=>end?r.path.points.at(-1):r.path.points[0];
+ for(const j of junctions){
+  if(j.roads.size!==2)continue;const pair=[...j.roads].map(id=>byId.get(id));if(pair.some(r=>r.kind!=='expressway'))continue;
+  const ends=pair.map(r=>[false,true].find(end=>{const p=endPoint(r,end);return Math.hypot(j.x-p.x,j.z-p.z)<.025&&Math.abs(j.y-p.y)<.025}));
+  if(ends.includes(undefined))continue;
+  const [A,B]=pair,ea=ends[0],eb=ends[1],da=ea?A.path.length:0,db=eb?B.path.length:0;
+  if(pair.some((r,i)=>organicRoadWidth(r,ends[i]?r.path.length-3:3)<13.65))continue;
+  const ta=sourceTangent(A,da),tb=sourceTangent(B,db),sa=ea?1:-1,sb=eb?-1:1,ax=ta.dx*sa,az=ta.dz*sa,bx=tb.dx*sb,bz=tb.dz*sb;
+  if(ax*bx+az*bz<.98)continue; // Sharp joins reserve the measured bus turning envelope.
+  const n=Math.hypot(ax+bx,az+bz),t={dx:(ax+bx)/n,dz:(az+bz)/n},raise=Math.max(gradeRaise(A),gradeRaise(B));
+  for(const [r,o,end,sign] of [[A,B,ea,sa],[B,A,eb,sb]]){const key=r.id+'|'+Number(end);medianThrough.set(key,{other:o,x:j.x,z:j.z,y:j.y,dx:t.dx*sign,dz:t.dz*sign,raise})}
+  stats.medianJoins.push({roads:pair.map(r=>r.id),x:j.x,y:j.y,z:j.z});
+ }
+ function medianClear(r,d){
+  const p=organicSample(r,d);if(p.width<13.65)return false;
+  for(const row of near(p.x,p.z)){if(row.r===r)continue;
+   if([false,true].some(e=>{const j=medianThrough.get(r.id+'|'+Number(e));return j?.other===row.r&&Math.hypot(j.x-p.x,j.z-p.z)<12}))continue;
+   const h=hit(row,p.x,p.z);if(Math.abs(h.y-p.y)>.22&&!(sameJoin(r,row.r,p.x,p.z,p.y)&&Math.abs(h.y-p.y)<.80))continue;
+   if(h.distance<h.width/2+medianWidth/2+.23)return false;
+  }return true;
+ }
+ function medianRanges(r,a,b){
+  const s=[],step=.28,n=Math.max(1,Math.ceil((b-a)/step));let start=null;
+  for(let i=0;i<n;i++){const l=a+(b-a)*i/n,h=a+(b-a)*(i+1)/n,ok=[l,(l+h)/2,h].every(d=>medianClear(r,d));
+   if(ok&&start===null)start=l;
+   if(!ok&&start!==null){if(l-start>=medianNose)s.push([start,l]);start=null}
+  }if(start!==null&&b-start>=medianNose)s.push([start,b]);return s;
+ }
+ const medianPaint=[new T.Color('#414748'),new T.Color('#b6afa1')],medianTop=new T.Color('#8b8980'),medianShoulder=new T.Color('#a09a8b');
+ function addMedian(r,lo,hi){
+  const start=lo<.001?medianThrough.get(r.id+'|0'):null,end=Math.abs(hi-r.path.length)<.001?medianThrough.get(r.id+'|1'):null;
+  // Inner bus lanes cut the corner slightly at surveyed graph joins. A
+  // continuous but narrower, lower kerb leaves turning clearance instead of
+  // extending a square barrier into the vehicle sweep.
+  const joinFactor=(d,minimum)=>Math.min(1,start?minimum+(1-minimum)*(d-lo)/5:1,end?minimum+(1-minimum)*(hi-d)/5:1);
+  const height=d=>medianHeight*joinFactor(d,.78)*Math.min(1,start?1:Math.max(.18,(d-lo)/medianNose),end?1:Math.max(.18,(hi-d)/medianNose));
+  const width=d=>medianWidth*joinFactor(d,.53)*Math.min(1,start?1:Math.max(.12,(d-lo)/medianNose),end?1:Math.max(.12,(hi-d)/medianNose));
+  // Include substrate/source vertices, end of noses, and exact paint block edges.
+  const breaks=[lo,hi,...r.path.cumulative.filter(d=>d>lo&&d<hi),...Array.from({length:Math.ceil((hi-lo)/1.65)},(_,i)=>lo+(i+1)*1.65).filter(d=>d<hi)];
+  for(const d of [lo+medianNose,hi-medianNose,lo+5,hi-5])if(d>lo&&d<hi)breaks.push(d);
+  const ds=breaks.sort((a,b)=>a-b).filter((d,i,v)=>!i||d-v[i-1]>.0001);
+  const sections=ds.map((d,i)=>{
+   const p=organicSample(r,d),joint=i===0?start:i===ds.length-1?end:null,t=joint||sourceTangent(r,d),y=p.y+(joint?.raise??gradeRaise(r))-.008,w=width(d),h=height(d)+.008;
+   const ring=[[-.50,0],[-.50,.29],[-.33,1],[.33,1],[.50,.29],[.50,0]].map(([u,v])=>[p.x+t.dz*w*u,y+v*h,p.z-t.dx*w*u]);
+   return{d,ring,w,h,p};
+  });
+  const face=(a,b,c,color)=>{medianPos.push(...a,...b,...c);for(let k=0;k<3;k++)medianColors.push(color.r,color.g,color.b)};
+  for(let i=1;i<sections.length;i++){
+   const A=sections[i-1],B=sections[i],q=A.ring,t=B.ring,color=medianPaint[Math.floor(((A.d+B.d)/2-lo)/1.65)%2];
+   for(let k=0;k<6;k++){const l=(k+1)%6,mat=k===2?medianTop:k===1||k===3?medianShoulder:color;face(q[k],t[k],q[l],mat);face(q[l],t[k],t[l],mat)}
+  }
+  // Collider slabs share actual render sections. Combine only nearly straight,
+  // constant-grade spans into bounded convex footprints (never extend past a nose).
+  // Paint joints therefore do not double the old per-frame collision budget.
+  for(let from=0;from<sections.length-1;){
+   let to=from+1;
+   while(to+1<sections.length&&sections[to+1].d-sections[from].d<=3.35){
+    const a=sections[from],b=sections[to],c=sections[to+1],ux=b.p.x-a.p.x,uz=b.p.z-a.p.z,vx=c.p.x-b.p.x,vz=c.p.z-b.p.z;
+    if((ux*vx+uz*vz)/(Math.hypot(ux,uz)*Math.hypot(vx,vz)||1)<.987||Math.abs(c.p.y-a.p.y)>.085)break;to++;
+   }
+   const a=sections[from],b=sections[to],subset=sections.slice(from,to+1),all=subset.flatMap(s=>s.ring),footprint=hullXZ(all.map(v=>({x:v[0],z:v[2]})));
+   const minX=Math.min(...all.map(v=>v[0])),maxX=Math.max(...all.map(v=>v[0])),minY=Math.min(...all.map(v=>v[1])),maxY=Math.max(...all.map(v=>v[1])),minZ=Math.min(...all.map(v=>v[2])),maxZ=Math.max(...all.map(v=>v[2])),cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,dx=b.p.x-a.p.x,dz=b.p.z-a.p.z,len=Math.hypot(dx,dz)||1;
+   const groundWidth=2*Math.max(...footprint.map(p=>Math.abs(((p.x-cx)*dz-(p.z-cz)*dx)/len))),groundLength=2*Math.max(...footprint.map(p=>Math.abs(((p.x-cx)*dx+(p.z-cz)*dz)/len)));
+   const bound={kind:'transport-median',road:r.id,from:a.d,to:b.d,minX,maxX,minY,maxY,minZ,maxZ,groundYaw:Math.atan2(dx,dz),groundWidth,groundLength,corners:footprint};
+   colliders.push(bound);created.push(bound);from=to;
+  }
+  for(const [i,cap] of [[0,!start],[sections.length-1,!end]])if(cap){const q=sections[i].ring;for(let k=1;k<5;k++)face(q[0],q[i?k+1:k],q[i?k:k+1],medianShoulder)}
+  stats.medians.push({road:r.id,from:lo,to:hi,throughStart:!!start,throughEnd:!!end,sections:sections.length});
+ }
  function pushDeck(q,width,depth,step){const b=aabb(q.x,q.y-depth/2,q.z,Math.abs(q.dx)*step+Math.abs(q.dz)*width,depth,Math.abs(q.dz)*step+Math.abs(q.dx)*width);Object.assign(b,{kind:'transport-deck',groundYaw:Math.atan2(q.dx,q.dz),groundWidth:width,groundLength:step});colliders.push(b);created.push(b);stats.deckBounds++}
  function pierClear(r,p,x,z,h){
   if(h<1.0)return false;if(railNear(x,z,4.0))return false;
@@ -214,11 +293,9 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   if(!isPalm&&!oldDowntownPaint){
    if(r.kind==='expressway'){
     // Directional lane engine uses 3.15m lanes: inside ±1.925, outside ±5.075.
-    // Raised .70m median exists only on the actual four-lane carriageway; narrow ramps use a center line.
-    const halves=[];let start=null;for(let d=a;d<=b+.001;d+=.7){const ok=organicSample(r,d).width>=13.65;if(ok&&start===null)start=d;if(!ok&&start!==null){halves.push([start,d-.3]);start=null}}if(start!==null)halves.push([start,b]);
-    for(const [lo,hi] of halves){if(hi-lo<.2)continue;decorated(r,lo,hi,.70,()=>0,.17,.19,median);
-     for(let d=lo+.5;d<hi;d+=2.2)if(decorationOK(r,d,0,.70)){const p=organicSample(r,d),b=aabb(p.x,p.y+.095,p.z,Math.abs(p.dx)*2.25+Math.abs(p.dz)*.70,.19,Math.abs(p.dz)*2.25+Math.abs(p.dx)*.70);Object.assign(b,{kind:'transport-median',groundYaw:Math.atan2(p.dx,p.dz),groundWidth:.70,groundLength:2.25});colliders.push(b);created.push(b)}
-    }
+    // Median remains wholly within the surveyed four-lane section. Real merge
+    // openings retain asphalt; paired through-only graph segments share one nose-free seam.
+    for(const [lo,hi] of medianRanges(r,a,b))addMedian(r,lo,hi);
     for(let d=a+2.5;d<b-2;d+=6.8)if(organicSample(r,d).width<13.65&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:.032,depth:0}),yellow);
     for(const side of [-1,1]){
      decorated(r,a,b,.12,q=>side*(q.width/2-.40),.033,0,white,true);
@@ -266,5 +343,6 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  for(const link of graph.pedestrianLinks||[]){add(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.04,depth:.05}),walkMat);stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).
  for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;if(m===walkMat&&walkMat!==concrete)o.userData.trafficSidewalkSurface=true;group.add(o)}}
- return{group,stats,colliders:created,dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});group.removeFromParent()}};
+ if(medianPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(medianPos,3));g.setAttribute('color',new T.Float32BufferAttribute(medianColors,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();const o=new T.Mesh(g,medianMat);o.name='Chamfered highway medians';o.castShadow=!lite;o.receiveShadow=true;group.add(o)}
+ return{group,stats,colliders:created,dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});medianMat.dispose();group.removeFromParent()}};
 }

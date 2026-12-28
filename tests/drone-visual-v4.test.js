@@ -43,3 +43,30 @@ test('night headlight pools use one bounded emissive draw, reject wrong grade, v
  p.update(cars,{sample:(x,z,y)=>.06},{x:0,z:0});assert.equal(p.mesh.count,0);
  p.set('high','day');p.update(cars,{sample:(x,z,y)=>y},{x:0,z:0});assert(!p.mesh.visible);p.dispose();
 });
+
+import {createRainField} from '../assets/drone/rain-field.js';
+test('rain keeps the exact authored trajectories without per-frame CPU buffers in any tier',()=>{
+ const scene=new T.Scene(),r=createRainField(scene),g=r.mesh.geometry,eye=new T.Vector3(17,24,-30);
+ assert(!g.hasAttribute('position'));assert(!r.mesh.visible);r.set('clear','high');assert.equal(g.drawRange.count,0);
+ const rnd=n=>{const raw=Math.sin(n*127.1+31.17)*43758.5453;return raw-Math.floor(raw)};
+ const shader={uniforms:{},vertexShader:T.ShaderLib.basic.vertexShader};r.mesh.material.onBeforeCompile(shader);
+ assert.equal(shader.uniforms.uAirRainFall,r.fall);assert(shader.vertexShader.includes('float(gl_VertexID&1)'));
+ r.set('rain','low');assert.equal(g.drawRange.count,480);const attr=g.attributes.position,version=attr.version;
+ const values=new Float32Array(attr.array);assert.equal(values.byteLength,850*6*4);
+ for(const tier of ['low','medium','high','low']){
+  r.set('rain',tier);assert.equal(g.attributes.position,attr);
+  assert.equal(g.drawRange.count,2*VISUAL_TIERS[tier].rainCount);
+  for(const sec of [0,.57,1.409,70,601.4]){
+   r.update(eye,sec);assert(r.mesh.position.equals(eye));
+   for(const i of [0,17,VISUAL_TIERS[tier].rainCount-1])for(const end of [0,1]){
+    const k=i*6+end*3,a=attr.array;
+    assert(Math.abs((eye.x+a[k])-(eye.x+(rnd(i+200)-.5)*45+end*.1))<.00001);
+    assert(Math.abs((eye.z+a[k+2])-(eye.z+(rnd(i+400)-.5)*45+end*.1))<.00001);
+    assert(Math.abs((18-(a[k+1]+r.fall.value)%30-.65*end)-(18-(rnd(i+600)*30+sec*21)%30-.65*end))<.00001);
+   }
+  }
+ }
+ assert.equal(attr.version,version);assert.deepEqual(attr.array,values);
+ r.set('fog','high');const last=r.fall.value;r.update(new T.Vector3(33,8,9),700);assert(!r.mesh.visible);assert.equal(g.drawRange.count,0);assert.equal(r.fall.value,last);
+ r.dispose();assert(!r.mesh.parent);
+});

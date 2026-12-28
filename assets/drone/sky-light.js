@@ -13,10 +13,22 @@ export function hdrSunDirection(texture){
  const u=(bx+.5)/width,v=texture.flipY?1-(by+.5)/height:(by+.5)/height,theta=(v-.5)*Math.PI,phi=(u-.5)*Math.PI*2;
  return{azimuth:phi,elevation:theta,peak};
 }
+// The supplied 1024×512 CC0 derivative has its measured sun at this
+// texel. Verify its radiance before using the shortcut; a replaced/custom
+// file falls back to full detection. Both paths obey the texture's row order.
+export function pureSkySun(texture){
+ const {width:w,height:h,data}=texture.image;
+ if(w===1024&&h===512&&texture.flipY&&texture.type===T.HalfFloatType){
+  const x=614,y=238,k=4*(y*w+x),u=T.DataUtils.fromHalfFloat;
+  const peak=.2126*u(data[k])+.7152*u(data[k+1])+.0722*u(data[k+2]);
+  if(Math.abs(peak-41300.7476)<.01)return {azimuth:((x+.5)/w-.5)*2*Math.PI,elevation:(.5-(y+.5)/h)*Math.PI,peak};
+ }
+ return hdrSunDirection(texture);
+}
 export async function loadPureSky(renderer){
  // Browser renderer only; CPU/mock/game fallback continues with analytic sky.
  if(!renderer?.capabilities?.isWebGL2)return null;
  const source=await new HDRLoader().loadAsync(pureSkyUrl);
- source.mapping=T.EquirectangularReflectionMapping;const sun=hdrSunDirection(source);
+ source.mapping=T.EquirectangularReflectionMapping;const sun=pureSkySun(source);
  return{source,sun,dispose(){source.dispose()}};
 }

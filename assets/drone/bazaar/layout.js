@@ -25,7 +25,7 @@ for(const side of [-1,1]){
   if(i%3===0)props.push({model:i%2?'ScooterRed':'ScooterBlue',x:side*6.90,y:.04,z:z+1.2,yaw:side*.25,scale:1});
   if(i%4===1)props.push({model:'Sacks',x:side*8.45,y:.14,z:z-2.9,yaw,scale:.82});
   if(i%3===0)props.push({model:'StreetLamp',x:side*7.30,y:.14,z:z-4.25,yaw,scale:1});
-  if(i%5===3)props.push({model:'Tree',x:side*7.55,y:.14,z:z+3.55,yaw,scale:.93});
+  if(i%5===3)props.push({model:'Tree',x:side*7.55,y:.14,z:z+3.55+(side===-1&&i===8?2.65:0),yaw,scale:.93});
  }
  // Receding back frontage and narrow side alleys continue the view from above; all are commissioned modules.
  for(let i=0;i<6;i++){

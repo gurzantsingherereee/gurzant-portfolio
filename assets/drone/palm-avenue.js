@@ -2,7 +2,8 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {citySurface} from './surface-shaders.js';
-import {mountFleetVehicle} from './vehicle-assets.js';
+import {createFleetVisuals} from './vehicle-assets.js';
+import {fleetDetailWanted,FLEET_BODY_BOUNDS} from './fleet-visuals.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {createGreeneryAssets,createGreeneryLayer,createPlacementBatch,GREENERY_CREDITS} from './greenery.js';
 import {AVENUE,AVENUE_HOUSES,LAMP_PLACEMENTS,PARKING,CROSSINGS,PARK,BUS_STOP,AVENUE_INTERACTIONS,avenueBounds,avenueWalkSurface,toLocal} from './avenue/layout.js';
@@ -22,7 +23,9 @@ export const AVENUE_CREDITS=[
 ];
 export function createAvenueRoad(lite,wet){
  const material=new T.MeshStandardMaterial({color:'#57595a',roughness:.78,metalness:0});
- if(!lite)citySurface(material,'road',wet);
+ // Share the city's wet road response even when this session starts on Low.
+ // Live uniforms gate fine noise; switching to High does not need a reload.
+ citySurface(material,'road',wet);
  let alive=true;const textures=[];
  async function image(url,srgb){const response=await fetch(url);if(!response.ok)throw Error('Avenue texture '+response.status);
   const bitmap=await createImageBitmap(await response.blob(),{imageOrientation:'flipY'});
@@ -30,7 +33,7 @@ export function createAvenueRoad(lite,wet){
   const tex=new T.Texture(bitmap);tex.flipY=false;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(AVENUE.roadWidth/4,AVENUE.length/4);tex.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;tex.anisotropy=lite?2:8;tex.needsUpdate=true;textures.push(tex);return tex;
  }
  const ready=Promise.all([image(asphaltDiff,true),image(asphaltNormal,false),image(asphaltARM,false)]).then(([map,normal,arm])=>{
-  if(!alive||!map||!normal||!arm)return false;material.color.set('#ffffff');material.map=map;material.normalMap=normal;material.normalScale.set(.48,.48);material.roughnessMap=arm;material.aoMap=arm;material.aoMapIntensity=.6;material.metalnessMap=arm;material.metalness=.15;material.needsUpdate=true;return true
+  if(!alive||!map||!normal||!arm)return false;material.color.set('#ffffff');material.map=map;material.normalMap=normal;material.normalScale.set(.48,.48);material.roughnessMap=arm;material.aoMap=arm;material.aoMapIntensity=.6;material.metalness=0;material.needsUpdate=true;return true
  }).catch(err=>{console.warn('Palm Avenue PBR fallback:',err?.message);return false});
  return{material,ready,dispose(){alive=false;textures.forEach(t=>{t.image?.close?.();t.dispose()});material.dispose()}};
 }
@@ -136,19 +139,22 @@ export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null){
  addBox(bx-.28,2.35,bz,.07,.38,3,busPaint);
  const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#183d4a';ctx.fillRect(0,0,512,96);ctx.fillStyle='#ffedd2';ctx.font='bold 43px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PALM AVENUE / BUS STOP',256,48,495);const sign=new T.CanvasTexture(c);textures.push(sign);const sm=new T.MeshBasicMaterial({map:sign});ownMaterials.push(sm);const sg=new T.PlaneGeometry(2.85,.34),so=new T.Mesh(sg,sm);so.position.set(bx-.326,2.35,bz);so.rotation.y=-Math.PI/2;root.add(so);geometries.push(sg);
  // Actual marked parallel parking is entirely outside the lane's vehicle envelope.
- for(const p of PARKING){
+ const parkedFleet=createFleetVisuals(),parked=[];
+ for(const [i,p] of PARKING.entries()){
   const side=Math.sign(p.x),w=2.22,d=5.05;
   addBox(p.x-side*w/2,.078,p.z,.055,.02,d,paint);
   for(const zz of [-d/2,d/2])addBox(p.x,.078,p.z+zz,w,.02,.055,paint);
-  const holder=new T.Group();holder.position.set(p.x,.058,p.z);holder.rotation.y=p.yaw;root.add(holder);collider(p.x,p.z,1.95,4.7,1.65,.058);
-  mountFleetVehicle(holder,p.type,lite,p.colour).then(v=>{if(!alive)v?.root.removeFromParent()}).catch(e=>console.warn('Palm parking model fallback',e?.message));
+  const holder=new T.Group();holder.position.set(p.x,.058,p.z);holder.rotation.y=p.yaw;root.add(holder);
+  const proxy=parkedFleet.proxy(p.type,i,p.colour,lite),variant=proxy.userData.variant,b=FLEET_BODY_BOUNDS[variant];holder.add(proxy);
+  collider(p.x,p.z,b.w,b.l,b.h,.058);parked.push({p,holder,proxy,variant,close:null,pending:false,retryAt:0});
  }
  // Real CC0 street lamps with a small night glow; shadows and material maps retained.
  for(const p of LAMP_PLACEMENTS){
   collider(p.x,p.z,.34,.34,3.9,.15);
   const glowG=new T.SphereGeometry(.10,8,6),glowMat=new T.MeshBasicMaterial({color:'#ffe3a6'}),glow=new T.Mesh(glowG,glowMat);glow.position.set(p.x,3.68,p.z);root.add(glow);geometries.push(glowG);ownMaterials.push(glowMat);glow.visible=false;lights.push(glow);
  }
- const point=new T.PointLight('#ffd7a1',0,10,2);point.position.set(-8.55,3.75,-L/2+2.4);root.add(point);const fill=new T.PointLight('#ffd7a1',0,10,2);fill.position.set(8.55,3.75,L/2-2.4);root.add(fill);
+ // The city-wide nearest-light pool already contains each of these six
+ // fixture coordinates. Retain the visible lenses, not two duplicate globals.
  // Concrete barrier sits only behind the bus shelter, not on road/crossing.
  const barrier=[{name:'__full__',x:10.5,z:2.7,y:.035,yaw:Math.PI/2,scale:.78}];collider(10.5,2.7,.52,1.24,.66);
  // Fetch assets only inside drone mode; no modified source geometry or building-boundary seams.
@@ -167,9 +173,14 @@ export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null){
   fallback=createBazaarFrontage(root,AVENUE_HOUSES.map(h=>({model:h.model==='VillaBalcony'?'House_3':'House_2',x:h.x,y:.035,z:h.z,yaw:h.yaw,scale:.82})),lite);fallback.ready.catch(()=>{});return false
  });
  function disposeSource(source){const gs=new Set(),ms=new Set(),ts=new Set();source.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>{t.source?.data?.close?.();t.dispose()})}
- function environment(time){const night=time==='night';for(const g of lights)g.visible=night;point.intensity=night&&!lite?19:0;fill.intensity=night&&!lite?19:0}
+ function environment(time){const night=time==='night';for(const g of lights)g.visible=night}
  return {root,ready,greenery,greeneryReady:greenery.ready,walkSurface:avenueWalkSurface,interactionPoints:AVENUE_INTERACTIONS,environment,
   setGraphics(tier){quality=tier;greenery.setTier(tier);fallbackPlants?.setTier(tier)},
-  update(s){root.visible=Math.hypot(s.x-AVENUE.center.x,s.z-AVENUE.center.z)<220;greenery.update(toLocal(s.x,s.z))},
-  dispose(){alive=false;greenery.dispose();fallbackPlants?.dispose();if(!sharedGreenery)assets.dispose();root.removeFromParent();fallback?.dispose?.();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
+  update(s){root.visible=Math.hypot(s.x-AVENUE.center.x,s.z-AVENUE.center.z)<220;const local=toLocal(s.x,s.z);greenery.update(local);if(!root.visible)return;
+   for(const v of parked){const near=fleetDetailWanted(quality,Math.hypot(v.p.x-local.x,v.p.z-local.z,s.y||0),!!v.close?.root.visible);
+    if(near&&!v.close&&!v.pending&&Date.now()>=v.retryAt){v.pending=true;parkedFleet.closeModel(v.holder,v.variant,quality==='low',v.p.colour).then(m=>{if(!m)return;if(!alive){m.root.removeFromParent();return}m.root.visible=false;v.close=m}).catch(e=>{v.retryAt=Date.now()+22000;console.warn('Parked car keeps silhouette:',e?.message)}).finally(()=>{v.pending=false})}
+    if(v.close){v.close.root.visible=near;v.proxy.visible=!near;}
+   }
+  },
+  dispose(){alive=false;parkedFleet.dispose();greenery.dispose();fallbackPlants?.dispose();if(!sharedGreenery)assets.dispose();root.removeFromParent();fallback?.dispose?.();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
 }

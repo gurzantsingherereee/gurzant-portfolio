@@ -12,8 +12,11 @@ export function cityRoadPBR(avenueRoad,asphalt,lite=false){
  const ready=avenueRoad.ready.then(ok=>{
   const m=avenueRoad.material;if(!ok||!alive||!m.map||!m.normalMap||!m.roughnessMap)return false;
   const clone=source=>{const t=source.clone();t.repeat.set(1,1);t.offset.set(0,0);t.rotation=0;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=lite?2:8;t.needsUpdate=true;copies.push(t);return t};
+  // The shipped Asphalt 01 ARM B channel is zero throughout: asphalt is a
+  // dielectric. Do not read the packed map a third time for metalness, and
+  // do not stomp an active rain roughness preset on asynchronous load.
   asphalt.map=clone(m.map);asphalt.normalMap=clone(m.normalMap);const arm=clone(m.roughnessMap);
-  asphalt.roughnessMap=arm;asphalt.aoMap=arm;asphalt.aoMapIntensity=.53;asphalt.metalnessMap=arm;asphalt.metalness=.08;asphalt.normalScale.set(.60,.60);asphalt.color.set('#d5d5d5');asphalt.roughness=.85;asphalt.needsUpdate=true;return true;
+  asphalt.roughnessMap=arm;asphalt.aoMap=arm;asphalt.aoMapIntensity=.53;asphalt.metalnessMap=null;asphalt.metalness=0;asphalt.normalScale.set(.60,.60);asphalt.color.set('#d5d5d5');asphalt.needsUpdate=true;return true;
  }).catch(()=>false);
  return{ready,material:asphalt,dispose(){alive=false;copies.forEach(t=>t.dispose())}};
 }

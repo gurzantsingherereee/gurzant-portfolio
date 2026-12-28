@@ -29,6 +29,27 @@ try{
  home.walkView(0,4.7);assert(home.camera.position.z<-6.4&&home.camera.position.z>-7.1);home.walkView(-Math.PI/2,2.9);assert(home.camera.position.x<-2.7,'bedroom access');home.walkView(Math.PI/2,2.9);home.walkView(Math.PI/2,2.9);assert(home.camera.position.x>2.7,'guest bedroom access');
  const dog=home.scene.children.filter(o=>o.name==='Goldie · illustrative home figure');assert.equal(dog.length,1);
  assert(home.scene.children.some(o=>o.isMesh&&o.material.map===textures.get('bestor')),'real studio work shown');
+ // Distinct original polished room assets, not image mockups or plain proxies.
+ const floors=home.scene.children.filter(o=>o.name.startsWith('Kothi ')&&o.name.endsWith(' floor'));
+ assert.equal(floors.length,6);assert(floors.every(o=>o.material.map?.isCanvasTexture&&o.material.bumpMap?.isCanvasTexture),'textured stone, ceramic and wood under actual feet');
+ assert.equal(home.scene.children.filter(o=>o.isPointLight&&o.name==='House warm room illumination').length,4,'bounded local lights');
+ assert(home.scene.children.filter(o=>o.name==='Original woven phulkari-inspired rug').length>=4);
+ const frontNames=['Living display · actual Haldiram campaign','Desk monitor · original campaign still','Studio framed original work · khoob','Studio framed original work · bestor','Studio framed original work · newatoms'];
+ home.scene.updateMatrixWorld(true);const ray=new T.Raycaster(),target=new T.Vector3(),normal=new T.Vector3(),direction=new T.Vector3();
+ for(const [i,name] of frontNames.entries()){
+  const face=home.scene.getObjectByName(name);assert(face?.isMesh,name);assert(face.material.map,name+' original source missing');
+  const item=textures.get(i===0?'haldirams':i===1?'haldirams-motion':['khoob','bestor','newatoms'][i-2]);assert.equal(face.material.map,item);
+  normal.set(0,0,1).transformDirection(face.matrixWorld);const center=face.getWorldPosition(new T.Vector3()),q=face.geometry.parameters;
+  let sight=false;const candidates=i===0?[[3.2,3.7],[5.6,3.15],[4.2,4.2]]:[[3.0,-1.7],[3.4,-2.05],[4.5,-1.15],[4.0,-3.3],[5.9,-1.13]];
+  for(const [x,z] of candidates){if(!home.walkable(x,z))continue;const eye=new T.Vector3(x,1.65,z);if(direction.subVectors(eye,center).dot(normal)<.3)continue;let clear=0;
+   for(const a of [-.37,0,.37])for(const b of [-.37,0,.37]){target.set(a*q.width,b*q.height,0);face.localToWorld(target);direction.subVectors(target,eye);const d=direction.length();ray.set(eye,direction.normalize());ray.near=.025;ray.far=d-.009;
+    if(!ray.intersectObjects(home.scene.children,true).some(h=>h.object.visible&&h.object!==face&&h.object.material?.transparent!==true))clear++}
+   if(clear===9){sight=true;break}
+  }
+  assert(sight,name+' lacks unobstructed legitimate walking view');
+ }
+ let draws=0;home.scene.traverseVisible(o=>{if(o.isMesh)draws++});assert(draws<105,'original furniture batching draw budget');console.log('House actual textured rooms, four lights and five complete original artwork views verified; visible mesh draws:',draws);
+
  assert(!home.walkable(8.1,0)&&!home.walkable(0,-10),'cannot walk outside modeled floor');
  const draft=home.scene.children.length;home.dispose();logo.dispose();for(const m of textures.values())m.dispose();
  console.log('PASS: original kothi, five walkable rooms, four physical doorways, single decorative Goldie, source art, bounded collision; scene root objects:',draft);

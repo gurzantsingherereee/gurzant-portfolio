@@ -43,7 +43,8 @@ function projectCard(proj) {
   imgWrap.append(bg);
   const ov=document.createElement('div');ov.className='work-overlay';imgWrap.append(ov);
   const info=document.createElement('div');info.className='work-info';
-  [['work-arrow','↗'],['work-tag',proj.category||'Selected Work'],['work-title',proj.title||'Untitled'],['work-year',proj.year||'2026']].forEach(([cls,value])=>{
+  const decorative=document.createElement('div');decorative.className='work-arrow';decorative.innerHTML='<svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';info.append(decorative);
+  [['work-tag',proj.category||'Selected Work'],['work-title',proj.title||'Untitled'],['work-year',proj.year||'2026']].forEach(([cls,value])=>{
     const el=document.createElement('div');el.className=cls;el.textContent=value;info.append(el);
   });
   item.append(imgWrap,info);return item;
@@ -52,7 +53,7 @@ function projectPage(proj) {
   const page=document.createElement('div');page.className='page';page.id='pg-custom-'+proj.slug;
   page.innerHTML=`<section class="section" style="padding-top:145px"><div class="container">
     <div class="sec-label" data-num="NEW">CASE STUDY</div>
-    <button class="btn btn-ghost" type="button" data-back style="margin-bottom:40px">← All Projects</button>
+    <button class="btn btn-ghost" type="button" data-back style="margin-bottom:40px"><svg class="arrow left" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> All Projects</button>
     <h1 class="big-title" data-title style="max-width:950px;line-height:0.95"></h1>
     <div class="case-subtitle" data-category style="margin:28px 0;color:var(--y);font-family:var(--f-mono)"></div>
     <div data-meta style="font-size:13px;letter-spacing:.05em;color:var(--w60);line-height:1.9;margin:16px 0"></div>
@@ -61,15 +62,15 @@ function projectPage(proj) {
     <div data-hero style="margin-top:65px;min-height:380px;background:var(--bg2);position:relative;overflow:hidden"></div>
     <div data-description style="white-space:pre-wrap;max-width:770px;margin:72px 0;font-size:18px;line-height:1.8;color:var(--w60)"></div>
     <div data-gallery style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px"></div>
-  </div></section><div class="divider"></div><footer class="site-footer"><div class="footer-l">GS<em>.</em></div><div class="footer-c">© 2026 Gurzant Singh</div><div class="footer-r"><a href="mailto:gurzantsinghere@gmail.com">CONTACT ↗</a></div></footer>`;
+  </div></section><div class="divider"></div><footer class="site-footer"><div class="footer-l">GS<em>.</em></div><div class="footer-c">© 2026 Gurzant Singh</div><div class="footer-r"><a href="mailto:gurzantsinghere@gmail.com">CONTACT <svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div></footer>`;
   page.querySelector('[data-back]').addEventListener('click',()=>window.goPage('work'));
   page.querySelector('[data-title]').textContent=(proj.title||'UNTITLED PROJECT').toUpperCase();
   page.querySelector('[data-category]').textContent=[proj.category,proj.year].filter(Boolean).join(' · ');
   page.querySelector('[data-meta]').textContent=[proj.role,proj.deliverables].filter(Boolean).join('  /  ');
-  [['website','VIEW LIVE PROJECT ↗'],['repository','VIEW SOURCE ↗']].forEach(([key,label]) => {
+  [['website','VIEW LIVE PROJECT'],['repository','VIEW SOURCE']].forEach(([key,label]) => {
     const href=proj[key];
     if(!href || !/^https:\/\/[^\s]+$/i.test(href))return;
-    const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.className='btn btn-ghost';a.textContent=label;
+    const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.className='btn btn-ghost';a.textContent=label; const icon=document.createElement('span');icon.innerHTML='<svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';a.append(icon);
     page.querySelector('[data-links]').append(a);
   });
   page.querySelector('[data-intro]').textContent=proj.intro||'';

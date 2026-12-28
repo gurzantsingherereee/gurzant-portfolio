@@ -31,7 +31,13 @@ const palette={
 };
 const col=new T.Color();
 const sharedMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0});
-function makeRig(name){
+// Near upgrades retain their original fallback for streaming. Repeated residents
+// can share its immutable rest mesh/vertex colours; bones and motion never share.
+// Weak references let a completed city release the buffers. The key map is bounded.
+const fallbackShapes=new Map(),noop=()=>{};
+function rememberShape(key,geo){if(!key||typeof WeakRef!=='function')return;if(fallbackShapes.size>=24)fallbackShapes.delete(fallbackShapes.keys().next().value);fallbackShapes.set(key,new WeakRef(geo))}
+function makeRig(name,cacheKey=null){
+ const existing=cacheKey?fallbackShapes.get(cacheKey)?.deref():null;
  const root=new T.Bone(),bones=[root],parts=[];root.name='root';
  const child=(name,parent,x,y,z)=>{const bone=new T.Bone();bone.name=name;bone.position.set(x,y,z);parent.add(bone);bones.push(bone);return bone};
  const part=(geometry,color,bone,x=0,y=0,z=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
@@ -46,16 +52,16 @@ function makeRig(name){
  const taper=(color,bone,x,y,z,top,bottom,h,sz=1,rx=0,rz=0)=>part(new T.CylinderGeometry(top,bottom,h,8,1),color,bone,x,y,z,1,1,sz,rx,0,rz);
  const ring=(color,bone,x,y,z,r,t,rx=0,ry=0,rz=0)=>part(new T.TorusGeometry(r,t,4,10),color,bone,x,y,z,1,1,1,rx,ry,rz);
  function finish(){
-  const geo=mergeGeometries(parts,false);parts.forEach(p=>p.dispose());
-  if(!geo)throw Error('Cannot merge character parts');
+  const geo=existing||mergeGeometries(parts,false);parts.forEach(p=>p.dispose());
+  if(!geo)throw Error('Cannot merge character parts');if(!existing)rememberShape(cacheKey,geo);
   const mesh=new T.SkinnedMesh(geo,sharedMat);mesh.name=name;mesh.add(root);mesh.bind(new T.Skeleton(bones));mesh.frustumCulled=false;
   return mesh;
  }
- return {root,child,ball,taper,ring,finish};
+ return {root,child,ball:existing?noop:ball,taper:existing?noop:taper,ring:existing?noop:ring,finish};
 }
 export function makePerson(variant='ambient',clothingOverride=null){
  const p=palette[variant]||palette.ambient,[skin,defaultShirt,pants,hair,accent]=p,shirt=clothingOverride||defaultShirt;
- const r=makeRig('air-original-person:'+variant),{root,child,ball,taper,ring}=r;
+ const r=makeRig('air-original-person:'+variant,variant+'|'+shirt),{root,child,ball,taper,ring}=r;
  const spine=child('hips',root,0,.91,0),head=child('head',spine,0,.54,0);
  ball(pants,spine,0,-.01,0,.18,.14,.116);taper(shirt,spine,0,.205,0,.208,.156,.39,.62);
  ball(shirt,spine,0,.38,0,.225,.105,.126);taper(skin,spine,0,.476,0,.061,.067,.12);
@@ -104,7 +110,7 @@ export function makePerson(variant='ambient',clothingOverride=null){
 }
 // Golden retriever silhouette with layered tapered fur tufts, feathered tail,
 // hanging ears, shaped muzzle and articulated legs. One skinned draw, no hair sim.
-export function makeGoldie(options={}){
+function goldieFallback(options){
  const r=makeRig('air-original-golden-retriever'),{root,child,ball,taper}=r;
  const body=child('body',root,0,.57,0),head=child('head',body,0,.195,-.47),tail=child('tail',body,0,.06,.55),legs=[];
  const gold='#c58a45',cream='#e6b974',shadow='#aa6f37';
@@ -124,7 +130,12 @@ export function makeGoldie(options={}){
  ball(gold,tail,0,.08,.14,.072,.085,.23,-.36);
  ball(cream,tail,0,.15,.35,.075,.092,.23,-.38);
  ball(gold,tail,0,.24,.51,.042,.055,.15,-.45);
- const mesh=r.finish(),g=new T.Group();g.name='Goldie · original stylised golden retriever';g.scale.setScalar(.78);g.add(mesh);
+ const mesh=r.finish();mesh.scale.setScalar(.78); // The real imported adult is already fitted in metres.
  function animate(time,speed=1.0,phase=0){const w=Math.min(.54,Math.max(0,speed)*.28);legs.forEach((l,i)=>{l.rotation.x=Math.sin(time*6+phase+(i===1||i===2?Math.PI:0))*w});tail.rotation.y=Math.sin(time*7)*.48;head.rotation.y=Math.sin(time*1.5)*.12;body.position.y=.57+Math.abs(Math.sin(time*6))*w*.028;}
- g.userData.character={mesh,animate,variant:'goldie'};animate(0,0);if(options.stationary)mesh.material=mesh.material.clone();return attachRealGoldie(g,mesh,animate,options);
+ animate(0,0);if(options.stationary)mesh.material=mesh.material.clone();return {mesh,animate};
+}
+export function makeGoldie(options={}){
+ const g=new T.Group();g.name='Goldie · original stylised golden retriever';const createFallback=()=>{const f=goldieFallback(options);g.add(f.mesh);return f};
+ const fallback=options.deferFallback||options.stationary?null:createFallback();g.userData.character={mesh:fallback?.mesh||null,animate:fallback?.animate||noop,variant:'goldie'};
+ return attachRealGoldie(g,fallback?.mesh,fallback?.animate,{...options,createFallback});
 }

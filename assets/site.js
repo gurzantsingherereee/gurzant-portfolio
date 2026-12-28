@@ -336,11 +336,6 @@
       }
     });
   }
-  const music = one('.to-music');
-  for (const audio of list('.track-card audio')) {
-    audio.addEventListener('play',()=>music?.classList.add('playing'));
-    audio.addEventListener('pause',()=>music?.classList.remove('playing'));
-  }
 })();
 
 // Motion is a progressive enhancement. Visible stills, native playback and
@@ -371,41 +366,30 @@
   }
 
   const films = all('.motion-film');
-  const onScreen = new Set(), idle = new WeakSet(), pausedByViewer = new WeakSet();
+  // preload="none" is no help if an observer calls play() on every visible tile.
+  // Start only via a viewer action (native controls, a take choice, or a turntable).
   const play = film => {
     film.muted = true;
-    pausedByViewer.delete(film);
-    // The browser can block inline autoplay. Keep controls and poster available.
+    // Even an explicit play can be blocked. The still and controls remain available.
     try { film.play()?.catch(() => {}); } catch {}
   };
   function stop(film) {
     if (film.paused) return;
-    idle.add(film);
     film.pause();
-  }
-  function sync(film) {
-    const visible = !document.hidden && onScreen.has(film) && !film.closest('[hidden]');
-    if (!visible) stop(film);
-    else if (!limited() && !pausedByViewer.has(film) && film.paused) play(film);
   }
   for (const film of films) {
     film.muted = true;
-    film.addEventListener('pause', () => {
-      if (!idle.delete(film)) pausedByViewer.add(film);
-    });
-    film.addEventListener('play', () => pausedByViewer.delete(film));
+    film.addEventListener('play', () => {if(!film.paused)for(const other of films)if(other!==film)stop(other)});
   }
+  document.addEventListener('visibilitychange',() => {if(document.hidden)films.forEach(stop)});
   if (observerOK && films.length) {
     const visibility = new IntersectionObserver(entries => {
       for (const {target,isIntersecting,intersectionRatio} of entries) {
-        if (isIntersecting && intersectionRatio >= .19) onScreen.add(target);
-        else onScreen.delete(target);
-        sync(target);
+        if(!isIntersecting || intersectionRatio < .19 || target.closest('[hidden]'))stop(target);
       }
     }, {threshold:[0,.19]});
     films.forEach(film => visibility.observe(film));
-    document.addEventListener('visibilitychange',() => films.forEach(sync));
-    reduced.addEventListener?.('change',() => films.forEach(limited() ? stop : sync));
+    reduced.addEventListener?.('change',() => {if(limited())films.forEach(stop)});
   }
   const choices = all('.take-choice');
   const takes = all('.take');
@@ -453,12 +437,11 @@
     let pending = null, dragging = null;
     function seek(value) {
       const degrees = Math.round((value%360+360)%360)%360;
-      pausedByViewer.add(film);
       film.pause();
       paint(degrees);
       if (!Number.isFinite(film.duration) || film.duration <= 0) {
         if (pending===null) {
-          film.preload = 'auto';
+          film.preload = 'metadata';
           film.load();
         }
         pending = degrees;

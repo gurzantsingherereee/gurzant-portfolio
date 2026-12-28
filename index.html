@@ -33,6 +33,31 @@
 <section class="focus-hero" data-focus-hero aria-labelledby="name" style="--focus-color:#d9e3e9">
 <svg class="focus-masks" aria-hidden="true" width="0" height="0" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="focus-pendant-mask" clipPathUnits="objectBoundingBox"><ellipse cx="0.51" cy="0.089" rx="0.123" ry="0.046"/><ellipse cx="0.51" cy="0.053" rx="0.115" ry="0.024"/><ellipse cx="0.418" cy="0.279" rx="0.022" ry="0.021"/><ellipse cx="0.418" cy="0.319" rx="0.019" ry="0.021"/><ellipse cx="0.418" cy="0.363" rx="0.027" ry="0.031"/><ellipse cx="0.418" cy="0.414" rx="0.021" ry="0.022"/><ellipse cx="0.465" cy="0.493" rx="0.022" ry="0.024"/><ellipse cx="0.466" cy="0.546" rx="0.03" ry="0.031"/><ellipse cx="0.509" cy="0.38" rx="0.02" ry="0.021"/><ellipse cx="0.509" cy="0.419" rx="0.029" ry="0.029"/><ellipse cx="0.547" cy="0.398" rx="0.015" ry="0.019"/><ellipse cx="0.548" cy="0.44" rx="0.027" ry="0.029"/><ellipse cx="0.548" cy="0.486" rx="0.022" ry="0.018"/><ellipse cx="0.608" cy="0.269" rx="0.021" ry="0.019"/><ellipse cx="0.609" cy="0.319" rx="0.03" ry="0.032"/><ellipse cx="0.61" cy="0.371" rx="0.024" ry="0.023"/><rect x="0.402" y=".08" width=".002" height="0.18"/><rect x="0.415" y=".08" width=".002" height="0.195"/><rect x="0.464" y=".08" width=".002" height="0.424"/><rect x="0.508" y=".08" width=".002" height="0.28"/><rect x="0.546" y=".08" width=".002" height="0.32"/><rect x="0.607" y=".08" width=".002" height="0.3"/></clipPath></defs></svg>
 <div class="focus-copy">
+<!-- One original, clipped two-ink impression. It never overlays the campaign photograph. -->
+<svg class="focus-press" aria-hidden="true" focusable="false" viewBox="0 0 640 680" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="press-paper" x1="0" y1=".15" x2="1" y2=".9">
+      <stop stop-color="#fff8ec" stop-opacity=".66"/><stop offset=".53" stop-color="#fffaf2" stop-opacity=".31"/><stop offset="1" stop-color="var(--focus-ink)" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="press-fold" x1=".07" y1=".86" x2=".93" y2=".13">
+      <stop stop-color="var(--focus-ink)" stop-opacity=".025"/><stop offset=".31" stop-color="var(--focus-ink)" stop-opacity=".14"/><stop offset=".55" stop-color="var(--focus-ink)" stop-opacity=".035"/><stop offset=".78" stop-color="#ff5b26" stop-opacity=".21"/><stop offset="1" stop-color="var(--focus-ink)" stop-opacity=".085"/>
+    </linearGradient>
+    <linearGradient id="press-edge" x1=".08" y1=".92" x2=".85" y2=".04">
+      <stop stop-color="var(--focus-ink)" stop-opacity=".04"/><stop offset=".26" stop-color="var(--focus-ink)" stop-opacity=".31"/><stop offset=".59" stop-color="var(--focus-ink)" stop-opacity=".07"/><stop offset=".83" stop-color="var(--focus-ink)" stop-opacity=".28"/><stop offset="1" stop-color="var(--focus-ink)" stop-opacity=".10"/>
+    </linearGradient>
+    <path id="press-contour" d="M719-86C554-10 433 56 459 137C479 199 567 218 620 249C683 286 676 323 642 365C609 406 522 447 469 519C421 582 402 659 405 737"/>
+  </defs>
+  <path fill="url(#press-paper)" d="M0 0h640v680H0z"/>
+  <g class="focus-press-impression">
+    <path fill="url(#press-fold)" d="M719-86C554-10 433 56 459 137C479 199 567 218 620 249C683 286 676 323 642 365C609 406 522 447 469 519C421 582 402 659 405 737H538C533 665 539 589 580 519C622 448 698 395 727 344C753 301 734 258 682 229C629 200 541 179 526 132C506 71 592-3 772-70Z"/>
+    <g fill="none" stroke="url(#press-edge)" stroke-width="1.15">
+      <use href="#press-contour"/><use href="#press-contour" transform="translate(8 0)"/><use href="#press-contour" transform="translate(16 0)"/>
+      <use href="#press-contour" transform="translate(25 0)"/><use href="#press-contour" transform="translate(36 0)"/><use href="#press-contour" transform="translate(49 0)"/><use href="#press-contour" transform="translate(64 0)"/>
+    </g>
+    <path d="M442 70C385 145 451 203 534 232" fill="none" stroke="#ff5b26" stroke-opacity=".68" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M454 57C394 134 448 188 505 213" fill="none" stroke="#252923" stroke-opacity=".12" stroke-width="1"/>
+  </g>
+</svg>
 <div class="focus-message"><h1 id="name">What should<br>you notice<br>first?</h1><div class="focus-person"><a href="/about/" aria-label="About Gurzant Singh">Gurzant Singh</a><p>Creative Lead &amp; Brand Strategist</p></div><a href="#selected" class="button focus-cta">Explore work</a></div>
 <div class="focus-thumbs" role="group" aria-label="Choose a featured project">
 <button type="button" class="focus-thumb" data-focus-index="0" aria-pressed="true" aria-label="Show Khoob project" title="Khoob"><span class="focus-thumb-image"><span class="focus-product-shape" style="--crop-ratio:0.447166;--crop-width:396.82540%;--crop-x:-267.85714%;--crop-y:-100.44346%;--crop-clip:polygon(68% 46.5%,69% 45.4%,90% 45.4%,92% 46%,92.7% 47.2%,92.7% 89.1%,91.8% 90.3%,68.8% 90.3%,67.5% 89.1%,67.5% 47%)"><img src="/assets/khoob-campaign-03.webp" alt="" draggable="false" decoding="async"></span></span></button>
@@ -45,13 +70,13 @@
 </div>
 </div>
 <div class="focus-visual" aria-label="Featured campaign">
-<a href="/projects/khoob/" class="focus-campaign" data-focus-slide="0" data-color="#d9e3e9" data-project="Khoob" style="--image-position:52% 50%" aria-label="View Khoob case study" ><img src="/assets/khoob-campaign-03.webp" width="1122" height="1402" alt="Khoob black kajal campaign" loading="eager" fetchpriority="high" decoding="async" draggable="false"></a>
-<a href="/projects/haldirams/" class="focus-campaign" data-focus-slide="1" data-color="#f2c6cf" data-project="Haldiram’s" style="--image-position:50% 52%" aria-label="View Haldiram’s case study" hidden><img src="/assets/portfolio-exports/dilruba-detail.webp" width="1200" height="1200" alt="Dilruba Valentine’s campaign from Haldiram’s" loading="lazy"  decoding="async" draggable="false"></a>
-<a href="/projects/lloyd/" class="focus-campaign" data-focus-slide="2" data-color="#e1c3be" data-project="Lloyd" style="--image-position:54% 50%" aria-label="View Lloyd case study" hidden><img src="/assets/showcase/wine-scene.webp" width="880" height="880" alt="Lloyd wine floral refrigerator campaign" loading="lazy"  decoding="async" draggable="false"></a>
-<a href="/projects/nat-habit/" class="focus-campaign" data-focus-slide="3" data-color="#d5e2d3" data-project="Nat Habit" style="--image-position:50% 50%" aria-label="View Nat Habit case study" hidden><img src="/assets/portfolio-exports/nat-habit-rosemary.webp" width="1080" height="1080" alt="Nat Habit rosemary hair oil campaign" loading="lazy"  decoding="async" draggable="false"></a>
-<a href="/projects/havells/" class="focus-campaign" data-focus-slide="4" data-color="#e4d9c9" data-project="Havells" style="--image-position:50% 50%" aria-label="View Havells case study" hidden><img src="/assets/showcase/room.webp" width="986" height="986" alt="Havells Opulante pendant in a living room" loading="lazy"  decoding="async" draggable="false"></a>
-<a href="/projects/newatoms/" class="focus-campaign" data-focus-slide="5" data-color="#e4e2e0" data-project="NEWATOMS" style="--image-position:50% 50%" aria-label="View NEWATOMS case study" hidden><img src="/assets/newatoms-orbit.webp" width="1179" height="1138" alt="NEWATOMS orbital visual identity" loading="lazy"  decoding="async" draggable="false"></a>
-<a href="/projects/act-ii/" class="focus-campaign" data-focus-slide="6" data-color="#f5e1a4" data-project="ACT II" style="--image-position:50% 50%" aria-label="View ACT II case study" hidden><img src="/assets/portfolio-exports/act-lohri.webp" width="1200" height="1200" alt="ACT II Lohri edition popcorn campaign" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/khoob/" class="focus-campaign" data-focus-slide="0" data-ink="#16264e" data-color="#d9e3e9" data-project="Khoob" style="--image-position:52% 50%" aria-label="View Khoob case study" ><img src="/assets/khoob-campaign-03.webp" width="1122" height="1402" alt="Khoob black kajal campaign" loading="eager" fetchpriority="high" decoding="async" draggable="false"></a>
+<a href="/projects/haldirams/" class="focus-campaign" data-focus-slide="1" data-ink="#b12536" data-color="#f2c6cf" data-project="Haldiram’s" style="--image-position:50% 52%" aria-label="View Haldiram’s case study" hidden><img src="/assets/portfolio-exports/dilruba-detail.webp" width="1200" height="1200" alt="Dilruba Valentine’s campaign from Haldiram’s" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/lloyd/" class="focus-campaign" data-focus-slide="2" data-ink="#691923" data-color="#e1c3be" data-project="Lloyd" style="--image-position:54% 50%" aria-label="View Lloyd case study" hidden><img src="/assets/showcase/wine-scene.webp" width="880" height="880" alt="Lloyd wine floral refrigerator campaign" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/nat-habit/" class="focus-campaign" data-focus-slide="3" data-ink="#2e7f64" data-color="#d5e2d3" data-project="Nat Habit" style="--image-position:50% 50%" aria-label="View Nat Habit case study" hidden><img src="/assets/portfolio-exports/nat-habit-rosemary.webp" width="1080" height="1080" alt="Nat Habit rosemary hair oil campaign" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/havells/" class="focus-campaign" data-focus-slide="4" data-ink="#7b7168" data-color="#e4d9c9" data-project="Havells" style="--image-position:50% 50%" aria-label="View Havells case study" hidden><img src="/assets/showcase/room.webp" width="986" height="986" alt="Havells Opulante pendant in a living room" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/newatoms/" class="focus-campaign" data-focus-slide="5" data-ink="#211f1f" data-color="#e4e2e0" data-project="NEWATOMS" style="--image-position:50% 50%" aria-label="View NEWATOMS case study" hidden><img src="/assets/newatoms-orbit.webp" width="1179" height="1138" alt="NEWATOMS orbital visual identity" loading="lazy"  decoding="async" draggable="false"></a>
+<a href="/projects/act-ii/" class="focus-campaign" data-focus-slide="6" data-ink="#ab5c2c" data-color="#f5e1a4" data-project="ACT II" style="--image-position:50% 50%" aria-label="View ACT II case study" hidden><img src="/assets/portfolio-exports/act-lohri.webp" width="1200" height="1200" alt="ACT II Lohri edition popcorn campaign" loading="lazy"  decoding="async" draggable="false"></a>
 </div>
 <div class="focus-floats" aria-hidden="true">
 <div class="focus-float focus-float-slim" data-focus-float="0" ><span class="focus-product-shape" style="--crop-ratio:0.447166;--crop-width:396.82540%;--crop-x:-267.85714%;--crop-y:-100.44346%;--crop-clip:polygon(68% 46.5%,69% 45.4%,90% 45.4%,92% 46%,92.7% 47.2%,92.7% 89.1%,91.8% 90.3%,68.8% 90.3%,67.5% 89.1%,67.5% 47%)"><img src="/assets/khoob-campaign-03.webp" alt="" draggable="false" decoding="async"></span></div>
@@ -163,12 +188,8 @@
           <div><h3>Daytona</h3><p>Karan Aujla, Ikky</p></div>
         </div>
         <div class="track-footer">
-          <a href="https://open.spotify.com/track/1dlCoq7vdDnuAzo3DYPTY4?si=6a19d04748a14ba4" aria-label="Open Daytona on Spotify" target="_blank" rel="noopener noreferrer">Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-          <span class="track-clock"><span class="track-elapsed">0:00 / </span>3:13</span>
+          <a href="https://open.spotify.com/track/1dlCoq7vdDnuAzo3DYPTY4" aria-label="Open Daytona on Spotify" target="_blank" rel="noopener noreferrer">Listen on Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         </div>
-        <audio controls preload="none" aria-label="Daytona">
-          <source src="/assets/audio/daytona.mp3" type="audio/mpeg">
-        </audio>
       </article>
       <article class="track-card">
         <div class="track-art">
@@ -178,12 +199,8 @@
           <div><h3>7.7 Magnitude</h3><p>Karan Aujla, Ikky</p></div>
         </div>
         <div class="track-footer">
-          <a href="https://open.spotify.com/track/1xofPJhZcfJCc66P1UAh28?si=32e6320417264f2c" aria-label="Open 7.7 Magnitude on Spotify" target="_blank" rel="noopener noreferrer">Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-          <span class="track-clock"><span class="track-elapsed">0:00 / </span>4:03</span>
+          <a href="https://open.spotify.com/track/1xofPJhZcfJCc66P1UAh28" aria-label="Open 7.7 Magnitude on Spotify" target="_blank" rel="noopener noreferrer">Listen on Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         </div>
-        <audio controls preload="none" aria-label="7.7 Magnitude">
-          <source src="/assets/audio/magnitude.mp3" type="audio/mpeg">
-        </audio>
       </article>
       <article class="track-card">
         <div class="track-art">
@@ -193,13 +210,8 @@
           <div><h3>3 DRAGS</h3><p>vichaar</p></div>
         </div>
         <div class="track-footer">
-          <a href="https://open.spotify.com/track/6TkzDmN6oVbfXNG3C83J9J?si=001148a24fd649ed" aria-label="Open 3 DRAGS on Spotify" target="_blank" rel="noopener noreferrer">Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-          <span class="track-preview">Preview</span>
-          <span class="track-clock"><span class="track-elapsed">0:00 / </span>0:30</span>
+          <a href="https://open.spotify.com/track/6TkzDmN6oVbfXNG3C83J9J" aria-label="Open 3 DRAGS on Spotify" target="_blank" rel="noopener noreferrer">Listen on Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         </div>
-        <audio controls preload="none" aria-label="3 DRAGS">
-          <source src="/assets/audio/3-drags.mp3" type="audio/mpeg">
-        </audio>
       </article>
       <article class="track-card">
         <div class="track-art">
@@ -209,13 +221,8 @@
           <div><h3>KNOWN UNKNOWNS</h3><p>Gur Sidhu, Kaptaan</p></div>
         </div>
         <div class="track-footer">
-          <a href="https://open.spotify.com/track/4sbSV4Cw4ssinIHHzwSYTW?si=645b31bc58cf4d3a" aria-label="Open KNOWN UNKNOWNS on Spotify" target="_blank" rel="noopener noreferrer">Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-          <span class="track-preview">Preview</span>
-          <span class="track-clock"><span class="track-elapsed">0:00 / </span>0:30</span>
+          <a href="https://open.spotify.com/track/4sbSV4Cw4ssinIHHzwSYTW" aria-label="Open KNOWN UNKNOWNS on Spotify" target="_blank" rel="noopener noreferrer">Listen on Spotify <svg class="arrow up-right external-link-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
         </div>
-        <audio controls preload="none" aria-label="KNOWN UNKNOWNS">
-          <source src="/assets/audio/known-unknowns.mp3" type="audio/mpeg">
-        </audio>
       </article>
     </div>
     <p class="track-status" role="status" aria-atomic="true"></p>
@@ -226,7 +233,7 @@
   <div class="colophon"><span>© 2026 Gurzant Singh</span><div><a href="/work/">Work</a><a href="/about/">About</a><a href="/services/">Services</a><a href="/blog/">Journal</a><a href="https://www.linkedin.com/in/gurzantsinghere/" target="_blank" rel="noopener noreferrer">LinkedIn <svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="https://instagram.com/gurzantsinghere" target="_blank" rel="noopener noreferrer">Instagram <svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a><a href="https://github.com/gurzantsingherereee" target="_blank" rel="noopener noreferrer">GitHub <svg class="arrow up-right" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div><a href="#top">Back to top <svg class="arrow up" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></div>
 </div></footer>
 <div class="lightbox" role="dialog" aria-modal="true" aria-label="Artwork preview" aria-hidden="true">
- <button aria-label="Close preview" class="close-preview" type="button">×</button>
+ <button aria-label="Close preview" class="close-preview" type="button"><svg class="arrow close-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
  <button aria-label="Previous artwork" class="prev-preview" type="button" hidden><svg class="arrow left" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
  <img alt=""><span class="lightcap" aria-live="polite"></span>
  <button aria-label="Next artwork" class="next-preview" type="button" hidden><svg class="arrow right" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>

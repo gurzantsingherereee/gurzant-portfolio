@@ -1,5 +1,6 @@
 import {ORGANIC_V2,organicRuntimeFloor,activeTerrain} from './planning/organic-runtime.js';
 import {organicMinimap,organicMapPercent} from './planning/organic-plan.js';
+import {roomForWalkEntrance} from './walk-entrances.js';
 import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-network.js';
 // Street locomotion and context helpers for the fictional portfolio city.
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
@@ -178,19 +179,33 @@ export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface){
 export function walkCameraPose(s,mode=0,lookYaw=0,lookPitch=0){
  const f=forwardVector((s.yaw||0)+lookYaw),r=rightVector((s.yaw||0)+lookYaw);
  const eye=s.y+1.60;if(mode===2)return{position:[s.x+f.x*.28,eye,s.z+f.z*.28],target:[s.x+f.x*14,eye+Math.tan(lookPitch)*7,s.z+f.z*14]};
- const back=mode===1?2.6:4.6,shoulder=mode===1?.67:.45;
- return {position:[s.x-f.x*back+r.x*shoulder,s.y+2.05+Math.sin(lookPitch)*1.3,s.z-f.z*back+r.z*shoulder],target:[s.x+f.x*3.8,eye+Math.tan(lookPitch)*2.8,s.z+f.z*3.8]};
+ // Let the avatar and side-by-side dog fit in the same follow frame,
+ // including a narrow portrait display. First person remains a manual choice.
+ const back=mode===1?3.65:5.2,shoulder=.10,height=mode===1?2.15:2.75;
+ return {position:[s.x-f.x*back+r.x*shoulder,s.y+height+Math.sin(lookPitch)*1.3,s.z-f.z*back+r.z*shoulder],target:[s.x+f.x*1.65,s.y+1.15+Math.tan(lookPitch)*2.8,s.z+f.z*1.65]};
 }
-export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:destinations=pads}={}){
+// Incidental companion prompts require a rendered, accessible dog in deliberate
+// forward view, not merely a dog that follows the visitor just behind them.
+export function companionInReach(s,pet,radius=2.65){
+ return !!pet&&Math.abs((pet.y||0)-s.y)<.95&&Math.hypot(pet.x-s.x,pet.z-s.z)<radius
+}
+export function companionInView(s,pet,screen,unobstructed=true){
+ if(!companionInReach(s,pet)||!screen||!unobstructed)return false;
+ const dx=pet.x-s.x,dz=pet.z-s.z,d=Math.hypot(dx,dz),f=forwardVector(s.yaw||0);
+ return d>.3&&(dx*f.x+dz*f.z)/d>.2&&screen.z>=-1&&screen.z<=1&&Math.abs(screen.x)<.87&&Math.abs(screen.y)<.87
+}
+export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:destinations=pads,companion=null}={}){
  const list=[];
- const add=(kind,label,p,radius,value)=>{if(!p||Math.abs((p.y||0)-s.y)>3.6)return;const distance=Math.hypot(s.x-p.x,s.z-p.z);if(distance<radius)list.push({kind,label,distance,value})};
- if(npc?.distance<5.5)list.push({kind:'npc',label:'Talk to '+npc.name,distance:npc.distance,value:npc});
- for(const v of vehicles){const p=v.pose;if(!p?.visible)continue;const name=v.special?'Sports car':v.type==='bus'?'Bus':v.type==='cycle'?'Bicycle':v.type==='compact'?'Compact car':'City vehicle';add('vehicle','Inspect '+name,p,4.5,{...v,name})}
- for(const shop of shops)add('shop','Inspect '+shop.name,shop,5.7,shop);
- for(const station of stations)add('metro','Metro / '+station.name,station,5,station);
- for(const p of destinations)add('district','Explore '+p.name,p,5.2,p);
- // At a landing pad, prioritize the authored district/portal over incidental vehicles.
- return list.sort((a,b)=>a.distance-b.distance)[0]||null;
+ const add=(kind,label,p,radius,value,priority)=>{if(!p||Math.abs((p.y||0)-s.y)>3.6)return;const distance=Math.hypot(s.x-p.x,s.z-p.z);if(distance<radius)list.push({kind,label,distance,value,priority})};
+ if(npc?.distance<5.5)list.push({kind:'npc',label:'Talk to '+npc.name,distance:npc.distance,value:npc,priority:1});
+ for(const v of vehicles){const p=v.pose;if(!p?.visible)continue;const name=v.special?'Sports car':v.type==='bus'?'Bus':v.type==='cycle'?'Bicycle':v.type==='compact'?'Compact car':'City vehicle';add('vehicle','Inspect '+name,p,4.5,{...v,name},2)}
+ for(const shop of shops)if(shop.type!=='companion')add('shop','Inspect '+shop.name,shop,5.7,shop,roomForWalkEntrance(shop)?0:1);
+ for(const station of stations)add('metro','Metro / '+station.name,station,5,station,0);
+ for(const p of destinations)add('district','Explore '+p.name,p,5.2,p,0);
+ // Keep the real portfolio, walk-in doors and transit reachable even when
+ // Goldie follows or a passing car is closer. The companion is the fallback.
+ if(companionInReach(s,companion))add('companion','Meet Goldie',companion,2.65,companion,3);
+ return list.sort((a,b)=>a.priority-b.priority||a.distance-b.distance)[0]||null;
 }
 // Context records use actual authored storefront signs, prop placements and elevated station endpoints.
 export const bazaarContexts=OLD_BAZAAR_LAYOUT.signs.map(s=>({name:s.secondary,zone:food.id,x:food.x+s.x-Math.sign(s.x)*1.8,z:food.z+s.z,y:.13}))

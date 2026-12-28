@@ -1,4 +1,5 @@
 /* Actual Three.js CPU scene assembly, not a GPU performance claim. */
+import {verifySpatialWork} from './drone-spatial-proof.mjs';
 import fs from 'node:fs';import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';import {createServer} from 'vite';import * as T from 'three';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';installGLTFTestTransport();
@@ -18,5 +19,6 @@ try{
  const probe=createRoofLandingProbe({getScene:()=>m.scene,getDrone:()=>m.drone});let verified=null;const inspected=[];
  for(const b of nearest.slice(0,16)){const s={x:(b.minX+b.maxX)/2,y:b.maxY+4,z:(b.minZ+b.maxZ)/2,rideMode:'drone'};m.camera.position.set(s.x,s.y+2,s.z+4);m.update(s,20+inspected.length*.18,m.camera);const landed=resolveLandingTarget(s,{terrain:m.terrainProfile,staticBoxes:m.colliders,probeRoof:probe});inspected.push({id:b.id,roof:b.maxY,surface:landed?.surfaceY,kind:landed?.kind});if(landed?.kind==='roof'){verified={id:b.id,x:s.x,z:s.z,y:landed.y,surfaceY:landed.surfaceY,takeoffY:landed.takeoffY};break}}
  console.log('Actual rendered city-rooftop candidates',JSON.stringify(inspected));console.log('Verified actual city roof',JSON.stringify(verified));assert(verified,'At least one existing lit city building has real validated roof landing');
+ await verifySpatialWork(m,server);
  m.dispose();textures.forEach(t=>t.dispose());logo.dispose();
 }finally{await server.close()}

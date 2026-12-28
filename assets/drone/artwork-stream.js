@@ -16,16 +16,16 @@ export function proceduralLogo(){
 }
 export function createArtworkStream({limit=2,onStatus=()=>{},radius=300,size=SIZE}={}){
  size=Math.max(256,Math.min(SIZE,Math.round(size)||SIZE));radius=Math.max(70,Math.min(300,+radius||300));
- const textures=new Map(),slots=new Map(),queue=[],active=new Map();let disposed=false,started=false;
- for(const project of projects.filter(p=>p.image)){const pix=CAMPAIGN_PIXELS[project.id]||[size,size],scale=Math.min(size/pix[0],size/pix[1]);const c=canvas(Math.round(pix[0]*scale),Math.round(pix[1]*scale));placeholder(c,project.name);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;textures.set(project.id,texture);slots.set(project.id,{project,c,texture,state:'idle',attempts:0})}
- function publish(){onStatus({ready:[...slots.values()].filter(s=>s.state==='ready').length,total:slots.size,pending:active.size+queue.length})}
+ const textures=new Map(),slots=new Map(),queue=[],active=new Map();let disposed=false,started=false,ready=0,lastReady=-1,lastPending=-1;
+ for(const project of projects.filter(p=>p.image)){const pix=CAMPAIGN_PIXELS[project.id]||[size,size],scale=Math.min(size/pix[0],size/pix[1]);const c=canvas(Math.round(pix[0]*scale),Math.round(pix[1]*scale));placeholder(c,project.name);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.userData.campaignReady=false;textures.set(project.id,texture);slots.set(project.id,{project,c,texture,state:'idle',attempts:0})}
+ function publish(){const pending=active.size+queue.length;if(ready===lastReady&&pending===lastPending)return;lastReady=ready;lastPending=pending;onStatus({ready,total:slots.size,pending})}
  function finish(id,ok,image){const s=slots.get(id),a=active.get(id);if(!a)return;clearTimeout(a.timer);a.img.onload=a.img.onerror=null;active.delete(id);
   if(disposed)return;
-  if(ok&&image.naturalWidth>0){const ctx=s.c.getContext('2d'),ratio=Math.min(s.c.width/image.naturalWidth,s.c.height/image.naturalHeight),w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;ctx.fillStyle='#26313a';ctx.fillRect(0,0,s.c.width,s.c.height);ctx.drawImage(image,(s.c.width-w)/2,(s.c.height-h)/2,w,h);s.state='ready'}else{placeholder(s.c,s.project.name,'Artwork unavailable · visit case study');s.state='failed'}
-  s.texture.needsUpdate=true;publish();pump();
+  if(ok&&image.naturalWidth>0&&image.naturalHeight>0){const ctx=s.c.getContext('2d'),ratio=Math.min(s.c.width/image.naturalWidth,s.c.height/image.naturalHeight),w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;ctx.fillStyle='#26313a';ctx.fillRect(0,0,s.c.width,s.c.height);ctx.drawImage(image,(s.c.width-w)/2,(s.c.height-h)/2,w,h);s.state='ready';ready++}else{placeholder(s.c,s.project.name,'Artwork unavailable · visit case study');s.state='failed'}
+  s.texture.userData.campaignReady=s.state==='ready';s.texture.needsUpdate=true;publish();pump();
  }
  function pump(){if(disposed||!started)return;while(active.size<limit&&queue.length){const id=queue.shift(),s=slots.get(id);if(!s||s.state!=='queued')continue;s.state='loading';s.attempts++;const img=new Image();img.decoding='async';const timer=setTimeout(()=>{finish(id,false,img);img.src=''},9000);active.set(id,{img,timer});img.onload=()=>finish(id,true,img);img.onerror=()=>finish(id,false,img);img.src=s.project.image}publish()}
- function prioritize(ids){for(const id of ids){const s=slots.get(id);if(!s||s.state==='ready'||s.state==='loading'||s.state==='queued'||s.attempts>1)continue;s.state='queued';queue.push(id)}pump()}
+ function prioritize(ids){if(disposed)return;for(const id of ids){const s=slots.get(id);if(!s||s.state==='ready'||s.state==='loading'||s.state==='queued'||s.attempts>1)continue;s.state='queued';queue.push(id)}pump()}
  function near(position,target){const ids=DISTRICTS.filter(d=>distanceToPad(position,d)<radius||d.id===target?.id).sort((a,b)=>distanceToPad(position,a)-distanceToPad(position,b)).flatMap(d=>(districtProjects[d.id]||[]).map(p=>p.id));prioritize(ids)}
  return{textures,logo:proceduralLogo(),start(){started=true;pump()},near,prioritize,status(){return [...slots.values()].map(s=>({id:s.project.id,state:s.state}))},dispose(){disposed=true;for(const a of active.values()){clearTimeout(a.timer);a.img.onload=a.img.onerror=null;a.img.src=''}active.clear();queue.length=0;slots.forEach(s=>s.texture.dispose());}}
 }

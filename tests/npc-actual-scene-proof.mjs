@@ -12,6 +12,14 @@ try{
  m.scene.updateMatrixWorld(true);const out=[];
  for(const r of RESIDENTS){const o=m.scene.getObjectByName('NPC '+r.id);assert(o,r.id+' actual resident missing');const p=o.getWorldPosition(new T.Vector3()),s={x:p.x+.1,z:p.z+.1,y:p.y+1.5};m.update(s,time+=.2,m.camera);const found=m.cityLife.nearest(s);assert(found&&found.distance<1,r.id+' accessible interaction');out.push({id:r.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),near:found.id})}
  const first=DISTRICTS[0];m.cityLife.update({x:first.x,y:1.2,z:first.z},time+=.2,{quality:'low',heightAboveGround:1.2,npcBudget:3});const nearBudget=m.cityLife.pedestrianStats();assert(nearBudget.visible<=3);m.cityLife.update({x:first.x,y:65,z:first.z},time+=.2,{quality:'high',heightAboveGround:65,npcBudget:28});assert.equal(m.cityLife.pedestrianStats().visible,0);
+ // Grounded pet and current avatar framing on the real scene's pad, not
+ // just a synthetic empty plane. Use the actual in-game camera pose.
+ const {walkCameraPose}=await load('pedestrian'),petState={x:first.x,y:.17,z:first.z,yaw:0,walking:true,rideMode:'walk'};
+ const cp=walkCameraPose(petState,0);m.camera.position.fromArray(cp.position);m.camera.lookAt(...cp.target);m.camera.aspect=.48;m.camera.fov=66;m.camera.updateProjectionMatrix();
+ for(let i=0;i<8;i++)m.cityLife.update(petState,time+=.12,{quality:'low',cam:m.camera,heightAboveGround:0,npcBudget:3});
+ const pet=m.cityLife.goldie,character=pet.userData.character;await character.load();
+ assert(pet.visible,'actual pet near visitor');const local=new T.Vector3(pet.position.x-petState.x,pet.position.y,pet.position.z-petState.z);assert(local.z<0&&Math.abs(local.x)>.7&&Math.hypot(local.x,local.z)<1.8,'actual pad formation should be visible side by side: '+local.toArray());
+ m.camera.updateMatrixWorld(true);const projected=pet.position.clone().add(new T.Vector3(0,.34,0)).project(m.camera);assert(Math.abs(projected.x)<.9&&Math.abs(projected.y)<.9,projected.toArray());console.log('Actual pad pet formation',local.toArray(), 'on-screen',projected.toArray(),'model',character.status);
  const dog=m.scene.getObjectByName('Goldie · original stylised golden retriever');assert(dog);let n=0;m.scene.traverse(o=>{if(o.name===dog.name)n++});assert.equal(n,1);
  const bike=makePersonalBike(true);assert.equal(bike.userData.wheels.length,2);const bounds=new T.Box3().setFromObject(bike);assert(bounds.min.y>=-.02&&bounds.max.z-bounds.min.z>1.85&&bounds.max.z-bounds.min.z<2.25);
  console.log(JSON.stringify({actualNamedResidents:out,uniqueGoldie:n,nearBudget,highVisible:m.cityLife.pedestrianStats().visible,bikeBounds:bounds},null,2));m.dispose();

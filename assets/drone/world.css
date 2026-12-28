@@ -123,6 +123,8 @@
 .flight-dialog h2{font-size:24px;margin-bottom:12px}.flight-dialog p{line-height:1.5;margin:8px 0}.flight-dialog select{display:block;width:100%;background:#213747;color:white;padding:9px;margin:12px 0;border-radius:5px}.flight-dialog button{margin:6px 8px 0 0}
 .flight-contact button{margin:10px 8px 0 0}
 .interior-hud{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(700px,94vw);z-index:3;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:12px;background:#16232beb;border-radius:12px}
+/* Direct café entrants can open the existing journal without losing their place. */
+.interior-hud [data-room-journal]:not([hidden]){display:inline-flex;align-items:center;min-height:42px;padding:7px 10px;color:#ffdfa7;font-weight:600;text-underline-offset:3px;}
 .interior-hud b{width:100%;text-align:center;font-size:13px}
 .metro-window{position:absolute;inset:0;z-index:3;pointer-events:none;border:clamp(14px,9vw,112px) solid #17242a;box-shadow:inset 0 0 0 4px #c9b69b,inset 0 0 40px #142b3977;border-radius:17px}
 .metro-frame{position:absolute;bottom:-40px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#152430;padding:6px 10px;border-radius:7px;white-space:nowrap;pointer-events:auto}
@@ -184,7 +186,7 @@
 [data-story-archive],.career-destination{border:1px solid #ed9b66!important;background:#5d3c2c!important;color:white!important}
 
 /* Walking interaction HUD and geographic minimap. The route line is destination guidance, not turn navigation. */
-.flight-context{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);pointer-events:auto;z-index:4;max-width:min(80%,420px);border:1px solid #ffc781!important;background:#102332ef!important;color:#ffdfbc!important;border-radius:12px;padding:9px 16px!important;display:flex;gap:10px;align-items:center;white-space:normal;text-align:left}
+.flight-context{position:absolute;right:0;bottom:0;pointer-events:auto;z-index:4;max-width:min(265px,calc(100% - 140px));border:1px solid #ffc781!important;background:#102332ef!important;color:#ffdfbc!important;border-radius:12px;padding:9px 16px!important;display:flex;gap:10px;align-items:center;white-space:normal;text-align:left}
 .flight-context small{font-size:10px;font-weight:800;letter-spacing:.12em;white-space:nowrap;color:#ffc781;border-right:1px solid #ffc78155;padding-right:9px}
 .flight-context span{font-size:13px;font-weight:650}
 .flight-hud .flight-map{border-radius:50%}
@@ -195,7 +197,8 @@
 .flight-city-map{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .flight-hud .flight-map-pad.selected-district{background:#89532d;border-color:#ffc781;box-shadow:0 0 7px #ff9e58a0}
 .flight-hud .flight-marker{z-index:4!important}
-@media(max-width:760px),(pointer:coarse){.flight-context{bottom:25%;min-height:40px;max-width:80%;font-size:11px}}
+@media(max-width:760px),(pointer:coarse){.flight-context{bottom:0;right:0;min-height:44px;max-width:min(195px,calc(100% - 114px));font-size:11px;padding:7px 10px!important}}
+.drone-interface .flight-context[data-kind='companion']{background:#102332c9!important;border-color:#fff5!important;color:#f4e8da!important}.drone-interface .flight-context[data-kind='companion'] small{border:0;padding:0;font-size:9px}.drone-interface .flight-context[data-kind='companion'] span{font-size:12px;white-space:nowrap}
 
 .flight-quality-readout{font:600 9px/1.25 system-ui,sans-serif;color:#b4d0d4;max-width:100px;white-space:nowrap}.flight-menu-open .flight-tools label:has([data-quality]){min-width:82px}
 /* Media never crops portfolio artwork. Status stays in the contextual control area. */
@@ -294,4 +297,73 @@
 .drone-interface.flight-menu-open .flight-land{display:none!important}
 @media(pointer:coarse),(max-width:760px){
  .drone-interface .flight-hud .flight-land{top:auto;bottom:100px;right:0;min-width:62px;min-height:44px;padding:6px 9px!important}
+}
+
+/* Motion is deliberately discoverable near the original gallery artwork. The CTA
+   never plays on approach. An explicit tap opens an attached native video that
+   also drives the 3D screen texture, including on browsers requiring a visible
+   inline element. No automatic popup, toast or overlay on the flying path. */
+.drone-interface .flight-motion-nearby{
+ position:absolute;left:0;top:55px;z-index:1;max-width:min(235px,45vw);
+ min-height:44px;padding:9px 13px;background:#172530e8;border:1px solid #eef0f45c;
+ border-radius:10px;color:#ffdda7;text-align:left;white-space:normal;line-height:1.2
+}
+.drone-interface.flight-menu-open .flight-motion-nearby,.drone-interface.air-video-open .flight-motion-nearby{display:none!important}
+.drone-interface .flight-native-motion{
+ position:absolute;top:calc(var(--air-top) + 55px);left:var(--air-left);
+ z-index:5;width:min(270px,40vw);max-height:calc(100% - var(--air-top) - var(--air-bottom) - 90px);
+ overflow:auto;box-sizing:border-box;background:#14232ff5;border:1px solid #f0d6ab66;border-radius:12px;padding:10px;color:#fff3dc;touch-action:pan-y
+}
+.flight-native-motion header{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.flight-native-motion header strong{overflow-wrap:anywhere}
+.flight-native-motion button{min-height:44px;padding:6px 10px}
+.flight-native-motion video{display:block;width:100%;max-height:min(29dvh,185px);object-fit:contain;background:#1e282c;margin:5px 0;border-radius:6px}
+.flight-native-motion small{font-size:11px;line-height:1.25;display:block;overflow-wrap:anywhere}
+.drone-interface .flight-project .flight-motion{padding:10px 0 0;margin-top:12px;gap:7px}
+.flight-motion .flight-motion-play{min-height:44px;text-align:center}
+@media(pointer:coarse),(max-width:760px){
+ .drone-interface .flight-motion-nearby{left:98px;max-width:min(170px,calc(100% - 106px));font-size:12px}
+ .drone-interface .flight-native-motion{left:calc(var(--air-left) + 96px);width:min(260px,calc(100% - var(--air-left) - var(--air-right) - 104px))}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
+ .drone-interface .flight-motion-nearby{left:82px}
+ .drone-interface .flight-native-motion{left:calc(var(--air-left) + 80px);width:min(235px,36vw)}
+ .flight-native-motion video{max-height:25dvh}
+}
+
+/* Real portrait hit-test: the expanded route map and tool menu must occupy
+   separate columns so the latter cannot intercept a district/Route tap. */
+@media(pointer:coarse),(max-width:760px){
+ .drone-interface.flight-menu-open .flight-hud .flight-tools{
+   width:min(390px,calc(100% - 152px));max-width:calc(100% - 152px);
+   right:0;left:auto;overflow-y:auto;overflow-x:hidden;padding:8px;gap:5px
+ }
+ .drone-interface.flight-menu-open .flight-hud .flight-tools>button,
+ .drone-interface.flight-menu-open .flight-hud .flight-tools>label{
+   max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere
+ }
+ .drone-interface.flight-menu-open .flight-hud .flight-tools select{max-width:100%}
+}
+
+/* First-person interiors share the actual outdoor analog joystick. Only the
+   control bar occupies the top edge; leave the whole room and lower-right look
+   gesture visible on a phone, without a central Forward/Back button panel. */
+.drone-interface .room-navigation{position:absolute;inset:var(--air-top) var(--air-right) var(--air-bottom) var(--air-left);z-index:3;pointer-events:none}
+.drone-interface .room-navigation .flight-joystick{position:absolute;left:0;bottom:0;pointer-events:auto;width:clamp(90px,23dvh,112px);height:clamp(90px,23dvh,112px)}
+.drone-interface .room-desktop-help{position:absolute;left:0;bottom:0;padding:6px 9px;font-size:11px;background:#16232bbb;border-radius:8px;max-width:100%;color:#fff4e5}
+.drone-interface .interior-hud{top:var(--air-top);bottom:auto;left:var(--air-left);right:var(--air-right);transform:none;width:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:5px;padding:6px 8px;background:#16232bd9;z-index:4;max-width:none}
+.drone-interface .interior-hud b{width:auto;min-width:90px;flex:1 1 100px;text-align:left;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.drone-interface .interior-hud button,.drone-interface .interior-hud [data-room-journal]:not([hidden]){min-height:40px;padding:6px 9px;font-size:11px}
+.drone-interface .interior-hud [data-room-motion-status]{display:none}
+.drone-interface.air-interior .flight-native-motion{left:var(--air-left);bottom:var(--air-bottom);top:auto;width:min(320px,calc(100% - var(--air-left) - var(--air-right)));z-index:8;max-height:70dvh}
+@media(pointer:coarse),(max-width:760px){
+ .drone-interface .room-desktop-help{display:none}
+ .drone-interface .room-navigation .flight-joystick{display:block}
+ .drone-interface .interior-hud{padding:5px 7px;gap:4px}
+ .drone-interface .interior-hud b{flex:1 0 100%;font-size:12px}
+ .drone-interface .interior-hud button,.drone-interface .interior-hud [data-room-journal]:not([hidden]){min-height:36px;padding:5px 7px;font-size:10px}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:480px){
+ .drone-interface .interior-hud b{flex:1 1 auto}
+ .drone-interface .interior-hud button,.drone-interface .interior-hud [data-room-journal]:not([hidden]){min-height:34px}
 }
