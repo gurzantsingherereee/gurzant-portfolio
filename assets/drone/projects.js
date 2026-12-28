@@ -28,13 +28,15 @@ export const projects=[
  p('everyuth','Everyuth','Skincare campaigns, retail banners',everyuth),
  p('lloyd','Lloyd','Refrigerators, interactive PDP gallery',lloyd),
  p('havells','Havells','Lighting, electronics & product pages',havells),
- p('bestor','Bestor India','3D product views & brand design',bestor,{video:bestorVideo,poster:bestor}),
+ p('bestor','Bestor India','Packaging, 3D & AI films',bestor,{video:bestorVideo,poster:bestor}),
  p('mutantishere','WAVEX','Brand identity, packaging, web',wavex),
  p('28-black','28 BLACK','Art direction, A+ content',black),
  p('newatoms','NEWATOMS','Naming, identity, motion',newatoms,{video:atomsVideo,poster:newatoms}),
  p('haldirams-motion','Haldiram’s in motion','Product GIFs, AI video & editing',poster,{video:bhujia,poster}),
  p('gan-charger','25W GaN charger','Marketplace graphics, PDP design',gan),
  p('studies','Studio studies','Art direction, product experiments',studies),
+ p('posters','Posters & visualizers','Unofficial music artwork','/folio/thumbs/glitch-gabru.webp',{url:'/projects/archive/?type=posters#archive'}),
+ p('aagni','Aagni','Music videos','/folio/thumbs/get-ready.webp',{url:'/projects/archive/?type=music#archive'}),
  p('briefvora','Briefvora','Product strategy, workflow design',null)
 ];
 const groups={food:['haldirams','act-ii','zydus'],beauty:['khoob','nat-habit','everyuth'],tech:['lloyd','havells','bestor','mutantishere'],drinks:['28-black','newatoms']};
