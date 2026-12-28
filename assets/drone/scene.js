@@ -22,7 +22,8 @@ function hdr(renderer,preset){
  const texture=new T.DataTexture(data,w,h,T.RGBAFormat,T.FloatType);texture.mapping=T.EquirectangularReflectionMapping;texture.needsUpdate=true;
  const generator=new T.PMREMGenerator(renderer),target=generator.fromEquirectangular(texture);texture.dispose();generator.dispose();return target;
 }
-export function buildScene(renderer,textures,logo,lite){
+export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
+ let hdrEnabled=!deferHDR&&!lite;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.15,3800);scene.fog=new T.FogExp2('#e8b4a1',.0018);
  const skyUniform={top:{value:new T.Color()},horizon:{value:new T.Color()},sun:{value:V(0,1,0)},night:{value:0},weather:{value:0},clock:{value:0}};
  const sky=new T.Mesh(new T.SphereGeometry(3100,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:skyUniform,vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
@@ -48,7 +49,7 @@ export function buildScene(renderer,textures,logo,lite){
  const concrete=mat('#d5c9b5'),sand=mat('#dfc59c'),stone=mat('#72887e'),asphalt=mat('#39434a'),white=mat('#f5ede0'),dark=mat('#192a33',.48,.3),steel=mat('#a2b6be',.28,.76),glass=mat('#4b8495',.16,.72),wood=mat('#9e6745'),green=mat('#3c754d'),leaf=mat('#417c40',.75),leaf2=mat('#679b49'),orange=mat('#ff5b26',.35,.32);
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
- const batches=new Map(),beacons=[],extraTextures=[],islands=[];
+ const batches=new Map(),beacons=[],extraTextures=[],islands=[],baseDistricts=new Map();let foam=null;
  const staticRoot=new T.Group();scene.add(staticRoot);
  const shadowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(14,26,29,.52)');g.addColorStop(.35,'rgba(14,26,29,.27)');g.addColorStop(1,'rgba(14,26,29,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);extraTextures.push(t);return t})();
  function mesh(g,m,p,x=0,y=0,z=0,cast=true){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=cast&&!lite;o.receiveShadow=!lite;p.add(o);return o}
@@ -90,7 +91,7 @@ export function buildScene(renderer,textures,logo,lite){
   const title=label(item.name);mesh(new T.PlaneGeometry(w,.40),new T.MeshBasicMaterial({map:title}),p,x,.45,z+.256,false);
  }
  function district(d,r=12){
-  const p=new T.Group();p.position.set(d.x,0,d.z);staticRoot.add(p);islands.push({x:d.x,z:d.z,r});
+  const p=new T.Group();p.position.set(d.x,0,d.z);scene.add(p);islands.push({x:d.x,z:d.z,r});
   const accent=mat(d.color,.42,.35),emit=new T.MeshStandardMaterial({color:d.color,emissive:d.color,emissiveIntensity:1.8,roughness:.4});
   cyl(r*1.06,r*1.16,1.4,sand,p,0,-2.0,0,48);cyl(r,r*1.035,1.15,stone,p,0,-.88,0,48);
   cyl(r,r,.28,concrete,p,0,-.14,0,48);ring(r*.95,.08,steel,p,0,.025,0);
@@ -118,9 +119,16 @@ export function buildScene(renderer,textures,logo,lite){
    const logoPlane=mesh(new T.PlaneGeometry(2.25,2.25),new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}),p,0,.162,0,false);logoPlane.rotation.x=-Math.PI/2;logoPlane.position.z=2;
    for(const s of [-1,1]){tower(p,s*5.4,-2.5,1.6,2.1,3.3,glass);box(1.9,.1,2.4,orange,p,s*5.4,3.46,-2.5)}
   }
-  return p;
+  if(foam)ring(r*1.17,.035,foam,scene,d.x,-2.82,d.z);
+  batchPart(p);baseDistricts.set(d.id,p);return p;
  }
- district(LAUNCH,22);district(CONTACT,50);DISTRICTS.forEach(d=>district(d,51));
+ function batchPart(p){
+  p.updateMatrixWorld(true);const inverse=p.matrixWorld.clone().invert(),entries=new Map(),remove=[];
+  p.traverse(o=>{if(!o.isMesh||o.material.transparent||o.material.map||!o.geometry.attributes.uv)return;const k=o.material.uuid+'-'+o.castShadow;const e=entries.get(k)||{m:o.material,cast:o.castShadow,geoms:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld));e.geoms.push(g);entries.set(k,e);remove.push(o)});
+  remove.forEach(o=>{o.removeFromParent();o.geometry.dispose()});for(const e of entries.values()){const g=mergeGeometries(e.geoms,false);e.geoms.forEach(x=>x.dispose());if(g){const mesh=new T.Mesh(g,e.m);mesh.castShadow=e.cast;mesh.receiveShadow=!lite;p.add(mesh)}}
+ }
+ function streamBase(s){const d=[LAUNCH,...DISTRICTS,CONTACT].filter(x=>!baseDistricts.has(x.id)&&distanceToPad(s,x)<400).sort((a,b)=>distanceToPad(s,a)-distanceToPad(s,b))[0];if(d)district(d,d===LAUNCH?22:d===CONTACT?50:51);for(const x of [LAUNCH,...DISTRICTS,CONTACT]){const p=baseDistricts.get(x.id);if(p)p.visible=distanceToPad(s,x)<500}}
+ district(LAUNCH,22);
  // Roads and raised bridges connect the waterfront districts.
  function bridge(a,b,width=17){
    const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),ra=a===LAUNCH?21:50,rb=b===LAUNCH?21:50,usable=l-ra-rb;if(usable<1)return;
@@ -160,7 +168,7 @@ export function buildScene(renderer,textures,logo,lite){
  }`}));
  water.rotation.x=-Math.PI/2;water.position.set(0,-2.85,-900);scene.add(water);
  // Soft surf rings catch the coastline without obscuring the project decks.
- const foam=new T.MeshBasicMaterial({color:'#d5f1e6',transparent:true,opacity:.25,depthWrite:false});
+ foam=new T.MeshBasicMaterial({color:'#d5f1e6',transparent:true,opacity:.25,depthWrite:false});
  for(const i of islands)ring(i.r*1.17,.035,foam,scene,i.x,-2.82,i.z);
  const drone=new T.Group();scene.add(drone);
  const shell=mat('#d5dfe0',.27,.72),carbon=mat('#17212a',.42,.4);
@@ -190,17 +198,17 @@ export function buildScene(renderer,textures,logo,lite){
   waterU.sun.value.copy(sun);waterU.base.value.set(p.ocean);waterU.horizon.value.set(p.horizon);waterU.weather.value=storm;waterU.night.value=t==='night'?1:0;
   key.color.set(p.light);key.intensity=p.power*(1-storm*.68);hemi.intensity=p.ambient*(1-storm*.27);hemi.color.set(t==='night'?'#819fcf':'#f2e5df');scene.fog.color.set(w==='fog'?'#a4bbc6':p.fog);scene.fog.density=w==='fog'?.009:w==='rain'?.004:.0018;
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
-  if(renderer){if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;}scene.environmentIntensity=p.env*(1-storm*.25);
+  if(renderer&&hdrEnabled){if(!renderTargets.has(t))renderTargets.set(t,hdr(renderer,p));scene.environment=renderTargets.get(t).texture;}scene.environmentIntensity=p.env*(1-storm*.25);
   rain.visible=w==='rain';lastShadowX=Infinity;
  }
  environment('sunset','clear');
  cityDetails=createCityDetails(scene,textures,logo,lite);const cityLife=createCityLife(scene,lite,textures);
  function update(s,elapsed,cam){
-  cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  streamBase(s);cityDetails.update(s,elapsed);cityLife.update(s,elapsed);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   beacons.forEach((b,i)=>b.scale.setScalar(1+Math.sin(elapsed*2+i)*.014));
   const over=islands.some(i=>distanceToPad(s,i)<i.r-.4);droneShadow.visible=over;droneShadow.position.set(s.x,.19,s.z);droneShadow.scale.setScalar(1+s.y*.10);droneShadow.material.opacity=Math.max(.07,.46-s.y*.028);
   if(Math.abs(s.x-lastShadowX)>5||Math.abs(s.z-lastShadowZ)>5){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){cityDetails.dispose();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

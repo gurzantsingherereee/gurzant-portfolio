@@ -145,3 +145,10 @@
 .flight-dialog a{display:inline-block;color:#ffddad;text-decoration:underline;margin:12px 7px}
 .flight-dialog small{font-size:10px;letter-spacing:.09em;color:#ffb27e;font-weight:700}
 @media(max-width:760px),(pointer:coarse){.creative-ticker{bottom:2px;max-width:95vw;padding:4px 7px;background:#162330f2;font-size:8px}.flight-tools{max-width:63vw;max-height:184px;overflow:auto}.flight-readout{top:190px}.zone-cinematic{padding-bottom:46px}}
+/* Startup recovery: one original drone render, no overlapping replica propellers. */
+.loader-pad img{width:min(100%,275px);animation:launch-hover .9s ease-in-out infinite alternate}
+@keyframes launch-hover{from{transform:translateY(3px)}to{transform:translateY(-4px)}}
+.flight-loading .flight-cancel{margin-top:12px}
+.flight-loading [data-skip-launch]{background:#ff8a55;color:#112333;border-color:transparent}
+.creative-ticker [data-art-stream]{font-size:9px;color:#d2dcd7;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.loader-pad img{animation:none}}

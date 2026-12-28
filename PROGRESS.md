@@ -41,3 +41,9 @@ Phases 1–6 are committed separately. No invented case studies or metrics.
 - Three.js CPU geometry smoke test assembled all eight locations (seven districts plus launch), every six interior scene types, all weather mode state changes, game geometry and vehicle avatars without exceptions. This is not a rendered GPU test.
 - Static nearby district meshes batched by material (moving objects and image surfaces retained); repeated crop rows use InstancedMesh. Real case artwork used in original billboard and bus panels.
 - Normal site files remain unchanged from approved master. Branch-only source history and review deployment; no production ref change.
+
+## Review fix — faster takeoff and consistent original drone
+- User reported the initial real-artwork Promise.all was taking too long. Removed network artwork/brand-logo waits from initial launch; all portfolio image slots are created immediately with clearly labelled placeholders, original G logo is drawn from the approved exact vector paths, and nearby artwork starts in the background after takeoff with bounded concurrency and a 9-second failure timeout. Existing materials update in place without changing packaging.
+- Departure pad alone is built initially; nearby base districts and scenic actors stream in on approach, one group at a time. Optional high HDR and bloom are deferred until after the sweep. Skip sweep is available during preparation.
+- Removed redundant CSS propeller/LED overlays from the actual identical drone render; the real 3D model's own rotors spin during takeoff and flight. Homepage, portal and loader use the same original drone render/model.
+- Test: all 12 flight/game/mission tests and CPU scene assembly pass. New simulated artwork stream verifies no pre-takeoff requests, bounded concurrency, successful/failed loads and texture identity. Browser fallback previously verified. Actual user's GPU/network loading time still needs a retry on the updated preview.

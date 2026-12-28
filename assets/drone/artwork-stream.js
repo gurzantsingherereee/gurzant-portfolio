@@ -1,0 +1,29 @@
+// Artwork slots are immediately available. Network, decoding and failed images never block launch.
+// The same CanvasTexture object is retained as an actual image arrives so existing billboards update in place.
+import * as T from 'three';
+import {districtProjects,projects} from './projects.js';
+import {DISTRICTS,distanceToPad} from './flight.js';
+const SIZE=512;
+function canvas(w=SIZE,h=SIZE){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function placeholder(c,name,status='Artwork loading'){const x=c.getContext('2d');x.fillStyle='#24333c';x.fillRect(0,0,c.width,c.height);x.fillStyle='#ff915e';x.font='bold 16px sans-serif';x.textAlign='center';x.fillText('GURZANT / AIR',c.width/2,55);x.fillStyle='#f0e4cc';x.font='bold 28px sans-serif';x.fillText(name,c.width/2,c.height/2,c.width-40);x.font='16px sans-serif';x.fillText(status,c.width/2,c.height/2+41,c.width-40)}
+export function proceduralLogo(){
+ const c=canvas(193,184),x=c.getContext('2d');
+ const draw=(points,fill)=>{x.beginPath();points.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fillStyle=fill;x.fill()};
+ draw([[59,12],[132,12],[170,50],[133,50],[121,38],[70,38],[38,70],[38,113],[70,145],[116,145],[90,172],[59,172],[12,125],[12,58]],'#F4F1EA');
+ draw([[102,73],[181,73],[181,130],[139,172],[102,172],[154,120],[154,100],[102,100]],'#FF5B26');
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;
+}
+export function createArtworkStream({limit=2,onStatus=()=>{}}={}){
+ const textures=new Map(),slots=new Map(),queue=[],active=new Map();let disposed=false,started=false;
+ for(const project of projects.filter(p=>p.image)){const c=canvas();placeholder(c,project.name);const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;textures.set(project.id,texture);slots.set(project.id,{project,c,texture,state:'idle',attempts:0})}
+ function publish(){onStatus({ready:[...slots.values()].filter(s=>s.state==='ready').length,total:slots.size,pending:active.size+queue.length})}
+ function finish(id,ok,image){const s=slots.get(id),a=active.get(id);if(!a)return;clearTimeout(a.timer);a.img.onload=a.img.onerror=null;active.delete(id);
+  if(disposed)return;
+  if(ok&&image.naturalWidth>0){const ctx=s.c.getContext('2d'),ratio=Math.min(SIZE/image.naturalWidth,SIZE/image.naturalHeight),w=image.naturalWidth*ratio,h=image.naturalHeight*ratio;ctx.fillStyle='#26313a';ctx.fillRect(0,0,SIZE,SIZE);ctx.drawImage(image,(SIZE-w)/2,(SIZE-h)/2,w,h);s.state='ready'}else{placeholder(s.c,s.project.name,'Artwork unavailable · visit case study');s.state='failed'}
+  s.texture.needsUpdate=true;publish();pump();
+ }
+ function pump(){if(disposed||!started)return;while(active.size<limit&&queue.length){const id=queue.shift(),s=slots.get(id);if(!s||s.state!=='queued')continue;s.state='loading';s.attempts++;const img=new Image();img.decoding='async';const timer=setTimeout(()=>{finish(id,false,img);img.src=''},9000);active.set(id,{img,timer});img.onload=()=>finish(id,true,img);img.onerror=()=>finish(id,false,img);img.src=s.project.image}publish()}
+ function prioritize(ids){for(const id of ids){const s=slots.get(id);if(!s||s.state==='ready'||s.state==='loading'||s.state==='queued'||s.attempts>1)continue;s.state='queued';queue.push(id)}pump()}
+ function near(position,target){const ids=DISTRICTS.filter(d=>distanceToPad(position,d)<300||d.id===target?.id).sort((a,b)=>distanceToPad(position,a)-distanceToPad(position,b)).flatMap(d=>(districtProjects[d.id]||[]).map(p=>p.id));prioritize(ids)}
+ return{textures,logo:proceduralLogo(),start(){started=true;pump()},near,prioritize,status(){return [...slots.values()].map(s=>({id:s.project.id,state:s.state}))},dispose(){disposed=true;for(const a of active.values()){clearTimeout(a.timer);a.img.onload=a.img.onerror=null;a.img.src=''}active.clear();queue.length=0;slots.forEach(s=>s.texture.dispose());}}
+}

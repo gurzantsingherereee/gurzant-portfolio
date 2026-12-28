@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import * as T from 'three';
-function mockCanvas(){return {width:640,height:144,getContext:()=>({fillStyle:'',strokeStyle:'',font:'',lineWidth:1,textAlign:'',textBaseline:'',fillRect(){},strokeRect(){},fillText(){},createRadialGradient(){return {addColorStop(){}}}})}}
+function mockCanvas(){return {width:640,height:144,getContext:()=>({fillStyle:'',strokeStyle:'',font:'',lineWidth:1,textAlign:'',textBaseline:'',fillRect(){},strokeRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},drawImage(){},createRadialGradient(){return {addColorStop(){}}}})}}
 globalThis.document={
  createElement(tag){if(tag==='canvas')return mockCanvas();if(tag==='video')return {muted:false,loop:false,playsInline:false,src:'',play:()=>Promise.resolve(),pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}};return {}},
  createElementNS(ns,tag){return {addEventListener(){},removeEventListener(){},set src(v){this._src=v},get src(){return this._src}}}
@@ -17,7 +17,7 @@ try{
  const {createRides}=await server.ssrLoadModule('/assets/drone/cinematic.js');
  const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:600,height:480})]));
  const logo=new T.Texture({width:193,height:184});
- const model=buildScene(null,textures,logo,true);
+ const start=performance.now();const model=buildScene(null,textures,logo,true);console.log('CPU initial scene assembly ms',Math.round(performance.now()-start));
  assert.equal(model.rotors.length,4);
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
@@ -27,5 +27,8 @@ try{
  const gs=createGameScene(model.scene,model.drone,textures);gs.update({x:0,y:8,z:-26},{index:0,done:false},null,{colour:'orange',trail:true},1);gs.reset();
  const rides=createRides(model.scene,true);for(const mode of ['car','cycle','walk','drone'])rides.update({x:0,y:1,z:0,vx:1,vz:1},mode,1);
  console.log('CPU scene / interiors / game geometry / ride assembly passed (GPU not tested).');
+ const images=[];globalThis.Image=class{constructor(){this.naturalWidth=400;this.naturalHeight=320;images.push(this)}set src(v){this.url=v}get src(){return this.url}};
+ const {createArtworkStream}=await server.ssrLoadModule('/assets/drone/artwork-stream.js');
+ const stream=createArtworkStream({limit:2});const first=stream.textures.values().next().value;assert(stream.textures.size>=10);stream.near(LAUNCH,DISTRICTS[0]);assert.equal(images.length,0,'No image downloads before takeoff');stream.start();assert.equal(images.length,2,'Concurrency capped');images[0].onload();assert([...stream.status()].some(s=>s.state==='ready'));assert.equal(stream.textures.values().next().value,first,'Existing board texture remains stable');images[1].onerror();assert(stream.status().some(s=>s.state==='failed'));stream.dispose();console.log('Artwork startup nonblocking, capped concurrency, success/failure and disposal passed.');
  model.dispose();textures.forEach(t=>t.dispose());logo.dispose();
 }finally{await server.close()}
