@@ -39,39 +39,45 @@ const HTML = `
 <section class="flight-panel" aria-labelledby="flight-panel-title" hidden><div class="flight-panel-head"><div><h2 id="flight-panel-title">Food district.</h2><p data-panel-description></p></div><button data-takeoff>Take off <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></button></div><div class="flight-projects"></div></section>
 <div class="flight-error" role="alert" hidden><h2>Flight unavailable.</h2><p data-error></p><button data-exit>Return to portfolio</button></div>`;
 
-export async function startDrone({entry,onExit}) {
+export async function startDrone({entry,onExit,runtime={}}) {
   const overlay=document.createElement('div');
   overlay.className='drone-interface';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Drone mode · Creative coastal city');overlay.innerHTML=HTML;
   document.body.append(overlay);
   const q=s=>overlay.querySelector(s), qa=s=>Array.from(overlay.querySelectorAll(s));
   const controller=new AbortController(), signal=controller.signal;
-  const on=(target,event,fn,options={})=>target.addEventListener(event,fn,{...options,signal});
+  const on=(target,event,fn,options={})=>{if(!target)throw new Error('AIR UI control missing: '+event);target.addEventListener(event,fn,{...options,signal})};
   const oldOverflow=document.body.style.overflow; document.body.style.overflow='hidden';
   const priorInert=[...document.body.children].filter(n=>n!==overlay).map(n=>[n,n.inert]);priorInert.forEach(([n])=>n.inert=true);
   // Existing page videos and music stay quiet under the simulator.
   document.querySelectorAll('audio, video').forEach(m=>m.pause());
-  let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(), muted=false, state=freshFlight(), transition=null;
-  let audio=createFlightAudio();audio?.radio(progress.radio||'off');q('[data-radio]').value=progress.radio||'off';
-  let artwork=null,textures=new Map(),logo=null, selected=PAD, automatic=null, landedPad=null, graphicsTimer=0,artworkTimer=0,lastStream=0;
+  const storage=(()=>{try{return window.localStorage}catch{return {getItem:()=>null,setItem:()=>{}}}})();
+  const progress=readProgress(storage),persist=()=>saveProgress(storage,progress),posters=makePosters(districtProjects);
+  let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(progress.stamps), muted=false, state=freshFlight(), transition=null;
+  let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,outputPass=null,zoneIntro=null,zoneSeen=new Set();
+  let audio=null;
+  function restorePage(){overlay.remove();priorInert.forEach(([n,b])=>n.inert=b);document.body.style.overflow=oldOverflow}
+  try {
+  audio=(runtime.createAudio||createFlightAudio)();audio?.radio(progress.radio||'off');q('[data-radio]').value=progress.radio||'off';
+  let artwork=null,textures=new Map(),logo=null, selected=PAD, automatic=null, landedPad=null, graphicsTimer=0,artworkTimer=0,lastStream=0,watchdog=0;
   const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null;
   let cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0;
   let last=0,lastHud=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true;
   const mobile=matchMedia('(pointer: coarse)').matches;
-  let lite=mobile || (navigator.hardwareConcurrency || 8)<=4 || (navigator.deviceMemory || 8)<=4;
+  let lite=runtime.forceLow===true||mobile || (navigator.hardwareConcurrency || 8)<=4 || (navigator.deviceMemory || 8)<=4;
   q("[data-quality]").value=lite?"low":"high";
   function exit() {
     if(disposed)return;
-    disposed=true;clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
+    disposed=true;clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
     qa('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     if(model){const geometries=new Set(),materials=new Set();model.scene.traverse(o=>{
       if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);
     });geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
     model?.dispose();if(!artwork)textures.forEach(t=>t.dispose());logo?.dispose();renderer?.dispose();renderer?.forceContextLoss();
-    overlay.remove();priorInert.forEach(([n,b])=>n.inert=b);document.body.style.overflow=oldOverflow;onExit();
+    restorePage();onExit();
   }
   function error(message) {
     if(disposed)return;
-    phase='error';cancelAnimationFrame(raf);audio?.close();audio=null;
+    phase='error';clearTimeout(watchdog);cancelAnimationFrame(raf);audio?.close();audio=null;q('.zone-cinematic').hidden=true;q('.sweep-label').hidden=true;q('.metro-window').hidden=true;q('.interior-hud').hidden=true;q('[data-dialog]').hidden=true;
     q('.flight-loading').hidden=true;q('.flight-hud').hidden=true;q('.flight-panel').hidden=true;overlay.classList.remove('is-landed');
     q('[data-error]').textContent=message;q('.flight-error').hidden=false;q('.flight-error button').focus();
   }
@@ -276,6 +282,7 @@ export async function startDrone({entry,onExit}) {
   on(window,'resize',resize);
   function frame(now){
     if(disposed||phase==='error')return;
+    try{
     const dt=last?Math.min((now-last)/1000,.13):0;last=now;elapsed+=dt;
     if(!document.hidden){
       if(phase==='interior'&&interior){interior.update(elapsed);interior.camera.lookAt(Math.sin(roomAngle)*7,1.8,-3);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}
@@ -320,21 +327,23 @@ export async function startDrone({entry,onExit}) {
       }
     }
     raf=requestAnimationFrame(frame);
+    }catch(e){console.error('AIR frame failed:',e?.stack||e);error('The flight display stopped. Return to the portfolio and retry with Low graphics.');}
   }
   try{
-    renderer=new T.WebGLRenderer({canvas,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
+    watchdog=setTimeout(()=>{if(loading&&!disposed)error('Flight initialization timed out. Return to the portfolio and try again.')},14000);
+    const opts={canvas,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'};renderer=runtime.createRenderer?runtime.createRenderer(opts):new T.WebGLRenderer(opts);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,lite?1.25:1.7));renderer.shadowMap.enabled=!lite;renderer.shadowMap.type=T.PCFSoftShadowMap;
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
     const progressBar=q('progress');progressBar.max=4;progressBar.value=1;q('[data-loading]').textContent='Launch systems online';
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-    if(disposed)return null;
+    if(disposed||phase==='error')return null;
     artwork=createArtworkStream({limit:lite?1:2,onStatus:info=>{if(!disposed)q('[data-art-stream]').textContent='Artwork '+info.ready+'/'+info.total}});
     textures=artwork.textures;logo=artwork.logo;progressBar.value=2;q('[data-loading]').textContent='Preparing departure pad';
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
-    if(disposed)return null;
+    if(disposed||phase==='error')return null;
     // Build launch scene and road network first. All 15 case artwork slots are nonblocking placeholders.
-    model=buildScene(renderer,textures,logo,lite,{deferHDR:true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
-    loading=false;q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
+    loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:8}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.
     artwork.near(state,selected);
@@ -346,4 +355,7 @@ export async function startDrone({entry,onExit}) {
     console.warn('Drone initialization:',e?.stack||e?.message);
   }
   return disposed?null:exit;
+  } catch(e) {
+    controller.abort();audio?.close();renderer?.dispose();restorePage();console.error('AIR setup failed:',e?.stack||e);throw e;
+  }
 }
