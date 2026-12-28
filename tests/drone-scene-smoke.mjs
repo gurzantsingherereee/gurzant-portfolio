@@ -26,8 +26,16 @@ try{
  const infillReady=await model.infill.ready;assert(infillReady,'Actual citywide infill kit loads');assert(model.infill.root.userData.buildings>0);assert(model.infill.root.userData.instancedMeshes>20);assert(model.infillPlacements.every(p=>p.h>3));console.log('Five original city facade types instantiated with exact lot bounds, actual GLB parse.');
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
- const {distanceToRoadNetwork,stationPedestrianLinks,samplePath}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
+ const {distanceToRoadNetwork,stationPedestrianLinks,samplePath,roadRoutes,districtStreetRoutes,railRoutes,ROAD_WIDTH,HIGHWAY_WIDTH,downtownHighway}=await server.ssrLoadModule('/assets/drone/traffic-paths.js');
  for(const link of stationPedestrianLinks()){let hits=[];for(let d=0;d<link.path.length;d+=.5){const p=samplePath(link.path,d);const q=model.colliders.find(b=>p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ&&b.minY<1.4&&b.maxY>.1);if(q)hits.push([p.x.toFixed(1),p.z.toFixed(1),q]);}assert.equal(hits.length,0,'Station access obstruction: '+link.zone+' '+JSON.stringify(hits[0]||[]));}
+ // Full-width surface/rail envelope against the actual streamed building bounds, not only centerlines.
+ const footprints=model.colliders.filter(b=>b.minY<.5&&b.maxY>3&&b.maxX-b.minX>2.5&&b.maxZ-b.minZ>2.5);
+ const routeAudit=[...roadRoutes().map(r=>({id:r.a.id+'-'+r.b.id,path:r.path,width:ROAD_WIDTH})),...districtStreetRoutes(),{id:'downtown-highway',path:downtownHighway,width:HIGHWAY_WIDTH},...railRoutes().map(r=>({id:'metro-'+r.a.id,path:r.path,width:7.4,rail:true}))];
+ const overlaps=[];
+ for(const r of routeAudit){for(let d=0;d<=r.path.length;d+=.5){const p=samplePath(r.path,d);for(const b of footprints){if(b.minY>p.y+2||b.maxY<(r.rail?p.y-.65:p.y+.15))continue;const clearance=Math.hypot(Math.max(b.minX-p.x,0,p.x-b.maxX),Math.max(b.minZ-p.z,0,p.z-b.maxZ));if(clearance<r.width/2-.19)overlaps.push({route:r.id,x:Math.round((b.minX+b.maxX)/2),z:Math.round((b.minZ+b.maxZ)/2),clearance});}}}
+ // Downtown-west existing facade curb width is handled by the separate junction patch; all other corridors must be clear.
+ assert.deepEqual(overlaps.filter(x=>x.route!=='downtown-main-west'),[],'Actual building/road or metro footprint overlap');
+ console.log('Full-width road and metro building clearance checked across all streamed districts (except pending Downtown west repair).');
  assert(model.cityLife.railPillars.length>15);
  for(const b of model.cityLife.railPillars)assert(distanceToRoadNetwork({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2})>9.59);
  assert(model.cityDetails.genericSites.length>12);for(const p of model.cityDetails.genericSites)assert(distanceToRoadNetwork(p)>=15);

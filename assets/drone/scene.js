@@ -115,7 +115,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   const accent=mat(d.color,.42,.35),emit=new T.MeshStandardMaterial({color:d.color,emissive:d.color,emissiveIntensity:1.8,roughness:.4});
   // Level city blocks on one solid terrain; only landing markings are round.
   if(d===LAUNCH){box(47,.10,47,concrete,p,0,-.025,0);for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)if(Math.abs(i)+Math.abs(j)>1)box(.8,.05,.8,stone,p,i*8,.055,j*8)}
-  else if(d.id!=='food'&&d.id!=='tech'){box(84,.08,84,concrete,p,0,-.025,0);box(15,.035,84,asphalt,p,0,.028,0);for(let i=-35;i<=35;i+=7)box(.16,.018,3,white,p,0,.055,i)}
+  else if(d.id!=='food'&&d.id!=='tech'){box(84,.08,84,concrete,p,0,-.025,0);/* Road pavement and line markings are generated ONLY by the connected route graph below. */}
   cyl(4.4,4.4,.09,dark,p,0,.075,0,64);ring(4.1,.045,emit,p,0,.145,0);ring(3.74,.025,white,p,0,.15,0);
   for(const s of [-1,1])box(.21,.035,1.5,white,p,s*.55,.14,0);
   box(1.08,.035,.18,white,p,0,.14,0);
@@ -145,7 +145,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
     if(d.id==='studio'){}
   } else {
    const logoPlane=mesh(new T.PlaneGeometry(2.25,2.25),new T.MeshBasicMaterial({map:logo,transparent:true,depthWrite:false}),p,0,.162,0,false);logoPlane.rotation.x=-Math.PI/2;logoPlane.position.z=2;
-   for(const s of [-1,1]){tower(p,s*5.4,-2.5,1.6,2.1,3.3,glass);box(1.9,.1,2.4,orange,p,s*5.4,3.46,-2.5)}
+   // Keep the landing plaza approach unobstructed; flat logo marking replaces decorative towers inside roads.
   }
   
   batchPart(p);baseDistricts.set(d.id,p);return p;
@@ -220,7 +220,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  // Infill urban blocks on spare corners plus a perimeter skyline; no outer sea visible.
  const buildingData=[],windowData=[],treeData=[],stallData=[];
  const zones=[LAUNCH,...DISTRICTS,CONTACT];
- const nearRoad=(x,z)=>distanceToRoadNetwork({x,z})<19||distanceToRailNetwork({x,z})<10.5||distanceToMetroAccess({x,z})<10.0;
+ const nearRoad=(x,z)=>distanceToRoadNetwork({x,z})<19||distanceToRailNetwork({x,z})<14.0||distanceToMetroAccess({x,z})<10.0;
  const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!inAvenueFootprint(x,z,10)&&!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
  for(let gx=-205;gx<=205;gx+=21)for(let gz=-205;gz<=205;gz+=21){
    const seed=(gx+300)*.57+gz,x=gx+(rnd(seed+200)-.5)*3.2,z=gz+(rnd(seed+201)-.5)*3.2;if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*7,w=9+rnd(n+17)*6,d=9+rnd(n+21)*5;
