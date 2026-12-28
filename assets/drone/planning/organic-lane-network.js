@@ -26,8 +26,8 @@ const CELL=12,key=(x,z)=>x+','+z;
 function eachCell(minx,minz,maxx,maxz,fn){for(let x=Math.floor(minx/CELL);x<=Math.floor(maxx/CELL);x++)for(let z=Math.floor(minz/CELL);z<=Math.floor(maxz/CELL);z++)fn(key(x,z))}
 function spatialRoads(roads,widthAt){const cells=new Map(),segments=[];
  for(const r of roads){for(let i=1;i<r.path.points.length;i++){const a=r.path.points[i-1],b=r.path.points[i],s0=r.path.cumulative[i-1],s1=r.path.cumulative[i],w0=widthAt(r,s0),w1=widthAt(r,s1),half=Math.max(w0,w1)/2;const seg={r,a,b,s0,s1,w0,w1,id:segments.length};segments.push(seg);eachCell(Math.min(a.x,b.x)-half-.5,Math.min(a.z,b.z)-half-.5,Math.max(a.x,b.x)+half+.5,Math.max(a.z,b.z)+half+.5,k=>{if(!cells.has(k))cells.set(k,[]);cells.get(k).push(seg)})}}
- return {cells,segments,paved(p,margin=0,levelTolerance=.45){const list=cells.get(key(Math.floor(p.x/CELL),Math.floor(p.z/CELL)))||[];for(const s of list){const a=s.a,b=s.b,dx=b.x-a.x,dz=b.z-a.z,ll=dx*dx+dz*dz,t=ll?clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/ll,0,1):0,q=pos(a,b,t),w=lerp(s.w0,s.w1,t)/2;
-   if(Math.abs(q.y-p.y)<=levelTolerance&&dist(p,q)<=w-margin+.025)return true;}return false}}
+ return {cells,segments,paved(p,margin=0,levelTolerance=.45,acceptHeight=()=>true){const list=cells.get(key(Math.floor(p.x/CELL),Math.floor(p.z/CELL)))||[];for(const s of list){const a=s.a,b=s.b,dx=b.x-a.x,dz=b.z-a.z,ll=dx*dx+dz*dz,t=ll?clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/ll,0,1):0,q=pos(a,b,t),w=lerp(s.w0,s.w1,t)/2;
+   if(Math.abs(q.y-p.y)<=levelTolerance&&dist(p,q)<=w-margin+.025&&acceptHeight(q.y))return true;}return false}}
 }
 function buildNodes(roads,graph,spatial){const nodes=[],cuts=new Map(),byId=new Map(roads.map(r=>[r.id,r]));
  function nodeAt(p){let n=nodes.find(q=>dist(p,q)<.33&&Math.abs(p.y-q.y)<.22);if(!n){n={id:'j'+nodes.length,x:p.x,y:p.y,z:p.z,incoming:[],outgoing:[]};nodes.push(n);}return n;}
@@ -76,6 +76,21 @@ function arcFit(p,paved,type,cornerCheck=false){
 function typeSet(width){return Object.keys(specs).filter(k=>specs[k].w+.16<=width)}
 function angleBetween(a,b){return Math.atan2(a.dz*b.dx-a.dx*b.dz,a.dx*b.dx+a.dz*b.dz)}
 function turnTypes(a,b,p,paved){const types=a.types.filter(k=>b.types.includes(k));return types.filter(k=>arcFit(p,paved,k,true))}
+// A horizontal turn uses a cubic, but its height must follow the incident road
+// profiles. Interpolating only trimmed endpoint Y cuts through a hill crest.
+// Restrict projections to the two connected source routes (never another deck).
+function gradedTurnPath(raw,a,b,node){
+ const points=raw.points.map((p,i)=>{if(i===0||i===raw.points.length-1)return p;
+  const A=project(p,a.road.path),B=a.roadId===b.roadId?A:project(p,b.road.path);
+  if(!A||!B)return p;
+  if(A===B)return {...p,y:A.y};
+  // Use distance-weighted same-grade overlap blending. Where profiles differ,
+  // favor the actual closer carriageway, never jump to a nonincident grade.
+  const weight=clamp(.5+(B.distance-A.distance)/Math.max(1.2,Math.min(a.width,b.width)),0,1);
+  return {...p,y:lerp(B.y,A.y,weight)};
+ });
+ return pathFrom(points);
+}
 function buildTurn(a,b,node,paved){const p=sampleLane(a.path,a.path.length),q=sampleLane(b.path,0),angle=angleBetween(p,q),same=a.roadId===b.roadId,high=a.highway&&b.highway,merge=a.highway!==b.highway||a.lanesPerDirection!==b.lanesPerDirection;
  if(a.segment===b.segment||Math.abs(angle)>Math.PI*.90)return null;
  // Ring lane changes are allowed at graded ramp junctions, but never jump more than one lane. At intersections left turns use the outer lane; right turns use the inner lane.
@@ -83,14 +98,14 @@ function buildTurn(a,b,node,paved){const p=sampleLane(a.path,a.path.length),q=sa
  if(a.lanesPerDirection>1&&b.lanesPerDirection===1&&a.index!==a.lanesPerDirection-1&&!same&&(node.outgoing.length>3||Math.abs(angle)>.48))return null;
  if(b.lanesPerDirection>1&&a.lanesPerDirection===1&&b.index!==b.lanesPerDirection-1&&!same&&(node.incoming.length>3||Math.abs(angle)>.48))return null;
  let best=null;
- for(const f of [.38,.60,.22,.82]){const path=fit(p,q,f);if(path.length<.12)continue;const types=turnTypes(a,b,path,paved);if(!types.length)continue;const candidate={id:'turn:'+a.id+'>'+b.id,kind:'turn',path,fromLane:a.id,toLane:b.id,junction:node.id,speed:Math.abs(angle)>.55?3.5:Math.min(6,a.speed,b.speed),types,angle,merge,highway:high};if(!best||types.length>best.types.length)best=candidate;if(types.length===a.types.filter(t=>b.types.includes(t)).length)break}
+ for(const f of [.38,.60,.22,.82]){const path=gradedTurnPath(fit(p,q,f),a,b,node);if(path.length<.12)continue;const types=turnTypes(a,b,path,paved);if(!types.length)continue;const candidate={id:'turn:'+a.id+'>'+b.id,kind:'turn',path,fromLane:a.id,toLane:b.id,junction:node.id,speed:Math.abs(angle)>.55?3.5:Math.min(6,a.speed,b.speed),types,angle,merge,highway:high};if(!best||types.length>best.types.length)best=candidate;if(types.length===a.types.filter(t=>b.types.includes(t)).length)break}
  return best;
 }
 function strongComponents(lanes,turns,type=null){const by=new Map(lanes.map(l=>[l.id,[]])),back=new Map(lanes.map(l=>[l.id,[]]));for(const t of turns){if(type&&!t.types.includes(type))continue;by.get(t.fromLane)?.push(t.toLane);back.get(t.toLane)?.push(t.fromLane)}
  const seen=new Set(),order=[];function dfs(x){if(seen.has(x))return;seen.add(x);for(const y of by.get(x)||[])dfs(y);order.push(x)}for(const l of lanes)dfs(l.id);seen.clear();const sizes=[],components=[];function rev(x,c){if(seen.has(x))return;seen.add(x);c.push(x);for(const y of back.get(x)||[])rev(y,c)}for(const x of order.reverse())if(!seen.has(x)){const c=[];rev(x,c);components.push(c)}return components.sort((a,b)=>b.length-a.length);
 }
 // Bump schema whenever lane/turn/vehicle/grade-validation algorithms change.
-export const LANE_CACHE_SCHEMA=2;
+export const LANE_CACHE_SCHEMA=4;
 function hashText(s){let a=2166136261,b=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^(c+i),2246822519);}return(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0')}
 export function organicLaneFingerprint(graph,{widthAt=widthForRoad,isPaved=null,busBays=[],cacheValidation=null}={}){
  // Exact ordered source records, explicit terrain configuration and empirical width/
@@ -125,12 +140,19 @@ function hydrateOrganicLaneNetwork(cache,roads,paved){
  return attachClosestLane({roads,nodes,segments,lanes,turns,routes:lanes,laneMap,turnMap,allArcs,bays,paved,audit:JSON.parse(JSON.stringify(cache.audit)),cacheHit:true});
 }
 function attachClosestLane(network){
- const {lanes}=network;network.closestLane=(p,{levelAware=true,maxDistance=Infinity}={})=>{let best=null;for(const l of lanes){const q=project(p,l.path);if(q.distance>maxDistance||levelAware&&Number.isFinite(p.y)&&Math.abs(q.y-p.y)>.65)continue;if(!best||q.distance<best.distance)best={...q,lane:l,yaw:sampleLane(l.path,q.along).yaw}}return best};return network;
+ const arcs=[...network.lanes,...network.turns].map(l=>{let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;for(const p of l.path.points){minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z);}return{l,minX,maxX,minZ,maxZ}});network.closestLane=(p,{levelAware=true,maxDistance=Infinity,priorY=p.y}={})=>{let best=null;for(const {l,minX,maxX,minZ,maxZ} of arcs){const lower=Math.hypot(Math.max(minX-p.x,0,p.x-maxX),Math.max(minZ-p.z,0,p.z-maxZ));if(lower>Math.min(maxDistance,best?.distance??Infinity))continue;const q=project(p,l.path);if(q.distance>maxDistance||levelAware&&Number.isFinite(priorY)&&Math.abs(q.y-priorY)>.65)continue;if(!best||q.distance<best.distance)best={...q,lane:l,yaw:sampleLane(l.path,q.along).yaw}}return best};return network;
 }
 export function buildOrganicLaneNetwork(graph,{widthAt=widthForRoad,isPaved=null,busBays=[],cache=null,cacheValidation=null}={}){
  if(!graph?.roads?.length)throw Error('Organic roads missing');
  const roads=graph.roads.map(r=>({...r,path:r.path?.cumulative?r.path:pathFrom(r.path?.points||r.points)})).filter(r=>r.path.length>.2);
- const spatial=spatialRoads(roads,widthAt),paved=(p,margin=0,levelTolerance=.45)=>spatial.paved(p,margin,levelTolerance)&&(!isPaved||isPaved(p,{margin,levelTolerance})!==false);
+ const spatial=spatialRoads(roads,widthAt),paved=(p,margin=0,levelTolerance=.45)=>spatial.paved(p,margin,levelTolerance,roadY=>{
+  // Corner footprint queries on a graded turn use the physical matching road
+  // surface Y for water clearance, not the lower/higher rigid centre pose Y.
+  // Actual centre pose remains strictly checked; another deck is excluded by
+  // the <=.8m geometric grade match before this callback is invoked.
+  const at=margin<0&&levelTolerance>.45?{...p,y:roadY}:p;
+  return !isPaved||isPaved(at,{margin,levelTolerance})!==false;
+ });
  if(cache&&cacheValidation!==null&&cache.schema===LANE_CACHE_SCHEMA){try{if(cache.fingerprint===organicLaneFingerprint(graph,{widthAt,isPaved,busBays,cacheValidation}))return hydrateOrganicLaneNetwork(cache,roads,paved);}catch{/* Untrusted/stale/truncated cache never bypasses normal validation. */}}
  const {nodes,cuts,joins,separated}=buildNodes(roads,graph,spatial),segments=[],lanes=[],rejected=[];
  for(const r of roads){const cs=cuts.get(r.id).sort((a,b)=>a.d-b.d);for(let k=1;k<cs.length;k++){
@@ -289,5 +311,5 @@ export function createOrganicTraffic(network,{maxVehicles=36,lite=false,seed=531
   let n=Math.max(1,Math.ceil(dt/.045));for(let i=0;i<n;i++){signals.update(dt/n);for(const v of slots)if(v.active)step(v,dt/n,pedestrian,obstacles);}
   return slots;
  }
- return{vehicles:slots,poses:slots,update,configureSignals:signals.configure,signalState:signals.signalState,signalSnapshot:signals.snapshot,reset(){for(const v of slots)reset(v);signals.reset()},reservationCount:()=>reservations.size,maxVehicles:count};
+ return{network,vehicles:slots,poses:slots,update,configureSignals:signals.configure,signalState:signals.signalState,signalSnapshot:signals.snapshot,reset(){for(const v of slots)reset(v);signals.reset()},reservationCount:()=>reservations.size,maxVehicles:count};
 }

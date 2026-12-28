@@ -114,7 +114,7 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  const sidewalkMat=material('#fff',{map:addTexture(tileMap())});
  // Raised, continuous local land surface. The central road sits slightly below the separate landing ring.
  box(0,-.25,0,100,.46,120,ground);
- mesh(new T.PlaneGeometry(12.45,117),asphalt,0,.004,0,0,-Math.PI/2);
+ mesh(new T.PlaneGeometry(12.45,117),asphalt,0,.004,0,0,-Math.PI/2).userData.trafficRoadSurface=true;
  for(const side of [-1,1]){
   box(side*7.35,.064,0,2.12,.13,116,sidewalkMat);
   const g=new T.BoxGeometry(.20,.19,1.5);ownGeo.add(g);

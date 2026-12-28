@@ -30,7 +30,7 @@ function crossSections(r,from,to){
  sections.push(organicSample(r,b));
  for(const q of sections)Object.assign(q,sourceTangent(r,q.d));return sections;
 }
-export function organicRoadRibbon(r,from=0,to=r.path.length,{width=s=>s.width,offset=()=>0,raise=0,depth=.055,palmUV=false}={}){
+export function organicRoadRibbon(r,from=0,to=r.path.length,{width=s=>s.width,offset=()=>0,raise=0,depth=.055,palmUV=false,wallVisible=null,capVisible=null}={}){
  const sections=crossSections(r,from,to);if(sections.length<2)return null;
  const pos=[],uv=[],idx=[],left=[],right=[],n=sections.length,topFaces=[],repairs=[];
  const vert=(p,u,v)=>{const i=pos.length/3;pos.push(p.x,p.y,p.z);uv.push(palmUV?u:p.x/4,palmUV?v:p.z/4);return i};
@@ -49,15 +49,30 @@ export function organicRoadRibbon(r,from=0,to=r.path.length,{width=s=>s.width,of
  // vertex restores the paved interior without moving its centreline or inventing a wider road.
  for(const i of repairs){
   const s=sections[Math.min(i+1,n-1)],w=typeof width==='function'?width(s):width,o=typeof offset==='function'?offset(s):offset,radius=w/2,x=s.x+s.dz*o,z=s.z-s.dx*o;
-  const a=sections[Math.max(0,i)],b=sections[Math.min(n-1,i+1)],slope=(b.y-a.y)/Math.max(.05,Math.hypot(b.x-a.x,b.z-a.z)),center=vert({x,y:s.y+raise+.0008,z},.5,s.d/r.path.length),ring=[];
-  for(let k=0;k<20;k++){const t=Math.PI*2*k/20,dx=Math.cos(t)*radius,dz=Math.sin(t)*radius;ring.push(vert({x:x+dx,y:s.y+raise+.0008+slope*(dx*s.dx+dz*s.dz),z:z+dz},.5,s.d/r.path.length))}
+  const center=vert({x,y:s.y+raise+.0008,z},.5,s.d/r.path.length),ring=[];
+  // A folded-inside sweep is a local pavement gap repair, not an extrapolated plane.
+  // Project its rim onto the nearest actual source span and clamp to its measured grade;
+  // extrapolation across a full-width bend creates a raised disk through traffic.
+  const nearestGrade=(x,z)=>{let best=Infinity,y=s.y;for(let j=1;j<n;j++){const a=sections[j-1],b=sections[j];if(Math.min(Math.abs(a.d-s.d),Math.abs(b.d-s.d))>radius*2+4)continue;
+   const dx=b.x-a.x,dz=b.z-a.z,f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),d=(x-a.x-dx*f)**2+(z-a.z-dz*f)**2;
+   if(d<best){best=d;y=a.y+(b.y-a.y)*f}
+  }return y};
+  for(let k=0;k<20;k++){const t=Math.PI*2*k/20,dx=Math.cos(t)*radius,dz=Math.sin(t)*radius,X=x+dx,Z=z+dz;ring.push(vert({x:X,y:nearestGrade(X,Z)+raise+.0008,z:Z},.5,s.d/r.path.length))}
   for(let k=0;k<20;k++)idx.push(...faceUp(center,ring[k],ring[(k+1)%20]));
  }
  if(depth>0){
   // Sealed slab: separate vertical faces and an actual underside, never invisible from a vehicle below a bridge.
-  for(const [edge,rev] of [[left,false],[right,true]]){const base=pos.length/3;for(const q of edge){vert(q,0,0);vert({...q,y:q.y-depth},0,0)}for(let i=0;i<n-1;i++){const j=base+i*2;if(rev)idx.push(j,j+2,j+1,j+1,j+2,j+3);else idx.push(j,j+1,j+2,j+1,j+3,j+2)}}
+  for(const [edge,rev] of [[left,false],[right,true]]){for(let i=0;i<n-1;i++){
+    const a=edge[i],b=edge[i+1],parts=wallVisible?Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.35)):1;
+    const at=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+    for(let k=0;k<parts;k++){if(wallVisible&&!wallVisible(at((k+.5)/parts),sections[i].d+(sections[i+1].d-sections[i].d)*(k+.5)/parts))continue;
+     const p=at(k/parts),q=at((k+1)/parts),j=pos.length/3;
+     vert(p,0,0);vert({...p,y:p.y-depth},0,0);vert(q,0,0);vert({...q,y:q.y-depth},0,0);
+     if(rev)idx.push(j,j+2,j+1,j+1,j+2,j+3);else idx.push(j,j+1,j+2,j+1,j+3,j+2);
+    }
+   }}
   const bottom=pos.length/3;for(let i=0;i<n;i++){vert({...left[i],y:left[i].y-depth},0,sections[i].d/r.path.length);vert({...right[i],y:right[i].y-depth},1,sections[i].d/r.path.length)}for(const [a,b,c] of topFaces)idx.push(bottom+a,bottom+c,bottom+b);
-  for(const i of [0,n-1]){const l=left[i],r=right[i],q=sections[i],v=pos.length/3;vert(l,0,0);vert(r,1,0);vert({...l,y:l.y-depth},0,1);vert({...r,y:r.y-depth},1,1);if(i===0)idx.push(v,v+1,v+2,v+1,v+3,v+2);else idx.push(v,v+2,v+1,v+1,v+2,v+3)}
+  for(const i of [0,n-1]){if(capVisible&&!capVisible(sections[i]))continue;const l=left[i],r=right[i],q=sections[i],v=pos.length/3;vert(l,0,0);vert(r,1,0);vert({...l,y:l.y-depth},0,1);vert({...r,y:r.y-depth},1,1);if(i===0)idx.push(v,v+1,v+2,v+1,v+3,v+2);else idx.push(v,v+2,v+1,v+1,v+2,v+3)}
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();g.userData={topTriangles:2*(n-1),foldRepairs:repairs.length,closedSlab:depth>0};return g;
 }
@@ -100,7 +115,12 @@ function junctionGeometry(j,members,near,deck){
  const v=p=>{let i=pos.length/3;pos.push(p.x,p.y,p.z);uv.push(p.x/4,p.z/4);return i};v(center);for(const p of h)v(p);
  for(let i=0;i<h.length;i++)indices.push(0,1+(i+1)%h.length,1+i);
  const depth=deck?ROAD_DECK_DEPTH:.035,bottom=v({...center,y:center.y-depth});for(const p of h)v({...p,y:p.y-depth});for(let i=0;i<h.length;i++)indices.push(bottom,bottom+1+i,bottom+1+(i+1)%h.length);
- for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length],k=v(a);v(b);v({...a,y:a.y-depth});v({...b,y:b.y-depth});indices.push(k,k+1,k+2,k+1,k+3,k+2)}
+ for(let i=0;i<h.length;i++){const a=h[i],b=h[(i+1)%h.length],parts=deck?Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.35)):1;
+  const at=t=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+  for(let k=0;k<parts;k++){const p=at(k/parts),q=at((k+1)/parts),mid=at((k+.5)/parts);
+   if(deck&&near(mid.x,mid.z).some(row=>members.includes(row.r)&&(()=>{const h=hit(row,mid.x,mid.z);return Math.abs(h.y-mid.y)<.115&&h.distance<h.width/2-.025})()))continue;
+   const i=v(p);v(q);v({...p,y:p.y-depth});v({...q,y:q.y-depth});indices.push(i,i+1,i+2,i+1,i+3,i+2);
+  }}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();g.userData.radius=Math.max(...h.map(p=>Math.hypot(p.x-j.x,p.z-j.z)));return g;
 }
 function subtractSpans(spans,cuts){
@@ -118,11 +138,17 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  const add=(g,m)=>{if(!g)return;stats.foldRepairs+=g.userData.foldRepairs||0;const k=m.uuid;let v=batches.get(k);if(!v){v={m,gs:[]};batches.set(k,v)}if(g.index){const q=g.toNonIndexed();g.dispose();g=q}v.gs.push(g)};
  const box=(x,y,z,w,h,d,m,yaw=0)=>{const g=new T.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);add(g,m)};
  const circle=(x,y,z,r,m,depth=.032)=>{const g=new T.CylinderGeometry(r,r,depth,lite?20:32);g.translate(x,y-depth/2,z);const q=g.attributes.position,uv=new Float32Array(q.count*2);for(let i=0;i<q.count;i++){uv[i*2]=q.getX(i)/4;uv[i*2+1]=q.getZ(i)/4}g.setAttribute('uv',new T.BufferAttribute(uv,2));add(g,m)};
+ const joinedByRoad=new Map();for(const j of junctions)for(const id of j.roads){if(!joinedByRoad.has(id))joinedByRoad.set(id,[]);joinedByRoad.get(id).push(j)}
+ // When two incident paved strips merge, their continuous top is the road surface. Interior
+ // fascia and end caps are not visible structural edges and must not continue across the merge.
+ function sameJoin(r,o,x,z,y){return (joinedByRoad.get(r.id)||[]).some(j=>j.roads.has(o.id)&&Math.hypot(j.x-x,j.z-z)<46&&Math.abs(j.y-y)<1.25)}
+ function insideConnectedPavement(r,p){for(const row of near(p.x,p.z)){if(row.r===r||!sameJoin(r,row.r,p.x,p.z,p.y))continue;const q=hit(row,p.x,p.z);if(Math.abs(q.y-p.y)<.115&&q.distance<q.width/2-.025)return true}return false}
+ function joinedCap(r,p){return (joinedByRoad.get(r.id)||[]).some(j=>j.roads.size>1&&Math.hypot(j.x-p.x,j.z-p.z)<.25&&Math.abs(j.y-p.y)<.12)}
  const rails=railPaths?.map?.(r=>r.path||r)||[METRO_LOOP];
  function railNear(x,z,w){for(const p of rails){for(let i=1;i<p.points.length;i++){const a=p.points[i-1],b=p.points[i],dx=b.x-a.x,dz=b.z-a.z,f=clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(x-a.x-dx*f,z-a.z-dz*f)<w)return true}}return false}
  function decorationOK(r,d,offset,width,paint=false){
   const q=organicSample(r,d),x=q.x+q.dz*offset,z=q.z-q.dx*offset;
-  for(const row of near(x,z)){if(row.r.id===r.id)continue;const h=hit(row,x,z);if(Math.abs(h.y-q.y)>.22)continue;
+  for(const row of near(x,z)){if(row.r.id===r.id)continue;const h=hit(row,x,z);if(Math.abs(h.y-q.y)>.22&&!(sameJoin(r,row.r,x,z,q.y)&&Math.abs(h.y-q.y)<.80))continue;
    if(paint&&Math.abs(q.dx*row.x+q.dz*row.z)>.955){if(roads.indexOf(r)<roads.indexOf(row.r))continue}
    if(h.distance<h.width/2+width/2+(paint?.65:.16))return false;
   }
@@ -174,7 +200,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   const raisedMainEast=r.id==='existing-downtown-main-east'&&r.path.points.some(p=>p.y>.055);
   const oldDowntownPaint=r.id==='existing-downtown-main-west'||r.id==='existing-downtown-main-east'&&!raisedMainEast;
   const dep=deck?(r.id.includes('river-bridge')?.30:ROAD_DECK_DEPTH):.055;
-  const surface=organicRoadRibbon(r,a,b,{raise:oldDowntownPaint||raisedMainEast?.005:baseRaise,depth:dep,palmUV:isPalm&&palm!==asphalt});
+  const surface=organicRoadRibbon(r,a,b,{raise:oldDowntownPaint||raisedMainEast?.005:baseRaise,depth:dep,palmUV:isPalm&&palm!==asphalt,wallVisible:deck?(p=>!insideConnectedPavement(r,p)):null,capVisible:deck?(p=>!joinedCap(r,p)):null});
   add(surface,isPalm?palm:asphalt);stats.rendered++;stats.roadSegments.push({id:r.id,from:a,to:b,deck});
   const S=sideWidth(r);
   if(S>0&&!deck)for(const side of [-1,1]){
@@ -211,7 +237,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
    for(const side of [-1,1]){
     const off=q=>side*(q.width/2-.17);
     // Ground-level entries are kept open and raised bridge edges protected.
-    const portions=[];let st=null;for(let d=start;d<=end+.001;d+=1){const q=organicSample(r,d),ok=(q.y-surfaceHeight(terrain,q.x,q.z)>.48||r.id.includes('river-bridge'))&&decorationOK(r,d,off(q),.14);if(ok&&st===null)st=d;if(!ok&&st!==null){portions.push([st,Math.max(st,d-.3)]);st=null}}if(st!==null)portions.push([st,end]);
+    const portions=[];let st=null;for(let d=start;d<=end+.001;d+=1){const q=organicSample(r,d),edgeX=q.x+q.dz*off(q),edgeZ=q.z-q.dx*off(q),wetBridgeEdge=r.id.includes('river-bridge')&&[-1.25,0,1.25].some(delta=>{const p=organicSample(r,d+delta),o=off(p);return waterAt(terrain,p.x+p.dz*o,p.z-p.dx*o)}),ok=(r.id.includes('river-bridge')?wetBridgeEdge:q.y-surfaceHeight(terrain,edgeX,edgeZ)>.48)&&decorationOK(r,d,off(q),.14);if(ok&&st===null)st=d;if(!ok&&st!==null){portions.push([st,Math.max(st,d-.3)]);st=null}}if(st!==null)portions.push([st,end]);
     for(const [lo,hi] of portions){if(hi-lo<.2)continue;add(organicRoadRibbon(r,lo,hi,{width:.14,offset:off,raise:.70,depth:.13}),steel);add(organicRoadRibbon(r,lo,hi,{width:.09,offset:off,raise:.36,depth:.08}),steel);stats.guardrails++;
      for(let d=lo+.5;d<hi;d+=lite?3.9:2.8){const p=organicSample(r,d),o=off(p),x=p.x+p.dz*o,z=p.z-p.dx*o;box(x,p.y+.34,z,.12,.68,.12,steel);}
      for(let d=lo+1;d<hi;d+=2.05){const p=organicSample(r,d),o=off(p),x=p.x+p.dz*o,z=p.z-p.dx*o,b=aabb(x,p.y+.35,z,Math.abs(p.dx)*2.18+Math.abs(p.dz)*.14,.70,Math.abs(p.dz)*2.18+Math.abs(p.dx)*.14);colliders.push(b);created.push(b)}
@@ -239,6 +265,6 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  }
  for(const link of graph.pedestrianLinks||[]){add(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.04,depth:.05}),walkMat);stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).
- for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;group.add(o)}}
+ for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;group.add(o)}}
  return{group,stats,colliders:created,dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});group.removeFromParent()}};
 }

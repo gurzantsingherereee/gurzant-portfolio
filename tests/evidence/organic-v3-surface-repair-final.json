@@ -1,0 +1,109 @@
+{
+  "status": "PASS",
+  "scope": "Actual CPU Three mesh intersection and wheel support regression; no browser/GPU/frame-rate claim.",
+  "commands": [
+    "node tests/organic-traffic-surface-proof.mjs --integrated",
+    "node tests/organic-traffic-surface-proof.mjs --integrated --high"
+  ],
+  "Low": {
+    "graphSHA": "f002319606332e1bbcfd9fb8908a38a1ea9c3e511717a6d4286d1e6601d5da3a",
+    "counts": {
+      "arcs": 2573,
+      "laneCentres": 802,
+      "turnArcs": 1768,
+      "bayArcs": 3,
+      "continuousSegments": 73801,
+      "verticalSurfaceProbes": 229122,
+      "gradeSeparatedOverheadProbes": 16278,
+      "missingAuthoredFloorProbes": 0,
+      "bodyHits": 0,
+      "floorHits": 0,
+      "fullWidthSurfaceProbes": 80850
+    },
+    "triangles": 693292,
+    "graphRoads": 292,
+    "laneCache": false,
+    "bodyAffectedArcs": 0,
+    "wheelAffectedArcs": 0,
+    "bodyHits": [],
+    "wheelErrors": [],
+    "widthErrors": [],
+    "scope": "actual integrated authored/generated transport, physical bus bays, actual ground triangles, fixed avenue/metro noninstanced meshes; continuous triangle clipping, not browser FPS"
+  },
+  "High": {
+    "graphSHA": "f002319606332e1bbcfd9fb8908a38a1ea9c3e511717a6d4286d1e6601d5da3a",
+    "counts": {
+      "arcs": 2573,
+      "laneCentres": 802,
+      "turnArcs": 1768,
+      "bayArcs": 3,
+      "continuousSegments": 73801,
+      "verticalSurfaceProbes": 229122,
+      "gradeSeparatedOverheadProbes": 16278,
+      "missingAuthoredFloorProbes": 0,
+      "bodyHits": 0,
+      "floorHits": 0,
+      "fullWidthSurfaceProbes": 80850
+    },
+    "triangles": 781380,
+    "graphRoads": 292,
+    "laneCache": false,
+    "bodyAffectedArcs": 0,
+    "wheelAffectedArcs": 0,
+    "bodyHits": [],
+    "wheelErrors": [],
+    "widthErrors": [],
+    "scope": "actual integrated authored/generated transport, physical bus bays, actual ground triangles, fixed avenue/metro noninstanced meshes; continuous triangle clipping, not browser FPS"
+  },
+  "authoredIndependentControls": {
+    "bazaar": {
+      "counts": {
+        "arcs": 8,
+        "laneCentres": 2,
+        "turnArcs": 6,
+        "bayArcs": 0,
+        "continuousSegments": 120,
+        "verticalSurfaceProbes": 384,
+        "gradeSeparatedOverheadProbes": 0,
+        "missingAuthoredFloorProbes": 0,
+        "bodyHits": 0,
+        "floorHits": 0,
+        "fullWidthSurfaceProbes": 15
+      },
+      "triangles": 696344,
+      "graphRoads": 292,
+      "laneCache": false,
+      "bodyAffectedArcs": 0,
+      "wheelAffectedArcs": 0,
+      "bodyHits": [],
+      "wheelErrors": [],
+      "widthErrors": [],
+      "scope": "actual integrated authored/generated transport, physical bus bays, actual ground triangles, fixed avenue/metro noninstanced meshes; continuous triangle clipping, not browser FPS"
+    },
+    "downtown": {
+      "counts": {
+        "arcs": 28,
+        "laneCentres": 8,
+        "turnArcs": 20,
+        "bayArcs": 0,
+        "continuousSegments": 846,
+        "verticalSurfaceProbes": 2622,
+        "gradeSeparatedOverheadProbes": 98,
+        "missingAuthoredFloorProbes": 0,
+        "bodyHits": 0,
+        "floorHits": 0,
+        "fullWidthSurfaceProbes": 430
+      },
+      "triangles": 696388,
+      "graphRoads": 292,
+      "laneCache": false,
+      "bodyAffectedArcs": 0,
+      "wheelAffectedArcs": 0,
+      "bodyHits": [],
+      "wheelErrors": [],
+      "widthErrors": [],
+      "scope": "actual integrated authored/generated transport, physical bus bays, actual ground triangles, fixed avenue/metro noninstanced meshes; continuous triangle clipping, not browser FPS"
+    }
+  },
+  "laneCache": "Final scene paths were recomputed from exact locked graph because validated cache regeneration occurred concurrently; traffic agent verified regenerated cache equivalence independently."
+}

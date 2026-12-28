@@ -26,3 +26,12 @@ test('cache invalidates exact graph, bus/terrain config or width/water behavior 
  assert.equal(buildOrganicLaneNetwork(graph,{...config,cache:{...tiny,payload:tiny.payload.slice(0,-4)}}).cacheHit,false);
  assert.equal(buildOrganicLaneNetwork(graph,{...config,cache:{...tiny,audit:{...tiny.audit,laneCount:1}}}).cacheHit,false);
 });
+
+test('level-aware closest route includes legal turn connectors, not a different road deck',()=>{
+ const n=buildOrganicLaneNetwork(ORGANIC_CITY,{...opts,cache});
+ const t=n.turns.find(t=>{const p=t.path.points[Math.floor(t.path.points.length/2)];const hit=n.closestLane(p,{levelAware:true,maxDistance:.06,priorY:p.y});return hit?.lane?.kind==='turn';});
+ assert.ok(t,'actual junction middle has legal roadway support beyond trimmed lane endpoints');
+ const p=t.path.points[Math.floor(t.path.points.length/2)],hit=n.closestLane(p,{levelAware:true,maxDistance:.06,priorY:p.y});
+ assert.ok(hit&&Number.isFinite(hit.yaw));assert.ok(Math.abs(hit.y-p.y)<.65);
+ assert.equal(n.closestLane(p,{levelAware:true,maxDistance:.06,priorY:p.y+15}),null,'no far-deck teleport');
+});

@@ -1,0 +1,1435 @@
+{
+  "sourceCommit": "2aff9f2be1cb1f6bfd47ce843ad42004a56254e3",
+  "scope": "actual merged generated transport, physical bus bays and terrain profile; authored pavement floor gaps counted separately; continuous triangle clipping, not rendered FPS",
+  "counts": {
+    "arcs": 2571,
+    "laneCentres": 802,
+    "turnArcs": 1766,
+    "bayArcs": 3,
+    "continuousSegments": 73736,
+    "verticalSurfaceProbes": 228921,
+    "gradeSeparatedOverheadProbes": 1563,
+    "missingAuthoredFloorProbes": 2475,
+    "bodyHits": 24606,
+    "floorHits": 8320
+  },
+  "triangles": 295306,
+  "bodyAffectedArcs": 143,
+  "wheelAffectedArcs": 142,
+  "severeBodyAffectedArcs": {
+    "over25cm": 125,
+    "over50cm": 91
+  },
+  "worstBySource": [
+    {
+      "arc": "creative-east-inner-road@1:1:0",
+      "roads": [
+        "creative-east-inner-road"
+      ],
+      "type": "bus",
+      "along": 24.786,
+      "xyz": [
+        239.194,
+        2.964,
+        4.175
+      ],
+      "relativeHeight": 2.906,
+      "maxRelative": 2.91,
+      "normalY": 0.995,
+      "material": "steel",
+      "area": 0.01,
+      "triangle": [
+        [
+          239.209,
+          2.927,
+          4.55
+        ],
+        [
+          239.338,
+          3.086,
+          2.961
+        ],
+        [
+          239.07,
+          2.927,
+          4.539
+        ]
+      ],
+      "count": 144
+    },
+    {
+      "arc": "ring-east@1:-1:0",
+      "roads": [
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 11.981,
+      "xyz": [
+        287.174,
+        7.152,
+        92.621
+      ],
+      "relativeHeight": 2.326,
+      "maxRelative": 2.327,
+      "normalY": 0.996,
+      "material": "steel",
+      "area": 0.001,
+      "triangle": [
+        [
+          286.203,
+          7.03,
+          91.66
+        ],
+        [
+          287.096,
+          7.154,
+          92.722
+        ],
+        [
+          287.195,
+          7.154,
+          92.623
+        ]
+      ],
+      "count": 148
+    },
+    {
+      "arc": "ring-west@1:-1:1",
+      "roads": [
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 6.228,
+      "xyz": [
+        -211.983,
+        7.175,
+        -136.512
+      ],
+      "relativeHeight": 2.226,
+      "maxRelative": 2.238,
+      "normalY": 0.994,
+      "material": "steel",
+      "area": 0.057,
+      "triangle": [
+        [
+          -211.615,
+          7.061,
+          -135.568
+        ],
+        [
+          -212,
+          7.2,
+          -136.744
+        ],
+        [
+          -212.127,
+          7.2,
+          -136.685
+        ]
+      ],
+      "count": 126
+    },
+    {
+      "arc": "ring-south@1:-1:1",
+      "roads": [
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 4.319,
+      "xyz": [
+        -68.189,
+        7.2,
+        234.711
+      ],
+      "relativeHeight": 1.902,
+      "maxRelative": 1.907,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.007,
+      "triangle": [
+        [
+          -67.299,
+          7.2,
+          234.014
+        ],
+        [
+          -68.634,
+          7.2,
+          234.931
+        ],
+        [
+          -68.544,
+          7.2,
+          235.039
+        ]
+      ],
+      "count": 80
+    },
+    {
+      "arc": "ring-north@1:-1:1",
+      "roads": [
+        "ring-north"
+      ],
+      "type": "bus",
+      "along": 139.118,
+      "xyz": [
+        4.825,
+        7.2,
+        -239.73
+      ],
+      "relativeHeight": 1.874,
+      "maxRelative": 1.879,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.003,
+      "triangle": [
+        [
+          5.946,
+          7.2,
+          -238.835
+        ],
+        [
+          4.673,
+          7.2,
+          -239.864
+        ],
+        [
+          5.859,
+          7.2,
+          -238.725
+        ]
+      ],
+      "count": 68
+    },
+    {
+      "arc": "turn:ring-northwest-west@1:-1:0>ring-west@1:-1:0",
+      "roads": [
+        "ring-northwest-west",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 16.314,
+      "xyz": [
+        -215.81,
+        7.2,
+        -142.867
+      ],
+      "relativeHeight": 1.714,
+      "maxRelative": 1.715,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.004,
+      "triangle": [
+        [
+          -215.43,
+          7.2,
+          -142.402
+        ],
+        [
+          -215.883,
+          7.2,
+          -142.979
+        ],
+        [
+          -215.541,
+          7.2,
+          -142.317
+        ]
+      ],
+      "count": 8
+    },
+    {
+      "arc": "turn:ring-south@1:-1:1>ring-southeast-south@1:-1:0",
+      "roads": [
+        "ring-south",
+        "ring-southeast-south"
+      ],
+      "type": "bus",
+      "along": 0.479,
+      "xyz": [
+        81.86,
+        7.2,
+        242.069
+      ],
+      "relativeHeight": 1.655,
+      "maxRelative": 1.656,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.063,
+      "triangle": [
+        [
+          81.335,
+          7.2,
+          241.518
+        ],
+        [
+          82.347,
+          7.2,
+          242.695
+        ],
+        [
+          81.44,
+          7.2,
+          241.426
+        ]
+      ],
+      "count": 24
+    },
+    {
+      "arc": "turn:ring-south@1:-1:1>south-access-east@1:-1:0",
+      "roads": [
+        "ring-south",
+        "south-access-east"
+      ],
+      "type": "bus",
+      "along": 0.459,
+      "xyz": [
+        81.975,
+        7.2,
+        242.217
+      ],
+      "relativeHeight": 1.622,
+      "maxRelative": 1.656,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.06,
+      "triangle": [
+        [
+          81.335,
+          7.2,
+          241.518
+        ],
+        [
+          82.347,
+          7.2,
+          242.695
+        ],
+        [
+          81.44,
+          7.2,
+          241.426
+        ]
+      ],
+      "count": 28
+    },
+    {
+      "arc": "turn:ring-east@1:-1:0>ring-northeast-east@1:-1:0",
+      "roads": [
+        "ring-east",
+        "ring-northeast-east"
+      ],
+      "type": "bus",
+      "along": 0.475,
+      "xyz": [
+        266.391,
+        7.2,
+        -40.989
+      ],
+      "relativeHeight": 1.644,
+      "maxRelative": 1.645,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.008,
+      "triangle": [
+        [
+          265.762,
+          7.2,
+          -39.878
+        ],
+        [
+          266.521,
+          7.2,
+          -40.99
+        ],
+        [
+          266.398,
+          7.2,
+          -41.056
+        ]
+      ],
+      "count": 4
+    },
+    {
+      "arc": "turn:ring-southwest-south@1:-1:0>ring-south@1:-1:0",
+      "roads": [
+        "ring-southwest-south",
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 16.079,
+      "xyz": [
+        -72.835,
+        7.2,
+        238.55
+      ],
+      "relativeHeight": 1.585,
+      "maxRelative": 1.587,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.025,
+      "triangle": [
+        [
+          -72.281,
+          7.2,
+          238.036
+        ],
+        [
+          -73.176,
+          7.2,
+          238.815
+        ],
+        [
+          -72.189,
+          7.2,
+          238.142
+        ]
+      ],
+      "count": 8
+    },
+    {
+      "arc": "turn:ring-west@1:-1:1>ring-southwest-west@1:-1:0",
+      "roads": [
+        "ring-west",
+        "ring-southwest-west"
+      ],
+      "type": "bus",
+      "along": 1.408,
+      "xyz": [
+        -221.805,
+        7.2,
+        -5.342
+      ],
+      "relativeHeight": 1.58,
+      "maxRelative": 1.581,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.009,
+      "triangle": [
+        [
+          -220.833,
+          7.2,
+          -5.996
+        ],
+        [
+          -222.055,
+          7.2,
+          -5.193
+        ],
+        [
+          -220.754,
+          7.2,
+          -5.881
+        ]
+      ],
+      "count": 32
+    },
+    {
+      "arc": "turn:ring-north@1:-1:0>ring-northwest-north@1:-1:0",
+      "roads": [
+        "ring-north",
+        "ring-northwest-north"
+      ],
+      "type": "bus",
+      "along": 0.47,
+      "xyz": [
+        0.301,
+        7.2,
+        -243.586
+      ],
+      "relativeHeight": 1.567,
+      "maxRelative": 1.567,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0,
+      "triangle": [
+        [
+          0.961,
+          7.2,
+          -243.013
+        ],
+        [
+          0.274,
+          7.2,
+          -243.615
+        ],
+        [
+          0.869,
+          7.2,
+          -242.908
+        ]
+      ],
+      "count": 12
+    },
+    {
+      "arc": "turn:ring-west@1:-1:1>west-access-south@1:-1:0",
+      "roads": [
+        "ring-west",
+        "west-access-south"
+      ],
+      "type": "bus",
+      "along": 1.427,
+      "xyz": [
+        -221.809,
+        7.2,
+        -5.339
+      ],
+      "relativeHeight": 1.469,
+      "maxRelative": 1.477,
+      "normalY": 1,
+      "material": "steel",
+      "area": 0.009,
+      "triangle": [
+        [
+          -220.833,
+          7.2,
+          -5.996
+        ],
+        [
+          -222.055,
+          7.2,
+          -5.193
+        ],
+        [
+          -220.754,
+          7.2,
+          -5.881
+        ]
+      ],
+      "count": 32
+    },
+    {
+      "arc": "turn:west-access-north@1:1:0>ring-west@1:-1:1",
+      "roads": [
+        "west-access-north",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 3.042,
+      "xyz": [
+        -210.824,
+        6.514,
+        -142.773
+      ],
+      "relativeHeight": 0.976,
+      "maxRelative": 1.03,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.181,
+      "triangle": [
+        [
+          -205.181,
+          6.514,
+          -145.659
+        ],
+        [
+          -206.216,
+          6.514,
+          -147.189
+        ],
+        [
+          -214.019,
+          6.514,
+          -139.989
+        ]
+      ],
+      "count": 24
+    },
+    {
+      "arc": "turn:ring-west@1:1:0>ring-northwest-west@1:1:1",
+      "roads": [
+        "ring-west",
+        "ring-northwest-west"
+      ],
+      "type": "bus",
+      "along": 1.909,
+      "xyz": [
+        -217.591,
+        6.514,
+        -144.838
+      ],
+      "relativeHeight": 0.992,
+      "maxRelative": 0.999,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.076,
+      "triangle": [
+        [
+          -217.315,
+          6.514,
+          -144.37
+        ],
+        [
+          -210.12,
+          6.514,
+          -152.124
+        ],
+        [
+          -218.13,
+          6.514,
+          -145.334
+        ]
+      ],
+      "count": 205
+    },
+    {
+      "arc": "turn:ring-east@1:-1:1>east-access-north@1:-1:0",
+      "roads": [
+        "ring-east",
+        "east-access-north"
+      ],
+      "type": "bus",
+      "along": 0.436,
+      "xyz": [
+        261.58,
+        6.515,
+        -39.912
+      ],
+      "relativeHeight": 0.924,
+      "maxRelative": 0.959,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.376,
+      "triangle": [
+        [
+          255.077,
+          6.515,
+          -41.672
+        ],
+        [
+          265.165,
+          6.515,
+          -38.264
+        ],
+        [
+          255.917,
+          6.515,
+          -43.237
+        ]
+      ],
+      "count": 20
+    },
+    {
+      "arc": "turn:ring-northeast-east@1:1:0>ring-east@1:1:0",
+      "roads": [
+        "ring-northeast-east",
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 14.469,
+      "xyz": [
+        267.623,
+        6.515,
+        -42.99
+      ],
+      "relativeHeight": 0.953,
+      "maxRelative": 0.954,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.107,
+      "triangle": [
+        [
+          267.465,
+          6.515,
+          -42.525
+        ],
+        [
+          268.125,
+          6.515,
+          -43.744
+        ],
+        [
+          258.231,
+          6.515,
+          -47.523
+        ]
+      ],
+      "count": 207
+    },
+    {
+      "arc": "turn:ring-southeast-south@1:1:0>ring-south@1:1:0",
+      "roads": [
+        "ring-southeast-south",
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 13.187,
+      "xyz": [
+        86.111,
+        6.515,
+        247.297
+      ],
+      "relativeHeight": 0.938,
+      "maxRelative": 0.94,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.033,
+      "triangle": [
+        [
+          85.759,
+          6.515,
+          246.965
+        ],
+        [
+          86.48,
+          6.515,
+          247.817
+        ],
+        [
+          93.813,
+          6.515,
+          240.229
+        ]
+      ],
+      "count": 189
+    },
+    {
+      "arc": "turn:south-access-west@1:1:0>ring-south@1:-1:1",
+      "roads": [
+        "south-access-west",
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 3.08,
+      "xyz": [
+        -72.391,
+        6.514,
+        234.792
+      ],
+      "relativeHeight": 0.856,
+      "maxRelative": 0.901,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.631,
+      "triangle": [
+        [
+          -69.721,
+          6.514,
+          236.157
+        ],
+        [
+          -77.776,
+          6.514,
+          229.226
+        ],
+        [
+          -70.941,
+          6.514,
+          237.197
+        ]
+      ],
+      "count": 27
+    },
+    {
+      "arc": "turn:ring-north@1:-1:1>north-access-west@1:-1:0",
+      "roads": [
+        "ring-north",
+        "north-access-west"
+      ],
+      "type": "bus",
+      "along": 0.439,
+      "xyz": [
+        0.693,
+        6.514,
+        -239.293
+      ],
+      "relativeHeight": 0.854,
+      "maxRelative": 0.881,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.136,
+      "triangle": [
+        [
+          3.471,
+          6.514,
+          -240.993
+        ],
+        [
+          2.23,
+          6.514,
+          -242.048
+        ],
+        [
+          -3.285,
+          6.514,
+          -232.955
+        ]
+      ],
+      "count": 24
+    },
+    {
+      "arc": "turn:ring-south@1:1:0>ring-southwest-south@1:1:1",
+      "roads": [
+        "ring-south",
+        "ring-southwest-south"
+      ],
+      "type": "bus",
+      "along": 2.376,
+      "xyz": [
+        -75.282,
+        6.514,
+        240.847
+      ],
+      "relativeHeight": 0.868,
+      "maxRelative": 0.872,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.046,
+      "triangle": [
+        [
+          -74.314,
+          6.514,
+          240.131
+        ],
+        [
+          -82.224,
+          6.514,
+          233.103
+        ],
+        [
+          -75.292,
+          6.514,
+          240.99
+        ]
+      ],
+      "count": 179
+    },
+    {
+      "arc": "turn:ring-southwest-west@1:1:1>ring-west@1:1:0",
+      "roads": [
+        "ring-southwest-west",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 13.175,
+      "xyz": [
+        -228.428,
+        6.52,
+        -1.374
+      ],
+      "relativeHeight": 0.866,
+      "maxRelative": 0.872,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.148,
+      "triangle": [
+        [
+          -225.955,
+          6.505,
+          2.969
+        ],
+        [
+          -228.418,
+          6.521,
+          -1.676
+        ],
+        [
+          -228.742,
+          6.521,
+          -1.477
+        ]
+      ],
+      "count": 165
+    },
+    {
+      "arc": "turn:ring-northwest-north@1:1:0>ring-north@1:1:0",
+      "roads": [
+        "ring-northwest-north",
+        "ring-north"
+      ],
+      "type": "bus",
+      "along": 13.412,
+      "xyz": [
+        -2.15,
+        6.514,
+        -245.782
+      ],
+      "relativeHeight": 0.871,
+      "maxRelative": 0.872,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.045,
+      "triangle": [
+        [
+          -1.207,
+          6.514,
+          -245.052
+        ],
+        [
+          -2.212,
+          6.514,
+          -245.94
+        ],
+        [
+          -8.157,
+          6.514,
+          -237.181
+        ]
+      ],
+      "count": 196
+    },
+    {
+      "arc": "turn:ring-southeast-east@1:-1:0>ring-east@1:-1:0",
+      "roads": [
+        "ring-southeast-east",
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 16.43,
+      "xyz": [
+        290.006,
+        6.515,
+        104.4
+      ],
+      "relativeHeight": 0.841,
+      "maxRelative": 0.847,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.886,
+      "triangle": [
+        [
+          293.425,
+          6.515,
+          100.834
+        ],
+        [
+          284.971,
+          6.515,
+          107.297
+        ],
+        [
+          294.309,
+          6.515,
+          102.495
+        ]
+      ],
+      "count": 128
+    },
+    {
+      "arc": "turn:ring-east@1:1:0>ring-southeast-east@1:1:0",
+      "roads": [
+        "ring-east",
+        "ring-southeast-east"
+      ],
+      "type": "bus",
+      "along": 0.466,
+      "xyz": [
+        294.009,
+        6.515,
+        103.858
+      ],
+      "relativeHeight": 0.84,
+      "maxRelative": 0.847,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 1.052,
+      "triangle": [
+        [
+          294.309,
+          6.515,
+          102.495
+        ],
+        [
+          285.65,
+          6.515,
+          108.664
+        ],
+        [
+          295.1,
+          6.515,
+          104.086
+        ]
+      ],
+      "count": 121
+    },
+    {
+      "arc": "turn:east-access-south@1:1:0>ring-east@1:-1:1",
+      "roads": [
+        "east-access-south",
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 5.907,
+      "xyz": [
+        286.926,
+        6.515,
+        104.844
+      ],
+      "relativeHeight": 0.82,
+      "maxRelative": 0.847,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 1.025,
+      "triangle": [
+        [
+          284.245,
+          6.515,
+          105.932
+        ],
+        [
+          284.971,
+          6.515,
+          107.297
+        ],
+        [
+          293.425,
+          6.515,
+          100.834
+        ]
+      ],
+      "count": 43
+    },
+    {
+      "arc": "turn:ring-west@1:1:1>west-access-north@1:-1:0",
+      "roads": [
+        "ring-west",
+        "west-access-north"
+      ],
+      "type": "bus",
+      "along": 4.757,
+      "xyz": [
+        -219.464,
+        6.514,
+        -147.092
+      ],
+      "relativeHeight": 0.806,
+      "maxRelative": 0.815,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.036,
+      "triangle": [
+        [
+          -218.894,
+          6.514,
+          -146.233
+        ],
+        [
+          -211.428,
+          6.514,
+          -153.672
+        ],
+        [
+          -219.602,
+          6.514,
+          -147.082
+        ]
+      ],
+      "count": 214
+    },
+    {
+      "arc": "turn:ring-east@1:1:1>east-access-south@1:-1:0",
+      "roads": [
+        "ring-east",
+        "east-access-south"
+      ],
+      "type": "bus",
+      "along": 2.841,
+      "xyz": [
+        295.85,
+        6.515,
+        105.81
+      ],
+      "relativeHeight": 0.755,
+      "maxRelative": 0.764,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.03,
+      "triangle": [
+        [
+          295.802,
+          6.515,
+          105.573
+        ],
+        [
+          286.855,
+          6.515,
+          111.259
+        ],
+        [
+          296.415,
+          6.515,
+          106.915
+        ]
+      ],
+      "count": 154
+    },
+    {
+      "arc": "turn:east-access-north@1:1:0>ring-east@1:1:1",
+      "roads": [
+        "east-access-north",
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 12.197,
+      "xyz": [
+        269.097,
+        6.515,
+        -45.735
+      ],
+      "relativeHeight": 0.75,
+      "maxRelative": 0.757,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.025,
+      "triangle": [
+        [
+          268.713,
+          6.515,
+          -44.828
+        ],
+        [
+          269.215,
+          6.515,
+          -45.757
+        ],
+        [
+          259.479,
+          6.515,
+          -49.828
+        ]
+      ],
+      "count": 206
+    },
+    {
+      "arc": "turn:south-access-east@1:1:0>ring-south@1:1:1",
+      "roads": [
+        "south-access-east",
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 11.731,
+      "xyz": [
+        88.178,
+        6.521,
+        249.439
+      ],
+      "relativeHeight": 0.725,
+      "maxRelative": 0.743,
+      "normalY": 1,
+      "material": "asphalt",
+      "area": 0.605,
+      "triangle": [
+        [
+          90.96,
+          6.503,
+          244.97
+        ],
+        [
+          87.078,
+          6.521,
+          248.49
+        ],
+        [
+          90.659,
+          6.521,
+          252.092
+        ]
+      ],
+      "count": 191
+    }
+  ],
+  "worstWheelErrors": [
+    {
+      "arc": "creative-east-inner-road@1:1:0",
+      "roads": [
+        "creative-east-inner-road"
+      ],
+      "type": "bus",
+      "along": 27.169,
+      "track": 0,
+      "xyz": [
+        238.97,
+        0.058,
+        6.829
+      ],
+      "observed": 2.699,
+      "material": "steel",
+      "terrain": -0.1,
+      "error": 2.641,
+      "reason": "upper face inside vehicle",
+      "count": 120
+    },
+    {
+      "arc": "ring-east@1:-1:0",
+      "roads": [
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 11.502,
+      "track": 0.912,
+      "xyz": [
+        287.441,
+        4.85,
+        92.963
+      ],
+      "observed": 7.167,
+      "material": "steel",
+      "terrain": -0.1,
+      "error": 2.317,
+      "reason": "upper face inside vehicle",
+      "count": 75
+    },
+    {
+      "arc": "ring-east@1:-1:1",
+      "roads": [
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 14.384,
+      "track": 0,
+      "xyz": [
+        284.828,
+        4.665,
+        90.432
+      ],
+      "observed": 6.859,
+      "material": "steel",
+      "terrain": -0.1,
+      "error": 2.195,
+      "reason": "upper face inside vehicle",
+      "count": 123
+    },
+    {
+      "arc": "creative-east-inner-road@1:-1:0",
+      "roads": [
+        "creative-east-inner-road"
+      ],
+      "type": "bus",
+      "along": 16.691,
+      "track": -0.912,
+      "xyz": [
+        238.859,
+        0.058,
+        13.583
+      ],
+      "observed": 2.042,
+      "material": "steel",
+      "terrain": -0.1,
+      "error": 1.984,
+      "reason": "upper face inside vehicle",
+      "count": 57
+    },
+    {
+      "arc": "ring-east@1:1:0",
+      "roads": [
+        "ring-east"
+      ],
+      "type": "bus",
+      "along": 143.33,
+      "track": -0.912,
+      "xyz": [
+        292.19,
+        5.306,
+        99.048
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": 0.132,
+      "error": 1.894,
+      "reason": "upper face inside vehicle",
+      "count": 19
+    },
+    {
+      "arc": "ring-south@1:-1:1",
+      "roads": [
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 2.88,
+      "track": 0,
+      "xyz": [
+        -69.337,
+        5.376,
+        235.648
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": 0.222,
+      "error": 1.824,
+      "reason": "upper face inside vehicle",
+      "count": 22
+    },
+    {
+      "arc": "ring-north@1:-1:1",
+      "roads": [
+        "ring-north"
+      ],
+      "type": "bus",
+      "along": 140.077,
+      "track": 0,
+      "xyz": [
+        3.667,
+        5.403,
+        -240.646
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": 0.16,
+      "error": 1.797,
+      "reason": "upper face inside vehicle",
+      "count": 21
+    },
+    {
+      "arc": "ring-west@1:-1:0",
+      "roads": [
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 0,
+      "track": -0.912,
+      "xyz": [
+        -215.764,
+        5.485,
+        -142.81
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": -0.083,
+      "error": 1.715,
+      "reason": "upper face inside vehicle",
+      "count": 10
+    },
+    {
+      "arc": "turn:ring-northwest-west@1:-1:0>ring-west@1:-1:0",
+      "roads": [
+        "ring-northwest-west",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 16.314,
+      "track": -0.912,
+      "xyz": [
+        -215.764,
+        5.485,
+        -142.81
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": -0.083,
+      "error": 1.715,
+      "reason": "upper face inside vehicle",
+      "count": 93
+    },
+    {
+      "arc": "turn:ring-northwest-west@1:-1:1>ring-west@1:-1:0",
+      "roads": [
+        "ring-northwest-west",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 16.702,
+      "track": -0.912,
+      "xyz": [
+        -215.763,
+        5.485,
+        -142.819
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": -0.083,
+      "error": 1.715,
+      "reason": "upper face inside vehicle",
+      "count": 95
+    },
+    {
+      "arc": "ring-south@1:-1:0",
+      "roads": [
+        "ring-south"
+      ],
+      "type": "bus",
+      "along": 0.959,
+      "track": 0.912,
+      "xyz": [
+        -71.568,
+        5.532,
+        237.57
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": 0.261,
+      "error": 1.668,
+      "reason": "upper face inside vehicle",
+      "count": 4
+    },
+    {
+      "arc": "ring-north@1:-1:0",
+      "roads": [
+        "ring-north"
+      ],
+      "type": "bus",
+      "along": 142.967,
+      "track": 0.912,
+      "xyz": [
+        1.436,
+        5.554,
+        -242.567
+      ],
+      "observed": 7.2,
+      "material": "steel",
+      "terrain": 0.247,
+      "error": 1.646,
+      "reason": "upper face inside vehicle",
+      "count": 4
+    },
+    {
+      "arc": "ring-west@1:-1:1",
+      "roads": [
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 5.749,
+      "track": 0,
+      "xyz": [
+        -212.253,
+        4.966,
+        -136.739
+      ],
+      "observed": 6.514,
+      "material": "asphalt",
+      "terrain": -0.1,
+      "error": 1.548,
+      "reason": "upper face inside vehicle",
+      "count": 38
+    },
+    {
+      "arc": "layby-creative-east-inner-road--1-31",
+      "roads": [
+        "creative-east-inner-road"
+      ],
+      "type": "bus",
+      "along": 3.824,
+      "track": 0,
+      "xyz": [
+        239.071,
+        0.058,
+        20.796
+      ],
+      "observed": 1.321,
+      "material": "steel",
+      "terrain": -0.1,
+      "error": 1.263,
+      "reason": "upper face inside vehicle",
+      "count": 27
+    },
+    {
+      "arc": "turn:west-access-north@1:1:0>ring-west@1:-1:1",
+      "roads": [
+        "west-access-north",
+        "ring-west"
+      ],
+      "type": "bus",
+      "along": 3.042,
+      "track": 0,
+      "xyz": [
+        -211.719,
+        5.485,
+        -142.44
+      ],
+      "observed": 6.514,
+      "material": "asphalt",
+      "terrain": -0.071,
+      "error": 1.03,
+      "reason": "upper face inside vehicle",
+      "count": 21
+    }
+  ]
+}

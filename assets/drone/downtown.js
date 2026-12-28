@@ -26,7 +26,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
   const response=await fetch(modelUrl);if(!response.ok)throw Error('Downtown GLB unavailable');
   const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const gltf=await new GLTFLoader().parseAsync(bytes,'');if(closed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}
-  let removed=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;if(waterMaterial)removed+=removeLegacyHighway(o,d);o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
+  let removed=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;if(waterMaterial)removed+=removeLegacyHighway(o,d);if(o.material.name==='weathered asphalt')o.userData.trafficRoadSurface=true;o.castShadow=!lite;o.receiveShadow=true;if(!lite){const kind=/asphalt|road/i.test(o.material.name)?'road':/concrete|stone|curb|limestone/i.test(o.material.name)?'concrete':/glass/i.test(o.material.name)?'glass':null;if(kind)citySurface(o.material,kind,weather)}if(waterMaterial){
    // Original baked distant skyline is decorative only; shift it beyond the playable north boundary
    // so the newly connected north frontage is not concealed by noncolliding towers.
    const pos=o.geometry.attributes.position;let changed=false;
