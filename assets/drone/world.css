@@ -128,3 +128,12 @@
 .metro-frame{position:absolute;bottom:-40px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#152430;padding:6px 10px;border-radius:7px;white-space:nowrap;pointer-events:auto}
 .metro-tunnel .flight-canvas{filter:brightness(.36)}
 @media(max-width:760px){.robot-guide{top:46%;right:8px;font-size:11px}.metro-frame{bottom:0}.interior-hud button{min-height:35px;padding:7px 9px}}
+/* Phase 5: photo lab, game HUD, reward controls. */
+.game-hud{position:absolute;top:clamp(160px,24vh,220px);left:50%;transform:translateX(-50%);max-width:min(90vw,480px);z-index:2;display:flex;align-items:center;gap:8px;background:#152430e9;border:1px solid #e8c18a55;border-radius:8px;padding:8px 12px;font-size:12px}
+.game-hud button{min-height:30px;padding:5px 8px}
+.flight-dialog .photo-preview{width:100%;max-height:40vh;object-fit:contain;border:1px solid #c7d6dd40;margin:8px 0;border-radius:6px}
+.flight-dialog input{width:100%;padding:9px;background:#213747;color:#fff;border:1px solid #ffffff44;border-radius:5px;margin:8px 0}
+.flight-dialog ul{padding:5px 0 5px 20px;max-height:34vh;overflow:auto}.flight-dialog li{margin:5px 0;font-size:13px}
+.dance-pulse{width:70px;height:70px;border-radius:50%;margin:16px auto;background:#ba7759;transform:scale(.9);transition:background .18s,transform .18s}
+.dance-pulse.on{background:#f1ac77;transform:scale(1.04)}
+@media(prefers-reduced-motion:reduce){.dance-pulse{transition:none;transform:none!important}}
