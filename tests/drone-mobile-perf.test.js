@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
 import {viewportRect,lockFlightViewport} from '../assets/drone/mobile-viewport.js';
 import {protectFlightCamera} from '../assets/drone/camera-safety.js';
-import {RenderBudget,QUALITY_SETTINGS} from '../assets/drone/graphics-quality.js';
+import {RenderBudget,QUALITY_SETTINGS,FramePacer,QualityGovernor} from '../assets/drone/graphics-quality.js';
 const box=(a,b,c,d,e,f)=>({minX:a,maxX:b,minY:c,maxY:d,minZ:e,maxZ:f});
 const inside=(p,b,pad=.35)=>p[0]>b.minX-pad&&p[0]<b.maxX+pad&&p[1]>b.minY-pad&&p[1]<b.maxY+pad&&p[2]>b.minZ-pad&&p[2]<b.maxZ+pad;
 test('iPhone landscape/portrait toolbar geometry, notebook DPR and exact page unlock',()=>{
@@ -30,4 +30,48 @@ test('steep ground, roof and sudden view change do not cut into collision or gro
  const p=protectFlightCamera({state:s,wanted:[0,3,5],target:[0,3,-5],floorAt:floor,boxes:[],previous:[0,2.8,-6],smooth:.6});
  assert(p.position[1]>=floor(p.position[0],p.position[2])+.35);
  const roof=box(-3,3,0,13,-3,3),trapped=protectFlightCamera({state:s,wanted:[0,3,5],target:[0,3,-5],boxes:[roof],floorAt:()=>0});assert(!inside(trapped.position,roof),JSON.stringify(trapped));
+});
+
+const refreshRates=[60,90,120,144,165];
+test('deadline carry yields exactly 30/60 scheduled renders on ideal 60/90/120/144/165Hz callbacks without false Auto downgrade',()=>{
+ for(const target of [30,60])for(const hz of refreshRates){
+  const mobile=target===30,pacer=new FramePacer(),governor=new QualityGovernor({mobile}),budget=new RenderBudget({mobile}),interval=budget.frameInterval(),draws=[];
+  for(let i=0;i<hz*20;i++){
+   const now=i*1000/hz;
+   if(!pacer.accept(now,interval))continue;
+   if(draws.length){
+    const delta=(now-draws.at(-1))/1000;
+    assert(delta>0&&delta<=(Math.ceil(hz/target)+1e-6)/hz, `${target} @ ${hz}Hz unexpected gap ${delta}`);
+    const state=governor.sample(delta,true);
+    if(state)budget.observe(state.fps,governor.mode);
+   }
+   draws.push(now);
+  }
+  assert.equal(draws.length,target*20,`${target} @ ${hz}Hz`);
+  assert.equal(governor.fps,target,`${target} @ ${hz}Hz observed cadence`);
+  assert.equal(governor.tier,mobile?'low':'high','ideal callbacks must not cause Auto downgrade');
+  assert.equal(budget.scale,1,'ideal callbacks must not reduce framebuffer scale');
+ }
+});
+test('missed slots and multi-second suspension never create a draw backlog',()=>{
+ const p=new FramePacer(),interval=1000/60;
+ assert(p.accept(0,interval));assert(!p.accept(0,interval));assert(!p.accept(8,interval));assert(p.accept(17,interval));
+ // A missed entire slot rebases at the current callback; the clock cannot
+ // emit a second draw immediately even if ten thousand deadlines were missed.
+ assert(p.accept(107,interval));assert(!p.accept(107.1,interval));assert(!p.accept(115,interval));assert(p.accept(124,interval));
+ assert(p.accept(200000,interval));assert(!p.accept(200000,interval));assert(!p.accept(200006,interval));assert(p.accept(200017,interval));
+ // A hidden/visible reset allows one fresh draw, not accumulated deadlines.
+ p.reset();assert(p.accept(500000,interval));assert(!p.accept(500001,interval));assert(p.accept(500017,interval));
+ // Backwards/replaced clock and invalid input are handled without corrupting pacing.
+ assert(p.accept(10,interval));assert(!p.accept(10,interval));assert(!p.accept(NaN,interval));assert(!p.accept(25,0));assert(p.accept(27,interval));
+});
+test('target changes rebase from last draw; graphics tier changes keep the same cadence',()=>{
+ const p=new FramePacer(),desktop=new RenderBudget(),mobile=new RenderBudget({mobile:true});
+ assert(p.accept(100,desktop.frameInterval()));
+ assert(!p.accept(106,mobile.frameInterval()));assert(!p.accept(125,mobile.frameInterval()));assert(p.accept(134,mobile.frameInterval()));
+ mobile.reset('medium',true);
+ assert(!p.accept(140,mobile.frameInterval()));assert(!p.accept(160,mobile.frameInterval()));assert(p.accept(167,mobile.frameInterval()));
+ // Switching to the faster target must not render two back-to-back frames.
+ assert(!p.accept(172,desktop.frameInterval()));assert(p.accept(184,desktop.frameInterval()));assert(!p.accept(185,desktop.frameInterval()));
+ desktop.reset('low',true);assert(!p.accept(191,desktop.frameInterval()));assert(p.accept(201,desktop.frameInterval()));
 });

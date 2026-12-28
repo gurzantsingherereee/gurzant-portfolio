@@ -58,3 +58,32 @@ export class RenderBudget{
  }
  frameInterval(){return 1000/this.target}
 }
+
+
+/**
+ * RAF timestamps follow the display's cadence, not the requested frame rate.
+ * Carry the ideal deadline rather than anchoring every slot to the slightly
+ * late actual draw (which loses frames on 90/144/165Hz displays). The callback
+ * still permits at most ONE draw. If an entire slot was missed, discard the
+ * backlog and rebase instead of attempting a burst of catch-up frames.
+ */
+export class FramePacer {
+ constructor(){this.reset()}
+ reset(){this.deadline=null;this.lastDraw=null;this.interval=null}
+ accept(now,interval){
+  if(!Number.isFinite(now)||!Number.isFinite(interval)||interval<=0)return false;
+  // RAF normally never goes backwards, but a replaced clock must rebase.
+  if(this.lastDraw!==null&&now<this.lastDraw)this.reset();
+  if(this.interval!==interval){
+   this.interval=interval;
+   this.deadline=this.lastDraw===null?now:this.lastDraw+interval;
+  }
+  // Sub-millisecond tolerance is for timestamp rounding, not extra FPS.
+  const epsilon=Math.min(.25,interval*.015);
+  if(now===this.lastDraw||now+epsilon<this.deadline)return false;
+  const lateness=now-this.deadline;
+  this.deadline=lateness>=interval-epsilon?now+interval:this.deadline+interval;
+  this.lastDraw=now;
+  return true;
+ }
+}

@@ -31,7 +31,7 @@ import {resolveMovement} from './collision.js';
 import {resolveLandingTarget,createRoofLandingProbe,clearLandingColumn,landingApproachClear} from './free-landing.js';
 import {protectFlightCamera,protectCinematicEye} from './camera-safety.js';
 import {lockFlightViewport} from './mobile-viewport.js';
-import {QualityGovernor,QUALITY_SETTINGS,RenderBudget} from './graphics-quality.js';
+import {QualityGovernor,QUALITY_SETTINGS,RenderBudget,FramePacer} from './graphics-quality.js';
 import {SKY_CREDIT} from './sky-light.js';
 import {GOLDIE_CREDIT} from './real-goldie.js';
 import './world.css';
@@ -82,10 +82,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const panelMotionPlayers=[];const outdoorMotion=createBillboardMotion({getMounts:()=>model?.cityDetails?.campaignMounts||[],status:text=>{q('[data-motion-status]').textContent=text}});
   const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null;const heightPointers=new Map();
   let walkingReturn=false,activeContext=null,cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0,interiorReturn=null;
-  let last=0,lastHud=0,lastAmbient=0,lastRender=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
+  let last=null,lastHud=0,lastAmbient=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
   const mobile=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints||0)>0;
   const weak=runtime.forceLow===true||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
-  const governor=new QualityGovernor({mobile,weak}),budget=new RenderBudget({mobile,weak});
+  const governor=new QualityGovernor({mobile,weak}),budget=new RenderBudget({mobile,weak}),pacer=new FramePacer();
   if(runtime.forceLow===true)governor.choose('low');let lite=governor.tier==='low';q('[data-quality]').value=governor.mode;
   function exit() {
     if(disposed)return;
@@ -165,7 +165,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(window,'blur',clearInput);
   on(window,'pagehide',exit);
   on(document,'visibilitychange',()=>{
-    clearInput();last=0;audio?.visible(!document.hidden);
+    clearInput();last=null;audio?.visible(!document.hidden);
     if(document.hidden){outdoorMotion.clear();interior?.stopMotion?.();q('[data-room-motion]').textContent='Play room motion';q('[data-room-next-motion]').hidden=true;panelMotionPlayers.forEach(p=>p.stop());qa('video').forEach(v=>v.pause());}
   });
   function toggleMute(){
@@ -502,7 +502,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(window,'resize',resize);
   on(window,'orientationchange',()=>{clearInput();resize();firstFrame=true});
   if(window.visualViewport){on(window.visualViewport,'resize',resize);on(window.visualViewport,'scroll',resize)}
-  on(document,'visibilitychange',()=>{last=0;lastRender=0;governor.resetWindow();if(document.hidden)clearInput();else{firstFrame=true;resize()}});
+  on(document,'visibilitychange',()=>{last=null;pacer.reset();governor.resetWindow();if(document.hidden)clearInput();else{firstFrame=true;resize()}});
   // Terrain lookup is static during flight, so bound a fine-grained camera cache.
   const floorCache=new Map();
   function cameraFloor(x,z){const terrain=activeTerrain();if(!terrain)return -.1;const key=Math.round(x*8)+','+Math.round(z*8);let y=floorCache.get(key);if(y===undefined){y=Math.max(terrain.heightAt(x,z),terrain.waterAt(x,z)?.level??-Infinity);if(floorCache.size>768)floorCache.clear();floorCache.set(key,y)}return y;}
@@ -510,11 +510,13 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(disposed||phase==='error')return;
     try{
     syncControlHud();
-    if(document.hidden){last=0;lastRender=0;raf=requestAnimationFrame(frame);return}
-    // Limit actual renders to the requested device budget, not the display's
-    // 120Hz vsync. The elapsed/input step measures time between rendered frames.
-    if(lastRender&&now-lastRender<budget.frameInterval()-1.25){raf=requestAnimationFrame(frame);return}
-    lastRender=now;const rawDt=last?(now-last)/1000:0,dt=Math.min(rawDt,.13);last=now;elapsed+=dt;
+    if(document.hidden){last=null;pacer.reset();raf=requestAnimationFrame(frame);return}
+    // Carry the scheduled deadline between callbacks. Measuring from the
+    // previous actual draw causes persistent quantization loss on high-refresh
+    // displays (e.g. 48 instead of 60 ideal draws/sec at 144Hz). Actual elapsed
+    // draw time still feeds simulation and the graphics governor.
+    if(!pacer.accept(now,budget.frameInterval())){raf=requestAnimationFrame(frame);return}
+    const rawDt=last===null?0:Math.max(0,(now-last)/1000),dt=Math.min(rawDt,.13);last=now;elapsed+=dt;
     const activeFrame=phase==='flying'&&!document.hidden&&q('[data-dialog]').hidden;if(budget.observeFrame(rawDt,activeFrame,governor.mode))resize();const performanceResult=governor.sample(rawDt,activeFrame);if(performanceResult){q('[data-fps]').textContent=performanceResult.fps+' FPS · '+performanceResult.tier;if(performanceResult.changed)applyGraphics(performanceResult.tier,true);else if(budget.observe(performanceResult.fps,governor.mode))resize()}
     if(!document.hidden){
       if(phase==='interior'&&interior){outdoorMotion.clear();interior.update(elapsed);const left=keys.has('a')||keys.has('arrowleft'),right=keys.has('d')||keys.has('arrowright'),forward=keys.has('w')||keys.has('arrowup'),back=keys.has('s')||keys.has('arrowdown');const roomControl=q('[data-dialog]').hidden;roomAngle=wrapAngle(roomAngle+(roomControl?Number(right)-Number(left):0)*1.9*dt);interior.walkView?.(roomAngle,roomControl?(Number(forward)-Number(back))*2.7*dt:0);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}

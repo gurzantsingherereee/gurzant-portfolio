@@ -1,13 +1,16 @@
 // Actual entry fallback and live world DOM/Three CPU scene at emulated iPhone
-// landscape/portrait. Renderer is an instrumented CPU double, not GPU or phone FPS.
+// landscape/portrait or desktop cadence (--desktop). Renderer is an instrumented
+// CPU double; ideal RAF timestamps test scheduling, not GPU or device FPS.
 import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
 installGLTFTestTransport();
+const desktop=process.argv.includes('--desktop'),target=desktop?60:30;
 const win=new Window({url:'https://air.test/'}),doc=win.document;
-for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
-Object.defineProperty(doc,'hidden',{value:false,configurable:true});
+for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:!desktop&&q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
+Object.defineProperty(doc,'hidden',{value:false,writable:true,configurable:true});
+Object.defineProperty(win.navigator,'maxTouchPoints',{value:desktop?0:5,configurable:true});
 Object.defineProperty(win,'devicePixelRatio',{value:3,configurable:true});
 const vv=new win.EventTarget();Object.assign(vv,{width:812,height:375,offsetLeft:47,offsetTop:0});Object.defineProperty(win,'visualViewport',{value:vv,configurable:true});
 doc.head.innerHTML='<meta name="viewport" content="width=device-width, initial-scale=1">';
@@ -33,12 +36,23 @@ try{
  let done=false,initError;const launched=startDrone({entry:q('#entry'),onExit:()=>{},runtime:{forceLow:true,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>buildScene(null,t,l,low,opts),createAudio:()=>audio}}).then(v=>{stop=v;done=true},e=>{initError=e;done=true});
  for(let i=0;i<80&&!done;i++){await sleep(0);if(q('[data-skip-launch]')&&!q('[data-skip-launch]').disabled)q('[data-skip-launch]').click();step()}
  await launched;if(initError)throw initError;assert.equal(typeof stop,'function');
- const overlay=q('.drone-interface');assert(overlay);assert.equal(overlay.style.getPropertyValue('--flight-vp-width'),'812px');assert.equal(overlay.style.getPropertyValue('--flight-vp-left'),'47px');assert.equal(doc.body.style.position,'fixed');assert.equal(rendererStats.w,812);assert.equal(rendererStats.h,375);assert(rendererStats.r<.88);assert(812*375*rendererStats.r**2<=250001);assert.equal(renderer.shadowMap.enabled,false);
+ const overlay=q('.drone-interface');assert(overlay);assert.equal(overlay.style.getPropertyValue('--flight-vp-width'),'812px');assert.equal(overlay.style.getPropertyValue('--flight-vp-left'),'47px');assert.equal(doc.body.style.position,'fixed');assert.equal(rendererStats.w,812);assert.equal(rendererStats.h,375);if(desktop){assert(rendererStats.r<=1);assert(812*375*rendererStats.r**2<=750001)}else{assert(rendererStats.r<.88);assert(812*375*rendererStats.r**2<=250001)}assert.equal(renderer.shadowMap.enabled,false);
  for(let i=0;i<22;i++)step();if(q('[data-skip-sweep]')&&!q('.sweep-label').hidden)q('[data-skip-sweep]').click();if(q('[data-skip-zone]')&&!q('.zone-cinematic').hidden)q('[data-skip-zone]').click();
- const before=rendererStats.renders;for(let i=0;i<120;i++)step(1000/120);const actualScheduled=rendererStats.renders-before;assert(actualScheduled>=27&&actualScheduled<=31,'120Hz host must schedule ~30 mobile draws, observed '+actualScheduled);assert(rendererStats.maxNear<=.075+.00001);
+ const sample=hz=>{const before=rendererStats.renders;for(let i=0;i<hz;i++)step(1000/hz);const draws=rendererStats.renders-before;assert(Math.abs(draws-target)<=1,`${hz}Hz host must schedule ~${target} draws, observed ${draws}`);return draws};
+ const actualScheduled=Object.fromEntries([60,90,120,144,165].map(hz=>[hz,sample(hz)]));assert(rendererStats.maxNear<=.075+.00001);
+ // A visible blocked callback must produce just one draw and discard its
+ // missed slots; tiny subsequent callbacks cannot empty a phantom backlog.
+ let before=rendererStats.renders;step(10000);assert.equal(rendererStats.renders,before+1);step(1);step(1);assert.equal(rendererStats.renders,before+1);step(1000/target);assert.equal(rendererStats.renders,before+2);
+ // Real visibility handlers suspend draws and restart a fresh cadence.
+ doc.hidden=true;doc.dispatchEvent(new win.Event('visibilitychange'));before=rendererStats.renders;step(50000);assert.equal(rendererStats.renders,before);
+ doc.hidden=false;doc.dispatchEvent(new win.Event('visibilitychange'));step(1);assert.equal(rendererStats.renders,before+1);step(1);assert.equal(rendererStats.renders,before+1);
+ // Switching actual quality controls changes geometry/buffer quality, not
+ // the device's frame target and not the accumulated timing phase.
+ const quality=q('[data-quality]');quality.value='medium';quality.dispatchEvent(new win.Event('change',{bubbles:true}));const medium=sample(144);
+ quality.value='low';quality.dispatchEvent(new win.Event('change',{bubbles:true}));const low=sample(165);assert(!q('.flight-error')||q('.flight-error').hidden);
  // iOS landscape safe-left and visual viewport offset disappear on rotation.
  Object.assign(vv,{width:393,height:722,offsetLeft:0,offsetTop:18});vv.dispatchEvent(new win.Event('resize'));
  assert.equal(rendererStats.w,393);assert.equal(rendererStats.h,722);assert.equal(overlay.style.getPropertyValue('--flight-vp-left'),'0px');assert.equal(overlay.style.getPropertyValue('--flight-vp-top'),'18px');
  click('[data-menu]');assert(overlay.classList.contains('flight-menu-open'));click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));assert.equal(doc.body.style.position,'');assert.equal(doc.body.style.overflow,'');assert.equal(doc.head.querySelector('meta').content,'width=device-width, initial-scale=1');assert(!q('main').inert);
- console.log(JSON.stringify({entryNoWebGLFallback:'PASS',actualSceneCPU:'PASS',mobileSchedule:{simulatedVsyncCallbacks:120,scheduledDraws:actualScheduled,notMeasuredFPS:true},portraitBuffer:[rendererStats.w,rendererStats.h],physicalPixelRatio:rendererStats.r,landscapeToPortraitAndMetaRestore:'PASS',renderer:'instrumented CPU test double'}));
+ console.log(JSON.stringify({entryNoWebGLFallback:'PASS',actualSceneCPU:'PASS',schedule:{target,idealCallbackHzToScheduledDraws:actualScheduled,afterGraphicsChange:{mediumAt144Hz:medium,lowAt165Hz:low},suspendAndResume:'PASS',missedSlotsDiscarded:'PASS',notMeasuredFPS:true},portraitBuffer:[rendererStats.w,rendererStats.h],physicalPixelRatio:rendererStats.r,landscapeToPortraitAndMetaRestore:'PASS',renderer:'instrumented CPU test double'}));
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
