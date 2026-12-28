@@ -8,7 +8,9 @@ import {createCityLife} from './city-life.js';
 import {aabb} from './collision.js';
 import {createOldBazaar,createBazaarFrontage,OLD_BAZAAR_COLLIDERS} from './old-bazaar.js';
 import {createDowntown,downtownColliders,loadDowntownHDR} from './downtown.js';
-import {roadSegment} from './traffic-paths.js';
+import {roadSegment,closestRoad} from './traffic-paths.js';
+import {createCityInfill} from './city-infill.js';
+import {planInfillBuilding} from './infill-layout.js';
 import {AVENUE,isAvenueRoad,inAvenueFootprint,toLocal} from './avenue/layout.js';
 import {createPalmAvenue,createAvenueRoad} from './palm-avenue.js';
 import {citySurface} from './surface-shaders.js';
@@ -170,23 +172,24 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
  const zones=[LAUNCH,...DISTRICTS,CONTACT];
  const nearRoad=(x,z)=>ROAD_LINKS.some(([a,b])=>roadDistance({x,z},a,b)<19);
  const dd=DISTRICTS.find(d=>d.id==='tech');const spare=(x,z)=>!inAvenueFootprint(x,z,10)&&!(Math.abs(x-dd.x)<80&&Math.abs(z-dd.z)<72)&&!zones.some(d=>Math.hypot(x-d.x,z-d.z)<(d===LAUNCH?31:d.id==='food'?65:46))&&!nearRoad(x,z);
- for(let x=-205;x<=205;x+=24)for(let z=-205;z<=205;z+=24){
-   if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*6,w=8+rnd(n+17)*7,d=8+rnd(n+21)*7;
-   buildingData.push([x,z,w,h,d,Math.floor(rnd(n)*3)]);colliders.push(aabb(x,h/2,z,w,h,d));
+ for(let gx=-205;gx<=205;gx+=21)for(let gz=-205;gz<=205;gz+=21){
+   const seed=(gx+300)*.57+gz,x=gx+(rnd(seed+200)-.5)*3.2,z=gz+(rnd(seed+201)-.5)*3.2;if(!spare(x,z))continue;const n=(x+300)*.57+z,h=6+rnd(n+7)*7,w=9+rnd(n+17)*6,d=9+rnd(n+21)*5;
+   buildingData.push([x,z,w,h,d,Math.floor(rnd(n)*3)]);
    for(let y=1.8;y<h-.8;y+=2.75)for(let q=-w*.24;q<=w*.25+.1;q+=w*.48)windowData.push([x+q,y,z+d/2+.06,w*.30,.9,.12]);
    if(rnd(n+73)>.3)treeData.push([x+w*.62+2,z+d*.42]);
  }
  for(let i=0;i<42;i++){const a=i*Math.PI*2/42,r=245+rnd(i+80)*49,x=Math.cos(a)*r,z=Math.sin(a)*r,w=10+rnd(i+62)*6,d=9+rnd(i+22)*7,h=7+rnd(i+95)*9;buildingData.push([x,z,w,h,d,i%3]);for(let y=2;y<h-.8;y+=2.8)windowData.push([x,y,z+d/2+.06,w*.72,.8,.1]);treeData.push([x+11,z+6])}
  const instance=(geo,material,list)=>{if(!list.length)return;const o=new T.InstancedMesh(geo,material,list.length),m=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3();for(let i=0;i<list.length;i++){const row=list[i];m.compose(v.set(row[0],row[1],row[2]),q,s.set(row[3],row[4],row[5]));o.setMatrixAt(i,m)}o.castShadow=!lite;o.receiveShadow=!lite;scene.add(o);return o};
  const facades=[mat('#cbb699'),mat('#9f9b82'),mat('#c88f6e')];
- const nearInfill=buildingData.filter(b=>Math.hypot(b[0],b[1])<205);
- const infillInstances=createBazaarFrontage(scene,nearInfill.map((b,i)=>({model:['House_2','House_3','House_4'][i%3],x:b[0],z:b[1],y:0,yaw:(i%4)*Math.PI/2,scale:Math.min(1.1,b[2]/9)})),lite);
- frontageInstances.push(infillInstances);
- infillInstances.ready.then(()=>{for(const mesh of infillFallback)mesh.visible=false}).catch(e=>console.warn('Infill GLB fallback:',e?.message));
+ const withinCity=(x,z)=>Math.abs(x)<=205&&Math.abs(z)<=205;const nearInfill=buildingData.filter(b=>withinCity(b[0],b[1]));
+ const infillPlacements=nearInfill.map((b,i)=>planInfillBuilding(b,i,closestRoad({x:b[0],z:b[1]})));
+ for(const p of infillPlacements){const h=Math.max(p.h,p.fallbackH)+.4;colliders.push(aabb(p.lotX,h/2,p.lotZ,Math.max(p.w,p.fallbackW)+.3,h,Math.max(p.d,p.fallbackD)+.3))}
+ const infillInstances=createCityInfill(scene,infillPlacements,lite);frontageInstances.push(infillInstances);
+ infillInstances.ready.then(ok=>{if(ok)for(const mesh of infillFallback)mesh.visible=false});
  const infillFallback=[];
 
- for(let i=0;i<3;i++){for(const near of [true,false]){const d=buildingData.filter(b=>b[5]===i&&(Math.hypot(b[0],b[1])<205)===near);const blocks=instance(new T.BoxGeometry(1,1,1),facades[i],d.map(b=>[b[0],b[3]/2,b[1],b[2],b[3],b[4]])),caps=instance(new T.BoxGeometry(1,1,1),white,d.map(b=>[b[0],b[3]+.14,b[1],b[2]+.3,.28,b[4]+.3]));if(near){if(blocks)infillFallback.push(blocks);if(caps)infillFallback.push(caps)}}}
- const nearWindows=instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>Math.hypot(b[0],b[2])<205));if(nearWindows)infillFallback.push(nearWindows);instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>Math.hypot(b[0],b[2])>=205));
+ for(let i=0;i<3;i++){for(const near of [true,false]){const d=buildingData.filter(b=>b[5]===i&&withinCity(b[0],b[1])===near);const blocks=instance(new T.BoxGeometry(1,1,1),facades[i],d.map(b=>[b[0],b[3]/2,b[1],b[2],b[3],b[4]])),caps=instance(new T.BoxGeometry(1,1,1),white,d.map(b=>[b[0],b[3]+.14,b[1],b[2]+.3,.28,b[4]+.3]));if(near){if(blocks)infillFallback.push(blocks);if(caps)infillFallback.push(caps)}}}
+ const nearWindows=instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>withinCity(b[0],b[2])));if(nearWindows)infillFallback.push(nearWindows);instance(new T.BoxGeometry(1,1,1),windowMat,windowData.filter(b=>!withinCity(b[0],b[2])));
  instance(new T.CylinderGeometry(.13,.2,1,7),wood,treeData.map(b=>[b[0],1.2,b[1],1,2.4,1]));
  instance(new T.IcosahedronGeometry(1,0),leaf,treeData.map(b=>[b[0],3,b[1],1.65,1.8,1.65]));
  // Small stalls and trees at central square approach, not on the roadway.
@@ -255,5 +258,5 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false}={}){
   if(Math.abs(s.x-lastShadowX)>4||Math.abs(s.z-lastShadowZ)>4){lastShadowX=s.x;lastShadowZ=s.z;key.target.position.set(s.x,0,s.z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
   if(rain.visible){for(let i=0;i<nRain;i++){const x=cam.position.x+(rnd(i+200)-.5)*45,z=cam.position.z+(rnd(i+400)-.5)*45,y=cam.position.y+18-((rnd(i+600)*30+elapsed*21)%30);let j=i*6;arr[j]=x;arr[j+1]=y;arr[j+2]=z;arr[j+3]=x+.10;arr[j+4]=y-.65;arr[j+5]=z+.10;}rainG.attributes.position.needsUpdate=true;}
  }
- return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,avenue,avenueRoad,walkSurface:avenue.walkSurface,interactionPoints:avenue.interactionPoints,setGraphics(tier){quality=tier;key.castShadow=tier!=='low';const size=tier==='high'?2048:1024;if(key.shadow.mapSize.x!==size){key.shadow.mapSize.set(size,size);key.shadow.map?.dispose();key.shadow.map=null;key.shadow.needsUpdate=true}if(tier!=='low'&&!hdrEnabled){hdrEnabled=true;environment(time,weather)}},enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;downtown?.dispose();hdrPresets.forEach(h=>h.dispose());pureSky?.dispose();avenue.dispose();avenueRoad.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
+ return {scene,camera,drone,rotors,environment,update,cityLife,cityDetails,colliders,avenue,avenueRoad,walkSurface:avenue.walkSurface,interactionPoints:avenue.interactionPoints,infill:infillInstances,infillPlacements,setGraphics(tier){quality=tier;key.castShadow=tier!=='low';const size=tier==='high'?2048:1024;if(key.shadow.mapSize.x!==size){key.shadow.mapSize.set(size,size);key.shadow.map?.dispose();key.shadow.map=null;key.shadow.needsUpdate=true}if(tier!=='low'&&!hdrEnabled){hdrEnabled=true;environment(time,weather)}},enableHDR(){if(!hdrEnabled){hdrEnabled=true;environment(time,weather)}},setStars(n){cityDetails.setStars(n)},dispose(){closed=true;downtown?.dispose();hdrPresets.forEach(h=>h.dispose());pureSky?.dispose();avenue.dispose();avenueRoad.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};
 }

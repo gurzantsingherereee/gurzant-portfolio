@@ -89,3 +89,8 @@ Old Bazaar is rebuilt using the commissioned original detailed architecture and 
 - Approved Palm Avenue release deployed to production. Next original city-wide pass begins with higher-resolution pure-sky HDRI, directionally aligned sunlight, existing user-provided environment maps retained, shadow coverage adapting to altitude, and High-only optional ambient occlusion.
 - Graphics Auto uses actual active frame timing to lower quality only after sustained poor frame rate; manual Low/Medium/High remains available. Measured FPS shows in menu and never reports speculative hardware performance. Optional effects fall back safely on unsupported devices.
 - 32 unit tests, actual 1K RGBE sky decode and sun-direction check, original GLBs, map/walk, career story, renderer-double flow and Vite build pass. Real GPU rendering remains unverified on cloud hardware; High AO is optional and auto quality falls back in poor performance.
+
+## Citywide architecture kit and infill
+- Five original modular detailed GLB building styles: rounded Art Deco cafe, sandstone heritage/jharokha shop building, brick creative studio, stepped glass office and coastal balcony apartments. Real geometry, original layered PBR material maps and fictional signage; no third-party game content or client project claims.
+- Mix styles by district and orient facades toward actual nearby roads; bounding box fit prevents overshooting lots. Detailed infill across walkable city bounds, irregular development parcels, shared instancing; distant generic silhouettes remain outside the play area as a performance LOD. Existing landmark interiors and Palm Avenue houses preserved.
+- Actual offline model lineup delivered; city street render is an offline composition, not a live gameplay screenshot.

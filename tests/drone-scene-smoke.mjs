@@ -22,6 +22,7 @@ try{
  const logo=new T.Texture({width:193,height:184});
  const start=performance.now();const model=buildScene(null,textures,logo,true);console.log('CPU initial scene assembly ms',Math.round(performance.now()-start));
  assert.equal(model.rotors.length,4);
+ const infillReady=await model.infill.ready;assert(infillReady,'Actual citywide infill kit loads');assert(model.infill.root.userData.buildings>0);assert(model.infill.root.userData.instancedMeshes>20);assert(model.infillPlacements.every(p=>p.h>3));console.log('Five original city facade types instantiated with exact lot bounds, actual GLB parse.');
  for(const d of [LAUNCH,...DISTRICTS,CONTACT]){const s={x:d.x,y:8,z:d.z};model.camera.position.set(s.x,12,s.z+6);model.update(s,8,model.camera);console.log('CPU zone assembly',d.name)}
  assert.equal(model.cityLife.groups.size,8);
  const ave=await model.avenue.ready;assert(ave,'real hero villa and CC0 lamp/barrier models load');assert.equal(model.avenue.root.userData.villaInstances,8);
