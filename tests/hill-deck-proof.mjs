@@ -54,7 +54,7 @@ try{
  const [{DISTRICTS,LAUNCH}]=await Promise.all([load('flight')]);let witnesses=0,cameraCount=0;
  for(const zone of [LAUNCH,...DISTRICTS,CONTACT]){visit(zone.x,10,zone.z);const group=m.cityDetails.chunks.get(zone.id);if(!group)continue;
   for(const q of m.cityDetails.cameraSolids.filter(b=>b.id.startsWith('camera-only-'+group.name+'-'))){cameraCount++;assert.equal(q.kind,'camera-only');assert(!m.colliders.includes(q)&&!m.colliders.some(b=>b.id===q.id));let witnessed=false;const x=(q.minX+q.maxX)/2,z=(q.minZ+q.maxZ)/2,y=(q.minY+q.maxY)/2;
-   for(const [origin,dir] of [[new T.Vector3(x,q.maxY+.08,z),new T.Vector3(0,-1,0)],[new T.Vector3(q.minX-.08,y,z),new T.Vector3(1,0,0)],[new T.Vector3(x,y,q.minZ-.08),new T.Vector3(0,0,1)]]){const ray=new T.Raycaster(origin,dir);if(ray.intersectObject(group,true).some(h=>visible(h.object)&&h.point.x>=q.minX-.02&&h.point.x<=q.maxX+.02&&h.point.y>=q.minY-.02&&h.point.y<=q.maxY+.02&&h.point.z>=q.minZ-.02&&h.point.z<=q.maxZ+.02)){witnessed=true;break}}
+   for(const [origin,dir] of [[new T.Vector3(x,q.maxY+.08,z),new T.Vector3(0,-1,0)],[new T.Vector3(q.minX-.08,y,z),new T.Vector3(1,0,0)],[new T.Vector3(x,y,q.minZ-.08),new T.Vector3(0,0,1)],[new T.Vector3(x,y,q.maxZ+.08),new T.Vector3(0,0,-1)],[new T.Vector3(q.maxX+.08,y,z),new T.Vector3(-1,0,0)]]){const ray=new T.Raycaster(origin,dir);if(ray.intersectObject(group,true).some(h=>visible(h.object)&&h.point.x>=q.minX-.02&&h.point.x<=q.maxX+.02&&h.point.y>=q.minY-.02&&h.point.y<=q.maxY+.02&&h.point.z>=q.minZ-.02&&h.point.z<=q.maxZ+.02)){witnessed=true;break}}
    assert(witnessed,'no actual triangle witness '+q.id);witnesses++;
   }
  }

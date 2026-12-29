@@ -272,10 +272,14 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   const skip=new Set([p.userData.shopProxies,...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g),...landmarks.map(l=>l.root)]);
   p.updateMatrixWorld(true);let serial=0;
   p.traverse(o=>{
-   if(!o.isMesh||o.isInstancedMesh||o.material?.transparent||o.material?.depthWrite===false||!['BoxGeometry','CylinderGeometry'].includes(o.geometry?.type))return;
+   if(!o.isMesh||o.isInstancedMesh||o.material?.transparent||o.material?.depthWrite===false||!['BoxGeometry','CylinderGeometry','PlaneGeometry'].includes(o.geometry?.type))return;
    for(let n=o;n&&n!==p;n=n.parent)if(skip.has(n)||!n.visible)return;
    o.geometry.computeBoundingBox();cameraBounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);cameraBounds.getSize(cameraSize);
-   const {x:w,y:h,z:d}=cameraSize;if(Math.min(w,h,d)<.48||Math.max(w,d)<1.8||w*h*d<1.6)return;
+   const {x:w,y:h,z:d}=cameraSize,isSign=o.geometry.type==='PlaneGeometry';
+   // A real vertical sign can block an entire viewport even though it is
+   // mathematically zero-thickness and has no movement collider.
+   if(isSign){if(h<.65||Math.max(w,d)<1.6||h*Math.max(w,d)<1.4||o.material?.alphaTest>0||o.material?.transparent)return;cameraBounds.expandByScalar(.035)}
+   else if(Math.min(w,h,d)<.48||Math.max(w,d)<1.8||w*h*d<1.6)return;
    const a=cameraBounds.min,b=cameraBounds.max;
    // If actual physical collider already covers this whole primitive, there
    // is no need to add another camera-only box.
