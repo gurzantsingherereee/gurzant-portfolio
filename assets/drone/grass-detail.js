@@ -18,7 +18,7 @@ function pavementPaths(graph){const result=[];for(const r of [...graph.roads,...
 export function grassMeshHeight(ground,grid,x,z){
  const a=ground.geometry.attributes.position.array,nx=grid[0],nz=grid[1];
  const bound=(value,n,coord)=>{let lo=0,hi=n-1;if(value<coord(lo)||value>coord(hi))return -1;while(hi-lo>1){const mid=(lo+hi)>>1;if(coord(mid)<=value)lo=mid;else hi=mid}return lo;};
- const X=i=>a[i*3],Z=j=>a[j*nx*3+2];let ix=bound(x,nx,X),iz=bound(z,nz,Z);if(ix<0||iz<0)return null;
+ const X=i=>a[i*3],Z=j=>a[j*nx*3+2];let ix=bound(x,nx,X),iz=bound(z,nz,Z);if(ix<0||iz<0)return null;const local=ground.userData.adaptiveHeightAt?.(x,z,ix,iz);if(Number.isFinite(local))return local;
  const u=(x-X(ix))/(X(ix+1)-X(ix)),v=(z-Z(iz))/(Z(iz+1)-Z(iz)),k=(iz*nx+ix)*3,y=a[k+1],right=a[k+4],down=a[k+nx*3+1],diag=a[k+nx*3+4];
  return u+v<=1?y+(right-y)*u+(down-y)*v:diag+(down-diag)*(1-u)+(right-diag)*(1-v);
 }
@@ -37,15 +37,26 @@ export function createGrassGeometry(){
 function grassMaterial(clock,eye,weather,radius){
  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.93,metalness:0});
  mat.onBeforeCompile=s=>{s.uniforms.airGrassClock=clock;s.uniforms.airGrassEye=eye;s.uniforms.airGrassWeather=weather;s.uniforms.airGrassRadius=radius;
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float airGrassClock; uniform vec3 airGrassEye; uniform float airGrassWeather; uniform float airGrassRadius;')
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float airGrassClock; uniform vec3 airGrassEye; uniform float airGrassWeather; uniform float airGrassRadius; varying float airGrassStem;')
    .replace('#include <begin_vertex>',`#include <begin_vertex>
     #ifdef USE_INSTANCING
-     vec3 anchor=instanceMatrix[3].xyz; float stem=clamp(position.y/.38,0.0,1.0); float bend=stem*stem;
+     vec3 anchor=instanceMatrix[3].xyz; float stem=clamp(position.y/.38,0.0,1.0); float bend=stem*stem; airGrassStem=stem;
      float sweep=sin(anchor.x*.37+anchor.z*.18+airGrassClock*1.9)*.52+sin(anchor.z*.93-airGrassClock*3.1)*.30;
      transformed.x+=sweep*bend*(.045+.055*airGrassWeather); transformed.z+=cos(anchor.z*.32+anchor.x*.28+airGrassClock*2.25)*bend*.034;
      float fade=1.0-smoothstep(airGrassRadius-4.5,airGrassRadius,length(anchor.xz-airGrassEye.xz)); transformed*=fade;
     #endif
-   `);};mat.customProgramCacheKey=()=> 'air-procedural-grass-v1';return mat;
+   `);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float airGrassWeather; varying float airGrassStem;')
+   .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(1.,.86,airGrassWeather);')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.61,airGrassWeather*.72);')
+   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    // Thin living leaves transmit a little of the actual key light; the effect
+    // disappears with its intensity at night and isn't an emissive green glow.
+    #if NUM_DIR_LIGHTS > 0
+     float airBack=max(0.,dot(-normal,directionalLights[0].direction));
+     reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*airBack*(.045+.11*airGrassStem);
+    #endif
+   `);};mat.customProgramCacheKey=()=> 'air-procedural-grass-v2';return mat;
 }
 /** Only static visible-surface facts from the existing city may admit a clump. */
 export function createGrassLayer(scene,{graph,terrain,ground,grid,blockers=[],colliders=[],railPaths=[],accessPaths=[],parks=[],extraBlocked=()=>false,lite=false}={}){

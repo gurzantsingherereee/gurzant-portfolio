@@ -22,9 +22,9 @@ export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadL
  }
  function batch(geo,mat,relative,target,list,name){const o=new T.InstancedMesh(geo,mat,list.length);o.name=name;o.castShadow=tier!=='low';o.receiveShadow=true;target.add(o);batches.push(o);
   const b={mesh:o,relative};writeBatch(b,list);return b}
- const post=new T.CylinderGeometry(.061,.148,3.65,9),head=new T.BoxGeometry(LAMP_BOUNDS.w,.16,LAMP_BOUNDS.d),metal=new T.MeshStandardMaterial({color:'#40545a',metalness:.65,roughness:.42}),glow=new T.MeshStandardMaterial({color:'#ffe5b4',emissive:'#ffcc82',emissiveIntensity:.5});
+ const post=new T.CylinderGeometry(.061,.148,LAMP_BOUNDS.headY-.08,9),head=new T.BoxGeometry(LAMP_BOUNDS.w,.16,LAMP_BOUNDS.d),metal=new T.MeshStandardMaterial({color:'#40545a',metalness:.65,roughness:.42}),glow=new T.MeshStandardMaterial({name:'street_lamp_01_glass',color:'#ffe5b4',emissive:'#ffcc82',emissiveIntensity:.55});
  owned.push(post,head,metal,glow);
- for(const [k,{list}] of groups){batch(post,metal,new T.Matrix4().makeTranslation(0,1.825,0),fallback,list,'surveyed-lamp-fallback-post-'+k);batch(head,glow,new T.Matrix4().makeTranslation(0,3.79,0),fallback,list,'surveyed-lamp-fallback-head-'+k)}
+ for(const [k,{list}] of groups){batch(post,metal,new T.Matrix4().makeTranslation(0,(LAMP_BOUNDS.headY-.08)/2,0),fallback,list,'surveyed-lamp-fallback-post-'+k);batch(head,glow,new T.Matrix4().makeTranslation(0,LAMP_BOUNDS.headY,0),fallback,list,'surveyed-lamp-fallback-head-'+k)}
  function update(camera,force=false){
   if(camera){eye.copy(camera.position||camera);hasEye=true}
   if(closed||!sourceReady)return;
@@ -49,7 +49,12 @@ export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadL
   if(closed){disposeSource(source);disposeSource(farSource);return false}
   if(!source){console.warn('Street lamp geometry fallback:',full.reason?.message||'source unavailable');return root}
   source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert(),materials=new Map();
-  source.traverse(m=>{if(!m.isMesh)return;const rel=inv.clone().multiply(m.matrixWorld);materials.set(m.material.name,m.material);for(const [k,row] of groups)row.exact.push(batch(m.geometry,m.material,rel,root,row.list,'surveyed-lamp-actual-'+k))});
+  source.traverse(m=>{if(!m.isMesh)return;const rel=inv.clone().multiply(m.matrixWorld);
+   // Original CC0 glass has no emission channel. Attach the same warm
+   // luminous lens to both exact/LOD primitives; cityLighting switches it
+   // according to the existing day/sunset/night settings.
+   if(m.material.name==='street_lamp_01_glass'&&m.material.isMeshStandardMaterial){m.material.emissive.set('#ffcc82');m.material.emissiveIntensity=.55;}
+   materials.set(m.material.name,m.material);for(const [k,row] of groups)row.exact.push(batch(m.geometry,m.material,rel,root,row.list,'surveyed-lamp-actual-'+k))});
   if(farSource){
    farSource.updateMatrixWorld(true);const invFar=farSource.matrixWorld.clone().invert(),primitives=[];
    farSource.traverse(m=>{if(m.isMesh)primitives.push({mesh:m,material:materials.get(m.material.name),rel:invFar.clone().multiply(m.matrixWorld)})});

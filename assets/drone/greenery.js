@@ -67,6 +67,7 @@ export function createPlacementBatch(target,source,placements,{prefix='greenery'
 // palms around the entire map. Far and low-tier sites retain their older cheap LOD.
 export const GREENERY_BUDGETS={
  avenue:{high:{radius:80,palm:7,tree:2,hedge:20,accent:10},medium:{radius:56,palm:4,tree:1,hedge:12,accent:5},low:{radius:31,palm:2,tree:1,hedge:4,accent:2}},
+ beach:{high:{radius:66,palm:4,tree:0,hedge:0,accent:0},medium:{radius:48,palm:2,tree:0,hedge:0,accent:0},low:{radius:27,palm:1,tree:0,hedge:0,accent:0}},
  city:{high:{radius:83,palm:2,tree:12,hedge:0,accent:0},medium:{radius:60,palm:1,tree:6,hedge:0,accent:0},low:{radius:34,palm:1,tree:3,hedge:0,accent:0}}
 };
 export function selectGreenery(placements,point,tier='high',kind='city'){

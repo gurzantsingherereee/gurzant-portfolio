@@ -1,4 +1,4 @@
-import graphData from './planning/organic-city-graph.json' with {type:'json'};
+import {MOUNTAIN_PLAY_BOUNDS} from './planning/mountain-geography.js';
 export const DISTRICTS=[
  {id:'food',name:'Old Bazaar',x:0,z:-145,color:'#ffb76c',letter:'F',description:'Food campaigns, product pages and retail creative.'},
  {id:'beauty',name:'Lakefront',x:-113,z:-90,color:'#ff9cba',letter:'B',description:'Beauty art direction, skincare and product stories.'},
@@ -10,7 +10,7 @@ export const DISTRICTS=[
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
 export const PAD=DISTRICTS[0];
-export const LIMITS={x:graphData.bounds.maxX,minX:graphData.bounds.minX,maxX:graphData.bounds.maxX,near:graphData.bounds.maxZ,far:graphData.bounds.minZ,low:2.6,high:60};
+export const LIMITS={x:MOUNTAIN_PLAY_BOUNDS.maxX,minX:MOUNTAIN_PLAY_BOUNDS.minX,maxX:MOUNTAIN_PLAY_BOUNDS.maxX,near:MOUNTAIN_PLAY_BOUNDS.maxZ,far:MOUNTAIN_PLAY_BOUNDS.minZ,low:2.6,high:60};
 export const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 export const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const forwardVector=yaw=>({x:-Math.sin(yaw),z:-Math.cos(yaw)});
@@ -48,8 +48,8 @@ export const ROAD_LINKS=[...ORDER.map(d=>[LAUNCH,d]),...ORDER.map((d,i)=>[d,ORDE
 export function roadDistance(s,a,b){const dx=b.x-a.x,dz=b.z-a.z,t=clamp(((s.x-a.x)*dx+(s.z-a.z)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(s.x-a.x-t*dx,s.z-a.z-t*dz)}
 export const FAST_TRAVEL_SECONDS=3.8;
 export function travelPose(from,to,t,clearance=22){
- const f=clamp(t,0,1);if(f===1)return{x:to.x,y:4.4,z:to.z,yaw:headingToward(from,to)};const smooth=v=>v*v*(3-2*v),rise=smooth(clamp(f/.20,0,1)),move=smooth(clamp((f-.20)/.60,0,1)),fall=smooth(clamp((f-.80)/.20,0,1));
- const sky=Math.max(clearance,from.y,4.4),y=f<.20?from.y+(sky-from.y)*rise:f>.80?sky+(4.4-sky)*fall:sky;
+ const f=clamp(t,0,1),arrival=Number.isFinite(to.arrivalY)?to.arrivalY:4.4;if(f===1)return{x:to.x,y:arrival,z:to.z,yaw:headingToward(from,to)};const smooth=v=>v*v*(3-2*v),rise=smooth(clamp(f/.20,0,1)),move=smooth(clamp((f-.20)/.60,0,1)),fall=smooth(clamp((f-.80)/.20,0,1));
+ const sky=Math.max(clearance,from.y,arrival),y=f<.20?from.y+(sky-from.y)*rise:f>.80?sky+(arrival-sky)*fall:sky;
  return {x:from.x+(to.x-from.x)*move,y,z:from.z+(to.z-from.z)*move,yaw:smoothAngle(from.yaw||0,headingToward(from,to),smooth(clamp(f/.2,0,1)))}
 }
 export function zoneNear(s,range=49){const p=nearestPad(s,[LAUNCH,...DISTRICTS,CONTACT]);return distanceToPad(s,p)<=range?p:null}

@@ -1,0 +1,94 @@
+// Original bounded analytic water shading. Reflects the same real sky texture
+// (when High HDR is available), never a second render of the entire city.
+import * as T from 'three';
+import {createCoastLookup} from './environment-vista.js';
+export const WATER_VERTEX=`varying vec3 p;
+void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+export const WATER_FRAGMENT=`
+varying vec3 p;uniform float time,weather,rain,night,detail;uniform vec3 base,horizon,haze,sun,skyTop;
+uniform sampler2D hdrSky,coastLookup;uniform float hdrMix,hdrRotation,hdrExposure;
+float coastCoord(vec2 encoded){return -400.+dot(encoded,vec2(65280.,255.))*(920./65535.);}
+vec4 coastSample(float v){return texture2D(coastLookup,vec2((clamp((v+450.)/900.,0.,1.)*1023.+.5)/1024.,.5));}
+float waterHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float waterNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(waterHash(i),waterHash(i+vec2(1,0)),f.x),mix(waterHash(i+vec2(0,1)),waterHash(i+vec2(1,1)),f.x),f.y);}
+void wave(vec2 q,vec2 d,float k,float omega,float amplitude,float footprint,inout vec2 slope,inout float elevation){
+ float phase=dot(q,d)*k-time*omega;float band=1.-smoothstep(.55,2.15,footprint*k);
+ float phaseCos=cos(phase);slope+=d*(amplitude*k*phaseCos)*band;
+ // Low uses the same two normal waves but does no separate elevation sine.
+ if(detail>.5)elevation+=amplitude*sin(phase)*band;
+}
+void main(){
+ vec2 q=p.xz;float pixel=max(length(dFdx(q)),length(dFdy(q)));vec2 slope=vec2(0.);float elevation=0.;
+ // Directional wave train plus a crossing wind wave. Metric wavelengths are
+ // deliberately irregular so the surface never reads as identical sine stripes.
+ if(detail>.5){
+  // Broad overlapping wind systems bend the wave phase; two axes instead
+  // of one repeating stripe. The extra cross-ripple is nearby High only.
+  vec2 drift=vec2(sin(dot(q,vec2(.17,.27))+time*.19)*1.85+sin(dot(q,vec2(-.41,.12)))*.78,
+    sin(dot(q,vec2(.13,-.23))-time*.23)*1.72+sin(dot(q,vec2(.34,.39)))*.63);q+=drift;
+ }
+ wave(q,vec2(.894,.448),.94,1.95,detail>.5?.015:.026,pixel,slope,elevation);
+ wave(q,vec2(-.346,.938),2.74,3.3,detail>.5?.008:.012,pixel,slope,elevation);
+ if(detail>.5){wave(q,vec2(.613,-.790),5.1,4.2,.006,pixel,slope,elevation);
+  wave(q,vec2(.12,.993),1.69,2.2,.016,pixel,slope,elevation);}
+ if(detail>1.5&&pixel<.36){
+  wave(q,vec2(-.817,-.577),10.9,5.8,.0022,pixel,slope,elevation);
+  wave(q,vec2(.977,-.213),7.89,5.2,.0028,pixel,slope,elevation);
+  if(rain>.01)wave(q,vec2(.946,.324),16.1,7.2,.0018*rain,pixel,slope,elevation);
+ }
+ // Inland basin is sheltered: calmer, lower-amplitude capillary ripples
+ // than the open coast. Keep the exact inexpensive Low fallback unchanged.
+ if(detail>.5&&p.y>.02){slope*=.39+rain*.25;elevation*=.48;}
+ slope*=1.+rain*.36;vec3 n=normalize(vec3(-slope.x,1.,-slope.y));vec3 view=normalize(cameraPosition-p);
+ // Schlick dielectric Fresnel: 2% reflectance face-on, approaching full sky
+ // reflection at grazing angles. Transmitted water colour is a separate term.
+ float NoV=max(.015,dot(n,view)),grazing=1.-NoV,g2=grazing*grazing,fresnel=.0204+.9796*g2*g2*grazing;
+ vec3 refl=reflect(-view,n);vec3 environment=mix(horizon*.80,skyTop*.83,smoothstep(0.,.78,max(0.,refl.y)));
+ if(detail>1.5&&hdrMix>.01){vec2 uv=vec2(fract((atan(refl.z,refl.x)+hdrRotation)*.159154943+.5),asin(clamp(refl.y,-1.,1.))*.318309886+.5);vec3 image=texture2D(hdrSky,uv).rgb*hdrExposure;environment=mix(environment,image,hdrMix*.74*smoothstep(-.06,.07,refl.y));}
+ // Weather mutes the reflected sky but preserves real warm/cool colour.
+ environment=mix(environment,horizon*.62,weather*.33);
+ vec3 transmission=base*(.67+clamp(elevation*1.3,-.065,.065));
+ float surf=0.,daylight=smoothstep(.12,.60,sun.y)*(1.-night)*(1.-weather*.64);
+ // Two coast spline samples return the actual shoreline distances. This
+ // applies to the ocean plane, NOT the inland lake or raised river reaches.
+ // Low skips both fetches and retains V495's original inexpensive fallback.
+ if(detail>.5&&p.y<-.31&&max(abs(p.x),abs(p.z))<445.){
+  float depth=max(coastCoord(coastSample(p.z).rg)-p.x,p.z-coastCoord(coastSample(p.x).ba));
+  if(depth>-.30&&depth<42.){
+   float shore=1.-smoothstep(1.,35.,depth),shallow=1.-smoothstep(1.5,9.5,depth);
+   vec3 aqua=mix(vec3(.018,.285,.31),vec3(.065,.455,.37),shallow);
+   transmission=mix(transmission,aqua,shore*(.28+.57*daylight)*(1.-night*.84));
+   // Wind-broken white breakers travel gently toward the surveyed shore.
+   // Derivatives fade subpixel foam instead of shimmering at high altitude.
+   if(depth>0.&&depth<8.){
+    float band=(1.-smoothstep(4.,8.,depth))*smoothstep(.03,.34,depth);
+    float rough=waterNoise(p.xz*.42+vec2(time*.06,-time*.04));
+    float broken=waterNoise(p.xz*2.35+vec2(time*.13,-time*.07));
+    float breaker=.5+.5*sin(depth*1.95+rough*3.4+time*1.45);
+    float ribbon=smoothstep(.80,.97,breaker)*smoothstep(.25,.67,broken);
+    float lace=smoothstep(.45,.82,rough)*smoothstep(.28,.72,broken);
+    float shoreWash=(1.-smoothstep(.18,1.5,depth))*lace;
+    surf=band*(ribbon*.55+shoreWash*.45)*(1.-smoothstep(.4,2.0,pixel));
+   }
+  }
+ }
+ if(detail>.5&&p.y>.02)transmission=mix(transmission,vec3(.025,.27,.25),daylight*.36);
+ vec3 col=mix(transmission,environment,fresnel);
+ // Broad direct sheen and a tightly bounded sun glint; footprint filtering
+ // widens instead of sparkling individual subpixel waves at flight altitude.
+ vec3 halfv=normalize(sun+view);float NoH=max(0.,dot(n,halfv)),NoL=max(0.,dot(n,sun));
+ float attenuation=(1.-night*.78)*(1.-weather*.72),spec=pow(NoH,mix(48.,21.,smoothstep(.2,2.,pixel)))*.23;
+ if(detail>1.5)spec+=pow(NoH,mix(170.,58.,smoothstep(.08,.65,pixel)))*.66;
+ col+=mix(vec3(1.,.79,.54),vec3(1.,.98,.89),daylight)*spec*NoL*attenuation;
+ col=mix(col,vec3(.91,.97,.93),surf*(.43+.31*daylight)*(1.-night*.84));
+ float dist=length(cameraPosition-p);col=mix(col,haze,smoothstep(105.,800.-weather*370.,dist));
+ gl_FragColor=vec4(col,1.);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+}`;
+export function createWaterSurface(skyUniform,lite=false){
+ // References follow the actual sky continuously; no copied or extra sky resource.
+ const coast=createCoastLookup();
+ const uniforms={coastLookup:{value:coast.texture},time:{value:0},sun:{value:new T.Vector3(0,1,0)},base:{value:new T.Color()},horizon:{value:new T.Color()},haze:skyUniform.haze||skyUniform.top,weather:{value:0},rain:{value:0},night:{value:0},detail:{value:lite?0:2},skyTop:skyUniform.top,hdrSky:skyUniform.hdrSky,hdrMix:skyUniform.hdrMix,hdrRotation:skyUniform.hdrRotation,hdrExposure:skyUniform.hdrExposure};
+ const material=new T.ShaderMaterial({name:'AIR physically motivated water',uniforms,vertexShader:WATER_VERTEX,fragmentShader:WATER_FRAGMENT});return{material,uniforms,dispose(){coast.texture.dispose();material.dispose()}};
+}

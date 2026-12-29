@@ -31,7 +31,7 @@ export function surveyPlacement({graph,lanes=[],railPaths=[],accessPaths=[],fixe
 }
 function sample(r,d){const c=r.path.cumulative,p=r.path.points;let i=1;while(i<c.length-1&&c[i]<d)i++;const a=p[i-1],b=p[i],t=(d-c[i-1])/Math.max(.001,c[i]-c[i-1]),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return{x:a.x+dx*t,z:a.z+dz*t,y:a.y+(b.y-a.y)*t,dx:dx/l,dz:dz/l}}
 const actualSidewalk=r=>r.kind==='arterial'?1.85:r.kind==='collector'?1.5:r.kind==='local'?1.12:0;
-export const LAMP_BOUNDS=Object.freeze({w:.704,d:.388,h:3.871,baseWidth:.298,headY:3.68});
+export const LAMP_BOUNDS=Object.freeze({w:.704,d:.388,h:3.871,baseWidth:.298,headY:3.33});
 export function planSurveyedLamps(graph,survey,{terrain,limit=180,existing=[]}={}){
  const placements=[],rejected={},occupied=existing.map(p=>orientedPlacementBox(p.x,p.z,LAMP_BOUNDS.w,LAMP_BOUNDS.d,p.yaw||0,p.y||0,LAMP_BOUNDS.h));
  const streets=graph.roads.filter(r=>!r.grade&&!r.authored&&!r.id.startsWith('existing-')&&actualSidewalk(r)>0).sort((a,b)=>(a.kind==='local')-(b.kind==='local')||a.id.localeCompare(b.id));

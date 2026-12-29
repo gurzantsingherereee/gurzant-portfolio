@@ -393,7 +393,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(messages[code])toast((model?.cityLife?.policeNear?.(state)?'Fictional AIR traffic patrol: ':'Road courtesy: ')+messages[code]);
   }
   function rideSignalAllows(p,prev){return model?.organicTraffic?.manualSignalAllows?.(p,prev)??true}
-  function pedestrianFloor(x,z,opts){const dock=marine?.walkSurface(x,z,opts);if(dock)return dock;return resolvePedestrianFloor(x,z,opts,{terrain:model?.terrainProfile||activeTerrain(),roadSurface:model?.cityLife?.roadSurface,authoredSurface:model?.walkSurface,fallback:walkSurface})}
+  function pedestrianFloor(x,z,opts){const dock=marine?.walkSurface(x,z,opts)??model?.villa?.walkSurface(x,z,opts)??model?.forestCabin?.walkSurface(x,z,opts);if(dock)return dock;return resolvePedestrianFloor(x,z,opts,{terrain:model?.terrainProfile||activeTerrain(),roadSurface:model?.cityLife?.roadSurface,authoredSurface:model?.walkSurface,fallback:walkSurface})}
   function walkObstacles(radius){
     // Index the actual oriented-footprint projections, not their authored visual
     // bounds, which can be wider or narrower. Moving actors remain live.
@@ -437,10 +437,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const contextPetScreen=new T.Vector3();
   function detectContext(){
    if(!controlsActive())return null;
-   if(rideMode==='boat')return Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<3?{kind:'boat',label:'Dock / disembark',value:null}:null;
+   if(rideMode==='boat')return marine.dockForBoat(state)?{kind:'boat',label:'Dock / disembark',value:null}:null;
    if(rideMode!=='walk')return null;
    if(canEnterParked())return{kind:'own-ride',label:'Enter my '+state.parkedRide.rideMode,value:state.parkedRide};
-   if(marine?.loaded&&Math.hypot(state.x-marine.layout.walk.x,state.z-marine.layout.walk.z)<1.55&&Math.abs(state.y-marine.layout.walk.y)<.4)return{kind:'boat',label:'Board motor launch',distance:0,value:null};
+   if(marine?.dockForWalker(state))return{kind:'boat',label:'Board motor launch',distance:0,value:null};
    let pet=(cameraMode===2||lookDrag&&Math.abs(lookYaw)>.17)?model?.cityLife.goldieContext?.(state):null;
    if(pet&&model?.camera){
     const cam=model.camera;cam.updateMatrixWorld(true);const at=[pet.x,pet.y+.4,pet.z],eye=cam.position.toArray();contextPetScreen.set(...at).project(cam);
@@ -485,7 +485,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-interact]'),'click',interact);
   for(const b of qa('[data-player-action]'))on(b,'click',()=>commandBody(b.dataset.playerAction));
   on(q('[data-walk]'),'click',()=>setRide(rideMode==='walk'?'drone':'walk'));
-  function rideDialog(){if(rideMode==='boat'){boatDialog();return}const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car, ride a motorcycle or cycle. Walk on sidewalks, roads and open plazas. Stop and press F to step beside your parked ride. Walk up and press E/tap Enter to drive it again. F while walking returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=m+(m===rideMode?' · active':'');w.append(b);on(b,'click',()=>setRide(m))}const boat=document.createElement('button');boat.textContent='Motor launch / West Marina';boat.dataset.boatOption='';w.append(boat);on(boat,'click',boatDialog);showDialog('Switch ride',w)}
+  function rideDialog(){if(rideMode==='boat'){boatDialog();return}const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car, ride a motorcycle or cycle. Walk on sidewalks, roads and open plazas. Stop and press F to step beside your parked ride. Walk up and press E/tap Enter to drive it again. F while walking returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=m+(m===rideMode?' · active':'');w.append(b);on(b,'click',()=>setRide(m))}const boat=document.createElement('button');boat.textContent='Motor launch / West Marina';boat.dataset.boatOption='';w.append(boat);on(boat,'click',boatDialog);if(model?.villa){const home=document.createElement('button');home.textContent='Fly to Coastal Mansion';home.dataset.villaGuide='';w.append(home);on(home,'click',guideVilla)}if(model?.forestCabin){const cabin=document.createElement('button');cabin.textContent='Fly to Forest Cabin';cabin.dataset.forestGuide='';w.append(cabin);on(cabin,'click',guideForest)}showDialog('Switch ride',w)}
   async function prepareMarine(){
     if(marine)return marine;if(!marineRequest)marineRequest=import('./boat-runtime.js').then(({createBoatRuntime})=>{
       if(disposed)return null;
@@ -496,14 +496,14 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   function boardBoat(){
     if(!marine||rideMode!=='walk'||!['flying','landed'].includes(phase))return;
-    const boarded=marine.board(state);if(!boarded){toast('Walk onto the Marina gangway beside the motor launch.');return;}
+    const boarded=marine.board(state);if(!boarded){toast('Walk onto the occupied dock beside the motor launch.');return;}
     closeDialog();clearInput();state=boarded;rideMode='boat';marineGuide=false;automatic=null;transition=null;firstFrame=true;phase='flying';setMenu(false);syncControlHud();toast('Motor launch · follow the coastal route; low river bridges are closed.');
   }
   function exitBoat(){
     if(rideMode!=='boat'||!marine)return;
     const onFoot=marine.disembark(state,pedestrianFloor);
-    if(!onFoot){toast('Return to the marked Marina berth, then stop to disembark.');return;}
-    closeDialog();clearInput();state={...freshFlight(),...onFoot};rideMode='walk';phase='flying';firstFrame=true;setMenu(false);syncControlHud();toast('Back on the Marina pontoon.');
+    if(!onFoot){toast('Stop at West Marina or the Coastal Mansion guest berth to disembark.');return;}
+    closeDialog();clearInput();state={...freshFlight(),...onFoot};rideMode='walk';phase='flying';firstFrame=true;setMenu(false);syncControlHud();toast('Back on the waterfront pontoon.');
   }
   function guideMarina(){
     if(!marine||rideMode==='boat')return;
@@ -513,14 +513,31 @@ export async function startDrone({entry,onExit,runtime={}}) {
     const target=marine.layout.shore;travel={from:{...state},to:target,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=target;phase='autofly';
     q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to West Marina';q('[data-travel-skip]').hidden=true;q('[data-route]').textContent='Flying to shore';canvas.focus({preventScroll:true});
   }
+  function guideVilla(){
+    if(!model?.villa||rideMode==='boat'||!['flying','landed','takingoff'].includes(phase))return;
+    if(phase==='landed'){closePanel();freeLanding=null;landedPad=null;}
+    closeDialog();clearInput();rideMode='drone';state.walking=false;walkingReturn=false;transition=null;marineGuide=false;
+    const target=model.villa.site.target;travel={from:{...state},to:target,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=target;phase='autofly';
+    q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to Coastal Mansion';q('[data-travel-skip]').hidden=false;canvas.focus({preventScroll:true});
+  }
+  function guideForest(){
+    if(!model?.forestCabin||rideMode==='boat'||!['flying','landed','takingoff'].includes(phase))return;
+    if(phase==='landed'){closePanel();freeLanding=null;landedPad=null;}
+    closeDialog();clearInput();rideMode='drone';state.walking=false;walkingReturn=false;transition=null;marineGuide=false;
+    const x=model.forestCabin.site.x+3.5,z=model.forestCabin.site.z+14.2,h=model.terrainProfile.heightAt(x,z);
+    const target={id:'mountain-forest',name:'Forest Cabin',x,z,arrivalY:Math.max(4.4,h+4.0)};
+    travel={from:{...state},to:target,elapsed:0,clearance:Math.max(72,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=target;phase='autofly';
+    q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to Forest Cabin';q('[data-travel-skip]').hidden=false;canvas.focus({preventScroll:true});
+  }
   function boatDialog(){
     const w=document.createElement('div'),p=document.createElement('p'),b=document.createElement('button');w.append(p,b);
-    if(rideMode==='boat'){p.textContent='West Marina and southern estuary are open. The two low river bridges cannot be passed. Return to the original berth, stop and step onto the pontoon.';b.textContent='Disembark at dock';b.dataset.boatExit='';on(b,'click',exitBoat);showDialog('Motor launch',w);return}
+    if(rideMode==='boat'){p.textContent='West Marina and southern estuary are open. The two low river bridges cannot be passed. You can moor at West Marina or the Coastal Mansion guest berth. Stop and step onto the pontoon.';b.textContent='Disembark at dock';b.dataset.boatExit='';on(b,'click',exitBoat);showDialog('Motor launch',w);return}
     p.textContent='Original motor launch · West Marina. Fly to the dry shore, switch to Walk, follow the middle pier to its boarding gangway, then board. The sea and lower estuary are connected; Lakefront is separate.';
     b.textContent='Preparing original boat…';b.disabled=true;showDialog('Water sports / Marina',w);
     prepareMarine().then(async m=>{
       if(!m||!await m.ready||disposed){if(!disposed){b.textContent='Boat asset unavailable';p.textContent='Could not load the original motor launch. Return to the normal simulator and retry.';}return}
       if(!b.isConnected)return;b.disabled=false;b.textContent='Fly to Marina shore';b.dataset.boatGuide='';on(b,'click',guideMarina);
+      if(model?.villa){const home=document.createElement('button');home.textContent='Fly to Coastal Mansion';home.dataset.villaGuide='';w.append(home);on(home,'click',guideVilla)}
       const board=document.createElement('button');board.textContent='Board at gangway';board.dataset.boatBoard='';w.append(board);on(board,'click',()=>{if(rideMode==='walk'){boardBoat()}else toast('Land or switch to Walk, then approach the gangway.')});
     });
   }
@@ -619,13 +636,15 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const available=()=>[...DISTRICTS,CONTACT];
   const map=q('.flight-map-plot'),cityMap=makeCityMap(document);map.prepend(cityMap.svg);
   function point(p,el){const xy=mapPercent(p.x,p.z);el.style.left=xy.left+'%';el.style.top=xy.top+'%'}
-  let waterRoute=null;
+  let waterRoute=null,villaWaterRoute=null;
   function syncMarineMap(){
    if(!marine)return;
    if(!waterRoute){const ns='http://www.w3.org/2000/svg';waterRoute=document.createElementNS(ns,'polyline');waterRoute.setAttribute('stroke','#d6f8ef');waterRoute.setAttribute('fill','none');waterRoute.setAttribute('stroke-width','1.65');waterRoute.setAttribute('stroke-dasharray','3 4');waterRoute.setAttribute('points',marine.layout.route.map(p=>p.join(',')).join(' '));cityMap.svg.append(waterRoute);
     const dock=document.createElementNS(ns,'circle');dock.setAttribute('cx',String(marine.layout.boat.x));dock.setAttribute('cy',String(marine.layout.boat.z));dock.setAttribute('r','4');dock.setAttribute('fill','#ff9948');dock.setAttribute('stroke','#fff5db');cityMap.svg.append(dock);
+    const guest=marine.berths.find(b=>b.id==='villa');if(guest){villaWaterRoute=document.createElementNS(ns,'polyline');for(const [k,v] of Object.entries({stroke:'#d6f8ef',fill:'none','stroke-width':'1.65','stroke-dasharray':'3 4',points:[[-214,245],[guest.boat.x-10,guest.boat.z],[guest.boat.x,guest.boat.z]].map(q=>q.join(',')).join(' ')}))villaWaterRoute.setAttribute(k,v);cityMap.svg.append(villaWaterRoute);const mark=dock.cloneNode();mark.setAttribute('cx',String(guest.boat.x));mark.setAttribute('cy',String(guest.boat.z));const title=document.createElementNS(ns,'title');title.textContent='Coastal Mansion guest berth';mark.append(title);cityMap.svg.append(mark)}
+
    }
-   waterRoute.setAttribute('display',rideMode==='boat'?'inline':'none');
+   waterRoute.setAttribute('display',rideMode==='boat'?'inline':'none');villaWaterRoute?.setAttribute('display',rideMode==='boat'?'inline':'none');
   }
   function renderMap(){
     const select=q('[data-district]');select.replaceChildren();
@@ -639,7 +658,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     q('[data-visited]').textContent=visited.size+'/'+(DISTRICTS.length+1);
   }
   renderMap();
-  function finishTravel(){if(!travel||travel.to.id==='marina'&&travel.elapsed<FAST_TRAVEL_SECONDS)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};if(dest.id==='marina'){const h=model.terrainProfile.heightAt(dest.x,dest.z);state.y=state.height=Math.max(4.4,h+3.5);state.yaw=Math.PI/2;q('[data-travel-skip]').hidden=false;toast('Marina shore reached · switch to Walk and follow the middle pier.');}travel=null;automatic=null;firstFrame=true;phase='flying';zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
+  function finishTravel(){if(!travel||travel.to.id==='marina'&&travel.elapsed<FAST_TRAVEL_SECONDS)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};if(dest.id==='mountain-forest'){state.y=state.height=dest.arrivalY;toast('Forest Cabin reached · land on clear ground or switch to Walk.');}if(dest.id==='marina'){const h=model.terrainProfile.heightAt(dest.x,dest.z);state.y=state.height=Math.max(4.4,h+3.5);state.yaw=Math.PI/2;q('[data-travel-skip]').hidden=false;toast('Marina shore reached · switch to Walk and follow the middle pier.');}travel=null;automatic=null;firstFrame=true;phase='flying';zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
   function setRoute(){if(rideMode==='boat'||marineGuide&&travel){toast('Return to the Marina dock before flying to another district.');return}marineGuide=false;if(phase==='landed'&&freeLanding){closePanel();freeLanding=null;phase='flying';state.height=state.y}if(!['flying','takingoff','autofly'].includes(phase))return;artwork?.near(state,selected);rideMode='drone';state.walking=false;walkingReturn=false;travel={from:{...state},to:selected,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=selected;transition=null;clearInput();phase='autofly';q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+selected.name;q('[data-route]').textContent='Skip / arrive';canvas.focus({preventScroll:true})}
   on(q('[data-travel-skip]'),'click',finishTravel);
   on(q('[data-avenue]'),'click',()=>{
@@ -653,7 +672,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   });
 
   on(q('[data-district]'),'change',e=>{if(rideMode==='boat'){e.target.value=selected.id;return}marineGuide=false;selected=available().find(d=>d.id===e.target.value)||PAD;automatic=null;q('[data-route]').textContent='Fly to district'});
-  on(q('[data-route]'),'click',()=>{if(travel){if(travel.to.id!=='marina')finishTravel()}else if(rideMode==='boat')toast('Follow the shoreline and return to West Marina.');else if(marineGuide)guideMarina();else setRoute()});
+  on(q('[data-route]'),'click',()=>{if(travel){if(travel.to.id!=='marina')finishTravel()}else if(rideMode==='boat')toast('Follow the shoreline to a marked berth at West Marina or Coastal Mansion.');else if(marineGuide)guideMarina();else setRoute()});
   for(const el of [q('[data-time]'),q('[data-weather]')])on(el,'change',()=>model?.environment(q('[data-time]').value,q('[data-weather]').value));
   function openPanel(){
     if(disposed)return;freeLanding=null;phase='landed';automatic=null;outdoorMotion.clear();panelMotionPlayers.splice(0).forEach(p=>p.stop());
@@ -793,10 +812,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
       if(now-lastAmbient>100){lastAmbient=now;audio?.motor(speed,rideMode!=='walk'&&phase!=='landed'&&phase!=='loading');const district=nearestPad(state,[...DISTRICTS,CONTACT]);const near=Math.max(0,1-distanceToPad(state,district)/80);audio?.ambient({water:district.id==='beauty'?near:.25,traffic:near*.7,train:near*.32,dogs:near*.6,club:danceTimer?1:district.id==='drinks'?near:0,rain:q('[data-weather]').value==='rain'?1:0})}
       if(now-lastHud>(mobile?130:85)){
         lastHud=now;if(now-lastStream>500){lastStream=now;prioritizeCampusArt(artwork,state,model.campus,model.campusSite);artwork?.near(state,automatic||selected)}
-        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-stars]').textContent='Creative stars '+stars(progress)+'/5';const item=projects[Math.floor(elapsed/7)%projects.length];q('[data-news]').textContent='WORK IN THE CITY / '+item.name+' · '+item.role;const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=rideMode==='boat'?(state.waterKind==='sea'?(Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<25?'West Marina':'Coastal waters'):'Lower river / estuary'):marineGuide&&Math.hypot(state.x-marine.layout.shore.x,state.z-marine.layout.shore.z)<20?'West Marina':inAvenueFootprint(state.x,state.z)?AVENUE.name:distanceToPad(state,zone)<80?zone.name:'Highway';
-        const near=nearestPad(state,available());const dest=rideMode==='boat'?{...marine.layout.boat,name:'West Marina'}:marineGuide?marine.layout.shore:automatic||selected;
+        q('[data-alt]').textContent=state.y.toFixed(1);q('[data-stars]').textContent='Creative stars '+stars(progress)+'/5';const item=projects[Math.floor(elapsed/7)%projects.length];q('[data-news]').textContent='WORK IN THE CITY / '+item.name+' · '+item.role;const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=rideMode==='boat'?(state.waterKind==='sea'?(Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<25?'West Marina':model?.villa&&Math.hypot(state.x-model.villa.berth.boat.x,state.z-model.villa.berth.boat.z)<25?'Coastal Mansion':'Coastal waters'):'Lower river / estuary'):marineGuide&&Math.hypot(state.x-marine.layout.shore.x,state.z-marine.layout.shore.z)<20?'West Marina':model?.villa&&Math.hypot(state.x-model.villa.site.x,state.z-model.villa.site.z)<24?'Coastal Mansion':state.z<-273?'Mountain Lake / Forest':inAvenueFootprint(state.x,state.z)?AVENUE.name:distanceToPad(state,zone)<80?zone.name:'Highway';
+        const near=nearestPad(state,available());const boatTarget=rideMode==='boat'?marine.berths.reduce((a,b)=>distanceToPad(state,a.boat)<distanceToPad(state,b.boat)?a:b):null;const dest=boatTarget?{...boatTarget.boat,name:boatTarget.name}:marineGuide?marine.layout.shore:automatic||selected;
         q('[data-dest]').textContent='To '+dest.name;q('[data-dist]').textContent=distanceToPad(state,dest).toFixed(0)+' m';
-        q('[data-route]').textContent=travel?(travel.to.id==='marina'?'Flying to shore':'Skip / arrive'):rideMode==='boat'?'Return to Marina':marineGuide?'Fly to Marina':'Fly to district';
+        q('[data-route]').textContent=travel?(travel.to.id==='marina'?'Flying to shore':'Skip / arrive'):rideMode==='boat'?'Return to '+dest.name:marineGuide?'Fly to Marina':'Fly to district';
         point(state,q('.flight-marker'));q('.flight-marker').style.transform='translate(-50%,-50%) rotate('+(-state.yaw)+'rad)';cityMap.guide(state,rideMode==='boat'?state:dest);syncMarineMap();map.querySelectorAll('.flight-map-pad').forEach(b=>b.classList.toggle('selected-district',b.dataset.pad===selected.id));refreshContext();q('.creative-ticker').classList.toggle('near-landmark',distanceToPad(state,zone)<18);
         if(phase==='landed'&&freeLanding){labelLand('Take off',freeLanding.label);q('[data-land]').hidden=!q('[data-dialog]').hidden||overlay.classList.contains('flight-menu-open');if(!clearLandingColumn({...state,y:state.y+.26},freeLanding,[],movingLandingBoxes())){toast('Landing zone no longer clear · lifting off safely');takeoff()}}
         else if(phase==='flying'&&rideMode==='drone'){q('[data-land]').hidden=!controlsActive();if(now-lastLandingProbe>240||lastLandingProbe===0){lastLandingProbe=now;landingPreview=checkLanding(true)}labelLand('Land',landingPreview?.label||'Find clear ground',!!landingPreview);}
@@ -833,7 +852,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;
     const laneCache=await laneCacheRequest;if(disposed||phase==='error')return null;
-    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite,{wardrobe:progress.wardrobe,playerOptions:runtime.playerOptions||{},onWardrobeStatus:text=>{const status=q('[data-wardrobe-status]');if(status)status.textContent=text;if(text.includes('could not load'))toast(text)}});resize();progressBar.value=4;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});if(model.villa){const ns='http://www.w3.org/2000/svg',marker=document.createElementNS(ns,'circle');marker.setAttribute('cx',String(model.villa.site.x));marker.setAttribute('cy',String(model.villa.site.z));marker.setAttribute('r','4');marker.setAttribute('fill','#f2d5a5');marker.setAttribute('stroke','#45352d');const title=document.createElementNS(ns,'title');title.textContent='Coastal Mansion';marker.append(title);cityMap.svg.append(marker)}gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite,{wardrobe:progress.wardrobe,playerOptions:runtime.playerOptions||{},onWardrobeStatus:text=>{const status=q('[data-wardrobe-status]');if(status)status.textContent=text;if(text.includes('could not load'))toast(text)}});resize();progressBar.value=4;
     loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:4.4}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.

@@ -3,7 +3,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import { DISTRICTS, CONTACT, LAUNCH, distanceToPad } from './flight.js';
 import { districtProjects } from './projects.js';
-import {createBazaarFrontage} from './old-bazaar.js';
+import {createBazaarFrontage,setBazaarFacadeTier} from './old-bazaar.js';
 import {aabb} from './collision.js';
 import {activeTerrain} from './planning/organic-runtime.js';
 import {streamBudget,createDistrictStream,horizontalDistance} from './streaming-policy.js';
@@ -296,7 +296,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
  function setStars(count){starCount=count}
  const detailStream=createDistrictStream([LAUNCH,...DISTRICTS,CONTACT],chunks,build);
  function update(s,t,weather='clear',time='day',{quality=lite?'low':'high',heightAboveGround=Math.max(0,s.y),cam=null}={}){
-  const budget=streamBudget(quality);if(quality==='high'&&heightAboveGround<30)upgradeNearArt(s);
+  setBazaarFacadeTier(quality);const budget=streamBudget(quality);if(quality==='high'&&heightAboveGround<30)upgradeNearArt(s);
   detailStream.update(s,t,quality,{height:heightAboveGround,visible:(group,d,p,h)=>horizontalDistance(s,d)<=p.districtRadius+(h>35?110:45)||campaignMounts.some(c=>c.zone===d.id&&Math.hypot(c.x-s.x,c.z-s.z)<90)});
   let frontCount=0;
   for(const f of frontages){const near=f.owner.visible&&horizontalDistance(s,f.zone)<=Math.max(95,budget.propRadius+35)&&heightAboveGround<48;f.root.visible=near&&f.loaded;if(f.root.visible)frontCount++;if(f.owner.userData.shopProxies)f.owner.userData.shopProxies.visible=!f.root.visible;}

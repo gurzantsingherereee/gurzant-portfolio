@@ -101,6 +101,16 @@ try{
  liveScene.interactionPoints=liveScene.interactionPoints.filter(p=>p!==door);click('[data-walk]');steps(2);console.log('Direct doorway context / room movement / exact walk return passed (registered test fixture).');
  console.log('Walk controls, street return, true map marker, and contextual district interaction passed');
  click('[data-avenue]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);assert(document.querySelector('[data-zone]').textContent.includes('Palm Avenue'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);console.log('Palm Avenue direct review route and actual walkable surface passed');
+ // New scenic extension is discoverable through the real ride menu. The skip
+ // must arrive above actual elevated ground, not clip through the terrain.
+ click('[data-ride]');assert(visible('[data-forest-guide]'));click('[data-forest-guide]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);
+ assert(document.querySelector('[data-zone]').textContent.includes('Mountain Lake'));
+ assert(lastWalk.z<-390&&lastWalk.y>liveScene.terrainProfile.heightAt(lastWalk.x,lastWalk.z)+2.4);
+ assert(liveScene.forestCabin&&liveScene.forestVegetation.stats.placements>=700);
+ click('[data-walk]');steps(4);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
+ assert(lastWalk.z<-390&&Math.abs(lastWalk.y-liveScene.terrainProfile.heightAt(lastWalk.x,lastWalk.z))<.6);
+ click('[data-walk]');steps(3);click('[data-reset]');steps(3);assert(lastWalk.z>-20);
+ console.log('Forest Cabin direct menu travel / elevated safe arrival / walk / reset passed');
 
 
  for(const d of [...DISTRICTS,CONTACT]){
