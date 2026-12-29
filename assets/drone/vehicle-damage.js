@@ -15,7 +15,7 @@ export function renderVehicleDamage(root,damage){
  for(const [o,base] of s.meshes){if(o.geometry!==base){o.geometry.dispose();o.geometry=base}}
  s.meshes.clear();s.overlay?.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});s.overlay?.removeFromParent();s.overlay=null;
  root.updateWorldMatrix(true,true);const inv=root.matrixWorld.clone().invert(),bounds=new T.Box3(),scratch=new T.Vector3(),meshes=[];
- root.traverse(o=>{if(!o.isMesh||!o.visible)return;let p=o;while(p&&p!==root){if(!p.visible||/wheel|tire|tyre|rim/i.test(p.name))return;p=p.parent}if(!o.geometry?.attributes?.position)return;const mat=inv.clone().multiply(o.matrixWorld),g=o.geometry,n=g.userData.bodyVertexCount??g.attributes.position.count;
+ root.traverse(o=>{if(!o.isMesh||!o.visible)return;let p=o;while(p&&p!==root){if(!p.visible||/wheel|tire|tyre|rim|driver-cabin-protected/i.test(p.name))return;p=p.parent}if(!o.geometry?.attributes?.position)return;const mat=inv.clone().multiply(o.matrixWorld),g=o.geometry,n=g.userData.bodyVertexCount??g.attributes.position.count;
   // Protected wheel vertices on the one-batch proxy are never dented. Use
   // cached geometry extents conservatively; only scan vertices to deform.
   if(!g.boundingBox)g.computeBoundingBox();bounds.union(g.boundingBox.clone().applyMatrix4(mat));meshes.push({o,mat,n})});

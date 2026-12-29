@@ -1,3 +1,4 @@
+import {fitVehicleDriver,BOAT_DRIVER} from './seated-driver.js';
 // Lazy optional boat loop; only instantiated by a visitor choosing Marina in
 // AIR's ride menu. The source-verified water route and actual dock are shared.
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -29,6 +30,8 @@ export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}
  if(!initial)throw Error('The Marina berth has no clear water');
  const root=new T.Group();root.name='Original AIR Marina boarding point';model.scene.add(root);
  const boatRoot=new T.Group();boatRoot.name='Original AIR motor launch';root.add(boatRoot);
+ const driverGroup=new T.Group();driverGroup.name='Motor launch · driver';driverGroup.userData.character={variant:'player'};boatRoot.add(driverGroup);
+ const driverSlot={group:driverGroup,seat:model=>fitVehicleDriver(model,boatRoot,BOAT_DRIVER)};
  const g=layout.gangway,platform=new T.Mesh(new T.BoxGeometry(g.maxX-g.minX,g.maxY-g.minY,g.maxZ-g.minZ),new T.MeshStandardMaterial({color:'#ac977d',roughness:.85}));platform.name='Measured boarding gangway';platform.position.set((g.minX+g.maxX)/2,(g.minY+g.maxY)/2,(g.minZ+g.maxZ)/2);root.add(platform);
  const life=createWaterLife(model.scene,{terrain,tier}),flow=installDirectionalWater(model.organicTerrain.root.getObjectByName('Western sea')?.material,physical);let closed=false,near=null,far=null,spin=0,state=initial,active=false,assetReady=false,shipYaw=state.yaw;
  let error=null,props=[],wheel=null,prop=null,shadowTier=null;
@@ -56,5 +59,5 @@ export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}
   // offshore fish should not cost CPU while a visitor is deep in the city.
   const aquatic=ridden||distance<50||!!physical.waterAt(player.x,player.z,18);if(aquatic){life.root.visible=true;life.update(player,time,{boat:ridden?state:null})}else if(life.root.visible){life.reset();life.root.visible=false;}
  }
- return{layout,nav,ready:loading,board,disembark,walkSurface,advance,reset,update,get active(){return active},get loaded(){return assetReady},get error(){return error},get boatState(){return state},dispose(){closed=true;life.dispose();flow.dispose();release(root);}};
+ return{layout,nav,ready:loading,board,disembark,walkSurface,advance,reset,update,get driverSlot(){return active&&assetReady?driverSlot:null},get active(){return active},get loaded(){return assetReady},get error(){return error},get boatState(){return state},dispose(){closed=true;life.dispose();flow.dispose();driverGroup.removeFromParent();release(root);}};
 }

@@ -389,3 +389,9 @@
 .flight-dialog select:is([data-wardrobe-outfit],[data-wardrobe-pagg]),.flight-dialog [data-wardrobe-apply]{
  min-height:44px;max-width:100%
 }
+/* Grounded avatar poses are available only on foot, never over interior or ride UI. */
+.drone-interface .flight-body-actions{display:flex;gap:6px;align-items:center;margin-left:auto;pointer-events:auto}
+.drone-interface .flight-body-actions[hidden]{display:none!important}
+.drone-interface .flight-body-actions button{min-height:40px;min-width:46px;background:#24291fe8;border-color:#ffffff5a;touch-action:manipulation}
+.drone-interface .flight-body-actions button[aria-pressed="true"]{background:#f57c3b;color:#151515;border-color:#f57c3b}
+@media(pointer:coarse),(max-width:760px){.drone-interface .flight-hud .flight-body-actions{position:absolute;bottom:0;right:0;display:flex;flex-direction:column;gap:5px}.drone-interface .flight-body-actions button{min-height:44px;min-width:65px}}

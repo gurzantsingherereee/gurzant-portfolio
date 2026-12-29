@@ -5,6 +5,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {buildBodyPoses} from './player-body-pose.js';
 import {fitHumanGait,soleOffset} from './human-gait.js';
 import {buildExplorerGarments,refinePersonalHead,groomExplorerHead} from './explorer-outfit.js';
 import shoeProfiles from './humans/sole-contacts.json' with {type:'json'};
@@ -179,7 +180,13 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
    if(!next.isScheduled())next.reset().play();next.enabled=true;next.setEffectiveWeight(current?(previous.get(next)||0):1);
    blend=current?{from:previous,elapsed:0}:null;current=next;active=name;
   }
+  let bodyPoses=null;
+  function perform(action){
+   if(!bodyPoses){stand();bodyPoses=buildBodyPoses(model)}
+   if(active!==action.kind)resetPose();bodyPoses.apply(action.kind,action.progress);active=action.kind;
+  }
   function walk(time,speed=0){
+   if(['sit','crouch','jump'].includes(active))stand();
    const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);last=time;
    moveTo(speed>.15?'walk':'idle');current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.38,1.8):1;
    if(blend){blend.elapsed+=delta;const u=Math.min(1,blend.elapsed/.20),w=u*u*(3-2*u);for(const [a,v] of blend.from){a.setEffectiveWeight(v+(Number(a===current)-v)*w);if(u===1&&a!==current)a.stop()}if(u===1)blend=null}
@@ -188,7 +195,7 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
   function stand(){resetPose();moveTo('idle');current.time=.34;mixer.update(0);ground();active='idle';model.updateMatrixWorld(true)}
   function seat(pose){resetPose();const contact=pose(model);active='riding';return contact}
   stand();
-  return {root:model,selection,walk,stand,seat,get pose(){return active},dispose}
+  return {root:model,selection,walk,stand,seat,perform,get pose(){return active},dispose}
  }catch(e){dispose();throw e}
 }
 const modelUrls={
@@ -255,10 +262,10 @@ export function createPersonalPlayer({lite=true,initial=DEFAULT_WARDROBE,loadMod
  }
  return {
   choose(value){const next=normalizeWardrobe(value);if(!same(wanted,next)||failed){wanted=next;failed=null;ensure()}return wanted},
-  update(next,time,speed=0){if(closed)return;
+  update(next,time,speed=0,bodyAction=null){if(closed)return;
    if(next!==slot){detach();slot=next;if(slot){failed=null;mount()}else if(rig)rig.root.removeFromParent()}
    if(!slot)return;ensure();
-   if(rig&&attached===slot&&!slot.seat&&(time-lastPoseTime>=1/(lite?24:30)||time<lastPoseTime)){lastPoseTime=time;rig.walk(time,speed);if(slot.group.userData.character)slot.group.userData.character.realPose=rig.pose}
+   if(rig&&attached===slot&&!slot.seat&&(time-lastPoseTime>=1/(lite?24:30)||time<lastPoseTime)){lastPoseTime=time;if(bodyAction)rig.perform(bodyAction);else rig.walk(time,speed);if(slot.group.userData.character)slot.group.userData.character.realPose=rig.pose}
   },
   get selection(){return {...wanted}},get active(){return attached?.group??null},get pending(){return loading},
   get status(){return failed?'unavailable':loading?'loading':rig?'ready':'deferred'},

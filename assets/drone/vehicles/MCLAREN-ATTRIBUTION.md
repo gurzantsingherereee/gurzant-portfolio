@@ -4,5 +4,5 @@
 - Original asset page: https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8
 - License: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/).
 - These details are embedded in the user-supplied USDZ root `customLayerData`.
-- Adaptation: USDZ converted to glTF/GLB, world normalization, separate wheel group pivots, material-based mesh batching, UV translation and texture resize, geometric simplification/quantization, optional meshopt compression. No claim of creator endorsement. Third-party brand marks and other rights are not granted merely by CC-BY licensing; keep as an explicitly credited optional game vehicle, not Gurzant’s portfolio project.
+- Adaptation: USDZ converted to glTF/GLB, world normalization, separate wheel group pivots, material-based mesh batching, UV translation and texture resize, geometric simplification/quantization, optional meshopt compression; runtime clone glazing is tinted and original seats, steering and dashboard geometry are fitted to the approved player. No claim of creator endorsement. Third-party brand marks and other rights are not granted merely by CC-BY licensing; keep as an explicitly credited optional game vehicle, not Gurzant’s portfolio project.
 - Original USDZ kept intact.

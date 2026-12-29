@@ -68,12 +68,19 @@ try{
  joystick('pointerdown',1,0,-1);steps(5);click('[data-menu]');assert(!visible('.flight-joystick')&&!visible('.flight-height'));assert.equal(captured.size,0);const stopped={...lastState};steps(4);assert(Math.hypot(lastState.x-stopped.x,lastState.z-stopped.z)<.01);click('[data-menu]');steps(5);assert(Math.abs(lastState.groundSpeed)<.03);
  // A stale pointer event must not move the joystick after close.
  joystick('pointermove',1,0,-1);steps(3);assert(Math.abs(lastState.groundSpeed)<.03);assert.equal(q('.flight-stick').style.transform,'translate(-50%,-50%)');
+ // Stop, dismount beside each physical personal ride, retain its scene mesh
+ // at exactly the original transform, and enter the same parked ride by tap.
+ function parkAndEnter(mode,keyboard=false){const before={...lastState};const key=k=>{for(const type of ['keydown','keyup'])canvas.dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}))};if(keyboard)key('f');else click('[data-walk]');steps(4);assert.equal(lastState.rideMode,'walk');assert.equal(lastState.parkedRide.rideMode,mode);assert(Math.hypot(lastState.parkedRide.x-before.x,lastState.parkedRide.z-before.z)<.01);assert(Math.hypot(lastState.x-before.x,lastState.z-before.z)>.5);
+ const mesh=scene.scene.getObjectByName('player-'+mode);assert(mesh?.visible);assert(Math.hypot(mesh.position.x-before.x,mesh.position.z-before.z)<.01);
+ assert.equal(q('[data-interact]').dataset.kind,'own-ride');if(keyboard)key('e');else click('[data-interact]');steps(4);assert.equal(lastState.rideMode,mode);assert(!lastState.parkedRide);assert(Math.hypot(lastState.x-before.x,lastState.z-before.z)<.01);
+ }
+ parkAndEnter('car',true);
  // Walking and all other ride kinds have their own labels and no altitude buttons.
- switchMode('bike');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));switchMode('cycle');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));
+ switchMode('bike');parkAndEnter('bike');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));switchMode('cycle');parkAndEnter('cycle');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));
  switchMode('walk');assert.equal(q('.flight-joystick-label').textContent,'Walk');assert(!visible('.flight-height'));const beforeWalk={...lastState};joystick('pointerdown',1,0,-.6);steps(8);joystick('pointerup',1,0,0);assert(Math.hypot(lastState.x-beforeWalk.x,lastState.z-beforeWalk.z)>.1,'walk touch really moves');
  // Orientation changes cancel current gestures and retain mode-specific controls.
  joystick('pointerdown',1,0,-.6);Object.assign(vv,{width:393,height:722,offsetLeft:0,offsetTop:18});win.dispatchEvent(new win.Event('orientationchange'));assert.equal(captured.size,0);assert.equal(q('.flight-stick').style.transform,'translate(-50%,-50%)');
  switchMode('drone');assert.equal(q('.flight-joystick-label').textContent,'Fly');assert(visible('.flight-height'));assert(!visible('.flight-error'));click('[data-menu]');click('[data-phone]');assert(!visible('.flight-height')&&!visible('.flight-joystick'));click('[data-dialog-close]');assert(visible('.flight-height')&&visible('.flight-joystick'));
- console.log(JSON.stringify({runtime:'actual startDrone + model; emulated pointer events/CPU renderer only',car:{advance:Math.hypot(right.x-origin.x,right.z-origin.z),rightYaw:yawDelta(origin.yaw,right.yaw),leftYaw:yawDelta(swipe.yaw,left.yaw),swipeYaw:yawDelta(right.yaw,swipe.yaw),reverse:reverse.groundSpeed},flightMultiTouch:'PASS',allRideModeLabels:'PASS',menuDialogGestureCancel:'PASS',orientation:'PASS',walking:'PASS'}));
+ console.log(JSON.stringify({runtime:'actual startDrone + model; emulated pointer events/CPU renderer only',car:{advance:Math.hypot(right.x-origin.x,right.z-origin.z),rightYaw:yawDelta(origin.yaw,right.yaw),leftYaw:yawDelta(swipe.yaw,left.yaw),swipeYaw:yawDelta(right.yaw,swipe.yaw),reverse:reverse.groundSpeed},flightMultiTouch:'PASS',allRideModeLabels:'PASS',parkAndEnterCarKeyboardBikeCycleTouch:'PASS',menuDialogGestureCancel:'PASS',orientation:'PASS',walking:'PASS'}));
  stop();stop=null;
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync()}
