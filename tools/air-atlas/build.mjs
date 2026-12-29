@@ -1,0 +1,11 @@
+import {build} from 'esbuild';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {resolve,dirname} from 'node:path';
+const dir=dirname(fileURLToPath(import.meta.url));
+const {outputFiles}=await build({entryPoints:[resolve(dir,'flight.js')],bundle:true,minify:true,format:'iife',write:false});
+const three=dirname(createRequire(import.meta.url).resolve('three'));
+const license=readFileSync(resolve(three,'../LICENSE'),'utf8');
+const html=readFileSync(resolve(dir,'index.html'),'utf8');
+writeFileSync(process.argv[2]||'Drone-World.html',html.replace('<script type="module" src="./flight.js"></script>',()=>'<script>/*'+license+'*/\n'+outputFiles[0].text.replaceAll('</script','<\\/script')+'</script>'));
