@@ -51,3 +51,25 @@ test('Outdoor entry and house opening do not construct invisible placeholder geo
  ch.greet();await ch.load();assert.equal(n,1);assert.equal(ch.status,'fallback');assert(ch.mesh.isSkinnedMesh&&ch.mesh.visible);const old=ch.mesh;ch.animate(.5,1);await ch.load();assert.equal(ch.mesh,old);ch.dispose();
  const house=makeGoldie({stationary:true,load:async()=>gltf});assert.equal(house.children.length,0);const d=await house.userData.character.load();assert(d.skin.isSkinnedMesh);assert.equal(house.children.length,1);house.userData.character.dispose()
 });
+
+test('Requested friendly actions move the actual rig and preserve floor contact outside a bounded hop',()=>{
+ const samples={};
+ for(const name of ['hop','bow','bark','sit']){
+  const dog=buildRealGoldieInstance(gltf),skel=dog.skin.skeleton,initial=skel.bones.map(b=>b.quaternion.clone()),ys=[];let largestChange=0;
+  const world=new T.Group();world.position.set(0,2,0);world.add(dog.root);dog.animate(0,0);dog.root.updateWorldMatrix(true,true);
+  const chest=dog.model.getObjectByName('chest'),hip=dog.model.getObjectByName('hips'),fore=dog.model.getObjectByName('frontUprL'),jaw=dog.model.getObjectByName('jaw');
+  const frontInitial=fore.quaternion.clone(),jawInitial=jaw.quaternion.clone(),heightDiff=hip.getWorldPosition(new T.Vector3()).y-chest.getWorldPosition(new T.Vector3()).y;let bowDepth=0,frontChange=0,jawChange=0;assert(dog.command(name));assert.equal(dog.action,name);
+  for(let i=1;i<=72;i++){dog.animate(i/30,0);dog.root.updateWorldMatrix(true,true);const b=new T.Box3().setFromObject(dog.root,true);ys.push(b.min.y-2);largestChange=Math.max(largestChange,...skel.bones.map((bone,j)=>bone.quaternion.angleTo(initial[j])));bowDepth=Math.max(bowDepth,hip.getWorldPosition(new T.Vector3()).y-chest.getWorldPosition(new T.Vector3()).y-heightDiff);frontChange=Math.max(frontChange,fore.quaternion.angleTo(frontInitial));jawChange=Math.max(jawChange,jaw.quaternion.angleTo(jawInitial));}
+  assert(Math.min(...ys)>-.035,name+' floor clipping '+Math.min(...ys));assert(largestChange>.10,name+' did not move skeleton');
+  if(name==='bow'){assert(bowDepth>.20,'chest lowered relative to hips');assert(frontChange>1,'actual front leg bends')}
+  if(name==='bark')assert(jawChange>.12,'actual jaw articulates');
+  if(name==='hop'){assert(frontChange>.18,'actual forelegs tuck');assert(Math.max(...ys)>.10&&Math.max(...ys)<.27,'bounded hop');assert.equal(dog.action,null)}
+  else {assert(Math.max(...ys)<.065,name+' floats '+Math.max(...ys));if(name!=='sit')assert.equal(dog.action,null);}
+  dog.command('follow');dog.animate(2.45,1.2);assert.equal(dog.action,null);assert.equal(dog.clip,'walk');dog.dispose();samples[name]=[Math.min(...ys),Math.max(...ys),largestChange];
+ }
+ console.log('Actual gesture floor envelopes (m), bone rotation (rad):',samples)
+});
+test('Friendly actions cancel when companion starts following, and home ignores locomotion',async()=>{
+ const dog=buildRealGoldieInstance(gltf);dog.animate(0,0);assert.equal(dog.command('unknown'),false);dog.command('hop');dog.animate(.35,0);assert.equal(dog.action,'hop');dog.animate(.40,1.4);assert.equal(dog.action,null);assert.equal(dog.clip,'walk');dog.dispose();
+ const home=makeGoldie({stationary:true,load:async()=>gltf});const ch=home.userData.character;assert(ch.command('bow'));const model=await ch.load();assert.equal(model.action,'bow');ch.animate(0,0);ch.animate(.2,1.4);assert.equal(model.action,'bow');ch.command('follow');ch.animate(.3,0);assert.equal(model.action,null);ch.dispose();
+});

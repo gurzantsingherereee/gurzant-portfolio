@@ -20,6 +20,13 @@ try{
  const pet=m.cityLife.goldie,character=pet.userData.character;await character.load();
  assert(pet.visible,'actual pet near visitor');const local=new T.Vector3(pet.position.x-petState.x,pet.position.y,pet.position.z-petState.z);assert(local.z<0&&Math.abs(local.x)>.7&&Math.hypot(local.x,local.z)<1.8,'actual pad formation should be visible side by side: '+local.toArray());
  m.camera.updateMatrixWorld(true);const projected=pet.position.clone().add(new T.Vector3(0,.34,0)).project(m.camera);assert(Math.abs(projected.x)<.9&&Math.abs(projected.y)<.9,projected.toArray());console.log('Actual pad pet formation',local.toArray(), 'on-screen',projected.toArray(),'model',character.status);
+ // Use the actual loaded scene's pet command, not synthetic geometry.
+ const startPet=pet.position.clone();
+ assert(m.cityLife.commandGoldie(petState,'hop'),'safe-pad command must succeed');
+ let rose=false;for(let i=0;i<24;i++){m.cityLife.update(petState,time+=.05,{quality:'low',cam:m.camera,heightAboveGround:0,npcBudget:3});pet.updateWorldMatrix(true,true);const bounds=new T.Box3().setFromObject(pet,true);if(bounds.min.y-pet.position.y>.08)rose=true;}
+ assert(rose,'actual city pose performs a hop');assert(pet.position.distanceTo(startPet)<.12,'hold the tested floor, not move through obstacles');
+ assert(m.cityLife.commandGoldie(petState,'bow'));assert.equal(character.action,'bow');m.cityLife.update({...petState,x:petState.x+4.2},time+=.20,{quality:'low',cam:m.camera,heightAboveGround:0,npcBudget:3});assert.equal(character.action,null,'distance cancels pet gesture');
+ assert(!m.cityLife.commandGoldie({...petState,x:petState.x+50},'hop'),'remote command refused');
  const dog=m.scene.getObjectByName('Goldie · original stylised golden retriever');assert(dog);let n=0;m.scene.traverse(o=>{if(o.name===dog.name)n++});assert.equal(n,1);
  const bike=makePersonalBike(true);assert.equal(bike.userData.wheels.length,2);const bounds=new T.Box3().setFromObject(bike);assert(bounds.min.y>=-.02&&bounds.max.z-bounds.min.z>1.85&&bounds.max.z-bounds.min.z<2.25);
  console.log(JSON.stringify({actualNamedResidents:out,uniqueGoldie:n,nearBudget,highVisible:m.cityLife.pedestrianStats().visible,bikeBounds:bounds},null,2));m.dispose();

@@ -227,5 +227,5 @@ export function buildKothi({scene,box,cyl,mesh,label,screen,workScreen,projects,
   rug(side*3.53,-7.92,1.1,2.30,side<0?'#89674f':'#987a54');
   label(name,x,2.61,-9.65,2.35,.23);
  }
- bedroom(-1,'BEDROOM / ILLUSTRATIVE','#658070');bedroom(1,'GUEST BEDROOM / ILLUSTRATIVE','#bd785e');return {dispose:()=>{ownTextures.forEach(t=>t.dispose());dog.userData.character.dispose()},update:t=>dog.userData.character.animate(t,0),greet:()=>dog.userData.character.greet?.()};
+ bedroom(-1,'BEDROOM / ILLUSTRATIVE','#658070');bedroom(1,'GUEST BEDROOM / ILLUSTRATIVE','#bd785e');return {dispose:()=>{ownTextures.forEach(t=>t.dispose());dog.userData.character.dispose()},update:t=>dog.userData.character.animate(t,0),greet:()=>dog.userData.character.greet?.(),command:name=>dog.userData.character.command?.(name)};
 }

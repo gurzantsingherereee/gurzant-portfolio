@@ -10,7 +10,12 @@ export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
  const lo=origin.map((x,i)=>Math.min(x,wanted[i])-pad),hi=origin.map((x,i)=>Math.max(x,wanted[i])+pad);
  return all.filter(b=>b.minX<=hi[0]&&b.maxX>=lo[0]&&b.minY<=hi[1]&&b.maxY>=lo[1]&&b.minZ<=hi[2]&&b.maxZ>=lo[2]);
 }
-export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,smooth=1}){
+// A street-level view must not snap above a bridge it is driving under. Only
+// consider a road layer at or below the current grounded vehicle's level.
+export function cameraRoadFloor(terrainY,layers,playerY){
+ return Math.max(terrainY,...(layers||[]).filter(q=>Number.isFinite(q.y)&&q.y<=playerY+.45).map(q=>q.y));
+}
+export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1}){
  const origin=[state.x,state.y+(mode==='walk'?1.65:mode==='drone'?.48:1.65),state.z],player=[state.x,state.y+(mode==='walk'?.9:mode==='drone'?.15:.85),state.z];
  const near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(.68,y+near+.08):.68};
  let goal=wanted.slice();goal[1]=Math.max(goal[1],ground(goal));
@@ -43,7 +48,15 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
   if(!safe){const roof=Math.max(...boxes.filter(b=>origin[0]>=b.minX-near&&origin[0]<=b.maxX+near&&origin[2]>=b.minZ-near&&origin[2]<=b.maxZ+near).map(b=>b.maxY),ground(origin));safe=[origin[0],roof+near+.25,origin[2]];fallback=true}
  }
  const hideOwn=firstPerson||dist(safe,player)<(reach[mode]||2)||fallback;
- const aim=target.slice();if(dist(safe,aim)<.7){aim[0]=state.x-Math.sin(state.yaw||0)*5;aim[1]=state.y+.5;aim[2]=state.z-Math.cos(state.yaw||0)*5;}
+ // Protect the actual smoothed direction rather than just the desired eye.
+ // A shortened eye can end up facing a surface centimeters away while the
+ // old target still interpolates through it, blanking most of the view.
+ let aim=previousTarget&&smooth<1?mix(previousTarget,target,smooth):target.slice();
+ if(dist(safe,aim)<.7){aim=[state.x-Math.sin(state.yaw||0)*5,state.y+.5,state.z-Math.cos(state.yaw||0)*5]}
+ if(['car','bike','cycle','walk'].includes(mode)){
+  const clearView=a=>{const length=dist(safe,a);if(length<.7)return false;const end=mix(safe,a,Math.min(1,1.25/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
+  if(!clearView(aim)){const alternatives=[target,anchor,[safe[0],safe[1]+3,safe[2]-.25],[safe[0]+Math.cos(state.yaw||0)*3,safe[1],safe[2]-Math.sin(state.yaw||0)*3]];const clear=alternatives.find(clearView);if(clear)aim=clear.slice()}
+ }
  return{position:safe,target:aim,hideOwn,shortened:dist(safe,goal)>.1};
 }
 

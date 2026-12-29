@@ -23,7 +23,7 @@ export function createFlightAudio(){
    // Original sparse four-beat loop, no copied melody. The rhythm runs only near nightlife.
    if(club>.06&&!muted&&now-lastBeat>=.48){lastBeat=now;const bar=beat++%8;tone(88,36,.14,.75,'sine',clubGain);if(bar%2===1)tone(260,100,.06,.15,'triangle',clubGain);const pitches=[55,55,65.41,49,55,73.42,65.41,49];tone(pitches[bar],pitches[bar]*.99,.29,.22,'triangle',clubGain,now+.18)}
   },
-  effect(type){if(muted||!audible)return;const start=type==='takeoff'?75:type==='land'?180:370,end=type==='takeoff'?180:type==='land'?50:630;tone(start,end,.34,.56,'sine')},
+  effect(type){if(muted||!audible)return;if(type==='dog-bark'){const now=ctx.currentTime;tone(145,62,.16,.35,'sawtooth');tone(180,69,.12,.15,'triangle',output,now+.23);return}const start=type==='takeoff'?75:type==='land'?180:370,end=type==='takeoff'?180:type==='land'?50:630;tone(start,end,.34,.56,'sine')},
   close(){if(ctx.state!=='closed'){output.gain.value=0;hum.stop();ambientSources.forEach(o=>o.stop());ctx.close().catch(()=>{})}}
  };
 }

@@ -5,6 +5,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {aabb} from '../collision.js';
 import {METRO_LOOP} from '../metro-network.js';
+import {createPavementClipIndex,clipGroundPaving} from './ground-pavement.js';
 export const ROAD_DECK_DEPTH=.58;
 const EPS=1e-6,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function organicRoadWidth(r,d){
@@ -132,7 +133,7 @@ function collides(b,others){return others.some(c=>b.minX<c.maxX&&b.maxX>c.minX&&
 // Keep signatures explicit; graph JSON and terrain/metro modules remain the sole authoritative route data.
 export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false,railPaths=null,terrain=null,busBays=[]}={}){
  const group=new T.Group();group.name='AIR organic shared roads';root.add(group);
- const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[]},created=[];
+ const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[],pavementClips:0,curbRamps:0,walkLinkClips:0},created=[];
  const asphalt=materials.asphalt,concrete=materials.concrete||materials.paving,stone=materials.stone||concrete,white=materials.white,steel=materials.steel,yellow=materials.yellow||white,walkMat=materials.paver||concrete,median=materials.median||concrete,palm=materials.avenueRoad?.material||materials.avenueRoad||asphalt;
  const allMats=[asphalt,concrete,stone,white,steel];if(allMats.some(m=>!m))throw new Error('Missing organic road materials');
  const add=(g,m)=>{if(!g)return;stats.foldRepairs+=g.userData.foldRepairs||0;const k=m.uuid;let v=batches.get(k);if(!v){v={m,gs:[]};batches.set(k,v)}if(g.index){const q=g.toNonIndexed();g.dispose();g=q}v.gs.push(g)};
@@ -245,6 +246,27 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   for(const row of near(x,z)){if(row.r.id===r.id&&gradeDeck(r))continue;const q=hit(row,x,z);if(q.y<1.4&&q.distance<q.width/2+1.9)return false}
   const b=aabb(x,p.y-h/2,z,1.25,h,1.25);if(collides(b,colliders.filter(c=>c.kind!=='transport-deck'&&c.kind!=='transport-median')))return false;return true
  }
+ // All road TOP triangles, including actual junction bevels, form a shared exclusion
+ // for walkable paving. Pre-index once, so later route order cannot cover a zebra.
+ const pavedMask=createPavementClipIndex(),walkMask=createPavementClipIndex(),curbMask=createPavementClipIndex();
+ for(const [i,r] of roads.entries()){
+  const from=r.id==='existing-bazaar-launch-tie'?Math.max(0,r.path.length-1):0;
+  const g=organicRoadRibbon(r,from,r.path.length,{raise:.003+i*.00012,depth:0});pavedMask.add(g);g?.dispose();
+ }
+ for(const j of junctions){const members=[...j.roads].map(id=>byId.get(id)).filter(Boolean);if(members.length<2||members.every(r=>r.authored))continue;
+  const g=junctionGeometry(j,members,near,j.y-surfaceHeight(terrain,j.x,j.z)>.8);pavedMask.add(g);g?.dispose();
+ }
+ // Bus lay-by surfaces are also real paved carriageway, not sidewalk area.
+ for(const bay of busBays)for(let i=1;i<bay.sections.length;i++){
+  const a=bay.sections[i-1],b=bay.sections[i],q=[a.near,b.near,a.outer,b.outer],pos=[],uv=[];
+  const tr=(u,v,w)=>{const A=q[u],B=q[v],C=q[w],up=(B.z-A.z)*(C.x-A.x)-(B.x-A.x)*(C.z-A.z),arr=up>0?[A,B,C]:[A,C,B];for(const p of arr){pos.push(p.x,p.y,p.z);uv.push(p.x/4,p.z/4)}};
+  tr(0,1,2);tr(2,1,3);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));pavedMask.add(g);g.dispose();
+ }
+ const pavement=(g,m,{curb=false,link=false,depth=.12}={})=>{
+  const masks=curb?[pavedMask,curbMask]:link?[pavedMask,walkMask,curbMask]:[pavedMask,walkMask];const clipped=clipGroundPaving(g,masks,depth);if(!clipped)return;
+  stats.pavementClips+=clipped.userData.clipped||0;if(link)stats.walkLinkClips+=clipped.userData.clipped||0;
+  (curb?curbMask:walkMask).add(clipped);add(clipped,m);
+ };
  const crossings=[];
  const protectedPaint=r=>r.authored||r.id==='existing-palm-avenue'||r.id.startsWith('existing-downtown-main-')||r.id.includes('river-bridge');
  function crossingCandidate(r,d,source){
@@ -252,7 +274,15 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   const q=organicSample(r,d),u=organicSample(r,d-1.4),v=organicSample(r,d+1.4),t=sourceTangent(r,d);
   if(q.width<6||Math.abs(u.width-v.width)>.45||Math.abs(u.dx*v.dx+u.dz*v.dz)<.975||Math.abs(q.y-surfaceHeight(terrain,q.x,q.z))>.30)return false;
   if(crossings.some(c=>c.r===r&&Math.abs(c.d-d)<8))return false;
-  for(const side of [-1,1]){const o=side*(q.width/2-.35),x=q.x+t.dz*o,z=q.z-t.dx*o;if(waterAt(terrain,x,z)||!decorationOK(r,d,o,.42)||clipBaySidewalkSpans(busBays,r.id,side,d-1.2,d+1.2).reduce((s,[a,b])=>s+b-a,0)<2.35)return false}
+  for(const side of [-1,1]){
+   if(clipBaySidewalkSpans(busBays,r.id,side,d-1.65,d+1.65).reduce((sum,[a,b])=>sum+b-a,0)<3.29)return false;
+   // Reserve the whole 3.3m curb cut and landing, not just the zebra's
+   // centerline. A nearby fork/junction would otherwise eat one ramp.
+   for(const delta of [-1.65,-1.1,0,1.1,1.65]){
+    const p=organicSample(r,d+delta),t=sourceTangent(r,d+delta),o=side*(p.width/2+sideWidth(r)/2+.1),x=p.x+t.dz*o,z=p.z-t.dx*o;
+    if(waterAt(terrain,x,z)||!decorationOK(r,d+delta,o,sideWidth(r)+.12))return false;
+   }
+  }
   if(!decorationOK(r,d,0,.70))return false;crossings.push({r,d,q,source});return true;
  }
  // Real designated pedestrian links get priority: no random mid-road zebra or elevated ramp crossing.
@@ -260,16 +290,23 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  // At a real local/arterial junction, place a zebra on one minor approach, outside the intersection envelope.
  for(const j of junctions){if(crossings.length>=18)break;const members=[...j.roads].map(id=>byId.get(id)).filter(Boolean);if(!members.some(r=>r.kind==='arterial')||members.length<2)continue;
   for(const r of members.filter(r=>r.kind==='local'||r.kind==='collector')){let h=null;for(const row of near(j.x,j.z)){if(row.r!==r)continue;const x=hit(row,j.x,j.z);if(!h||x.distance<h.distance)h=x}if(!h||Math.min(h.d,r.path.length-h.d)>1.0)continue;
-   const dir=h.d<r.path.length/2?1:-1,clear=Math.max(...members.map(m=>m.width))/2;let ok=false;for(const extra of [2.7,4,5.5])if(crossingCandidate(r,h.d+dir*(clear+extra),'actual-junction')){ok=true;break}if(ok)break;
+   const dir=h.d<r.path.length/2?1:-1,clear=Math.max(...members.map(m=>m.width))/2;let ok=false;for(const extra of [2.7,4,5.5,7,9,11])if(crossingCandidate(r,h.d+dir*(clear+extra),'actual-junction')){ok=true;break}if(ok)break;
   }
  }
- const cutsFor=r=>crossings.filter(c=>c.r===r).map(c=>[c.d-1.10,c.d+1.10]);
+ const cutsFor=r=>crossings.filter(c=>c.r===r).map(c=>[c.d-1.65,c.d+1.65]);
  const nearCrossing=(r,d)=>crossings.some(c=>c.r===r&&Math.abs(c.d-d)<2.75);
- function curbRamp(r,c,side,S){
-  const a=organicSample(r,c.d-1.03),b=organicSample(r,c.d+1.03),w=Math.min(.88,S),pos=[],uv=[],ids=[];for(const q of [a,b]){const t=sourceTangent(r,q.d);for(const [o,h] of [[q.width/2+.03,.025],[q.width/2+.10+w,.115]]){const x=q.x+t.dz*side*o,z=q.z-t.dx*side*o;pos.push(x,q.y+h,z);uv.push(x/4,z/4)}}
-  if(side===1)ids.push(0,2,1,1,2,3);else ids.push(0,1,2,1,3,2);
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ids);g.computeVertexNormals();g.computeBoundingSphere();add(g,walkMat);
-  if(S-w>.06)add(organicRoadRibbon(r,c.d-1.10,c.d+1.10,{width:S-w,offset:q=>side*(q.width/2+.10+w+(S-w)/2),raise:.115,depth:.12}),walkMat)
+ function curbRamp(r,c,side,S,roadRaise){
+  // Full-width cut: deck at exactly the road edge/grade, .55 m flared ramps
+  // on both sides and a flat landing at the SAME adjoining sidewalk height.
+  const far=Math.min(.88,S),ds=[c.d-1.65,c.d-1.10,c.d+1.10,c.d+1.65,...r.path.cumulative.filter(d=>d>c.d-1.65&&d<c.d+1.65)].sort((a,b)=>a-b).filter((d,i,v)=>!i||d-v[i-1]>.0001),xs=[0,.135,.1+far,.1+S];
+  const pos=[],uv=[],idx=[];for(const d of ds){const q=organicSample(r,d),t=sourceTangent(r,d),flank=Math.min(1,Math.max(0,(Math.abs(d-c.d)-1.10)/.55));
+   for(const off of xs){const f=Math.min(1,off/(.1+far)),low=roadRaise+.001,normal=off<=.135?.145:.115,h=low+(.115-low)*f,raise=h+(normal-h)*flank;
+    const x=q.x+t.dz*side*(q.width/2+off),z=q.z-t.dx*side*(q.width/2+off);pos.push(x,q.y+raise,z);uv.push(x/4,z/4)
+   }
+  }
+  const tri=(a,b,c)=>{const up=(pos[b*3+2]-pos[a*3+2])*(pos[c*3]-pos[a*3])-(pos[b*3]-pos[a*3])*(pos[c*3+2]-pos[a*3+2]);if(up>0)idx.push(a,b,c);else idx.push(a,c,b)};
+  for(let i=0;i<ds.length-1;i++)for(let j=0;j<xs.length-1;j++){const a=i*xs.length+j,b=a+xs.length;tri(a,b,a+1);tri(a+1,b,b+1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();pavement(g,walkMat);stats.curbRamps++;
  }
  for(const [i,r] of roads.entries()){
   if(r.authored){stats.authoredSkipped.push(r.id);continue}
@@ -284,10 +321,13 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   const S=sideWidth(r);
   if(S>0&&!deck)for(const side of [-1,1]){
    for(const [u,v] of subtractSpans(clipBaySidewalkSpans(busBays,r.id,side,a,b),cutsFor(r))){
-    decorated(r,u,v,S,q=>side*(q.width/2+S/2+.10),.115,.12,walkMat);
-    decorated(r,u,v,.17,q=>side*(q.width/2+.05),.145,.13,stone);
+    // Keep complete source strips through the corner. Cutting their actual
+    // polygons (rather than whole midpoint spans) joins the paved corners at
+    // intersections and eliminates abrupt arbitrary curb ends.
+    pavement(organicRoadRibbon(r,u,v,{width:S,offset:q=>side*(q.width/2+S/2+.10),raise:.115,depth:0}),walkMat);
+    pavement(organicRoadRibbon(r,u,v,{width:.17,offset:q=>side*(q.width/2+.085),raise:.145,depth:0}),stone,{curb:true,depth:.13});
    }
-   for(const c of crossings.filter(c=>c.r===r))curbRamp(r,c,side,S);
+   for(const c of crossings.filter(c=>c.r===r))curbRamp(r,c,side,S,baseRaise);
   }
   // Palm Avenue and the retained Downtown baked center paint already have exact markings.
   if(!isPalm&&!oldDowntownPaint){
@@ -340,7 +380,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   const deck=j.y-surfaceHeight(terrain,j.x,j.z)>.8,g=junctionGeometry(j,members,near,deck);if(!g)continue;
   const radius=g.userData.radius;add(g,asphalt);stats.junctions++;stats.junctionPoints.push({x:j.x,y:j.y,z:j.z,radius,roads:members.map(r=>r.id),source:j.source});
  }
- for(const link of graph.pedestrianLinks||[]){add(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.04,depth:.05}),walkMat);stats.pedestrianLinks++}
+ for(const link of graph.pedestrianLinks||[]){pavement(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.115,depth:0}),walkMat,{link:true,depth:.12});stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).
  for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;if(m===walkMat&&walkMat!==concrete)o.userData.trafficSidewalkSurface=true;group.add(o)}}
  if(medianPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(medianPos,3));g.setAttribute('color',new T.Float32BufferAttribute(medianColors,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();const o=new T.Mesh(g,medianMat);o.name='Chamfered highway medians';o.castShadow=!lite;o.receiveShadow=true;group.add(o)}

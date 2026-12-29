@@ -33,7 +33,7 @@ import {stars,missionFor,reviewMission,zoneCinematicPose,groundAllowed,createRid
 import {normalizeWardrobe,WARDROBE_OUTFITS,WARDROBE_PAGGS} from './personal-player.js';
 import {resolveMovement,segmentHit} from './collision.js';
 import {LANDING_RADIUS,resolveLandingTarget,createRoofLandingProbe,clearLandingColumn,landingApproachClear} from './free-landing.js';
-import {protectFlightCamera,protectCinematicEye} from './camera-safety.js';
+import {protectFlightCamera,protectCinematicEye,cameraRoadFloor} from './camera-safety.js';
 import {lockFlightViewport} from './mobile-viewport.js';
 import {QualityGovernor,QUALITY_SETTINGS,RenderBudget,FramePacer} from './graphics-quality.js';
 import {SKY_CREDIT} from './sky-light.js';
@@ -59,7 +59,7 @@ const HTML = `
 <div class="flight-loading" role="status" aria-live="polite"><div class="loader-pad"><span class="launch-pad-ring"></span><img src="${launchDrone}" alt=""></div><h2>Preparing for takeoff.</h2><p data-loading>Initializing launch pad and city artwork</p><progress max="18" value="1" aria-label="Flight loading progress"></progress><button class="flight-cancel" data-skip-launch>Skip city sweep</button><button class="flight-cancel" data-exit>Return to portfolio</button></div><div class="sweep-label" hidden><span>GURZANT / AIR · CITY SWEEP</span><button data-skip-sweep>Skip intro</button></div><div class="photo-notice" role="status"></div><div class="zone-cinematic" hidden><span>GURZANT / AIR</span><h2 data-zone-title></h2><p data-zone-event></p><button data-skip-zone>Skip</button></div><div class="fast-travel" hidden><b data-travel-label></b><button data-travel-skip>Skip</button></div><div class="game-hud" hidden><b data-game-status></b><button data-game-cancel>End game</button></div>
 <div class="robot-guide" role="status" hidden><b>AIR / Guide</b><p>Welcome to the city! Pick a district on your map and fly there, or visit the Metro for a quicker ride.</p><button data-guide-close>Dismiss</button></div>
 <div class="flight-dialog" data-dialog hidden role="dialog" aria-label="City interaction"><h2 data-dialog-title></h2><div data-dialog-content></div><button data-dialog-close>Close</button></div>
-<div class="room-navigation" hidden><small class="room-desktop-help">WASD to move · Drag or ← / → to look · E to talk</small><button data-room-interact hidden><small>E / TAP</small><span data-room-context-label></span></button></div><div class="interior-hud" hidden><b data-interior-title></b><button data-room-mute aria-pressed="false">Mute</button><a data-room-journal href="/blog/" target="_blank" rel="noopener noreferrer" hidden>Read studio journal</a><button data-room-spotify hidden>Open Spotify tracks</button><button data-room-goldie hidden>Say hello to Goldie</button><button data-story-archive hidden>Inspect story archive</button><button data-room-motion hidden>Play room motion</button><button data-room-next-motion hidden>Next motion clip</button><small data-room-motion-status aria-live="polite"></small><button data-field-notes>Field notes</button><button data-room-reset>Reset view</button><button data-room-exit>Back to district</button></div>
+<div class="room-navigation" hidden><small class="room-desktop-help">WASD to move · Drag or ← / → to look · E to talk</small><button data-room-interact hidden><small>E / TAP</small><span data-room-context-label></span></button></div><div class="interior-hud" hidden><b data-interior-title></b><button data-room-mute aria-pressed="false">Mute</button><a data-room-journal href="/blog/" target="_blank" rel="noopener noreferrer" hidden>Read studio journal</a><button data-room-spotify hidden>Open Spotify tracks</button><button data-room-goldie hidden>Goldie · Play</button><button data-story-archive hidden>Inspect story archive</button><button data-room-motion hidden>Play room motion</button><button data-room-next-motion hidden>Next motion clip</button><small data-room-motion-status aria-live="polite"></small><button data-field-notes>Field notes</button><button data-room-reset>Reset view</button><button data-room-exit>Back to district</button></div>
 <aside class="flight-native-motion" data-native-motion hidden aria-label="Campaign motion player"><header><strong data-native-title></strong><button data-native-close aria-label="Close and stop campaign video">Close</button></header><div data-native-slot></div><small data-motion-status role="status" aria-live="polite"></small><button data-native-retry hidden>Retry video</button></aside>
 <div class="metro-window" hidden><div class="metro-frame"><span data-train-status>Metro ride</span><button data-train-arrive>Arrive now</button></div></div>
 <section class="flight-panel" aria-labelledby="flight-panel-title" hidden><div class="flight-panel-head"><div><h2 id="flight-panel-title">Food district.</h2><p data-panel-description></p></div><button data-takeoff>Take off <svg class="flight-link-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M7 6h11v11"/></svg></button></div><div class="flight-projects"></div></section>
@@ -227,7 +227,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function talk(){
    const n=model?.cityLife.nearest(state),pet=rideMode==='walk'?model?.cityLife.goldieContext?.(state):null;
    if(n&&n.distance<5.5&&!pet){talkTo(n);return}
-   const wrap=document.createElement('div'),p=document.createElement('p');p.textContent='Walk near a named city resident and press E or Talk. You can also greet Goldie here when he is with you.';wrap.append(p);
+   const wrap=document.createElement('div'),p=document.createElement('p');p.textContent='Walk near a named city resident and press E or Talk. You can also play with Goldie here when he is with you.';wrap.append(p);
    if(n&&n.distance<5.5){const b=document.createElement('button');b.textContent='Talk to '+n.name;on(b,'click',()=>talkTo(n));wrap.append(b)}
    if(pet){const b=document.createElement('button');b.textContent='Meet Goldie';on(b,'click',()=>{if(model?.cityLife.goldieContext?.(state))meetGoldie();else {closeDialog();toast('Walk closer to Goldie.')}});wrap.append(b)}
    showDialog('City guide',wrap)
@@ -245,7 +245,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
 
   on(q('[data-room-exit]'),'click',exitInterior);
   function greetGoldie(home=false){progress.goldieVisits=Math.min(999,(Number(progress.goldieVisits)||0)+1);persist();if(home)interior?.greetGoldie?.();else model?.cityLife.greetGoldie?.();toast('Goldie · hello again ('+progress.goldieVisits+' greetings)');}
-  on(q('[data-room-goldie]'),'click',()=>greetGoldie(true));
+  on(q('[data-room-goldie]'),'click',()=>meetGoldie(true));
   // Existing portfolio-selected Spotify URLs. Navigation only; no downloading,
   // in-world streaming, embedding, or playback of copyrighted recordings.
   on(q('[data-room-spotify]'),'click',()=>{const w=document.createElement('div'),p=document.createElement('p');p.textContent='Gurzant’s selected soundtrack. These links open Spotify separately; the original AIR ambient beat remains the only in-city audio. Use Mute to turn it off.';w.append(p);
@@ -430,7 +430,18 @@ export async function startDrone({entry,onExit,runtime={}}) {
    return nearContext(state,{npc:model?.cityLife.nearest(state),vehicles:model?.cityLife.vehicles||[],shops:[...bazaarContexts,...(model?.cityDetails?.interactionPoints||[]),...(model?.interactionPoints||[])],stations:stationContexts,pads:available(),companion:pet})
   }
   function refreshContext(){const c=detectContext(),button=q('[data-interact]');activeContext=c;button.hidden=!c;if(c){const room=c.kind==='shop'&&roomForWalkEntrance(c.value);const label=room?'Enter '+c.value.name:c.label,node=q('[data-context-label]');button.dataset.kind=c.kind;if(node.textContent!==label)node.textContent=label}else delete button.dataset.kind}
-  function meetGoldie(){const w=document.createElement('div'),p=document.createElement('p'),b=document.createElement('button');p.textContent='Goldie · original Golden Retriever breed representation, not a scan. He can follow, run to catch up, rest and sit.';b.textContent='Say hello';w.append(p,b);on(b,'click',()=>{greetGoldie();b.textContent='Hello, Goldie!';b.disabled=true});showDialog('Goldie',w)}
+  function meetGoldie(home=false){
+   const w=document.createElement('div'),p=document.createElement('p');p.textContent='Goldie · original Golden Retriever breed representation, not a scan. Choose a friendly action. Outdoors he stays close and resumes following if you walk away.';w.append(p);
+   for(const [name,label] of [['hello','Say hello'],['hop','Jump'],['bow','Play bow'],['bark','Bark'],['sit','Sit'],['follow',home?'Stand':'Follow']]){
+    const b=document.createElement('button');b.textContent=label;b.dataset.goldieAction=name;w.append(b);
+    on(b,'click',()=>{
+     if(name==='hello'){greetGoldie(home);closeDialog();return}
+     const ok=home?interior?.commandGoldie?.(name):model?.cityLife.commandGoldie?.(state,name);
+     closeDialog();if(ok){if(name==='bark')audio?.effect('dog-bark');toast('Goldie · '+label)}else toast('Goldie needs a clear, safe place off the road.')
+    })
+   }
+   showDialog('Goldie',w)
+  }
   function interact(){
    if(!controlsActive())return;if(rideMode==='boat'){exitBoat();return}
    if(rideMode!=='walk')return;
@@ -745,8 +756,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
       const pose=rideMode==='boat'&&cameraMode===2?{position:[state.x-Math.sin(state.yaw)*.1,state.y+1.31,state.z-Math.cos(state.yaw)*.1],target:[state.x-Math.sin(state.yaw+lookYaw)*12,state.y+1.31+Math.sin(lookPitch)*4,state.z-Math.cos(state.yaw+lookYaw)*12]}:phase==='zone-intro'&&zoneIntro?zoneCinematicPose(state,zoneIntro.d,zoneIntro.elapsed):phase==='sweeping'?sweepPose(state,sweepElapsed):rideMode==='walk'?walkCameraPose(state,cameraMode,lookYaw,lookPitch):rideMode!=='drone'?{position:[state.x+Math.sin((state.yaw||0)+lookYaw)*(6.8+speed*.08),state.y+2.75+Math.sin(lookPitch)*2.8,state.z+Math.cos((state.yaw||0)+lookYaw)*(6.8+speed*.08)],target:[state.x-Math.sin((state.yaw||0)+lookYaw)*7,state.y+1,state.z-Math.cos((state.yaw||0)+lookYaw)*7]}:cameraPose(state,cameraMode,lookYaw,lookPitch);
       const smooth=firstFrame?1:1-Math.exp(-4*dt),follow=phase!=='sweeping'&&phase!=='zone-intro';
       const previousEye=firstFrame?null:cameraPosition.toArray();
-      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:cameraFloor,mode:rideMode,firstPerson:cameraMode===2,previous:previousEye,smooth}):null;
-      if(protectedPose){cameraPosition.fromArray(protectedPose.position);cameraTarget.lerp(new T.Vector3(...protectedPose.target),smooth)}
+      const groundCamera=['car','bike','cycle','walk'].includes(rideMode),roadLayers=model.cityLife.roadSurface?.sampleLayers;
+      const followFloor=groundCamera&&roadLayers?(x,z)=>cameraRoadFloor(cameraFloor(x,z),roadLayers(x,z,true),state.y):cameraFloor;
+      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,mode:rideMode,firstPerson:cameraMode===2,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
+      if(protectedPose){cameraPosition.fromArray(protectedPose.position);cameraTarget.fromArray(protectedPose.target)}
       else{cameraPosition.lerp(new T.Vector3(...pose.position),smooth);cameraPosition.fromArray(protectCinematicEye(cameraPosition.toArray(),staticQuery().near(cameraPosition.x,cameraPosition.z,.4),cameraFloor));cameraTarget.lerp(new T.Vector3(...pose.target),smooth)}
       model.drone.visible=rideMode==='drone'&&(phase==='sweeping'||(!protectedPose?.hideOwn&&cameraMode!==2));rides?.update(state,rideMode,elapsed,cameraMode===2||!!protectedPose?.hideOwn);firstFrame=false;
       model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);const portrait=lastViewportH>lastViewportW,baseFov=rideMode==='drone'?(portrait?64:52):(portrait?66:55),wantedFov=baseFov+Math.min(11,speed*.30);

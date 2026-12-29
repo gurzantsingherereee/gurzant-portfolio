@@ -133,3 +133,17 @@ test('marginal trial cannot stay unvalidated indefinitely; stable Medium later d
  assert.deepEqual(advanceQuality(stable,5,1/23),['low']);
  for(const tier of ['low','medium','high']){const g=new QualityGovernor({mobile:true});g.choose(tier);assert.deepEqual(advanceQuality(g,35),[]);assert.deepEqual(advanceQuality(g,6,1),[]);assert.equal(g.tier,tier);}
 });
+
+test('ground camera follows an elevated surface without being lifted from an underpass',async()=>{
+ const {cameraRoadFloor}=await import('../assets/drone/camera-safety.js');
+ const layers=[{y:5.2,kind:'road'},{y:.1,kind:'road'}];
+ assert.equal(cameraRoadFloor(0,layers,.2),.1);assert.equal(cameraRoadFloor(0,layers,5.3),5.2);
+ const s={x:0,y:5.3,z:0,yaw:0},floor=()=>cameraRoadFloor(0,layers,s.y);
+ const p=protectFlightCamera({state:s,wanted:[0,5.3,6],target:[0,6.1,-6],mode:'car',floorAt:floor,previous:[0,.8,6],smooth:.15});
+ assert(p.position[1]>=5.68,JSON.stringify(p));
+});
+test('short follow camera rejects stale smoothed aim facing very near blocker',()=>{
+ const s={x:0,y:.1,z:0,yaw:0},wall=box(-.9,-.5,0,5,4,8);
+ const p=protectFlightCamera({state:s,wanted:[0,2.85,6.8],target:[0,1.1,-7],boxes:[wall],mode:'car',floorAt:()=>0,previousTarget:[-12,2.85,6.8],smooth:.05});
+ assert(p.target[0]>-1,JSON.stringify(p));
+});
