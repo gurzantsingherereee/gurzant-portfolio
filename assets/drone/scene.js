@@ -1,3 +1,4 @@
+import {createStaticTriangleStream} from './static-triangle-stream.js';
 import {SceneColliderList,createColliderQuery} from './spatial-colliders.js';
 import {collectCameraVisualSolids} from './camera-visual-bounds.js';
 import streetKitURL from './street-infrastructure/urban-infrastructure-lite.glb?url';
@@ -382,6 +383,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const water=new T.Mesh(new T.PlaneGeometry(5200,5200),waterSurface.material);
  const organicTerrain=createOrganicTerrain(scene,ORGANIC_CITY,{profile:terrainProfile,lite,groundTexture:groundTex,waterMaterial:water.material,includeRetainedRiverSurface:false});
  villa?.conformPavedSurfaces?.(organicTerrain.ground,organicTerrain.stats.grid);
+ const terrainRenderStream=createStaticTriangleStream(organicTerrain.ground,{tier:lite?'low':'high',size:64});
  groundPBR.bind(organicTerrain.ground.material);citySurface(organicTerrain.ground.material,'terrain',cityWet);
  const distantVista=createDistantVista(scene,terrainProfile,{lite});
  // Actual surveyed rural roots follow the rendered terrain triangles. Extra
@@ -562,9 +564,9 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   }
   rainField.update(cam.position,elapsed);balloon.update(cam,elapsed,quality,time,weather);
  }
- return {scene,camera,drone,rotors,environment,setDayCycleBlend,update,streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,get localLife(){return localLife},cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,cameraSolids,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},setGraphics(tier){
+ return {scene,camera,drone,rotors,environment,setDayCycleBlend,update,streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,get localLife(){return localLife},cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,cameraSolids,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},restoreRenderStreams(){transport.restoreRenderStreams();cityLife.restoreRenderStreams();terrainRenderStream?.restore()},setGraphics(tier){
  const previousQuality=quality;quality=tierBudget(tier)===tierBudget('low')?'low':tier;const b=tierBudget(quality);
- cityWet.detail.value=skyUniform.detail.value=waterU.detail.value=b.detail;groundPBR.setTier(quality);setPaverTier(quality);lastSelection=null;
+ cityWet.detail.value=skyUniform.detail.value=waterU.detail.value=b.detail;transport.setRenderTier(quality);cityLife.setRenderTier(quality);terrainRenderStream?.setTier(quality);groundPBR.setTier(quality);setPaverTier(quality);lastSelection=null;
  beach.setTier(quality);villa?.setTier(quality);forestVegetation.setTier(quality);forestCabin.setTier(quality);localGrass.setTier(quality);infillInstances.setTier?.(quality);surveyedLamps.setTier(quality);avenue.setGraphics(quality);cityGreenery.setTier(quality);cityLighting?.setTier(quality);trafficContacts.set(quality,time);trafficHeadlights.set(quality,time);
  const size=b.shadowSize;key.castShadow=!!size;if(size&&key.shadow.mapSize.x!==size){key.shadow.mapSize.set(size,size);key.shadow.map?.dispose();key.shadow.map=null}
  if(!size){key.shadow.map?.dispose();key.shadow.map=null}

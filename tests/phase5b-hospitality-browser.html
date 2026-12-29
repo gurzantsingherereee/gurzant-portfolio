@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>AIR hospitality native room proof</title><style>body{margin:0;background:#111}canvas{display:block}</style></head><body><script type="module">
+import * as T from 'three';
+import {buildInterior} from '../assets/drone/interiors.js';
+import {createArtworkStream} from '../assets/drone/artwork-stream.js';
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;document.body.append(renderer.domElement);
+ const artwork=createArtworkStream({size:384,limit:1}),ids=['haldirams','act-ii','haldirams-motion','bestor'];artwork.prioritize(ids);artwork.start();
+ for(let i=0;i<100&&ids.some(id=>artwork.status().find(p=>p.id===id)?.state!=='ready');i++)await new Promise(r=>setTimeout(r,100));
+ if(ids.some(id=>artwork.status().find(p=>p.id===id)?.state!=='ready'))throw Error('Could not decode existing campaign assets');
+ const rows=[];let room=null;
+ const stats=()=>({renderer:renderer.getContext().getParameter(renderer.getContext().RENDERER),calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,glError:renderer.getContext().getError()});
+ const unmount=()=>{room?.dispose();room=null;renderer.renderLists.dispose();return stats()};
+ window.hospitalityQA={
+  capture(type){
+   const before=unmount();room=buildInterior(type,artwork.textures,artwork.logo);room.resize(innerWidth,innerHeight);room.enterWalk();
+   const entry=room.camera.position.toArray();
+   room.walkView(0,1.1);if(room.camera.position.z>=entry[2])throw Error('Room entrance obstructed');
+   room.walkView(type==='cafe'?.12:type==='music'?-.10:.02,0);
+   room.update(0);renderer.render(room.scene,room.camera);room.update(.12);renderer.render(room.scene,room.camera);
+   const frame=renderer.domElement.toDataURL('image/png'),loaded=stats(),position=room.camera.position.toArray();
+   const gl=renderer.getContext(),pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let lit=0;for(let i=0;i<pixels.length;i+=4)if(pixels[i]+pixels[i+1]+pixels[i+2]>30)lit++;
+   const report={type,before,loaded,entry,position,nonBlackFraction:lit/(pixels.length/4),motion:room.motionCount,after:unmount(),frame};return report;
+  },release(){unmount();artwork.dispose();renderer.dispose()}
+ };
+ window.hospitalityReady=true;
+}catch(e){window.hospitalityError=e?.stack||String(e)}
+</script></body></html>

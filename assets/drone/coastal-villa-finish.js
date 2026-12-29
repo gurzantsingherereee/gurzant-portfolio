@@ -177,3 +177,83 @@ export function conformVillaDrivewayVisual(g,r,site,analytic,rendered){
  }
  p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return{maxLift,centerLift,clipped,vertices:p.count,triangles:g.index.count/3};
 }
+
+// Second owner-approved estate polish: original low-cost pinnate palm proxy
+// and complete planting compositions constrained to the existing soil beds.
+// No new structure, mass, road or collision shape is created.
+export const VILLA_PLANTING_BOUNDS=Object.freeze({minX:2.675,maxX:17.525,minZ:9.845,maxZ:11.595});
+function seeded(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296}}
+function coloredSurface(p,uv,c,ix){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));if(c)g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();g.computeBoundingSphere();return g}
+export function createVillaProxyPalm(seed=973){
+ const rand=seeded(seed),segments=10,sides=8,pt=[],tu=[],ti=[];
+ // Silhouette and physical height are pinned to the existing 3.2m trunk.
+ // Slight inward taper and buttress ring only, centre never moves outside
+ // the original 0.34m trunk collider.
+ for(let j=0;j<=segments;j++){const t=j/segments,y=3.20*t,r=.153-.061*t+(j%2?.006:0),x=.012*Math.sin(Math.PI*t),z=.008*Math.sin(Math.PI*t);for(let k=0;k<sides;k++){const a=k/sides*TAU;pt.push(x+r*Math.cos(a),y,z+r*Math.sin(a));tu.push(k/sides,t*5);if(j){const b=(j-1)*sides+k,n=(j-1)*sides+(k+1)%sides;ti.push(b,b+sides,n,n,b+sides,n+sides)}}}
+ const trunk=coloredSurface(pt,tu,null,ti);
+ const p=[],uv=[],c=[],ix=[],base=rand()*TAU;
+ function blade(points,tone){const k=p.length/3;for(let i=0;i<points.length;i++){p.push(...points[i]);uv.push(i===0?0:i===3?1:.5,i===1?0:i===2?1:.5);const v= i===1?1.06:i===2?.82:1;c.push(tone[0]*v,tone[1]*v,tone[2]*v)}
+  ix.push(k,k+1,k+3,k+1,k+2,k+3)}
+ for(let i=0;i<8;i++){
+  const a=base+i*TAU/8+(rand()-.5)*.17,dx=Math.cos(a),dz=Math.sin(a),sx=-dz,sz=dx,len=1.27+rand()*.31,lift=.32+rand()*.18,drop=.28+rand()*.17;
+  const line=t=>[dx*len*t,3.16+lift*Math.sin(Math.PI*t)-drop*t*t,dz*len*t];
+  // Slim rachis as a connected row; no sphere approximations.
+  for(let j=0;j<7;j++){const a=line(j/7),b=line((j+1)/7),w=.018*(1-j/8);blade([[a[0]-sx*w,a[1],a[2]-sz*w],[a[0]+sx*w,a[1],a[2]+sz*w],[b[0]+sx*w,b[1],b[2]+sz*w],[b[0]-sx*w,b[1],b[2]-sz*w]],[.22,.36,.066]);}
+  for(let j=0;j<10;j++){const t=.10+j*.082,r=line(t),spread=(.13+.25*Math.sin(Math.PI*t))*(1-.28*t),tail=.15+.12*rand(),w=.040+.013*rand(),tone=[.08+rand()*.035,.245+rand()*.095,.045+rand()*.034];
+   for(const s of [-1,1]){const leafEnd=[r[0]+dx*tail+sx*spread*s,r[1]-.095-.12*t,r[2]+dz*tail+sz*spread*s],mid=[r[0]+(leafEnd[0]-r[0])*.45,r[1]+(leafEnd[1]-r[1])*.45+.024,r[2]+(leafEnd[2]-r[2])*.45];blade([r,[mid[0]-dx*w,mid[1],mid[2]-dz*w],leafEnd,[mid[0]+dx*w,mid[1]-.018,mid[2]+dz*w]],tone)}
+  }
+ }
+ return{trunk,fronds:coloredSurface(p,uv,c,ix)}
+}
+function ornamentalRosette(seed,radius,height,kind='leaf'){
+ const r=seeded(seed),p=[],uv=[],c=[],ix=[],count=kind==='flower'?10:12;
+ const push=(verts,color)=>{const k=p.length/3;for(let i=0;i<verts.length;i++){p.push(...verts[i]);uv.push(i/Math.max(1,verts.length-1),i%2);c.push(...color)}ix.push(k,k+1,k+2,k,k+2,k+3)};
+ for(let i=0;i<count;i++){const a=i*TAU/count+r()*.3,dx=Math.cos(a),dz=Math.sin(a),sx=-dz,sz=dx,l=radius*(.68+r()*.32),h=height*(.75+r()*.25),w=l*.25;const col=[.06+r()*.06,.23+r()*.13,.055+r()*.045];
+  push([[0,0,0],[dx*l*.51+sx*w,h*.74,dz*l*.51+sz*w],[dx*l,h,dz*l],[dx*l*.51-sx*w,h*.74,dz*l*.51-sz*w]],col);
+  if(kind==='flower'&&i%2===0){const stemx=dx*l*.60,stemz=dz*l*.60,sy=h*1.02,sr=.050+r()*.018;for(let j=0;j<5;j++){const a=j*TAU/5,px=Math.cos(a)*sr,pz=Math.sin(a)*sr,tx=-Math.sin(a)*sr*.44,tz=Math.cos(a)*sr*.44;const cc=i%4===0?[.86,.75,.52]:[.73,.47,.13];push([[stemx,sy,stemz],[stemx+px*.7+tx,sy+.02,stemz+pz*.7+tz],[stemx+px,sy+.052,stemz+pz],[stemx+px*.7-tx,sy+.02,stemz+pz*.7-tz]],cc)}}
+ }
+ return coloredSurface(p,uv,c,ix)
+}
+export function decorateVillaEstateUpgrade({box,add,mat,levels,timber,ivory,warmStone,charcoal,gold,roofTop,upper,third,floor,pool}){
+ let pieces=0,plantBatches=0;
+ const strip=(...args)=>{pieces++;box(...args)};
+ const shade=mat('#333d38',.86,.08),bronze=mat('#735844',.40,.56),soil=mat('#5f5142',.97,0),plant=mat('#e3ebcd',.91,0,{vertexColors:true,side:T.DoubleSide});
+ // Delineate the original roof with thin paver joints and light limestone
+ // coping: aerial detail is flush with the actual roof walk level.
+ for(let x=-16.96;x<-2.85;x+=1.4)strip(x,roofTop+.004,0,.014,.008,16.82,shade);
+ for(let z=-8.30;z<=8.31;z+=1.4)strip(-9.88,roofTop+.005,z,14.1,.010,.014,shade);
+ for(const x of [-17.10,-2.72])strip(x,roofTop+.24,0,.022,.022,17.10,gold);
+ // Exterior pier-like bronze and timber bands appear as a designed continuous
+ // vertical rhythm. Only existing solid 0.70m corner masonry, not glazing.
+ for(const l of levels){
+  for(const [x,s] of [[l.a,-1],[l.b,1]])for(const q of [-1,1]){
+   const z=q*(l.z-.35);strip(x+s*.103,(l.lo+l.hi)/2,z,.014,l.hi-l.lo-.19,.36,timber);
+   strip(x+s*.112,(l.lo+l.hi)/2,z+q*.19,.013,l.hi-l.lo-.21,.023,bronze);
+   strip(x+s*.112,(l.lo+l.hi)/2,z-q*.19,.013,l.hi-l.lo-.21,.023,bronze)
+  }
+  // Accented limestone band within the actual solid doorway lintel height.
+  // Leaves the entire 4.10m opening and movement clearance unchanged.
+  for(const [x,s] of [[l.a,-1],[l.b,1]]){strip(x+s*.094,l.hi-.12,0,.008,.16,3.96,warmStone);strip(x+s*.102,l.hi-.214,0,.012,.022,3.93,bronze)}
+ }
+ // Gatehouse faceted timber front/bronze side face and thin black plinth,
+ // veneer only on the existing 3.15x2.7x2.44m gatehouse envelope.
+ for(let i=0;i<12;i++){const x=18.65+i*.245;strip(x,1.48,9.221,.152,1.95,.016,timber)}
+ strip(20.12,.12,9.218,3.05,.15,.012,charcoal);strip(20.12,2.49,9.217,3.05,.04,.014,bronze);
+ for(const z of [-3.69,3.69]){strip(22.609,1.12,z,.008,.98,.12,bronze);strip(22.614,1.68,z,.007,.025,.38,gold);strip(22.614,.51,z,.007,.025,.38,gold)}
+ // Both existing raised beds become a coherent, designed garden. Shallow
+ // earthen finish and roots inside the beds, no volume in parking / apron.
+ for(const s of [-1,1]){
+  strip(10.1,.529,s*10.72,14.50,.014,1.51,soil);
+  // A kerb-aligned light strip remains exactly inside the stone retaining bed,
+  // no light-source draw call or obstruction on central vehicle pavement.
+  strip(10.1,.423,s*9.851,14.46,.028,.009,gold);
+  for(let i=0;i<20;i++){const x=3.05+i*.74,z=s*10.72+(i%2?.28:-.28),radius=.23+i%3*.035,h=.20+i%5*.036;const g=ornamentalRosette(3127+i*133+(s>0?2431:0),radius,h,i%3===0?'flower':'leaf');add(g,plant,x,.54,z,0,i*1.17,0);plantBatches++;pieces++}
+  // Tapered inset stone panels visually cap the actual existing raised bed.
+  for(let i=0;i<11;i++){const x=3.70+i*1.27;strip(x,.334,s*9.851,.015,.30,.010,bronze)}
+ }
+ // Fine metallic waterline band within the actual pool wall thickness only;
+ // deck / shore ramp and original water surface stay intact.
+ for(const s of [-1,1])strip(pool.x,.595,pool.z+s*(pool.d/2-.30),pool.w-.49,.025,.012,bronze);
+ strip(pool.x+pool.w/2-.30,.595,pool.z,.012,.025,pool.d-.60,bronze);
+ return{decorativePieces:pieces,plantClumps:plantBatches,structuralChanges:0,plantingBounds:VILLA_PLANTING_BOUNDS}
+}

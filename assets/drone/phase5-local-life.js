@@ -69,7 +69,10 @@ export function planPhase5Life({terrain,roadSurface=null,authoredSurface=null,co
  for(const radius of [10,14,19,25,32]){let found=false;for(let i=0;i<20;i++){const a=i*2.39996,x=FOREST_CABIN_SITE.x+Math.cos(a)*radius,z=FOREST_CABIN_SITE.z+Math.sin(a)*radius,pt=probe.floor(x,z,null,true);if(!pt||(mountainRoadHit(x,z)?.edge??Infinity)<4)continue;let approach=null;for(let k=0;k<16;k++){const angle=k*Math.PI/8,q=probe.floor(x+Math.cos(angle)*1.85,z+Math.sin(angle)*1.85,pt.y,true);if(q&&visibleFrom({...q,y:q.y+.025},pt,probe,[])){approach={...q,y:q.y+.025};break}}if(!approach)continue;people.push({...pt,y:pt.y+.025,kind:'guide',variant:guideData.variant,id:guideData.id,phase:.8,approach});found=true;break}if(found)break;}
  // Survey dispersed herd home areas. A deer can only wander within its home
  // radius and actual, dry, collision-clear floor. Keep existing cabin/forest.
- const regions=[[-132,-547],[-212,-467],[-49,-364],[-10,-515],[-191,-364],[54,-469]];
+ // One existing herd's surveyed clearing is intentionally within the phone's
+ // Low wildlife radius of the forest cabin arrival. No new deer IDs or extra
+ // resident budget; the same dry, collision-clear floor survey applies.
+ const regions=[[-132,-547],[-212,-467],[-34,-421],[-10,-515],[-191,-364],[54,-469]];
  for(const [i,[cx,cz]] of regions.entries()){
   let center=null;for(let r=0;r<=28&&!center;r+=4)for(let k=0;k<16;k++){const a=k*2.39996+i*.8,p=probe.floor(cx+Math.cos(a)*r,cz+Math.sin(a)*r,null,true);if(p&&habitats.every(h=>dist(h,p)>31)){center=p;break}}if(!center)continue;
   const h={id:'woodland-herd-'+i,x:center.x,z:center.z,radius:18.5};habitats.push(h);

@@ -10,8 +10,8 @@ export const QUALITY_SETTINGS={
 // again. Never choose High automatically on a phone.
 export const MOBILE_AUTO_POLICY=Object.freeze({stableWindows:6,trialGoodWindows:3,trialMaxWindows:4,retrySeconds:60,minScale:.98});
 export class QualityGovernor{
- constructor({mobile=false,weak=false}={}){
-  this.mode='auto';this.mobile=mobile;this.preferred=mobile||weak?'low':'high';this.tier=this.preferred;this.target=mobile?30:60;this.fps=null;
+ constructor({mobile=false,weak=false,preferSmoothMobile=false}={}){
+  this.preferSmoothMobile=mobile&&preferSmoothMobile;this.mode='auto';this.mobile=mobile;this.preferred=mobile||weak?'low':'high';this.tier=this.preferred;this.target=mobile?30:60;this.fps=null;
   this.cooldown=0;this.trial=false;this.trialWindows=0;this.trialGoodWindows=0;this.longFrames=0;this.resetWindow();this.readyDelay=2.6;
  }
  choose(mode){
@@ -63,7 +63,7 @@ export class QualityGovernor{
    const stable=avg<=1/(this.target*.98)&&p90<=1.18/this.target&&max<=1.55/this.target,good=eligible&&stable;
    const weak=avg>1/(this.target*.86)||p90>1.42/this.target;
    if(this.tier==='low'){
-    if(good&&++this.goodWindows>=MOBILE_AUTO_POLICY.stableWindows)return this.changeTier('medium',true);
+    if(!this.preferSmoothMobile&&good&&++this.goodWindows>=MOBILE_AUTO_POLICY.stableWindows)return this.changeTier('medium',true);
     if(!good)this.goodWindows=0;
    }else if(this.tier==='medium'){
     if(this.trial){
@@ -92,18 +92,18 @@ export class QualityGovernor{
 // tier. Mobile starts low, and poor auto-mode frames can still reduce fill cost below
 // Low without changing the viewpoint, collision, projects or the CSS HUD.
 export class RenderBudget{
- constructor({mobile=false,weak=false}={}){this.mobile=mobile;this.weak=weak;this.scale=1;this.slow=0;this.fast=0;this.longFrames=0;this.target=mobile?30:60;this.lastTier=null}
+ constructor({mobile=false,weak=false,preferSmoothMobile=false}={}){this.preferSmoothMobile=mobile&&preferSmoothMobile;this.mobile=mobile;this.weak=weak;this.scale=1;this.slow=0;this.fast=0;this.longFrames=0;this.target=mobile?30:60;this.lastTier=null}
  reset(tier,force=false){if(force||tier!==this.lastTier){this.scale=1;this.slow=0;this.fast=0;this.longFrames=0;this.lastTier=tier;}}
  pixelRatio(w,h,dpr,tier='low'){
   const max=QUALITY_SETTINGS[tier].pixelRatio,cssPixels=Math.max(1,w*h);
   // Budget ~250k/400k/620k pixels on touch devices even if hardware advertises DPR 3.
-  const cap=this.mobile?({low:250000,medium:400000,high:620000}[tier]):this.weak?750000:({low:1200000,medium:2100000,high:3100000}[tier]);
-  const base=Math.min(dpr||1,max,Math.sqrt(cap/cssPixels),this.mobile&&tier==='low'?.86:Infinity);
-  return Math.max(.50,Math.min(max,base*this.scale));
+  const cap=this.mobile?({low:this.preferSmoothMobile?185000:250000,medium:400000,high:620000}[tier]):this.weak?750000:({low:1200000,medium:2100000,high:3100000}[tier]);
+  const base=Math.min(dpr||1,max,Math.sqrt(cap/cssPixels),this.mobile&&tier==='low'?(this.preferSmoothMobile?.75:.86):Infinity);
+  return Math.max(this.preferSmoothMobile?.38:.50,Math.min(max,base*this.scale));
  }
  observe(fps,mode='auto'){
   if(mode!=='auto'||!Number.isFinite(fps)||fps<=0)return false;
-  const old=this.scale;if(fps<this.target*.83){this.slow++;this.fast=0;if(this.slow>=2){this.scale=Math.max(.60,this.scale*.86);this.slow=0}}
+  const old=this.scale;if(fps<this.target*.83){this.slow++;this.fast=0;if(this.slow>=2){this.scale=Math.max(this.preferSmoothMobile?.50:.60,this.scale*.86);this.slow=0}}
   else if(fps>=this.target*.96){this.fast++;this.slow=0;if(this.fast>=4){this.scale=Math.min(1,this.scale+.08);this.fast=0}}
   else{this.slow=0;this.fast=0}
   return Math.abs(this.scale-old)>.001;
@@ -115,7 +115,7 @@ export class RenderBudget{
   if(!active||mode!=='auto'||!Number.isFinite(delta)||delta<=0){this.longFrames=0;return false;}
   if(delta<=.16){this.longFrames=0;return false;}
   this.longFrames++;if(this.longFrames<3)return false;this.longFrames=0;
-  const old=this.scale;this.scale=Math.max(.60,this.scale*.80);return this.scale<old-.001;
+  const old=this.scale;this.scale=Math.max(this.preferSmoothMobile?.50:.60,this.scale*.80);return this.scale<old-.001;
  }
  frameInterval(){return 1000/this.target}
 }

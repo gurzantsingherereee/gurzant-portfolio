@@ -34,8 +34,8 @@ function grainTexture(kind,colour){
  }
  const t=new T.DataTexture(arr,size,size,T.RGBAFormat);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
 }
-export function furnishInterior({type,scene,mesh,box,cyl,own}){
- const p=PALETTES[type]||PALETTES.office,cache=new Map(),ceiling=type==='gallery'?4.3:type==='disco'?4.2:3.65;
+export function furnishInterior({type,scene,mesh,box,cyl,own,theme=null}){
+ const p=theme||PALETTES[type]||PALETTES.office,cache=new Map(),ceiling=type==='gallery'?4.3:type==='disco'?4.2:3.65;
  function material(color,roughness=.82,metalness=0){
   const key=[color,roughness,metalness].join(':');
   if(!cache.has(key))cache.set(key,new T.MeshStandardMaterial({color,roughness,metalness}));
@@ -89,7 +89,7 @@ export function furnishInterior({type,scene,mesh,box,cyl,own}){
   const y=height-.58;link([x,height-.02,z],[x,y+.16,z],.015,metal);cylinder(x,y,z,.26,.43,.27,metal,20);cylinder(x,y-.139,z,.36,.36,.028,emitter(color,.9),20);
  }
  const wallMat=material(p.wall,.95),floor=textured('stone',p.floor,12,13);
- scene.background=new T.Color(type==='disco'?'#25202b':'#292b2a');
+ scene.background=new T.Color(theme?.background||(type==='disco'?'#25202b':'#292b2a'));
  // Ceiling and tall skirting deliberately remain outside body collisions.
  box(0,-.105,-1.9,16,.21,16.55,floor);box(0,ceiling/2,-9.89,16,ceiling,.23,wallMat);
  for(const side of [-1,1]){
@@ -116,12 +116,12 @@ export function furnishInterior({type,scene,mesh,box,cyl,own}){
  // Grounded ambient and two soft architectural pools; no additional shadow
  // passes or dozens of fragment light loops in the room. The visible fixtures
  // carry the same accent temperatures.
- const night=type==='disco',hemi=new T.HemisphereLight(night?'#8c85af':'#f8e9d7',night?'#463348':'#737068',night?.57:1.24);
+ const night=type==='disco',hemi=new T.HemisphereLight(theme?.hemiSky||(night?'#8c85af':'#f8e9d7'),theme?.hemiGround||(night?'#463348':'#737068'),theme?.hemi??(night?.57:1.24));
  // Downward broad beams illuminate genuine table/art surfaces, not the
  // ceiling immediately above point sources. No cone geometry or shadow pass.
- const key=new T.SpotLight(night?'#f28d94':'#ffe3c0',night?24:38,16,1.05,.82,2),fill=new T.SpotLight(night?'#778edc':'#e8eef4',night?22:29,15,1.05,.78,2);
+ const key=new T.SpotLight(theme?.light||(night?'#f28d94':'#ffe3c0'),theme?.key??(night?24:38),16,1.05,.82,2),fill=new T.SpotLight(night?'#778edc':'#e8eef4',night?22:29,15,1.05,.78,2);
  key.position.set(-3.8,ceiling-.24,-4.85);key.target.position.set(-3.2,.65,-7.0);
  fill.position.set(4.15,ceiling-.24,1.3);fill.target.position.set(2.8,.65,-1.2);
- scene.add(hemi,key,key.target,fill,fill.target);
+ if(theme?.oneLight){key.position.set(0,ceiling-.24,-3.5);key.target.position.set(0,.45,-6.2);scene.add(hemi,key,key.target)}else scene.add(hemi,key,key.target,fill,fill.target);
  return{p,ceiling,mat:material,wood,metal,brass,fabric,cream,rounded,cylinder,link,plant,sofa,chair,table,mug,rug,pendant,emitter,textured};
 }

@@ -3,6 +3,7 @@ import {clipBaySidewalkSpans} from '../organic-bus-bays.js';
 // width samples as traffic, city plots and terrain. No duplicated visual-only roads.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createStaticTriangleStream} from '../static-triangle-stream.js';
 import {aabb} from '../collision.js';
 import {METRO_LOOP} from '../metro-network.js';
 import {createPavementClipIndex,clipGroundPaving} from './ground-pavement.js';
@@ -132,7 +133,7 @@ function waterAt(terrain,x,z){const q=terrain?.waterAt?.(x,z);if(terrain?.waterA
 function collides(b,others){return others.some(c=>b.minX<c.maxX&&b.maxX>c.minX&&b.minY<c.maxY&&b.maxY>c.minY&&b.minZ<c.maxZ&&b.maxZ>c.minZ)}
 // Keep signatures explicit; graph JSON and terrain/metro modules remain the sole authoritative route data.
 export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false,railPaths=null,terrain=null,busBays=[]}={}){
- const group=new T.Group();group.name='AIR organic shared roads';root.add(group);
+ const group=new T.Group(),renderStreams=[];group.name='AIR organic shared roads';root.add(group);
  const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[],pavementClips:0,curbRamps:0,walkLinkClips:0,junctionWalkJoins:[],junctionCurbJoins:[]},created=[];
  const asphalt=materials.asphalt,concrete=materials.concrete||materials.paving,stone=materials.stone||concrete,white=materials.white,steel=materials.steel,yellow=materials.yellow||white,walkMat=materials.paver||concrete,median=materials.median||concrete,palm=materials.avenueRoad?.material||materials.avenueRoad||asphalt;
  const allMats=[asphalt,concrete,stone,white,steel];if(allMats.some(m=>!m))throw new Error('Missing organic road materials');
@@ -415,7 +416,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  }
  for(const link of graph.pedestrianLinks||[]){pavement(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.115,depth:0}),walkMat,{link:true,depth:.12});stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).
- for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;if(m===walkMat&&walkMat!==concrete)o.userData.trafficSidewalkSurface=true;group.add(o)}}
- if(medianPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(medianPos,3));g.setAttribute('color',new T.Float32BufferAttribute(medianColors,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();const o=new T.Mesh(g,medianMat);o.name='Chamfered highway medians';o.castShadow=!lite;o.receiveShadow=true;group.add(o)}
- return{group,stats,colliders:created,dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});medianMat.dispose();group.removeFromParent()}};
+ for(const {m,gs} of batches.values()){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(g){const o=new T.Mesh(g,m);o.castShadow=!lite&&[stone,concrete,steel,median].includes(m);o.receiveShadow=true;if(m===asphalt||m===palm)o.userData.trafficRoadSurface=true;if(m===walkMat&&walkMat!==concrete)o.userData.trafficSidewalkSurface=true;group.add(o);const stream=createStaticTriangleStream(o,{tier:lite?'low':'high'});if(stream)renderStreams.push(stream)}}
+ if(medianPos.length){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(medianPos,3));g.setAttribute('color',new T.Float32BufferAttribute(medianColors,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();const o=new T.Mesh(g,medianMat);o.name='Chamfered highway medians';o.castShadow=!lite;o.receiveShadow=true;group.add(o);const stream=createStaticTriangleStream(o,{tier:lite?'low':'high'});if(stream)renderStreams.push(stream)}
+ return{group,stats,colliders:created,renderStreams,setRenderTier(tier){renderStreams.forEach(s=>s.setTier(tier))},restoreRenderStreams(){renderStreams.forEach(s=>s.restore())},dispose(){group.traverse(o=>{if(o.isMesh)o.geometry.dispose()});medianMat.dispose();group.removeFromParent()}};
 }

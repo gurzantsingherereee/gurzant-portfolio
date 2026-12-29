@@ -8,7 +8,7 @@ import {FLEET_BODY_BOUNDS} from './fleet-visuals.js';
 import {createGreeneryLayer} from './greenery.js';
 import {orientedPlacementBox} from './organic-placement.js';
 import {createCoastalVillaInterior} from './coastal-villa-interior.js';
-import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,decorateVillaExterior,createVillaDrivewayVisual,conformVillaDrivewayVisual} from './coastal-villa-finish.js';
+import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,decorateVillaExterior,createVillaDrivewayVisual,conformVillaDrivewayVisual,createVillaProxyPalm,decorateVillaEstateUpgrade} from './coastal-villa-finish.js';
 import {grassMeshHeight} from './grass-detail.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -131,12 +131,13 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
  function pathMesh(points){const vs=[],uv=[],ix=[];for(let i=0;i<points.length;i++){const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],p=points[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(const d of [-1,1]){const x=p.x+d*dz/l*2,z=p.z-d*dx/l*2;vs.push(x-site.x,terrain.heightAt(x,z)-site.y+.028,z-site.z);uv.push(x/2,z/2)}if(i){const j=i*2;ix.push(j-2,j,j-1,j-1,j,j+1)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,pavers);o.name='Coastal Mansion surveyed four-metre approach';o.material.side=T.DoubleSide;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o)}
  pathMesh(site.access);
  const exteriorFinish=decorateVillaExterior({box,add,mat,levels,ivory,timber,charcoal,gold,warmStone,pavers,green,leaf,roofTop,upper,third,floor,pool});
+ exteriorFinish.estateUpgrade=decorateVillaEstateUpgrade({box,add,mat,levels,ivory,timber,charcoal,gold,warmStone,roofTop,upper,third,floor,pool});
  for(const [m,gs] of batches){const g=mergeGeometries(gs);gs.forEach(v=>v.dispose());const o=new T.Mesh(g,m);o.castShadow=!lite&&!m.transparent;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o)}
  const garden=new T.Group();garden.name='Coastal Mansion landscaped palms';scene.add(garden);const trees=[];
  for(const s of [-1,1])for(const [i,x] of [3.0,10.1,17.2].entries())trees.push({id:'mansion-drive-palm-'+s+'-'+i,x:site.x+x,z:site.z+s*10.72,y:site.y+.53,name:i%2?'PalmRoyal':'PalmCoconut',kind:'palm',scale:.46,yaw:i*.8});
  for(const [i,z] of [9.6,-10.8].entries())trees.push({id:'mansion-sea-palm-'+i,x:site.x-21.9,z:site.z+z,y:site.y+.12,name:i?'PalmRoyal':'PalmCoconut',kind:'palm',scale:.42,yaw:i*1.2});
  for(const p of trees)solids.push({...orientedPlacementBox(p.x,p.z,.34,.34,0,p.y,3.2),id:p.id+'-trunk'});
- const cheap=new T.Group();garden.add(cheap);for(const p of trees){const g=new T.Group();g.position.set(p.x,p.y,p.z);cheap.add(g);const h=new T.Mesh(new T.CylinderGeometry(.095,.16,3.3,8),timber);h.position.y=1.65;g.add(h);for(let i=0;i<8;i++){const a=i*Math.PI/4,m=new T.Mesh(new T.SphereGeometry(1,6,4),leaf);m.scale.set(.28,.16,1.28);m.position.set(Math.sin(a)*.8,3.32,Math.cos(a)*.8);m.rotation.y=a;g.add(m)}}
+ const cheap=new T.Group(),palmLeafMaterial=mat('#ffffff',.91,0,{vertexColors:true,side:T.DoubleSide});garden.add(cheap);for(const [i,p] of trees.entries()){const g=new T.Group();g.name='Original pinnate coastal palm proxy';g.position.set(p.x,p.y,p.z);cheap.add(g);const proxy=createVillaProxyPalm(193+i*719),bark=new T.Mesh(proxy.trunk,timber),fronds=new T.Mesh(proxy.fronds,palmLeafMaterial);g.add(bark,fronds)}
  const vegetation=createGreeneryLayer(garden,greeneryAssets,trees,{kind:'beach',lite,onSelection:ids=>cheap.children.forEach((g,i)=>g.visible=!ids.has(trees[i].id))});
  const fleet=createFleetVisuals(),parkedCars=[],choices=[{i:0,type:'sedan',slot:0,colour:'#a6afb1'},{i:3,type:'sport',slot:0,colour:'#b04127'},{i:7,type:'suv',slot:0,colour:'#283034'}];
  for(const choice of choices){const sp=site.parking[choice.i],group=new T.Group(),proxy=fleet.proxy(choice.type,choice.slot,choice.colour,lite);group.name='Parked original car · '+sp.id;group.position.set(sp.x,floor,sp.z);group.rotation.y=sp.yaw;group.add(proxy);root.add(group);fleet.setProxyLOD(proxy,choice.colour,'medium');const a=FLEET_BODY_BOUNDS[proxy.userData.variant];solid(sp.x,floor+a.h/2,sp.z,a.w,a.h,a.l,'parked-'+sp.id);parkedCars.push({space:sp,group,proxy,choice,model:null,loading:false})}

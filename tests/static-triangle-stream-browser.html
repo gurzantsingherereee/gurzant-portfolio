@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import * as T from 'three';
+import {createStaticTriangleStream} from '../assets/drone/static-triangle-stream.js';
+try{
+ const r=new T.WebGLRenderer({preserveDrawingBuffer:true});r.setSize(220,180);document.body.append(r.domElement);
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,220/180,.1,100);
+ const rows=Array.from({length:50},(_,i)=>i*3-75);
+ const {mergeGeometries}=await import('three/addons/utils/BufferGeometryUtils.js');
+ const results=[];
+ for(const indexed of [false,true]){
+  const source=mergeGeometries(rows.map(x=>{const g=new T.BoxGeometry(1.8,2,1.8,3,3,3).translate(x,0,0);return indexed?g:g.toNonIndexed()}));
+  const mesh=new T.Mesh(source,new T.MeshBasicMaterial({color:0x3ae08c}));scene.add(mesh);
+  const original=source.index,range=source.drawRange.count,originalArray=original?.array;
+  const stream=createStaticTriangleStream(mesh,{minTriangles:1,size:4,tier:'high'});
+  function frame(x,tier){stream.setTier(tier);camera.position.set(x,1,8);camera.lookAt(x,0,0);r.render(scene,camera);const gl=r.getContext(),data=new Uint8Array(220*180*4);gl.readPixels(0,0,220,180,gl.RGBA,gl.UNSIGNED_BYTE,data);if(gl.getError())throw Error('WebGL error');if(source.index!==original||source.index?.array!==originalArray||source.drawRange.count!==range)throw Error('Source not restored');return {tri:r.info.render.triangles,data};}
+  for(const x of [-50,0,50,-50]){
+   const baseline=frame(x,'high'),low=frame(x,'low'),again=frame(x,'high');
+   if(low.tri>=baseline.tri*.25||baseline.data.some((v,i)=>v!==low.data[i]||v!==again.data[i]))throw Error('Pixel mismatch '+JSON.stringify([x,low.tri,baseline.tri]));
+   results.push({indexed,x,baseline:baseline.tri,low:low.tri});
+  }
+  scene.remove(mesh);source.dispose();mesh.material.dispose();
+ }
+ window.airStreamResult=results;
+}catch(e){console.error(e);window.airStreamError=String(e.stack||e)}
+</script>

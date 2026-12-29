@@ -170,3 +170,12 @@ test('emergency follow camera remains finite and level while first-person upward
  const q=protectFlightCamera({state:s,wanted:[0,1.74,-.28],target:[0,20,-.28],mode:'walk',firstPerson:true,floorAt:()=>0});assert(q.target[1]>10,'deliberate first-person upward view retained');
  const invalid=protectFlightCamera({state:s,wanted:[NaN,Infinity,0],target:[NaN,1,1],mode:'walk',previous:[Infinity,0,0],floorAt:()=>0});assert(invalid.position.every(Number.isFinite)&&invalid.target.every(Number.isFinite));
 });
+
+test('mobile smooth-first Auto stays in Low; explicit Medium and High are available',()=>{
+ const g=new QualityGovernor({mobile:true,preferSmoothMobile:true});assert.deepEqual(advanceQuality(g,180),[]);assert.equal(g.tier,'low');
+ assert.equal(g.choose('medium'),'medium');assert.equal(g.choose('high'),'high');assert.equal(g.choose('auto'),'low');
+ const b=new RenderBudget({mobile:true,preferSmoothMobile:true});b.reset('low');const before=b.pixelRatio(390,844,3,'low');
+ assert(before<.76&&390*844*before*before<=185001);
+ for(let i=0;i<12;i++)b.observeFrame(.2,true);assert(b.pixelRatio(390,844,3,'low')<before);
+ assert(b.pixelRatio(390,844,3,'low')>=.38);
+});

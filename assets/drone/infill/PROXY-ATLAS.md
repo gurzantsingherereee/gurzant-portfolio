@@ -1,6 +1,6 @@
 # AIR distant architecture atlas
 
-The shared 800×560 WebP is an original derivative of the two existing authored
+The shared 1200×840 WebP is an original derivative of the two existing authored
 AIR infill GLBs (`infill.glb` and `east-bank-towers.glb.bin`); no external
 images, models, logos, campaigns or downloads were introduced. Source rights
 carry through from MODELS-AND-LICENSES.md and EAST-BANK-TOWERS-LICENSE.md.
@@ -20,9 +20,9 @@ proxy flash. One shared texture/material per scene is released at Exit,
 including a late-arriving full atlas load. The fallback is disposed as soon
 as the original full-resolution image is ready.
 
-The embedded `proxy-atlas-fallback.json` is a derivative of the unchanged
+The embedded `proxy-atlas-fallback.json` is a derivative of the updated
 original WebP (SHA-256 in its manifest; verified in the proof). It has the same
-14×5 tile layout and UVs; each 80px tile is resized individually to 20px with
+14×5 tile layout and UVs; each 120px tile is resized individually to 20px with
 Pillow Lanczos, then the 200×140 result is quantized to 96 colors using
 MEDIANCUT without dithering. The manifest stores palette RGB and pixel indices
 as base64; the runtime expands them to 112,000 RGBA bytes with bottom-up row
@@ -32,8 +32,8 @@ draw pass. The fallback inherits the original asset provenance and permission
 documented above; it is not a separate third-party asset. Original source
 model backs with no windows are not artificially changed.
 
-- Compressed file: 83,384 bytes. Decoded RGBA: 1,792,000 bytes; approximate
-  GPU mip-chain allocation: 2,389,333 bytes.
+- Compressed file: 134,902 bytes. Decoded RGBA: 4,032,000 bytes; approximate
+  GPU mip-chain allocation: 5,376,000 bytes. The same one texture/material and model-specific shells remain; 2.25× more texels, about 51.5 KB additional transfer. No new triangles or draws.
 - Actual 403 retained buildings; maximum 13 model batches unchanged.
 - Existing fixed aerial proof, High (347 proxies): 16,688→13,464 proxy
   triangles; Low (335 proxies): 16,112→13,008. Both retain 12 draw batches.

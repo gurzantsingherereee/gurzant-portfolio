@@ -1,0 +1,62 @@
+// Immutable WORLD-SPACE static batches retain their complete
+// geometry for collision, road sampling, camera rays and inspection. Only
+// Low rendering submits a compact index of cells visible to the actual eye.
+// Material batching remains one draw; no repeated vertex arrays, no topology
+// simplification, no missing triangles within the camera frustum.
+import * as T from 'three';
+export const STATIC_RENDER_CELL_METRES=48;
+export function partitionStaticTriangles(geometry,size=STATIC_RENDER_CELL_METRES){
+ const p=geometry?.attributes?.position,index=geometry?.index?.array,vertices=index?.length??p?.count;if(!p||vertices%3||!Number.isFinite(size)||size<=0)return null;
+ const bins=new Map(),a=p.array,keys=new Array(vertices/3),at=i=>(index?index[i]:i)*3;
+ for(let i=0,j=0;i<vertices;i+=3,j++){
+  const u=at(i),v=at(i+1),w=at(i+2),x=(a[u]+a[v]+a[w])/3,z=(a[u+2]+a[v+2]+a[w+2])/3,k=Math.floor(x/size)+','+Math.floor(z/size);
+  let b=bins.get(k);if(!b){b={key:k,count:0,box:new T.Box3()};bins.set(k,b)}
+  b.count+=3;keys[j]=b;const min=b.box.min,max=b.box.max;
+  for(const q of [u,v,w]){min.x=Math.min(min.x,a[q]);min.y=Math.min(min.y,a[q+1]);min.z=Math.min(min.z,a[q+2]);max.x=Math.max(max.x,a[q]);max.y=Math.max(max.y,a[q+1]);max.z=Math.max(max.z,a[q+2]);}
+ }
+ const cells=[...bins.values()],packed=new (index?.constructor??Uint32Array)(vertices);let offset=0;
+ for(const b of cells){b.start=offset;b.write=offset;offset+=b.count}
+ for(let j=0;j<keys.length;j++){const b=keys[j],i=j*3;packed[b.write++]=index?index[i]:i;packed[b.write++]=index?index[i+1]:i+1;packed[b.write++]=index?index[i+2]:i+2}
+ for(const b of cells)delete b.write;
+ return{cells,packed,triangles:vertices/3};
+}
+export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_CELL_METRES,minTriangles=2500}={}){
+ const g=mesh?.geometry;if(!g||(g.index?.count??g.attributes.position.count)/3<minTriangles||Array.isArray(mesh.material)||mesh.material?.wireframe||g.groups.length>1)return null;
+ const part=partitionStaticTriangles(g,size);if(!part||part.cells.length<3)return null;
+ const originalIndex=g.index,originalArray=originalIndex?.array,compactArray=new part.packed.constructor(part.packed.length),compact=originalIndex||new T.BufferAttribute(compactArray,1);compact.setUsage(T.DynamicDrawUsage);
+ const projection=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Box3();let last=[],count=0,active=false,priorRange=null,disposed=false,needsCompactUpload=false,gpuIndexIsCompact=false;
+ const stats={full:part.triangles,submitted:part.triangles,cells:part.cells.length,selected:part.cells.length,updates:0,compactBytes:compactArray.byteLength};
+ const previousBefore=mesh.onBeforeRender,previousAfter=mesh.onAfterRender;
+ function restore(){if(!active)return;if(originalIndex)originalIndex.array=originalArray;g.setIndex(originalIndex);g.setDrawRange(priorRange.start,priorRange.count);active=false;priorRange=null}
+ function select(camera){
+  if(disposed||tier!=='low'||!camera?.isCamera){stats.submitted=part.triangles;stats.selected=part.cells.length;return null}
+  camera.updateWorldMatrix(true,false);projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
+  const chosen=[];
+  for(let i=0;i<part.cells.length;i++){const b=part.cells[i];bounds.copy(b.box).applyMatrix4(mesh.matrixWorld);bounds.expandByScalar(.08);if(frustum.intersectsBox(bounds))chosen.push(i)}
+  if(chosen.length!==last.length||chosen.some((v,i)=>v!==last[i])){
+   count=0;for(const i of chosen){const b=part.cells[i],src=part.packed.subarray(b.start,b.start+b.count);compactArray.set(src,count);count+=b.count}
+   needsCompactUpload=true;last=chosen;stats.updates++;
+  }
+  stats.submitted=count/3;stats.selected=chosen.length;
+  // Do not add an index when all triangles survive. The exact source draw
+  // remains available at the original cheap single draw for aerial framing.
+  return count===part.packed.length?null:count;
+ }
+ mesh.onBeforeRender=function(renderer,scene,camera,geometry,material,group){
+  restore();previousBefore?.call(this,renderer,scene,camera,geometry,material,group);
+  if(geometry!==g)return;const n=select(camera);
+  if(n===null){if(originalIndex&&gpuIndexIsCompact){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}return;}
+  priorRange={start:g.drawRange.start,count:g.drawRange.count};active=true;
+  if(originalIndex)originalIndex.array=compactArray;
+  g.setIndex(compact);g.setDrawRange(0,n);
+  if(count>0&&(needsCompactUpload||originalIndex&&!gpuIndexIsCompact)){compact.clearUpdateRanges();compact.addUpdateRange(0,count);compact.needsUpdate=true;needsCompactUpload=false;}
+  gpuIndexIsCompact=true;
+ };
+ mesh.onAfterRender=function(...args){restore();previousAfter?.apply(this,args)};
+ // Indexed sources reuse one GPU attribute, swapping equal-sized CPU arrays
+ // only during rendering; nonindexed ones acquire one compact GPU attribute.
+ // Register before Three's allocation so disposal also frees that index.
+ g.addEventListener('dispose',()=>{if(disposed)return;restore();disposed=true;g.setIndex(compact);mesh.onBeforeRender=previousBefore;mesh.onAfterRender=previousAfter});
+ const handle={stats,select,restore,setTier(next){if(tier===next)return;restore();if(originalIndex&&gpuIndexIsCompact&&next!=='low'){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}tier=next;last=[];count=0;stats.submitted=part.triangles;stats.selected=part.cells.length}};
+ mesh.userData.staticTriangleStream=handle;return handle;
+}

@@ -40,7 +40,7 @@ try{
  let done=false,initError;const launched=startDrone({entry:q('#entry'),onExit:()=>{},runtime:{forceLow:true,skipStartHub:true,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>buildScene(null,t,l,low,opts),createAudio:()=>audio}}).then(v=>{stop=v;done=true},e=>{initError=e;done=true});
  for(let i=0;i<80&&!done;i++){await sleep(0);if(q('[data-skip-launch]')&&!q('[data-skip-launch]').disabled)q('[data-skip-launch]').click();step()}
  await launched;if(initError)throw initError;assert.equal(typeof stop,'function');
- const overlay=q('.drone-interface');assert(overlay);assert.equal(overlay.style.getPropertyValue('--flight-vp-width'),'812px');assert.equal(overlay.style.getPropertyValue('--flight-vp-left'),'47px');assert.equal(doc.body.style.position,'fixed');assert.equal(rendererStats.w,812);assert.equal(rendererStats.h,375);if(desktop){assert(rendererStats.r<=1);assert(812*375*rendererStats.r**2<=750001)}else{assert(rendererStats.r<.88);assert(812*375*rendererStats.r**2<=250001)}assert.equal(renderer.shadowMap.enabled,false);
+ const overlay=q('.drone-interface');assert(overlay);assert.equal(overlay.style.getPropertyValue('--flight-vp-width'),'812px');assert.equal(overlay.style.getPropertyValue('--flight-vp-left'),'47px');assert.equal(doc.body.style.position,'fixed');assert.equal(rendererStats.w,812);assert.equal(rendererStats.h,375);if(desktop){assert(rendererStats.r<=1);assert(812*375*rendererStats.r**2<=750001)}else{assert(rendererStats.r<=.75);assert(812*375*rendererStats.r**2<=185001)}assert.equal(renderer.shadowMap.enabled,false);
  for(let i=0;i<22;i++)step();if(q('[data-skip-sweep]')&&!q('.sweep-label').hidden)q('[data-skip-sweep]').click();if(q('[data-skip-zone]')&&!q('.zone-cinematic').hidden)q('[data-skip-zone]').click();
  const sample=hz=>{const before=rendererStats.renders;for(let i=0;i<hz;i++)step(1000/hz);const draws=rendererStats.renders-before;assert(Math.abs(draws-target)<=1,`${hz}Hz host must schedule ~${target} draws, observed ${draws}`);return draws};
  assert(overlay.classList.contains(desktop?'air-keyboard':'air-touch'));assert.equal(q('.flight-joystick').hidden,desktop,'input capability, not narrow viewport, chooses joystick');assert.equal(q('.flight-height').hidden,desktop);const actualScheduled=Object.fromEntries([60,90,120,144,165].map(hz=>[hz,sample(hz)]));assert(rendererStats.maxNear<=.075+.00001);
@@ -62,15 +62,12 @@ try{
   const startingRatio=rendererStats.r;assert.equal(renderer.shadowMap.enabled,false);
   click('[data-menu]');for(let i=0;i<125;i++)step(130);
   assert.equal(renderer.shadowMap.enabled,false,'opened Menu must not collect upgrade evidence');click('[data-menu]');
-  let stableSecs=0;while(!renderer.shadowMap.enabled&&stableSecs<17){sample(144);stableSecs++;}
-  assert(stableSecs>=13&&stableSecs<=17,'only prolonged active 30Hz cadence begins medium trial');
-  assert.equal(quality.value,'auto');assert(q('[data-fps]').textContent.includes('medium'));
-  const mediumRatio=rendererStats.r;assert(mediumRatio>startingRatio&&812*375*mediumRatio**2<=400001,'actual medium buffer rises but respects its cap');
-  let poorSecs=0;while(renderer.shadowMap.enabled&&poorSecs<5){for(let i=0;i<19;i++)step(1000/19);poorSecs++;}
-  assert(poorSecs<=5);assert.equal(renderer.shadowMap.enabled,false);assert(q('[data-fps]').textContent.includes('low'));assert.equal(quality.value,'auto');
-  // Even another clean active run immediately after failure must not re-probe.
-  for(let i=0;i<16;i++)sample(120);assert.equal(renderer.shadowMap.enabled,false,'cooldown holds after failed probe');
-  adaptive={activeSecondsToTrial:stableSecs,ratioLow:startingRatio,ratioMedium:mediumRatio,secondsToRetreat:poorSecs,menuBlocksPromotion:'PASS',cooldownBlocksImmediateRetry:'PASS',autoStayedSelected:'PASS'};
+  for(let i=0;i<22;i++)sample(144);
+  assert.equal(renderer.shadowMap.enabled,false,'mobile smooth-first Auto must not start expensive Medium trial');assert(q('[data-fps]').textContent.includes('low'));
+  for(let i=0;i<12;i++)step(220);
+  const reducedRatio=rendererStats.r;assert(reducedRatio<startingRatio,'repeated stalls lower actual framebuffer resolution');assert.equal(quality.value,'auto');
+  quality.value='medium';quality.dispatchEvent(new win.Event('change',{bubbles:true}));assert.equal(renderer.shadowMap.enabled,true);const mediumRatio=rendererStats.r;assert(mediumRatio>startingRatio&&812*375*mediumRatio**2<=400001);
+  adaptive={smoothFirstAuto:'PASS',ratioLow:startingRatio,ratioReduced:reducedRatio,ratioManualMedium:mediumRatio,menuBlocksPromotion:'PASS',manualHigherAvailable:'PASS'};
   quality.value='low';quality.dispatchEvent(new win.Event('change',{bubbles:true}));
  }
  // iOS landscape safe-left and visual viewport offset disappear on rotation.
