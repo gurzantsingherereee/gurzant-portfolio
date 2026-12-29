@@ -269,7 +269,7 @@
           .filter(frame=>compare ? frame.dataset.layout===current.dataset.layout : frame.dataset.model===current.dataset.model)
           .map(frame=>one('.gallery-click',frame));
       } else {
-        images=list('.gallery-click',image.closest('.track-grid, .case') || document)
+        images=list('.gallery-click',image.closest('.archive-entry, .track-grid, .case') || document)
           .filter(art=>!art.closest('.layout-stage'));
       }
       at=images.indexOf(image);

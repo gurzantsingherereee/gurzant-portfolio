@@ -9,9 +9,14 @@ for(const lite of [true,false])test('original detailed roadster exact engineerin
  assert.equal(w[0].position.y,D.frontRadius);assert.equal(w[1].position.y,D.rearRadius);
  assert.equal(w[0].userData.width,D.frontWidth);assert.equal(w[1].userData.width,D.rearWidth);
  const bounds=new T.Box3().setFromObject(bike);assert.ok(Math.abs(bounds.min.y)<.002,'both tyres grounded');
- const length=bounds.max.z-bounds.min.z;assert.ok(Math.abs(length-D.length)<.075,'proportions based on manufacturer length');
+ const length=bounds.max.z-bounds.min.z;assert.ok(Math.abs(length-D.length)<.015,'length is within 15mm of published proportions');
+ assert.ok(Math.abs((bounds.max.x-bounds.min.x)-D.width)<.015,'width is within 15mm of published proportions');
+ assert.ok(Math.abs(bounds.max.y-1.170)<.015,'screen and mirrors respect nominal height');
+ assert(!bike.getObjectByName('bike-bag'),'no luggage overlapping the live rider');
+ let clear=true;bike.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,v=new T.Vector3();for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld);if(Math.abs(v.x)<.19&&v.z>.19&&v.z<.48&&v.y>.812&&v.y<1.14)clear=false;}});
+ assert(clear,'rider saddle volume is unobstructed');
  let triangles=0,draw=0;bike.traverse(o=>{if(o.isMesh){triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;draw++;assert(o.geometry.attributes.normal);assert(o.geometry.attributes.uv);}});
- assert.ok(triangles<(lite?26000:42000),'bounded render geometry');assert.ok(draw<=40,'fixed material batches');
+ assert.ok(triangles<(lite?24270:40050),'bounded render geometry');assert.ok(draw<=40,'fixed material batches');
  const before=new T.Box3().setFromObject(w[0]);w[0].rotation.x=Math.PI*2;const after=new T.Box3().setFromObject(w[0]);assert.ok(before.min.distanceTo(after.min)<.0001);
  const rider=makePerson('player');bike.add(rider);const errors=posePersonalRider(rider,bike);assert.equal(errors.length,4);for(const {error} of errors)assert(error<.012,'actual hands/feet reach grips and pegs');
  assert(!bike.name.includes('TVS Ronin official'));console.log({lite,triangles,draw,length,width:bounds.max.x-bounds.min.x,height:bounds.max.y,contactErrors:errors.map(x=>x.error)});

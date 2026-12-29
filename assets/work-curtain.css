@@ -1,0 +1,20 @@
+/* A single editorial cloth pass over the incoming project artwork. It has no
+   layout height, does not cover the heading, and never owns page scrolling. */
+#selected .work-curtain-ready { position:relative; isolation:isolate }
+#selected .work-curtain {
+ position:absolute; left:0; top:0; width:100%; display:block;
+ pointer-events:none; z-index:4; border-radius:14px;
+}
+#selected .work-curtain[hidden], #selected .work-curtain-skip[hidden]{display:none!important}
+#selected .work-curtain-skip {
+ position:absolute; z-index:5; right:12px; top:12px;
+ min-height:44px; padding:0 14px; border-radius:30px;
+ color:#fff; background:#191917df; font-size:12px; font-weight:600;
+ border:1px solid #ffffff40; white-space:nowrap;
+}
+#selected .work-curtain-skip:hover{background:#191917}
+#selected .work-curtain-skip:focus-visible{outline:3px solid var(--flame);outline-offset:3px}
+@media(max-width:780px){#selected .work-curtain{border-radius:10px}#selected .work-curtain-skip{right:7px;top:7px}}
+@media(prefers-reduced-motion:reduce),(forced-colors:active) {
+ #selected .work-curtain,#selected .work-curtain-skip{display:none!important}
+}

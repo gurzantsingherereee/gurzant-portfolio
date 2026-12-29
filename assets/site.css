@@ -31,7 +31,7 @@ h1 span,.closing h2 span,.sun{color:var(--flame)}
 .navlinks,.actions,.intro-links,.contact-links{display:flex;align-items:center}
 .navlinks{gap:clamp(23px,2.7vw,54px);font-size:14px;font-weight:580;letter-spacing:-.018em}
 .navlinks a{position:relative;padding:12px 0;text-align:center}
-.navlinks a:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--flame);position:absolute;left:-11px;top:calc(50% - 3px);transform:scale(0);transition:transform .2s var(--ease)}
+.navlinks a:before{content:"";width:10px;height:10px;background:var(--flame);clip-path:polygon(5.36% 7.14%,75.89% 7.14%,75.89% 58.04%,38.39% 95.54%,5.36% 95.54%,51.79% 49.11%,51.79% 31.25%,5.36% 31.25%);position:absolute;left:-13px;top:calc(50% - 5px);transform:scale(0);transition:transform .2s var(--ease)}
 .navlinks a:is(:hover,[aria-current]):before{transform:scale(1)}
 .actions{justify-self:end;gap:22px}
 .talk,.button{display:inline-flex;align-items:center;justify-content:center;gap:15px;padding:0 23px;height:47px;font-size:15px;letter-spacing:-.02em;font-weight:610;border-radius:50px;color:white;background:var(--ink);white-space:nowrap;transition:background-color .25s,color .25s,transform .25s}
@@ -1022,3 +1022,6 @@ p.big-copy,.profile .big-copy{font-size:clamp(22px,2vw,34px);line-height:1.3;let
 @keyframes gs-nav-old{to{opacity:0;transform:translateY(-3px)}}
 @keyframes gs-nav-new{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.gs-click-burst{display:none}::view-transition-old(root),::view-transition-new(root){animation:none}}
+
+/* Terminal title marker: a compact orange piece of the owned G identity, never punctuation. */
+.heading-fold{display:inline-block;width:.55em;height:.55em;vertical-align:baseline;margin-left:.13em;color:#ff5b26;fill:currentColor;flex:none}

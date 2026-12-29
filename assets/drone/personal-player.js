@@ -6,11 +6,12 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {fitHumanGait,soleOffset} from './human-gait.js';
+import {buildExplorerGarments,refinePersonalHead,groomExplorerHead} from './explorer-outfit.js';
 import shoeProfiles from './humans/sole-contacts.json' with {type:'json'};
 const p=(x,y,z)=>new T.Vector3(x,y,z),standard=(c,r=.78)=>new T.MeshStandardMaterial({color:c,roughness:r});
-export const WARDROBE_OUTFITS=Object.freeze({olive:'Olive knit',red:'Red jacket',black:'Charcoal jacket'});
+export const WARDROBE_OUTFITS=Object.freeze({explorer:'Tan leather / charcoal hoodie',olive:'Olive knit',red:'Red jacket',black:'Charcoal jacket'});
 export const WARDROBE_PAGGS=Object.freeze({cream:'Cream pagg',black:'Black pagg'});
-export const DEFAULT_WARDROBE=Object.freeze({outfit:'olive',paggColor:'cream'});
+export const DEFAULT_WARDROBE=Object.freeze({outfit:'explorer',paggColor:'black'});
 export function normalizeWardrobe(value){
  return {outfit:Object.hasOwn(WARDROBE_OUTFITS,value?.outfit)?value.outfit:DEFAULT_WARDROBE.outfit,paggColor:Object.hasOwn(WARDROBE_PAGGS,value?.paggColor)?value.paggColor:DEFAULT_WARDROBE.paggColor};
 }
@@ -25,11 +26,11 @@ function attach(root,bone,object){root.add(object);root.updateMatrixWorld(true);
 const WRAP_TOP=1.880;
 const WRAP_PROFILE=[[1.577,.052,.092],[1.590,.066,.105],[1.603,.078,.113],[1.623,.101,.125],[1.660,.116,.137],[1.700,.124,.146],[1.744,.124,.147],[1.779,.121,.141],[1.811,.107,.126],[1.838,.089,.107],[1.856,.064,.080],[1.870,.037,.050],[1.878,.011,.017],[WRAP_TOP,.001,.002]];
 const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
-function wrapCut(a){
+function wrapCut(a,compact=false){
  const angle=wrapAngle(a),rear=Math.max(0,-Math.cos(angle));
- return 1.611-.028*rear+.154*Math.max(0,1-Math.abs(angle-.012)/1.04)
+ return compact?1.628-.027*rear+.164*Math.max(0,1-Math.abs(angle-.012)/1.51):1.611-.028*rear+.154*Math.max(0,1-Math.abs(angle-.012)/1.04)
 }
-function wrapPoint(y,a,lift=0,plain=false){
+function wrapPoint(y,a,lift=0,plain=false,compact=false){
  const angle=wrapAngle(a),abs=Math.abs(angle);let i=1;while(i<WRAP_PROFILE.length-1&&y>WRAP_PROFILE[i][0])i++;
  const l=WRAP_PROFILE[i-1],r=WRAP_PROFILE[i],t=T.MathUtils.clamp((y-l[0])/(r[0]-l[0]),0,1);
  const seam=.012+.46*T.MathUtils.clamp((y-1.76)/.12,0,1);
@@ -41,40 +42,54 @@ function wrapPoint(y,a,lift=0,plain=false){
  const mixed=T.MathUtils.smoothstep(angle,seam-.045,seam+.075);
  const crease=q=>{const f=q-Math.floor(q),raised=T.MathUtils.smoothstep(f,.025,.60)*(1-T.MathUtils.smoothstep(f,.78,.97));return{raise:raised,crease:Math.exp(-Math.pow((f-.97)/.075,2))}};
  const A=crease(left),B=crease(right),ridge=T.MathUtils.lerp(A.raise,B.raise,mixed),edge=T.MathUtils.lerp(A.crease,B.crease,mixed);
- const fade=(1-T.MathUtils.smoothstep(y,1.842,WRAP_TOP))*T.MathUtils.smoothstep(y,wrapCut(a),wrapCut(a)+.008)*(1-.35*T.MathUtils.smoothstep(abs,2.8,Math.PI));
+ const fade=(1-T.MathUtils.smoothstep(y,1.842,WRAP_TOP))*T.MathUtils.smoothstep(y,wrapCut(a,compact),wrapCut(a,compact)+.008)*(1-.35*T.MathUtils.smoothstep(abs,2.8,Math.PI));
  const delta=plain?lift:lift+.0032*ridge*fade;
  const rx=T.MathUtils.lerp(l[1],r[1],t)+delta,rz=T.MathUtils.lerp(l[2],r[2],t)+delta;
  return {point:[Math.sin(a)*rx+.004*T.MathUtils.smoothstep(y,1.758,WRAP_TOP),y,.008+Math.cos(a)*rz],ridge:ridge*fade,edge:edge*fade}
 }
-function pagg(root,black=false){
+function pagg(root,black=false,compact=false){
  const head=root.getObjectByName('Bip01_Head'),g=new T.Group();g.name='Personal Sikh pagg / dark rectangular frames';
- const vs=[],ix=[],cs=[],base=new T.Color(black?'#222528':'#cfbd9b'),shade=new T.Color(black?'#111317':'#ab9877'),highlight=new T.Color(black?'#4e5254':'#ecdcba');
+ const vs=[],ix=[],cs=[],base=new T.Color(black?(compact?'#201e1d':'#222528'):'#cfbd9b'),shade=new T.Color(black?'#111317':'#ab9877'),highlight=new T.Color(black?(compact?'#403b39':'#4e5254'):'#ecdcba');
  function vertex(coords,ridge=.0,edge=.0){vs.push(...coords);const c=base.clone().lerp(shade,.045+edge*.27).lerp(highlight,ridge*.21);cs.push(...c.toArray())}
  function grid(rows,sides,point){const start=vs.length/3;for(let j=0;j<=rows;j++)for(let k=0;k<=sides;k++){const q=point(j/rows,k/sides);vertex(q.point,q.ridge,q.edge);if(j&&k){const n=start+j*(sides+1)+k;ix.push(n-sides-2,n-sides-1,n,n-sides-2,n,n-1)}}}
  // Rounded self-supporting cloth under the two winding band sets. Fine
  // continuous cross-sections retain the same silhouette from side/back.
- grid(66,76,(v,u)=>{const a=-Math.PI+u*2*Math.PI,low=wrapCut(a),y=low+(WRAP_TOP-low)*v;return wrapPoint(y,a)});
+ grid(compact?46:66,compact?56:76,(v,u)=>{const a=-Math.PI+u*2*Math.PI,low=wrapCut(a,compact),y=low+(WRAP_TOP-low)*v;return wrapPoint(y,a,0,false,compact)});
  // The left-front dominant cloth crosses over the other set; broad, curved
  // strip follows the actual crown and forms the visible asymmetric V.
  grid(12,38,(w,u)=>{
-   const a=-1.46+2.10*u,cut=wrapCut(a),center=1.762+.120*a-.003*Math.sin(a*2),
+   const a=-1.46+2.10*u,cut=wrapCut(a,compact),center=1.762+.120*a-.003*Math.sin(a*2),
    y0=Math.max(cut+.001,center),maxWidth=.031*Math.sin(Math.PI*Math.max(.008,Math.min(.992,u)))+.009,
    width=Math.min(maxWidth,WRAP_TOP-.003-y0),y=y0+Math.max(.002,width)*w,
    height=.0044+.0028*Math.sin(Math.PI*w)*Math.sin(Math.PI*Math.max(.005,Math.min(.995,u)));
-   const q=wrapPoint(Math.min(WRAP_TOP-.001,y),a,height,true);q.ridge=.75*Math.sin(Math.PI*w)+.22;q.edge=1-T.MathUtils.smoothstep(w,0,.12);return q
+   const q=wrapPoint(Math.min(WRAP_TOP-.001,y),a,height,true,compact);q.ridge=.75*Math.sin(Math.PI*w)+.22;q.edge=1-T.MathUtils.smoothstep(w,0,.12);return q
  });
+ if(compact)for(let i=0;i<vs.length;i+=3){vs[i]*=.858;vs[i+1]=1.607+(vs[i+1]-1.607)*.817;vs[i+2]=.008+(vs[i+2]-.008)*.902}
  const shell=new T.BufferGeometry();shell.setAttribute('position',new T.Float32BufferAttribute(vs,3));shell.setAttribute('color',new T.Float32BufferAttribute(cs,3));shell.setIndex(ix);shell.computeVertexNormals();const cloth=new T.Mesh(shell,textile('#ffffff',true));cloth.name='Original layered diagonal wrapped cloth';g.add(cloth);
  // Tiny triangular undercloth at the peaked forehead opening, understated
  // burgundy (the supplied model's small red patka cue), not a broad fake cap.
- const under=new T.BufferGeometry();under.setAttribute('position',new T.Float32BufferAttribute([-.018,1.744,.141,.018,1.744,.141,.0015,1.769,.149],3));under.computeVertexNormals();
- const patka=new T.Mesh(under,new T.MeshStandardMaterial({color:'#712d2d',roughness:.96,side:T.DoubleSide}));patka.name='Small triangular undercloth';g.add(patka);
- const frame=[],metal=standard('#1f2120',.38),z=.132;
+ const under=new T.BufferGeometry();under.setAttribute('position',new T.Float32BufferAttribute(compact?[-.010,1.778,.143,.010,1.778,.143,.0015,1.793,.142]:[-.018,1.744,.141,.018,1.744,.141,.0015,1.769,.149],3));if(compact){const a=under.attributes.position;for(let i=0;i<a.count;i++)a.setXYZ(i,a.getX(i)*.858,1.607+(a.getY(i)-1.607)*.817,.008+(a.getZ(i)-.008)*.902)}under.computeVertexNormals();
+ const patka=new T.Mesh(under,new T.MeshStandardMaterial({color:compact?'#412624':'#712d2d',roughness:.96,side:T.DoubleSide}));patka.name='Small triangular undercloth';g.add(patka);
+ const frame=[],metal=standard(compact?'#222023':'#1f2120',.38),z=.132;
+ if(compact){
+  // Thin, softened square spectacles matching the owner's glasses. The
+  // curved lens rim sits near the cheekbones and bridge, not a flat cage.
+  const zz=x=>.143-.018*Math.pow(Math.abs(x)/.069,1.45);
+  for(const s of [-1,1]){
+   const cx=s*.034,cy=1.685,w=.029,h=.0195,r=.0095,coords=[];
+   const corners=[[cx+w-r,cy+h-r,0],[cx-w+r,cy+h-r,90],[cx-w+r,cy-h+r,180],[cx+w-r,cy-h+r,270]];
+   for(const [xx,yy,a] of corners)for(let t=0;t<=6;t++){const q=(a+t*15)*Math.PI/180,x=xx+r*Math.cos(q),y=yy+r*Math.sin(q);coords.push([x,y,zz(x)])}
+   coords.push(coords[0]);frame.push(tube(coords,.00185));frame.push(tube([[s*.063,1.692,zz(s*.063)],[s*.081,1.694,.091],[s*.099,1.685,.040]],.0018))
+  }
+  frame.push(tube([[-.007,1.690,.142],[0,1.694,.146],[.007,1.690,.142]],.0018));
+ }else{
  for(const s of [-1,1]){
   const cx=s*.034,cy=1.685,w=.028,h=.020,r=.006,coords=[];
   for(const [xx,yy,a] of [[cx+w-r,cy+h-r,0],[cx-w+r,cy+h-r,90],[cx-w+r,cy-h+r,180],[cx+w-r,cy-h+r,270]])for(let t=0;t<=4;t++){const q=(a+t*22.5)*Math.PI/180;coords.push([xx+r*Math.cos(q),yy+r*Math.sin(q),z])}
   coords.push(coords[0]);frame.push(tube(coords,.0025));frame.push(tube([[s*.063,1.692,z],[s*.082,1.694,.089],[s*.107,1.685,.003]],.0024));
  }
- frame.push(tube([[-.007,1.69,z],[0,1.694,z+.004],[.007,1.69,z]],.0025));g.add(merged(frame,metal,'Dark rectangular spectacle frame'));
+ frame.push(tube([[-.007,1.69,z],[0,1.694,z+.004],[.007,1.69,z]],.0025)); }
+ g.add(merged(frame,metal,'Dark rectangular spectacle frame'));
  attach(root,head,g);
  const hand=root.getObjectByName('Bip01_R_Hand'),arm=root.getObjectByName('Bip01_R_Forearm');
  if(hand&&arm){const h=hand.getWorldPosition(p(0,0,0)),d=arm.getWorldPosition(p(0,0,0)).sub(h).normalize(),ring=new T.Mesh(new T.TorusGeometry(.034,.0032,7,30),new T.MeshStandardMaterial({color:'#abb0b1',roughness:.34,metalness:.8}));ring.name='Steel kara';ring.position.copy(h).addScaledVector(d,.040);ring.quaternion.setFromUnitVectors(p(0,0,1),d);attach(root,hand,ring)}
@@ -111,7 +126,7 @@ function knitBody(model,bodySource){
 // and a single animation mixer. In a seated mode the mixer is stopped and
 // the bind pose is restored before the existing contact IK is applied.
 export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySource=null,wardrobe=DEFAULT_WARDROBE,lite=true}={}){
- const selection=normalizeWardrobe(wardrobe),{outfit,paggColor}=selection,knit=outfit==='olive';
+ const selection=normalizeWardrobe(wardrobe),{outfit,paggColor}=selection,knit=outfit==='olive',explorer=outfit==='explorer';
  if(!textureLoad||!gltf?.scene)throw Error('Player wardrobe assets unavailable');
  const model=clone(gltf.scene),sourceGeometry=new Set(),skeletons=new Set(),ownedTextures=new Set(),materials=new Set();
  model.name='AIR-approved-Gurzant-player';
@@ -130,18 +145,22 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
   // never disposes an original shared material.
   model.traverse(o=>{if(o.isMesh){o.material=o.material.clone();materials.add(o.material)}});
   if(knit){const sweater=knitBody(model,bodySource);sweater.material=sweater.material.clone();materials.add(sweater.material);skeletons.add(sweater.skeleton)}
-  const mapName=knit?'m003_body_color':'m112_body_color',newMap=knit?'olive-knit.webp':outfit+'-jacket.webp',edits=[];let body=null;
+  if(explorer){const head=refinePersonalHead(model);groomExplorerHead(model,head);buildExplorerGarments(model)}
+  const mapName=knit?'m003_body_color':'m112_body_color',newMap=knit?'olive-knit.webp':explorer?'explorer-leather.webp':outfit+'-jacket.webp',edits=[];let body=null;
   model.traverse(o=>{
    if(!o.isMesh)return;
    o.castShadow=!lite;o.receiveShadow=!lite;
    function replace(prop,name,space){edits.push(Promise.resolve().then(()=>textureLoad(name)).then(tex=>{ownedTextures.add(tex);tex.flipY=false;tex.colorSpace=space;o.material[prop]=tex;o.material.needsUpdate=true}))}
    if(o.material.map?.name===mapName)replace('map',newMap,T.SRGBColorSpace);
-   if(!knit&&o.material.normalMap?.name==='m112_body_normal')replace('normalMap','jacket-normal.webp',T.NoColorSpace);
+   if(explorer&&o.material.map?.name==='m112_head_color')replace('map','explorer-face.webp',T.SRGBColorSpace);
+   if(explorer&&o.material.normalMap?.name==='m112_head_normal')replace('normalMap','explorer-face-normal.webp',T.NoColorSpace);
+   if(!knit&&o.material.normalMap?.name==='m112_body_normal')replace('normalMap',explorer?'explorer-normal.webp':'jacket-normal.webp',T.NoColorSpace);
+   if(explorer&&o.material.roughnessMap?.name==='m112_body_roughness')replace('roughnessMap','explorer-roughness.webp',T.NoColorSpace);
    if(o.isSkinnedMesh&&/body/i.test(o.material.name))body=o;
    if(o.material.transparent){o.material.alphaTest=Math.max(.06,o.material.alphaTest||0);o.material.depthWrite=true}
   });
   const results=await Promise.allSettled(edits);if(results.some(r=>r.status==='rejected'))throw Error('Wardrobe texture unavailable');if(!body)throw Error('Licensed body rig missing');
-  pagg(model,paggColor==='black');if(outfit==='red')highNeck(model);
+  pagg(model,paggColor==='black',explorer);if(outfit==='red')highNeck(model);
   if(outfit==='black'){const spine=model.getObjectByName('Bip01_Spine2');if(spine){const pts=[];for(let j=0;j<=22;j++){const t=j/22*Math.PI;pts.push([Math.cos(t)*.077,1.466-.065*Math.sin(t),.053+.087*Math.sin(t)])}const chain=new T.Mesh(tube(pts,.0023),new T.MeshStandardMaterial({color:'#bfc2be',roughness:.41,metalness:.72}));chain.name='Original silver chain';attach(model,spine,chain)}}
   model.rotation.y=Math.PI;model.updateMatrixWorld(true);model.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}});
   const rest=[];model.traverse(o=>{if(o.isBone)rest.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone()])});
@@ -178,6 +197,11 @@ const modelUrls={
  'rocketbox-anims-male':new URL('./humans/rocketbox-anims-male.glb',import.meta.url).href,
 };
 const mapUrls={
+ 'explorer-face.webp':new URL('./player-wardrobe/explorer-face.webp',import.meta.url).href,
+ 'explorer-face-normal.webp':new URL('./player-wardrobe/explorer-face-normal.webp',import.meta.url).href,
+ 'explorer-leather.webp':new URL('./player-wardrobe/explorer-leather.webp',import.meta.url).href,
+ 'explorer-normal.webp':new URL('./player-wardrobe/explorer-normal.webp',import.meta.url).href,
+ 'explorer-roughness.webp':new URL('./player-wardrobe/explorer-roughness.webp',import.meta.url).href,
  'red-jacket.webp':new URL('./player-wardrobe/red-jacket.webp',import.meta.url).href,
  'black-jacket.webp':new URL('./player-wardrobe/black-jacket.webp',import.meta.url).href,
  'jacket-normal.webp':new URL('./player-wardrobe/jacket-normal.webp',import.meta.url).href,

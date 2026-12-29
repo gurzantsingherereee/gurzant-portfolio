@@ -25,12 +25,32 @@ test('Work categories visibly group every card and no filter leaves an empty sec
  w.document.body.innerHTML=doc('/work/').querySelector('main').outerHTML;
  const d=w.document,groups=[...d.querySelectorAll('.work-group')];
  const summary=groups.map(g=>[g.querySelector('h2').id,g.querySelectorAll('.project-tile').length]);
- assert.deepEqual(summary.map(x=>x[1]),[16,6,4,4,2,6,4,1]);
+ assert.deepEqual(summary.map(x=>x[1]),[9,7,9,7,9,2]);
+ assert.equal(d.querySelectorAll(".master-filterrow button").length,7);
+ assert([...d.querySelectorAll(".master-filterrow button")].every(b=>b.querySelector("svg")&&b.querySelector(".filter-short")));
  const visible=()=>[...d.querySelectorAll('.project-tile')].filter(c=>!c.hidden);
  runInNewContext(readFileSync('assets/work.js','utf8'),{window:w,document:d,location:w.location,history:w.history,URL,URLSearchParams,innerHeight:800,matchMedia:()=>({matches:true})});
  function filter(tag,count){d.querySelector('[data-filter="'+tag+'"]').click();assert.equal(visible().length,count,tag);assert(groups.every(g=>g.hidden===[...g.querySelectorAll('.project-tile')].every(c=>c.hidden)))}
- filter('brand-bestor',17);filter('packaging',7);filter('ai',7);filter('3d',6);filter('motion',4);filter('posters',6);filter('music',4);
- d.getElementById('work-search').value='nothing-not-in-archive';d.getElementById('work-search').dispatchEvent(new w.Event('input'));assert(groups.every(g=>g.hidden));filter('all',0);d.querySelector('.clear-query').click();assert.equal(visible().length,43);assert(groups.every(g=>!g.hidden));
+ filter('brand-packaging',9);filter('ecommerce',12);filter('campaign-social',18);filter('motion-work',8);filter('product-3d',10);filter('web-digital',4);filter('all',43);
+ filter('brand-bestor',17);filter('brand-packaging',7);d.querySelector('.clear-query').click();
+ filter('lis',10);d.querySelector('.clear-query').click();
+ w.history.replaceState(null,'','/work/?category=ai');w.dispatchEvent(new w.Event('pageshow'));assert.equal(visible().length,7);
+ w.history.replaceState(null,'','/work/?category=packaging');w.dispatchEvent(new w.Event('pageshow'));assert.equal(visible().length,7);
+ d.getElementById('work-search').value='nothing-not-in-archive';d.getElementById('work-search').dispatchEvent(new w.Event('input'));assert(groups.every(g=>g.hidden));filter('all',0);d.querySelector('.clear-query').click();assert.equal(visible().length,43);assert(groups.every(g=>!g.hidden));assert(!d.querySelector('.work-groups').classList.contains('is-filtered'));
+});
+test('deep-linked original archive projects use the regular case heading, focused gallery and preserved source',()=>{
+ const page=new Window({url:origin+'/projects/archive/#chargexpert',settings});
+ page.document.body.innerHTML=doc('/projects/archive/').querySelector('main').outerHTML;
+ const d=page.document;
+ runInNewContext(readFileSync('assets/archive-case.js','utf8'),{window:page,document:d,location:page.location,requestAnimationFrame:fn=>fn()});
+ const visible=[...d.querySelectorAll('.archive-entry')].filter(e=>!e.hidden);
+ assert.equal(visible.length,1);assert.equal(visible[0].id,'chargexpert');
+ assert.equal(d.querySelector('.page-title').textContent,'Bestor ChargeXpert');
+ assert.equal(visible[0].querySelectorAll('img').length,9);assert.match(visible[0].querySelector('.archive-source').href,/cables-ctc.pdf/);
+ assert(d.querySelector('.archive-navigation').hidden);assert(d.querySelector('.case').classList.contains('archive-case-single'));
+ page.history.replaceState(null,'','/projects/archive/#packaging');page.dispatchEvent(new page.Event('hashchange'));
+ assert(!d.querySelector('.archive-navigation').hidden);assert.equal([...d.querySelectorAll('.archive-entry')].filter(e=>!e.hidden).length,27);
+ void page.happyDOM.abort();
 });
 test('no Unicode action-sticker fallback: 43 cards and every normal built case/close action use aria-hidden stroke SVGs',()=>{
  const pages=['/','/work/','/about/','/blog/','/contact/','/services/', ...readdirSync(join(root,'projects'),{withFileTypes:true}).filter(p=>p.isDirectory()&&existsSync(join(root,'projects',p.name,'index.html'))).map(p=>'/projects/'+p.name+'/')];

@@ -48,7 +48,7 @@ try{
  function change(s,value){const e=q(s);assert(e,s);e.value=value;e.dispatchEvent(new win.Event('change',{bubbles:true}))}
  await launch();assert(!modelCalls.length,'flight entry requests no personal model');
  menu();click('[data-wardrobe]');assert.equal(q('[data-dialog-title]').textContent,'Gurzant / Wardrobe');
- assert.equal(q('[data-wardrobe-outfit]').value,'olive');assert.equal(q('[data-wardrobe-pagg]').value,'cream');
+ assert.equal(q('[data-wardrobe-outfit]').value,'explorer');assert.equal(q('[data-wardrobe-pagg]').value,'black');
  assert.equal(q('[data-wardrobe-outfit]').getAttribute('aria-label'),'Outfit');assert(q('[data-wardrobe-pagg]').getAttribute('aria-label'));
  change('[data-wardrobe-outfit]','red');change('[data-wardrobe-pagg]','black');click('[data-wardrobe-apply]');
  assert(q('[data-dialog]').hidden);assert.equal(modelCalls.length,0,'wardrobe selected in flight, assets still deferred');

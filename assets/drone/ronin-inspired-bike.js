@@ -7,11 +7,11 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const PERSONAL_BIKE_DIMENSIONS=Object.freeze({length:2.040,width:.805,wheelbase:1.357,seatHeight:.795,clearance:.181,frontRadius:.2929,rearRadius:.3069,frontWidth:.110,rearWidth:.130,frontDisc:.300,rearDisc:.240});
 const MATERIAL={
- rubber:['#242526',.91,.02],tread:['#303133',.95,.01],alloy:['#272b2c',.34,.63],machined:['#a4a8a7',.29,.76], steel:['#777e81',.37,.75],
- frame:['#1b2223',.44,.45],case:['#292e2c',.49,.42],fins:['#646b6a',.52,.60], gold:['#bb9550',.30,.76],chrome:['#c2c6c4',.19,.92],
- tank:['#86857a',.34,.63],ivory:['#c5c4b6',.30,.46],red:['#bc322c',.31,.37],fender:['#202728',.26,.48],
- seat:['#242525',.91,0],seam:['#5e5f58',.82,0],screen:['#121a1c',.45,.05],lamp:['#414a48',.21,.52],led:['#fff5df',.27,0],
- tail:['#a51b18',.32,.15],amber:['#d78a22',.36,.08],bag:['#30382f',.95,.01],strap:['#191e1b',.91,0],buckle:['#c7ad4b',.53,.25],glass:['#98a5a6',.12,.89]
+ rubber:['#1c1e20',.88,0],tread:['#111315',.96,0],alloy:['#24292d',.39,.40],machined:['#b6bec2',.27,.72], steel:['#8b969b',.38,.58],
+ frame:['#1a1f23',.50,.26],case:['#33383c',.54,.29],fins:['#7e878b',.52,.45], gold:['#bda15e',.29,.62],chrome:['#c5ced2',.22,.79],
+ tank:['#808b95',.33,.30],ivory:['#d4d9dc',.32,.20],red:['#c52726',.32,.17],fender:['#1d242b',.33,.28],
+ seat:['#141619',.92,0],seam:['#363a3c',.90,0],screen:['#17232d',.24,.12],lamp:['#36414a',.23,.21],led:['#e9f5ff',.22,0],
+ tail:['#a41e1d',.30,.08],amber:['#d48a29',.30,.04],glass:['#adb8c2',.18,.50]
 };
 const V=a=>new T.Vector3(...a),Y=new T.Vector3(0,1,0);
 const signPow=(v,p)=>Math.sign(v)*Math.pow(Math.abs(v),p);
@@ -19,21 +19,21 @@ const signPow=(v,p)=>Math.sign(v)*Math.pow(Math.abs(v),p);
 export function makePersonalBike(lite=true){
  const root=new T.Group();root.name='Original photo-based detailed retro roadster';
  const mats=new Map(),bodyBuckets=new Map(),radial=lite?28:40;
- const mat=k=>{if(!mats.has(k)){const [color,roughness,metalness]=MATERIAL[k];mats.set(k,new T.MeshStandardMaterial({name:'personal-bike-'+k,color,roughness,metalness,emissive:k==='led'?'#d8c58a':k==='tail'?'#4a0908':'#000',emissiveIntensity:k==='led'?.55:k==='tail'?.28:0}));}return mats.get(k)};
+ const mat=k=>{if(!mats.has(k)){const [color,roughness,metalness]=MATERIAL[k],p={name:'personal-bike-'+k,color,roughness,metalness,emissive:k==='led'?'#c3dcf5':k==='tail'?'#630807':'#000',emissiveIntensity:k==='led'?.7:k==='tail'?.38:0};const paint=!lite&&['tank','ivory','red'].includes(k);mats.set(k,paint?new T.MeshPhysicalMaterial({...p,clearcoat:.36,clearcoatRoughness:.27}):new T.MeshStandardMaterial(p));}return mats.get(k)};
  // Merge fixed parts by original material; only wheel groups rotate.
  function add(g,k,buckets=bodyBuckets){if(g.index){const raw=g;g=raw.toNonIndexed();raw.dispose()}if(!g.attributes.uv)g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count*2),2));if(!g.attributes.normal)g.computeVertexNormals();if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(g);}
  function emit(buckets,parent){for(const [k,geos] of buckets){const g=mergeGeometries(geos,false);geos.forEach(q=>q.dispose());if(!g)continue;const m=new T.Mesh(g,mat(k));m.name='bike-'+k;m.castShadow=!lite;m.receiveShadow=!lite;parent.add(m)}}
  function box(k,x,y,z,w,h,d,rx=0,ry=0,rz=0,b=bodyBuckets){const g=new T.BoxGeometry(w,h,d);g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z);add(g,k,b);}
  function sphere(k,x,y,z,rx,ry,rz,tilt=0,b=bodyBuckets){const g=new T.SphereGeometry(1,lite?12:20,lite?8:12);g.scale(rx,ry,rz);g.rotateX(tilt);g.translate(x,y,z);add(g,k,b);}
  function tube(k,a,b,r0,r1=r0,bucket=bodyBuckets,n=lite?9:14){const va=V(a),vb=V(b),d=vb.clone().sub(va),length=d.length();if(length<.001)return;const g=new T.CylinderGeometry(r1,r0,length,n);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(Y,d.normalize()));g.translate(...va.lerp(vb,.5).toArray());add(g,k,bucket);}
- function chain(k,points,r,b=bodyBuckets,n=10){const curve=new T.CatmullRomCurve3(points.map(V),false,'centripetal');add(new T.TubeGeometry(curve,Math.max(8,points.length*(lite?3:5)),r,n,false),k,b);}
+ function chain(k,points,r,b=bodyBuckets,n=lite?7:10){const curve=new T.CatmullRomCurve3(points.map(V),false,'centripetal');add(new T.TubeGeometry(curve,Math.max(6,(points.length-1)*(lite?2:3)),r,n,false),k,b);}
  function ring(k,profile,offset,b=bodyBuckets){const g=new T.LatheGeometry(profile.map(([axis,r])=>new T.Vector2(r,axis)),radial);g.rotateZ(-Math.PI/2);g.translate(...offset);add(g,k,b);}
  // Smooth cross-sections along longitudinal axis (tank, saddle and side pieces).
  // Cut each material band from one common normal field, so paint stripes do not
  // make false surface seams. Cross-section is an asymmetric rounded loft.
- function loft(sections,materialFor,n=lite?16:28,exponent=.8,b=bodyBuckets){
+ function loft(sections,materialFor,n=lite?16:28,exponent=.8,b=bodyBuckets,{xOffset=0,warpZ=(z,t)=>z}={}){
   const p=[],uv=[],indices=[],groups=[];
-  for(let i=0;i<sections.length;i++){const [z,cy,wx,up,down]=sections[i];for(let j=0;j<n;j++){const t=2*Math.PI*j/n,s=Math.sin(t),c=Math.cos(t);p.push(wx*signPow(c,exponent),cy+(s>=0?up:down)*signPow(s,exponent),z);uv.push(j/n,i/(sections.length-1));}}
+  for(let i=0;i<sections.length;i++){const [z,cy,wx,up,down]=sections[i];for(let j=0;j<n;j++){const t=2*Math.PI*j/n,s=Math.sin(t),c=Math.cos(t);p.push((typeof xOffset==='function'?xOffset(z):xOffset)+wx*signPow(c,exponent),cy+(s>=0?up:down)*signPow(s,exponent),warpZ(z,t));uv.push(j/n,i/(sections.length-1));}}
   for(let i=0;i<sections.length-1;i++){const k=materialFor((sections[i][0]+sections[i+1][0])/2,i);for(let j=0;j<n;j++){const a=i*n+j,b0=i*n+(j+1)%n,c=a+n,d=b0+n;indices.push(a,b0,c,b0,d,c);groups.push(k,k)}}
   for(let j=1;j<n-1;j++){indices.push(0,j+1,j,(sections.length-1)*n,(sections.length-1)*n+j,(sections.length-1)*n+j+1);groups.push(materialFor(sections[0][0],0),materialFor(sections.at(-1)[0],sections.length-1))}
   const whole=new T.BufferGeometry();whole.setAttribute('position',new T.Float32BufferAttribute(p,3));whole.setAttribute('uv',new T.Float32BufferAttribute(uv,2));whole.setIndex(indices);whole.computeVertexNormals();
@@ -59,16 +59,26 @@ export function makePersonalBike(lite=true){
   }
   // Visible perforated brake rotor ring, central spider and caliper mounted
   // separately on the fork/swingarm (not spun with the wheel).
-  const outer=front?.150:.120,discX=front?-.047:.052;const disc=new T.Shape();disc.absarc(0,0,outer,0,Math.PI*2,false);const center=new T.Path();center.absarc(0,0,outer*.55,0,Math.PI*2,true);disc.holes.push(center);
+  const outer=front?.150:.120,discX=front?.052:.052;const disc=new T.Shape();disc.absarc(0,0,outer,0,Math.PI*2,false);const center=new T.Path();center.absarc(0,0,outer*.55,0,Math.PI*2,true);disc.holes.push(center);
   for(let j=0;j<18;j++){const t=j*Math.PI*2/18,h=new T.Path();h.absarc(Math.sin(t)*outer*.82,Math.cos(t)*outer*.82,front?.005:.004,0,Math.PI*2,true);disc.holes.push(h)}
   const dg=new T.ExtrudeGeometry(disc,{depth:.004,bevelEnabled:false,curveSegments:lite?5:8});dg.rotateY(Math.PI/2);dg.translate(discX,0,0);add(dg,'machined',b);
   for(let j=0;j<5;j++){const t=j*Math.PI*2/5;tube('steel',[discX,Math.cos(t)*.037,Math.sin(t)*.037],[discX,Math.cos(t+.16)*outer*.62,Math.sin(t+.16)*outer*.62],.009,.012,b,6)}
   if(!front){ring('steel',[[ -.073,.064],[-.079,.089],[-.068,.089],[-.064,.064],[-.073,.064]],[0,0,0],b);}
-  // Wide-block directional tread following crown. Shallow individual blocks,
-  // not exaggerated spikes. No alpha textures or additional draw calls.
-  for(let j=0;j<(lite?26:40);j++){const t=j*2*Math.PI/(lite?26:40);for(const s of [-1,1]){
-    const a=t+s*.045,rr=r-.004;const g=new T.BoxGeometry(w*.39,.005,.021);g.rotateY(s*.30);g.rotateX(a);g.translate(s*w*.22,rr*Math.cos(a),rr*Math.sin(a));add(g,'tread',b);
+  // Shallow, staggered tread geometry following the tyre crown. The grooves
+  // are flush charcoal strips rather than square blocks floating above the tyre.
+  const steps=lite?28:44, profile=[[-half,r-.031],[-half*.83,r-.013],[-half*.46,r-.002],[0,r],[half*.46,r-.002],[half*.83,r-.013],[half,r-.031]];
+  function crown(x){for(let q=1;q<profile.length;q++)if(x<=profile[q][0]){const [a,v]=profile[q-1],[d,e]=profile[q];return T.MathUtils.lerp(v,e,(x-a)/(d-a))}return r-.031}
+  for(let j=0;j<steps;j++){const t=j*2*Math.PI/steps;for(const side of [-1,1]){
+   const x0=side*w*.045,x1=side*w*.39,t0=t+side*.045,t1=t+side*.012,dt=.026;
+   const pos=[];for(const [x,a] of [[x0,t0],[x1,t1],[x1,t1+dt],[x0,t0+dt]]){const rr=crown(x)+.001;pos.push(x,rr*Math.cos(a),rr*Math.sin(a))}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(side>0?[0,2,1,0,3,2]:[0,1,2,0,2,3]);g.computeVertexNormals();add(g,'tread',b);
   }}
+  // Twin segmented red rim pinstripes, original simple graphic, not a logo.
+  for(const side of [-1,1])for(let sector=0;sector<2;sector++){
+   const p=[],ix=[],steps=lite?10:15;for(let j=0;j<=steps;j++){const a=sector*Math.PI+j/steps*.98;for(const r of [.207,.210])p.push(side*.0428,Math.cos(a)*r,Math.sin(a)*r);}
+   for(let j=0;j<steps;j++){const a=j*2;ix.push(...(side<0?[a,a+2,a+1,a+1,a+2,a+3]:[a,a+1,a+2,a+1,a+3,a+2]));}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();add(g,'red',b);
+  }
   emit(b,pivot);
  }
  wheel(true,F,frontRadius,frontWidth);wheel(false,R,rearRadius,rearWidth);
@@ -77,7 +87,7 @@ export function makePersonalBike(lite=true){
  for(const x of [-.104,.104]){
   chain('frame',[[x,.89,-.39],[x,.63,-.35],[x,.37,-.29],[x,.206,-.09],[x,.235,.17],[x,.40,.26]],.016);
   chain('frame',[[x,.78,-.31],[x,.73,-.03],[x,.67,.22],[x,.73,.60]],.016);
-  tube('frame',[x,.39,.22],[x,.71,.59],.016);tube('frame',[x,.40,.23],[x,.32,.69],.028,.024);
+  tube('frame',[x,.39,.22],[x,.71,.59],.016);tube('frame',[x,.40,.23],[x,.32,.69],.031,.024);
   tube('steel',[x,.3069,.65],[x,.3069,.70],.016);
  }
  tube('frame',[0,.92,-.445],[0,.61,-.24],.041,.035);
@@ -87,41 +97,49 @@ export function makePersonalBike(lite=true){
  const spring=[];for(let i=0;i<=70;i++){const t=i/70,theta=t*Math.PI*2*7;spring.push([.037*Math.cos(theta),.685-.30*t+.03*Math.sin(theta),.175+.23*t]);}chain('frame',spring,.007,bodyBuckets,6);
  // Oil-cooled single cylinder, finned cylinder/head, two circular crankcase
  // covers, hoses, dark oil cooler and frame-mounted controls.
- sphere('case',0,.355,.015,.147,.15,.192,.05);sphere('case',0,.475,-.065,.118,.15,.130,-.13);
- for(let j=0;j<7;j++){const y=.426+j*.026;box(j%2?'fins':'case',0,y,-.070-(j*.0015),.262,.011,.216,-.06);}
- box('case',0,.622,-.076,.245,.064,.189,-.06);
+ sphere('case',0,.344,.012,.135,.125,.188,.04);loft([[-.227,.500,.060,.105,.087],[-.195,.502,.100,.125,.111],[-.07,.512,.121,.140,.130],[.056,.505,.096,.112,.092],[.105,.475,.052,.057,.069]],()=> 'case',lite?14:20,.62);
+ for(let j=0;j<8;j++){const y=.416+j*.026,w=.115+Math.sin(j/7*Math.PI)*.009;loft([[-.208+j*.001,y,w*.56,.0038,.0038],[-.18+j*.001,y,w,.006,.006],[.015+j*.001,y,w,.006,.006],[.049+j*.001,y,w*.70,.004,.004]],()=>j%3?'fins':'case',lite?8:12,.6);}
+ loft([[-.195,.626,.065,.035,.035],[-.17,.636,.115,.037,.039],[.006,.635,.118,.036,.039],[.039,.625,.060,.027,.027]],()=> 'case',lite?12:18,.65);
  for(const s of [-1,1]){
-  tube('case',[s*.132,.363,.01],[s*.159,.363,.01],.113,.104);
-  tube('fins',[s*.160,.363,.01],[s*.166,.363,.01],.089,.089);
+  tube('case',[s*.117,.348,.022],[s*.153,.348,.022],s<0?.105:.115,s<0?.085:.100);
+  tube('alloy',[s*.154,.348,.022],[s*.161,.348,.022],s<0?.086:.102,s<0?.082:.098);
+  tube('fins',[s*.161,.348,.022],[s*.163,.348,.022],.061,.060);
   tube('case',[s*.134,.304,.126],[s*.155,.304,.126],.056);
-  for(let j=0;j<6;j++){const t=j*Math.PI/3;tube('steel',[s*.163,.363+.090*Math.sin(t),.01+.090*Math.cos(t)],[s*.168,.363+.090*Math.sin(t),.01+.090*Math.cos(t)],.005,.005,bodyBuckets,6)}
+  for(let j=0;j<6;j++){const t=j*Math.PI/3;tube('steel',[s*.163,.348+.078*Math.sin(t),.022+.078*Math.cos(t)],[s*.168,.348+.078*Math.sin(t),.022+.078*Math.cos(t)],.005,.005,bodyBuckets,6)}
   tube('steel',[s*.158,.395,.16],[s*.225,.395,.16],.012);tube('rubber',[s*.192,.395,.16],[s*.235,.395,.16],.017,.017);
   chain('frame',[[s*.17,.51,-.27],[s*.205,.42,-.20],[s*.17,.24,-.14],[s*.11,.24,.02]],.012);
  }
  box('case',0,.497,-.242,.205,.126,.035,-.12);for(let j=0;j<6;j++)box('steel',0,.447+j*.018,-.263,.19,.006,.005,-.12);
  chain('frame',[[.095,.56,-.188],[.144,.49,-.23],[.10,.40,-.098]],.009);
+ // Molded lower sump guard, exposed mechanical case above and small fasteners.
+ loft([[-.302,.269,.068,.066,.035],[-.258,.238,.129,.059,.050],[-.19,.222,.141,.057,.041],[-.035,.218,.130,.038,.035],[.12,.235,.111,.028,.025],[.172,.26,.056,.018,.012]],()=> 'frame',lite?12:20,.57);
+ for(const side of [-1,1]){for(const [y,z] of [[.26,-.19],[.252,.03]])tube('steel',[side*.126,y,z],[side*.139,y,z],.008,.008,bodyBuckets,6);}
+
  // Drive chain left side along the swingarm, rear sprocket and chain guard.
  tube('alloy',[-.077,.3069,R],[-.071,.3069,R],.088,.088);
  chain('steel',[[-.091,.384,.21],[-.091,.393,.42],[-.091,.380,R]],.008,bodyBuckets,6);
  chain('steel',[[-.091,.29,.21],[-.091,.243,.46],[-.091,.229,R]],.008,bodyBuckets,6);
  tube('frame',[-.107,.407,.24],[-.107,.401,.60],.013);
- // Single side exhaust: curved header, dark heat shield and tapered muffler.
- chain('steel',[[.086,.50,-.162],[.146,.42,-.24],[.178,.25,-.18],[.175,.235,.17],[.185,.31,.40]],.022);
- tube('case',[.188,.31,.25],[.218,.36,.79],.046,.060);
- tube('fender',[.218,.36,.79],[.220,.363,.825],.060,.050);
- tube('steel',[.222,.364,.824],[.224,.367,.838],.040,.034);
- tube('case',[.224,.367,.839],[.227,.370,.844],.027,.027);
- tube('fins',[.225,.33,.38],[.245,.37,.62],.024,.024);
+ // Long, low, angular matte-black silencer with a flared heat shield, mounting
+ // bolt, inlet and dark recessed outlet. Original roadster construction.
+ chain('steel',[[.072,.535,-.171],[.141,.45,-.236],[.172,.266,-.183],[.176,.222,.02],[.185,.245,.31]],.020);
+ loft([[.16,.251,.023,.026,.023],[.235,.26,.048,.053,.052],[.34,.298,.067,.080,.061],[.51,.329,.077,.089,.065],[.70,.354,.075,.092,.069],[.786,.37,.068,.078,.067],[.831,.383,.046,.055,.045]],()=> 'frame',lite?14:22,.51,bodyBuckets,{xOffset:z=>.182+.045*(z-.16)/.671});
+ loft([[.30,.294,.013,.028,.028],[.36,.308,.036,.065,.049],[.56,.344,.041,.072,.056],[.753,.373,.036,.068,.051],[.79,.379,.010,.025,.022]],()=> 'case',lite?10:16,.50,bodyBuckets,{xOffset:.255});
+ tube('alloy',[.224,.383,.820],[.225,.388,.842],.038,.032);
+ tube('frame',[.225,.388,.842],[.225,.388,.844],.024,.024);
+ for(const z of [.42,.70])tube('steel',[.282,.342+(z-.42)*.12,z],[.290,.342+(z-.42)*.12,z],.006,.006,bodyBuckets,8);
+ tube('frame',[.16,.53,.49],[.21,.401,.55],.014);
  // Actual wheelbase, gold upside-down forks, silver sliders and triple clamps.
  for(const s of [-1,1]){
   const x=s*.102;const A=[x,frontRadius,F],B=[x,.60,-.547],C=[x,.94,-.407];
-  tube('chrome',A,B,.016,.017);tube('gold',B,C,.022,.022);
+  tube('chrome',A,B,.016,.017);tube('gold',B,C,.022,.022);tube('alloy',[x,.594,-.550],[x,.622,-.538],.026,.026);
   tube('frame',[x,.278,F],[x,.355,-.653],.028,.022);
   tube('frame',[x,.925,-.414],[s*.19,.925,-.414],.018);
  }
  tube('alloy',[-.127,.84,-.45],[.127,.84,-.45],.020);
  tube('alloy',[-.127,.955,-.401],[.127,.955,-.401],.026);
- box('case',-.086,.37,F+.112,.050,.075,.060,.18);box('case',.085,.362,R+.086,.042,.064,.053);
+ sphere('case',.083,.375,F+.108,.031,.041,.035,.18);sphere('case',.081,.362,R+.081,.025,.034,.030);
+ for(const [x,r,z] of [[.106,.376,F+.110],[.103,.36,R+.081]]){tube('steel',[x-.005,r+.012,z],[x+.006,r+.012,z],.007,.007,bodyBuckets,8);tube('steel',[x-.005,r-.012,z],[x+.006,r-.012,z],.007,.007,bodyBuckets,8);}
  // Curved mudguards concentric to the actual tyre radius, varying width and
  // wall thickness. A continuous sheet instead of a bulbous block.
  function fender(z,r,span0,span1,w,k){
@@ -129,55 +147,76 @@ export function makePersonalBike(lite=true){
   for(let i=0;i<N;i++)for(let j=0;j<rows-1;j++){let a=i*rows+j;ix.push(a,a+rows,a+1,a+1,a+rows,a+rows+1)}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();add(g,k);
  }
  fender(F,frontRadius,-1.13,1.20,.128,'fender');fender(R,rearRadius,-1.02,1.26,.148,'fender');
+ // Side brackets join the fender shell to the USD forks and rear stay.
+ for(const side of [-1,1]){
+  tube('frame',[side*.096,.573,-.563],[side*.062,.595,-.552],.009,.007);
+  tube('frame',[side*.087,.481,.707],[side*.064,.568,.852],.008,.006);
+  tube('steel',[side*.061,.597,-.550],[side*.070,.597,-.550],.004,.004,bodyBuckets,8);
+  tube('steel',[side*.047,.570,.85],[side*.068,.570,.85],.005,.005,bodyBuckets,8);
+ }
+
  // Sculpted tank with tapered knee recess and photo-matched ivory/red band.
  // Material borders are actual surface faces, never hovering decal blobs.
  const tank=[
- [-.438,.737,.015,.025,.015],[-.415,.751,.090,.079,.073],[-.382,.762,.151,.132,.111],[-.335,.768,.185,.157,.119],
- [-.275,.770,.199,.170,.131],[-.20,.765,.202,.179,.141],[-.127,.755,.195,.173,.133],[-.086,.746,.184,.162,.126],
- [-.052,.739,.174,.143,.108],[-.025,.735,.162,.128,.098],[.005,.730,.150,.112,.086],
- [.04,.728,.136,.094,.069],[.082,.724,.112,.074,.055],[.123,.716,.065,.039,.034],[.146,.712,.018,.012,.012]
+ [-.420,.735,.018,.055,.022],[-.405,.755,.098,.106,.083],[-.375,.773,.157,.138,.109],[-.329,.779,.184,.160,.117],
+ [-.271,.780,.197,.170,.123],[-.204,.775,.205,.174,.133],[-.136,.763,.201,.166,.124],[-.078,.750,.190,.151,.106],
+ [-.038,.739,.176,.135,.093],[-.004,.735,.163,.119,.085],[.019,.731,.153,.108,.078],[.048,.726,.140,.091,.069],
+ [.076,.723,.118,.070,.056],[.102,.716,.088,.046,.043],[.130,.712,.052,.027,.025],[.145,.711,.019,.009,.010]
  ];
- loft(tank,z=>z>-.127&&z<-.052?'ivory':z>=-.052&&z<-.025?'red':'tank',lite?20:32,.84);
- tube('alloy',[.012,.937,-.219],[.012,.944,-.219],.048,.048);
- tube('machined',[.012,.944,-.219],[.012,.949,-.219],.037,.037);
- box('frame',.012,.950,-.219,.023,.005,.013);
- // Two-tone tapered side covers under the saddle with a red detail. No nameplate.
- for(const s of [-1,1]){
-  roundedPanel('ivory',[[-.055,.60],[-.20,.63],[-.29,.71],[-.13,.746],[.03,.717]],.018,[s*.118-.009,0,0]);
-  // discreet fasteners on the body matching the photo
-  tube('machined',[s*.141,.696,.02],[s*.148,.696,.02],.005);
+ // Rearward silver/red accent follows the rounded shoulder, exact paint
+ // boundaries are shared vertices and curve over both flanks.
+ loft(tank,z=>z>=-.004&&z<.019?'red':z>=.019&&z<.076?'ivory':'tank',lite?24:40,.85,bodyBuckets,{warpZ:(z,t)=>z-.050*Math.sin(t)*Math.sin(Math.PI*(z+.420)/.565)});
+ tube('alloy',[.012,.950,-.219],[.012,.956,-.219],.045,.045);
+ tube('machined',[.012,.956,-.219],[.012,.960,-.219],.035,.035);
+ box('frame',.012,.961,-.219,.022,.003,.011);
+ // Deep, separately molded side covers with a raised edge and silver insert.
+ // Angled red strip is flush to the visible outer panel, not a suspended decal.
+ for(const side of [-1,1]){
+  roundedPanel('frame',[[-.107,.571],[-.402,.585],[-.450,.626],[-.371,.734],[-.118,.737],[-.095,.701]],.030,[side*.130-.015,0,0]);
+  roundedPanel('ivory',[[-.135,.593],[-.350,.602],[-.386,.636],[-.330,.710],[-.143,.715],[-.122,.689]],.012,[side*.151-.006,0,0]);
+  const x=side*.1627,p=[x,.600,.293,x,.604,.331,x,.711,.287,x,.714,.248];const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(side<0?[0,1,2,0,2,3]:[0,2,1,0,3,2]);g.computeVertexNormals();add(g,'red');
+  tube('machined',[side*.160,.680,.154],[side*.166,.680,.154],.005,.005,bodyBuckets,8);
  }
- // Real 795mm stepped seat; tip narrows at tank, sculpted rear saddle.
- loft([[.106,.731,.102,.012,.015],[.17,.746,.155,.035,.025],[.24,.748,.174,.043,.031],[.34,.748,.181,.047,.036],[.45,.754,.179,.041,.038],[.57,.758,.166,.038,.032],[.68,.753,.132,.038,.028],[.742,.749,.063,.021,.016]],()=> 'seat',lite?16:24,.60);
- for(const s of [-1,1])chain('seam',[[s*.10,.759,.17],[s*.165,.780,.27],[s*.174,.783,.40],[s*.158,.784,.58],[s*.08,.763,.72]],.0017,bodyBuckets,6);
- // Real rear carrier and soft luggage from the supplied photo. Main strapped
- // pillion bag (shaped fabric), two side luggage bars, buckles and seam piping.
- for(const s of [-1,1]){chain('steel',[[s*.13,.735,.48],[s*.19,.769,.73],[s*.185,.816,.88],[s*.15,.825,.93]],.012);
-  chain('frame',[[s*.14,.71,.45],[s*.215,.47,.50],[s*.207,.47,.83],[s*.15,.73,.86]],.011);}
- loft([[.28,.891,.095,.075,.060],[.36,.930,.185,.105,.113],[.47,.935,.218,.120,.117],[.58,.933,.222,.113,.112],[.69,.922,.205,.098,.100],[.78,.902,.144,.076,.080],[.84,.875,.071,.039,.040]],()=> 'bag',lite?16:24,.52);
- for(const s of [-1,1]){
-  chain('strap',[[s*.185,.854,.41],[s*.213,.94,.47],[s*.176,1.034,.50],[s*.164,1.039,.61],[s*.202,.945,.70],[s*.183,.857,.76]],.012);
-  box('buckle',s*.207,.93,.66,.025,.042,.034,0,0,s*.12);
-  chain('seam',[[s*.172,.979,.36],[s*.209,.997,.46],[s*.208,.989,.64],[s*.146,.953,.78]],.0023,bodyBuckets,5);
+ // Upholstered, continuous stepped saddle with the front rider area and
+ // pillion unobstructed. Stitched ribs define the real material.
+ const seatProfile=[[.104,.731,.080,.010,.013],[.145,.744,.134,.025,.020],[.20,.745,.158,.037,.030],[.27,.745,.174,.043,.035],[.35,.746,.177,.049,.038],[.44,.751,.174,.045,.040],[.53,.755,.171,.045,.040],[.62,.755,.160,.044,.037],[.70,.752,.129,.041,.036],[.758,.746,.068,.026,.015]];
+ loft(seatProfile,()=> 'seat',lite?22:32,.56);
+ for(const side of [-1,1]){
+  chain('seam',[[side*.088,.758,.154],[side*.148,.771,.22],[side*.165,.777,.34],[side*.163,.778,.51],[side*.147,.777,.63],[side*.081,.762,.74]],.0014,bodyBuckets,5);
  }
- // Black round headlamp housing, warm LED T-face and small smoked flyscreen
- // with four fasteners. No reproduced registration plate or brand marks.
- // Visible dual brackets fix the actual lamp and screen to the moving
- // front fork assembly; no disconnected/floating headlight.
- for(const s of [-1,1]){
-  chain('frame',[[s*.104,.824,-.452],[s*.115,.824,-.535],[s*.099,.826,-.652]],.014);
-  tube('frame',[s*.104,.865,-.435],[s*.108,.918,-.672],.011);
-  tube('machined',[s*.098,.826,-.652],[s*.114,.826,-.652],.010);
+ // Low raised rib stitches conform to actual saddle loft cross-sections.
+ // 8 arcs only; no alpha/textures or per-frame geometry changes.
+ function seatAt(z){for(let i=1;i<seatProfile.length;i++)if(z<seatProfile[i][0]){const a=seatProfile[i-1],b=seatProfile[i],t=(z-a[0])/(b[0]-a[0]);return a.map((v,j)=>T.MathUtils.lerp(v,b[j],t))}return seatProfile.at(-1)}
+ for(let i=0;i<8;i++){const z=.22+i*.047,[,cy,w,up]=seatAt(z),pts=[];for(let j=0;j<=12;j++){const a=.28+(Math.PI-.56)*j/12;pts.push([w*signPow(Math.cos(a),.56),cy+up*signPow(Math.sin(a),.56)+.001,z])}add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(V)),lite?10:16,.0011,4,false),'seam');}
+ // Clear rear grab handle and luggage rails behind pillion; the oversized
+ // bag that intersected the live rider has been removed entirely.
+ for(const side of [-1,1]){
+  chain('steel',[[side*.123,.724,.51],[side*.162,.742,.70],[side*.176,.788,.80],[side*.143,.804,.858]],.0115);
+  chain('frame',[[side*.12,.694,.47],[side*.192,.49,.53],[side*.185,.475,.77],[side*.145,.695,.82]],.011);
  }
- tube('frame',[-.113,.918,-.671],[.113,.918,-.671],.008);
- tube('fender',[0,.826,-.60],[0,.826,-.754],.091,.105,bodyBuckets,radial);
- tube('alloy',[0,.826,-.751],[0,.826,-.772],.107,.107,bodyBuckets,radial);
- tube('lamp',[0,.826,-.771],[0,.826,-.780],.097,.096,bodyBuckets,radial);
- for(const s of [-1,1]){sphere('steel',s*.043,.806,-.780,.031,.029,.004);sphere('glass',s*.043,.806,-.784,.022,.023,.003);}
- box('led',0,.871,-.785,.135,.013,.007);box('led',0,.826,-.786,.015,.094,.008);
- const screenP=[[-.142,.883],[-.148,.969],[-.127,1.065],[-.102,1.127],[.102,1.127],[.127,1.065],[.148,.969],[.142,.883]];
- const screenV=[],screenUV=[],sx=[...screenP];for(const [x,y] of sx){screenV.push(x,y,-.728+(y-.90)*.42);screenUV.push((x+.15)/.3,(y-.88)/.25)}const contour=sx.map(p=>new T.Vector2(...p)),tri=T.ShapeUtils.triangulateShape(contour,[]);let screenG=new T.BufferGeometry();screenG.setAttribute('position',new T.Float32BufferAttribute(screenV,3));screenG.setAttribute('uv',new T.Float32BufferAttribute(screenUV,2));screenG.setIndex(tri.flat());screenG.computeVertexNormals();mat('screen').side=T.DoubleSide;add(screenG,'screen');
- for(const x of [-.103,.103])for(const y of [.921,1.063])sphere('machined',x,y,-.735+(y-.90)*.42,.008,.008,.006);
+ chain('steel',[[-.143,.804,.858],[0,.813,.879],[.143,.804,.858]],.0115);
+ // Compact round black headlamp in front of the fork crown, not a long
+ // protruding cylinder. Two projector recesses and cool signature LED.
+ for(const side of [-1,1]){
+  chain('frame',[[side*.105,.824,-.451],[side*.121,.824,-.488],[side*.10,.826,-.507]],.011);
+  tube('frame',[side*.104,.865,-.435],[side*.109,.915,-.518],.008);
+  tube('machined',[side*.098,.826,-.507],[side*.114,.826,-.507],.008);
+ }
+ tube('frame',[-.111,.915,-.519],[.111,.915,-.519],.008);
+ tube('fender',[0,.826,-.466],[0,.826,-.556],.076,.100,bodyBuckets,radial);
+ tube('alloy',[0,.826,-.552],[0,.826,-.569],.104,.104,bodyBuckets,radial);
+ tube('lamp',[0,.826,-.568],[0,.826,-.575],.092,.092,bodyBuckets,radial);
+ for(const side of [-1,1]){sphere('frame',side*.044,.803,-.575,.034,.030,.003);sphere('glass',side*.044,.803,-.579,.024,.024,.004);}
+ // Recessed T-shaped light, rounded ends rather than a printed sticker.
+ tube('led',[-.066,.868,-.580],[.066,.868,-.580],.006,.006);
+ tube('led',[0,.783,-.581],[0,.868,-.581],.007,.007);
+ for(const a of [-.066,.066])sphere('led',a,.868,-.580,.006,.006,.004);
+ // Curved smoked visor with two real fasteners per bracket.
+ const sp=[],uv=[],ix=[],N=lite?12:20,rows=5;
+ for(let i=0;i<=N;i++){const u=i/N*2-1;for(let j=0;j<rows;j++){const t=j/(rows-1),w=.120*(1-.19*t),bottom=.886+.014*u*u,top=1.064-.031*u*u;
+  sp.push(u*w,T.MathUtils.lerp(bottom,top,t),-.548+.064*t+.026*u*u);uv.push(i/N,t);}}
+ for(let i=0;i<N;i++)for(let j=0;j<rows-1;j++){const a=i*rows+j;ix.push(a,a+1,a+rows,a+1,a+rows+1,a+rows)}let screenG=new T.BufferGeometry();screenG.setAttribute('position',new T.Float32BufferAttribute(sp,3));screenG.setAttribute('uv',new T.Float32BufferAttribute(uv,2));screenG.setIndex(ix);screenG.computeVertexNormals();mat('screen').side=T.DoubleSide;add(screenG,'screen');
+ for(const side of [-1,1])for(const [y,z] of [[.912,-.520],[.991,-.490]])sphere('machined',side*.096,y,z,.006,.006,.005);
  // Offset digital pod, bars swept in the horizontal plane, grips, levers,
  // throttle cables and oval mirrors high enough to be seen in chase view.
  tube('alloy',[0,.94,-.401],[0,1.01,-.401],.023);
@@ -190,18 +229,23 @@ export function makePersonalBike(lite=true){
   tube('rubber',[s*.282,1.04,-.415],[s*.397,1.04,-.375],.022,.022,bodyBuckets,12);
   for(let j=0;j<5;j++){const t=j/5,x=s*(.292+.085*t),z=-.410+.035*t;tube('alloy',[x-s*.001,1.04,z],[x+s*.003,1.04,z],.023,.023,bodyBuckets,8)}
   chain('steel',[[s*.275,1.046,-.431],[s*.335,1.035,-.474],[s*.386,1.024,-.449]],.005);
-  chain('frame',[[s*.293,1.045,-.403],[s*.338,1.13,-.440],[s*.368,1.247,-.434]],.006);
-  sphere('frame',s*.370,1.253,-.428,.075,.041,.019,.09);
-  sphere('glass',s*.370,1.253,-.410,.063,.033,.004,.09);
+  chain('frame',[[s*.293,1.045,-.403],[s*.317,1.102,-.425],[s*.340,1.132,-.427]],.0055);
+  sphere('frame',s*.340,1.137,-.426,.061,.033,.014,.08);
+  sphere('glass',s*.340,1.137,-.413,.052,.025,.003,.08);
   chain('frame',[[s*.18,1.03,-.41],[s*.14,.88,-.41],[s*.12,.65,-.34]],.005,bodyBuckets,5);
-  tube('frame',[s*.15,.80,-.66],[s*.205,.80,-.659],.009);sphere('amber',s*.215,.80,-.661,.034,.017,.022);
-  tube('frame',[s*.13,.71,.87],[s*.188,.705,.880],.008);sphere('amber',s*.193,.705,.883,.030,.014,.022);
+  tube('frame',[s*.12,.80,-.49],[s*.175,.80,-.498],.008);sphere('frame',s*.190,.80,-.503,.026,.014,.018);sphere('amber',s*.195,.80,-.518,.021,.009,.007);
+  tube('frame',[s*.10,.70,.845],[s*.153,.689,.875],.007);sphere('frame',s*.168,.689,.879,.024,.012,.016);sphere('amber',s*.171,.689,.891,.020,.008,.007);
  }
- box('frame',0,.727,.924,.14,.062,.026);box('tail',0,.735,.942,.132,.033,.014);
- box('frame',0,.63,.91,.13,.13,.018,.12);
+ // Compact rear LED and downward registration bracket; deliberately no plate text.
+ loft([[.829,.724,.084,.023,.023],[.883,.719,.087,.024,.022],[.901,.718,.068,.015,.016]],()=> 'frame',lite?14:20,.65);
+ loft([[.899,.719,.070,.011,.010],[.912,.719,.067,.010,.010]],()=> 'tail',lite?12:16,.64);
+ tube('frame',[0,.72,.84],[0,.596,1.033],.018,.013);
+ box('frame',0,.600,1.030,.135,.09,.013,.32);
+ tube('frame',[0,.60,1.031],[0,.54,1.044],.014,.012);
+
  emit(bodyBuckets,root);
  root.userData.wheels=wheels;root.userData.specs=PERSONAL_BIKE_DIMENSIONS;
- root.userData.finish='Original visual interpretation of owner motorcycle; manufacturer dimensions used for proportions only.';
+ root.userData.finish='Revised original Nimbus-grey-inspired roadster; original sculpted parts and materials, unobstructed rider area, manufacturer dimensions for proportions only.';
  return root;
 }
 
