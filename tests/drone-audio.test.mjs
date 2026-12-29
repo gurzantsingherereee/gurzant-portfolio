@@ -76,3 +76,17 @@ test('one music timer schedules original patterns without frame updates, skips s
  audio.channelVolume('music',1);assert.equal(w.timers.size,1);audio.visible(false);assert.equal(w.timers.size,0);audio.visible(true);await settle();assert.equal(w.timers.size,1);
  audio.radio('off');audio.ambient({});assert.equal(w.timers.size,0);audio.radio('desi');assert.equal(w.timers.size,1);await audio.close();assert.equal(w.timers.size,0);
 });
+test('original horn uses effects only, mode-specific stable concurrent tones, cooldown and complete cleanup',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('keydown');await settle();
+ assert.equal(audio.horn('walk'),false);assert.equal(audio.horn('drone'),false);assert.equal(audio.horn('__proto__'),false);
+ const before=audio.metrics().scheduled;assert.equal(audio.horn('car'),true);assert.equal(audio.metrics().scheduled-before,2);
+ assert.equal(audio.metrics().voicesByChannel.effects,2);assert.equal(audio.metrics().voicesByChannel.music,0);assert.equal(audio.metrics().voicesByChannel.ambience,0);
+ const stable=c.nodes.filter(n=>n.frequency.events.some(e=>e[0]==='set'&&e[1]>=300));assert.equal(stable.length,2);
+ const carFreq=stable.map(n=>n.frequency.events.find(e=>e[0]==='set')[1]);assert.deepEqual(carFreq,[392,466]);assert(stable.every(n=>n.frequency.events.find(e=>e[0]==='ramp')[1]===n.frequency.events.find(e=>e[0]==='set')[1]));
+ for(let i=1;i<650;i++){c.tick(i/1000);assert.equal(audio.horn('bike'),false)}assert.equal(audio.metrics().scheduled,before+2);
+ c.tick(.65);assert.equal(audio.effect('horn',{mode:'bike'}),true);assert.equal(audio.metrics().scheduled,before+4);
+ audio.channelVolume('effects',0);assert.equal(audio.metrics().activeVoices,0);c.tick(1.4);assert.equal(audio.horn('boat'),false);
+ audio.channelVolume('effects',1);assert.equal(audio.horn('boat'),true);audio.mute(true);assert.equal(audio.metrics().activeVoices,0);c.tick(2.2);assert.equal(audio.horn('cycle'),false);
+ audio.mute(false);assert.equal(audio.horn('cycle'),true);audio.visible(false);assert.equal(audio.metrics().activeVoices,0);c.tick(3.5);assert.equal(audio.horn('car'),false);
+ audio.visible(true);await settle();assert.equal(audio.horn('car'),true);await audio.close();assert.equal(audio.metrics().activeVoices,0);assert.equal(audio.horn('boat'),false);assert(c.nodes.every(n=>n.disconnects>0));assert.equal(w.timers.size,0);
+});

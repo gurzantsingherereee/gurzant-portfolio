@@ -80,21 +80,24 @@ function impactNormal(hit,body,target,velocity){
  return{x:x/length,y:0,z:z/length};
 }
 
+const pavedKinds=new Set(['road','bridge','raised road','flyover','junction']);
+const materialRank={asphalt:0,paving:1,ground:2,gravel:3,grass:4,sand:5};
+const materialFor=q=>q?.material??(pavedKinds.has(q?.kind)?'asphalt':q?.kind==='ground'?'ground':'paving');
 const DRIVE_KINDS=new Set(['road','sidewalk','flyover','bridge','raised road','ground','quay','plaza','landing pad','junction','walk path','metro footpath','marina pier']);
 export function resolveGroundRideSurface(x,z,expectedY,{surface,terrain,bounds,authored}={}){
  if(bounds&&(x<bounds.minX||x>bounds.maxX||z<bounds.far||z>bounds.near))return null;
  const water=terrain?.waterAt(x,z),hint=Number.isFinite(expectedY)?expectedY:terrain?.heightAt(x,z);
- const road=surface?.sampleKind(x,z,hint);if(road&&(!water||road.kind==='road'&&road.y>=water.level+.19))return road;
+ const road=surface?.sampleKind(x,z,hint);if(road&&(!water||road.kind==='road'&&road.y>=water.level+.19))return {...road,material:materialFor(road)};
  if(water)return null; // actual elevated triangles only; never imply a road across water
- const special=authored?.(x,z,{priorY:hint});if(special&&DRIVE_KINDS.has(special.kind)&&Math.abs(special.y-hint)<.42)return special;
- const y=terrain?.heightAt(x,z);return Number.isFinite(y)&&Math.abs(y-hint)<.42?{y,kind:'ground'}:null;
+ const special=authored?.(x,z,{priorY:hint});if(special&&DRIVE_KINDS.has(special.kind)&&Math.abs(special.y-hint)<.42)return {...special,material:materialFor(special)};
+ const y=terrain?.heightAt(x,z);return Number.isFinite(y)&&Math.abs(y-hint)<.42?{y,kind:'ground',material:terrain.groundMaterialAt?.(x,z)??'ground'}:null;
 }
 function physicalSurface(p,shape,query,previous,speed,mode){
  const f=forward(p.yaw),r=right(p.yaw),points=[];
  for(const a of shape.axleX?[-shape.axleX,shape.axleX]:[0])for(const b of [shape.front,-shape.rear]){
   const xx=p.x+r.x*a+f.x*b,zz=p.z+r.z*a+f.z*b,expected=previous.y-.1+b*Math.sin(previous.pitch||0)+a*Math.sin(previous.roll||0),q=query(xx,zz,expected);
   if(!q||!Number.isFinite(q.y)||!DRIVE_KINDS.has(q.kind)||Math.abs(q.y-expected)>.42)return{blocked:'surface'};
-  points.push({a,b,y:q.y,kind:q.kind});
+  points.push({a,b,y:q.y,kind:q.kind,material:materialFor(q)});
  }
  const center=query(p.x,p.z,previous.y-.1);if(!center||!Number.isFinite(center.y))return{blocked:'surface'};
  const sidewalk=points.some(q=>q.kind==='sidewalk')||center.kind==='sidewalk',offroad=points.some(q=>!['road','bridge','raised road','flyover','junction'].includes(q.kind))||!['road','bridge','raised road','flyover','junction'].includes(center.kind);
@@ -106,13 +109,19 @@ function physicalSurface(p,shape,query,previous,speed,mode){
  if(Math.abs(pitch)>.26||Math.abs(roll)>.25)return{blocked:'step'};
  const ground=(front*shape.rear+rear*shape.front)/(shape.front+shape.rear);
  if(Math.abs(ground-(previous.y-.1))>.19)return{blocked:'step'};
- return{y:ground+.1,pitch,roll,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb};
+ // Use the least-grippy actual contact (not the centre label) at an edge.
+ let groundMaterial=materialFor(center);for(const p of points)if((materialRank[p.material]??2)>(materialRank[groundMaterial]??2))groundMaterial=p.material;
+ return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb};
 }
 function speedLimit(mode,road,kind,damage){const shape=groundShape(mode),r=road?.lane?.road??road?.lane;const limit=kind==='sidewalk'?2.8:kind==='ground'?4.8:r?.kind==='expressway'?13.5:r?.kind==='arterial'?9:r?.kind==='collector'?7:5.5;return Math.min(shape.max,limit)*(1-.30*Math.min(1,damage?.total||0))}
 // Gameplay traction factors, not measured real-world tyre coefficients. A wet
 // road has longer stopping distance and less steering authority; loose wet
 // soil/paving has still less traction. Dry responses retain tuned routes.
-export function rideTraction(kind,weather='clear'){
+const dry={grass:{accel:.78,brake:.76,turn:.78,speed:.82},gravel:{accel:.88,brake:.86,turn:.86,speed:.90},sand:{accel:.64,brake:.72,turn:.66,speed:.68}};
+const wet={grass:{accel:.48,brake:.43,turn:.58,speed:.60},gravel:{accel:.57,brake:.54,turn:.67,speed:.70},sand:{accel:.49,brake:.51,turn:.56,speed:.59}};
+export function rideTraction(kind,weather='clear',material=null){
+ const table=weather==='rain'?wet:dry;
+ if(material&&table[material])return table[material];
  if(weather!=='rain')return {accel:1,brake:1,turn:1,speed:1};
  if(kind==='ground')return {accel:.60,brake:.53,turn:.70,speed:.72};
  if(kind==='sidewalk')return {accel:.67,brake:.58,turn:.75,speed:.78};
@@ -121,7 +130,7 @@ export function rideTraction(kind,weather='clear'){
 export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear',physics=null}={}){
  const shape=groundShape(mode),hasPhysics=typeof physics?.sweep==='function';dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
- const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather),limit=speedLimit(mode,road,s.groundKind,s.rideDamage)*traction.speed,throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
+ const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather,s.groundMaterial),limit=speedLimit(mode,road,s.groundKind,s.rideDamage)*traction.speed,throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
  if(input.boost&&limit<shape.max-.1)onRule('speed-limit');
  const wrongWay=road&&road.distance<1.6&&Math.cos((s.yaw||0)-road.yaw)<-.55&&Math.abs(speed)>1.5;
  if(wrongWay)onRule('keep-left');
@@ -133,7 +142,7 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  const origin={x:s.x,z:s.z};let hit=false;
  for(let i=0;i<pieces;i++){
   const prev={...s},steering=steer+(i===0?clamp(input.swipeYaw||0,-.16,.16)/Math.max(step,.015):0);
-  const turnRate=(mode==='car'?1.05:1.55)*rideTraction(s.groundKind,weather).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.sign(speed||1);
+  const turnRate=(mode==='car'?1.05:1.55)*rideTraction(s.groundKind,weather,s.groundMaterial).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.sign(speed||1);
   const yaw=(s.yaw||0)+clamp(steering,-1,1)*turnRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
   if(!signalAllows(candidate,prev))onRule('yield'); // courtesy warning, not an invisible wall
   const ground=physicalSurface(candidate,shape,surfaceAt,prev,speed,mode);
@@ -178,10 +187,17 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
   }
   Object.assign(s,candidate);if(s.groundKind==='sidewalk'){speed=clamp(speed,-2,2.8);onRule('sidewalk');}
  }
+ // Visual-only steering, stationary wheels return to neutral, and bike lean
+ // never changes the conservative collision OBB or fitted wheel plane.
+ const moving=Math.min(1,Math.abs(speed)/2.5),visualRate=1-Math.exp(-10*dt);
+ const visualSteer=hit?0:clamp(steer+(input.swipeYaw||0)/Math.max(dt,.015),-1,1);
+ s.rideSteer=(s.rideSteer||0)+(visualSteer-(s.rideSteer||0))*visualRate;
+ const lean=(mode==='bike'||mode==='cycle')?clamp(visualSteer*moving*Math.sign(speed||1)*Math.PI/22.5,-Math.PI/22.5,Math.PI/22.5):0;
+ s.rideLean=(s.rideLean||0)+(lean-(s.rideLean||0))*visualRate;
  s.groundSpeed=speed;s.vx=(s.x-origin.x)/dt;s.vz=(s.z-origin.z)/dt;s.height=4.4;s.rideMode=mode;s.walking=false;s.rideSpeedLimit=limit;s.rideCollision=hit;return s;
 }
 export function safeGroundSpawn(road,mode,{surfaceAt,staticBoxes=[],traffic=[]}={}){
  if(!road||typeof surfaceAt!=='function')return null;const shape=groundShape(mode),f=forward(road.yaw||0);
- for(const offset of road.exact?[0]:[0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked)continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideMode:mode};}
+ for(const offset of road.exact?[0]:[0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked)continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideSteer:0,rideLean:0,rideMode:mode};}
  return null
 }

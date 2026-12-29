@@ -1,3 +1,4 @@
+import {cameraBoom} from './camera-profiles.js';
 // Keep the surveyed controller authoritative for road/grade/landing constraints;
 // Rapier adds continuous narrow-phase contacts and bounded craft rebound.
 export const DRONE_BODY=Object.freeze({kind:'sphere',radius:.49});
@@ -29,8 +30,8 @@ export function walkerSweepBlocked(physics,from,to,obstacles){
 // Person no longer hides the vehicle while still using a third-person eye.
 export function groundRideCameraPose(s,mode,index=0,lookYaw=0,lookPitch=0,speed=0){
  const yaw=s.yaw||0,look=yaw+lookYaw,f={x:-Math.sin(look),z:-Math.cos(look)},right={x:Math.cos(yaw),z:-Math.sin(yaw)};
- if(index===2){const h=mode==='car'?1.02:mode==='boat'?1.31:mode==='bike'?1.48:1.54,side=mode==='car'?.31:0,along=mode==='car'?.2:.1;
+ if(index===2){const {distance:along,height:h}=cameraBoom(mode,index),side=mode==='car'?.31:0;
   const eye=[s.x+right.x*side-Math.sin(yaw)*along,s.y+h,s.z+right.z*side-Math.cos(yaw)*along];return{position:eye,target:[eye[0]+f.x*12,eye[1]+Math.tan(lookPitch)*7,eye[2]+f.z*12]};}
- const distance=(index===1?3.55:6.8)+speed*.08,height=(index===1?1.85:2.75)+Math.sin(lookPitch)*2.8;
+ const {distance,height:baseHeight}=cameraBoom(mode,index,speed),height=baseHeight+Math.sin(lookPitch)*2.8;
  return{position:[s.x-f.x*distance,s.y+height,s.z-f.z*distance],target:[s.x+f.x*7,s.y+1+Math.sin(lookPitch)*2.5,s.z+f.z*7]};
 }

@@ -1,3 +1,4 @@
+import {cameraBoom} from './camera-profiles.js';
 import {walkerSweepBlocked} from './physics-gameplay.js';
 import {ORGANIC_V2,organicRuntimeFloor,activeTerrain} from './planning/organic-runtime.js';
 import {organicMinimap,organicMapPercent} from './planning/organic-plan.js';
@@ -179,10 +180,10 @@ export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface,physics=
 }
 export function walkCameraPose(s,mode=0,lookYaw=0,lookPitch=0){
  const f=forwardVector((s.yaw||0)+lookYaw),r=rightVector((s.yaw||0)+lookYaw);
- const eye=s.y+1.60;if(mode===2)return{position:[s.x+f.x*.28,eye,s.z+f.z*.28],target:[s.x+f.x*14,eye+Math.tan(lookPitch)*7,s.z+f.z*14]};
+ if(mode===2){const {distance,height}=cameraBoom('walk',mode),eye=s.y+height;return{position:[s.x+f.x*distance,eye,s.z+f.z*distance],target:[s.x+f.x*14,eye+Math.tan(lookPitch)*7,s.z+f.z*14]};}
  // Let the avatar and side-by-side dog fit in the same follow frame,
  // including a narrow portrait display. First person remains a manual choice.
- const back=mode===1?3.65:5.2,shoulder=.10,height=mode===1?2.15:2.75;
+ const {distance:back,height}=cameraBoom('walk',mode),shoulder=.10;
  return {position:[s.x-f.x*back+r.x*shoulder,s.y+height+Math.sin(lookPitch)*1.3,s.z-f.z*back+r.z*shoulder],target:[s.x+f.x*1.65,s.y+1.15+Math.tan(lookPitch)*2.8,s.z+f.z*1.65]};
 }
 // Incidental companion prompts require a rendered, accessible dog in deliberate

@@ -15,6 +15,15 @@ const MOTORS=Object.freeze({
  boat:{base:32,slope:5.2,level:.42,wave:'triangle',harmonic:2.02,detail:.19,filter:420}
 });
 const MAX_VOICES=20,LOOKAHEAD=.15,MUSIC_TICK_MS=80;
+export const HORN_COOLDOWN_SECONDS=.65;
+// Concurrent, stable oscillator partials are original vehicle signal timbres,
+// not a melody, recording, sample or copied manufacturer sound.
+const HORNS=Object.freeze({
+ car:{duration:.24,partials:[[392,.245,'triangle'],[466,.17,'sawtooth']]},
+ bike:{duration:.17,partials:[[510,.25,'sawtooth'],[765,.075,'triangle']]},
+ cycle:{duration:.18,partials:[[1180,.19,'sine'],[1690,.10,'sine']]},
+ boat:{duration:.32,partials:[[144,.23,'sawtooth'],[288,.105,'triangle']]}
+});
 export const AUDIO_CHANNELS=Object.freeze(['music','effects','ambience']);
 const busFor=group=>group==='radio'||group==='club'?'music':group==='ambient-bark'?'ambience':'effects';
 export function createFlightAudio(){
@@ -22,7 +31,7 @@ export function createFlightAudio(){
  let ctx,output,hum,humGain,engine,engineGain,motorFilter,noise,waterGain,trafficGain,trainGain,rainGain,clubGain,radioGain;
  const buses={},channelLevels={music:1,effects:1,ambience:1};
  const nodes=new Set(),sources=new Set(),voices=new Set(),counts={scheduled:0,peak:0,dropped:0,resumeAttempts:0};
- let closed=false,muted=false,volume=.3,audible=!win.document?.hidden,pendingResume=null,pendingResumes=0,radioStation='off',radioBeat=0,clubBeat=0,nextRadio=null,nextClub=null,lastBark=-Infinity,lastImpact=-Infinity,lastStep=-Infinity;
+ let closed=false,muted=false,volume=.3,audible=!win.document?.hidden,pendingResume=null,pendingResumes=0,radioStation='off',radioBeat=0,clubBeat=0,nextRadio=null,nextClub=null,lastBark=-Infinity,lastImpact=-Infinity,lastStep=-Infinity,lastHorn=-Infinity;
  let motorMode='drone',motorHz=45,motorLevel=0,clubLevel=0,musicTimer=null;
  const keep=n=>(nodes.add(n),n),permanent=s=>(sources.add(s),keep(s)),now=()=>ctx.currentTime;
  const playable=()=>!closed&&audible&&!muted&&volume>0&&ctx?.state==='running';
@@ -128,6 +137,15 @@ export function createFlightAudio(){
    if(nextClub<=t+LOOKAHEAD){const at=nextClub,bar=clubBeat++%8;nextClub+=.48;tone(88,36,.14,.75,'sine',clubGain,at,'club');if(bar%2===1)tone(260,100,.06,.15,'triangle',clubGain,at,'club');tone(CLUB[bar],CLUB[bar]*.99,.29,.22,'triangle',clubGain,at+.18,'club');}
   }else if(nextClub!==null)resetRhythm('club');
  }
+ function horn(mode){
+  if(!Object.hasOwn(HORNS,mode)||!playableBus('effects'))return false;
+  const t=now();if(t-lastHorn<HORN_COOLDOWN_SECONDS)return false;
+  const h=HORNS[mode];let played=false;
+  // Fixed, simultaneous partials rather than a pitched sequence. At most
+  // two bounded one-shot voices, using the existing independent effects bus.
+  for(const [freq,level,wave] of h.partials)if(tone(freq,freq,h.duration,level,wave,null,t,'horn'))played=true;
+  if(played)lastHorn=t;return played;
+ }
  function step(speed=0,surface='ground'){
    if(!playableBus('effects'))return;const v=clamp(Math.abs(speed),0,7),t=now();if(v<.24)return;
    const every=clamp(.66-v*.085,.25,.60);if(t-lastStep<every)return;lastStep=t;
@@ -161,8 +179,9 @@ export function createFlightAudio(){
    if(clubLevel<=.06&&nextClub!==null)resetRhythm('club');
    if(!playable())return;if(level(dogs)>.45&&t-lastBark>5.2)bark(level(dogs),true);refreshMusicTimer(true);
   },
-  step,
-  effect(type,{speed=0,surface='building'}={}){
+  step,horn,
+  effect(type,{speed=0,surface='building',mode=motorMode}={}){
+   if(type==='horn')return horn(mode);
    if(!playableBus('effects'))return;
    if(type==='dog-bark'){if(now()-lastBark>.28)bark();return;}
    if(type==='impact'){

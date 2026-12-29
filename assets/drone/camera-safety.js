@@ -1,3 +1,4 @@
+import {cameraProfile} from './camera-profiles.js';
 // Follow-camera safety for *virtual* flight. Keep the near-plane volume outside
 // actual collision bounds, including ground slopes, and avoid rendering the
 // player's own drone/car from inside its model during a shortened follow shot.
@@ -46,10 +47,12 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+(walkingFollow?1.15:.5),state.z-Math.cos(yaw)*5];
  // walkCameraPose encodes explicit pitch in target elevation. Keep deliberate
  // look input distinct from an emergency overhead fallback at neutral pitch.
- const expectedAim=state.y+(mode==='walk'?(firstPerson?1.60:1.15):mode==='drone'?(firstPerson?0:.22):mode==='boat'&&firstPerson?1.31:1);
+ const profile=cameraProfile(mode);
+ const expectedAim=state.y+(mode==='walk'?(firstPerson?profile.eye[1]:1.15):mode==='drone'?(firstPerson?0:.22):firstPerson?profile.eye[1]:1);
  // The explicit input flag (when supplied by the controller) wins. Keep
- // compatibility with pose callers and tests that encode pitch in target/eye.
- const intentionalPitch=manualLook??(Math.abs(target[1]-expectedAim)>.08||(['car','bike','cycle','boat'].includes(mode)&&!firstPerson&&finitePoint(wanted)&&Math.abs(wanted[1]-(state.y+2.75))>.08));
+ // compatibility with pose callers that encode pitch in target elevation.
+ // Close/follow height differs by mode now and is not a pitch signal.
+ const intentionalPitch=manualLook??(Math.abs(target[1]-expectedAim)>.08);
  const horizontal=p=>Math.hypot(p[0]-state.x,p[2]-state.z);
  let goal=finitePoint(wanted)?wanted.slice():[state.x+Math.sin(yaw)*3.2,state.y+2.7,state.z+Math.cos(yaw)*3.2];goal[1]=Math.max(goal[1],ground(goal));
  let candidates=nearbyCameraBoxes(origin,goal,boxes,4.6);if(previous)candidates=[...new Set([...candidates,...nearbyCameraBoxes(origin,previous,boxes,4.6)])];

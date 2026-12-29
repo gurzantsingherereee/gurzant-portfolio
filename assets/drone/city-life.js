@@ -1,6 +1,7 @@
 import {METRO_TRACKS,metroSample,metroTrain} from './metro-network.js';
 import {metroMaterials,buildMetroInfrastructure,buildMetroTrain} from './metro-detail.js';
 import * as T from 'three';
+import {createVehicleLampController,trafficIndicator} from './vehicle-lighting.js';
 import {mountSportsCar,createFleetVisuals} from './vehicle-assets.js';
 import {fleetDetailWanted,FLEET_BODY_BOUNDS,FLEET_VARIANTS,trafficPaint} from './fleet-visuals.js';
 import {applyRideDamage,groundShape} from './manual-traffic.js';
@@ -37,7 +38,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
   const obj=person(g,place.x-d.x,place.z-d.z,color,beach?.variant||c?.variant||'ambient');obj.position.y=place.y;obj.userData.character.floorClearance=.025;obj.rotation.y=(x+z)*.17;if(c){obj.name='NPC '+c.id;obj.userData.residentId=c.id;}if(beach){obj.name='Coastal walker '+beach.id;obj.userData.beachResident=beach.id;}
   npcs.push({...c,obj,d,beach,baseX:obj.position.x,baseZ:obj.position.z,ambient,nearby,validFloor,phase:(x+z)*.37,lastMotion:-Infinity,motion:characterMotion()});
  }
- const fleetVisuals=createFleetVisuals();
+ const fleetVisuals=createFleetVisuals(),vehicleLamps=createVehicleLampController();
  function vehicle(g,type,col,slot){
   const v=new T.Group();g.add(v);
   if(type==='cycle'){wheel(v,0,.4,-.85,.4);wheel(v,0,.4,.85,.4);person(v,0,0,col)}
@@ -165,6 +166,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
    // coordinates, using their measured rolling radius rather than a fixed .36m.
    const spinners=v.v.userData.wheels;if(spinners?.length){const r=v.licensed?.34:wheelContactGeometry(v.type,true,v.v.userData.variant).radius;for(const pivot of spinners)pivot.rotation.x=p.distance/r}
    if(v.slot?.damage)renderVehicleDamage(v.v,v.slot.damage);else clearVehicleDamage(v.v)
+   if(v.type!=='cycle')vehicleLamps.update(v.v,{speed:p.velocity,time:context.time,weather:context.weather,indicator:trafficIndicator(v.slot,traffic?.network),brake:!!v.slot?.wait||p.velocity<.08},t);
   }
   for(const v of trains){const p=metroTrain(v.track,t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;for(const {car,k} of v.cars){const q=metroSample(v.track.path,p.along+k*4.05*v.track.direction);car.position.set(q.x,RAIL_SURFACE,q.z);car.rotation.y=q.yaw+(v.track.direction<0?Math.PI:0)}}
 
@@ -189,6 +191,6 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  function trafficNear(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<16).map(v=>({id:v.slot?.id,pose:v.pose,shape:FLEET_BODY_BOUNDS[v.v.userData.variant]||vehicleSpec(v.type),type:v.type,police:!!v.police}))}
  function impactTraffic(id,side,impact){const v=vehicles.find(v=>v.slot?.id===id);if(!v||!v.slot.active||!side)return false;v.slot.damage=applyRideDamage(v.slot.damage,side,impact);v.slot.speed=0;v.slot.pose={...v.slot.pose,velocity:0};v.slot.wait=Math.max(v.slot.wait||0,Math.min(2.2,.25+impact*.16));return true}
  function policeNear(s){return vehicles.some(v=>v.police&&v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<40)}
- return{update,nearest,groups:coreGroups,beachGroups:groups,vehicles,trains,beachPets,pedestrianStats(){return{constructed:npcs.length,visible:npcs.filter(n=>n.obj.visible&&n.obj.parent.visible).length,groups:coreGroups.size,beachGroups:groups.size-coreGroups.size}},goldie,goldieContext,greetGoldie,commandGoldie,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,sampleLayers:roadSurface.sampleLayers,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;beachPets.dispose();realPeople.dispose();goldie.userData.character.dispose?.();traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}fleetVisuals.dispose()}};
+ return{update,nearest,groups:coreGroups,beachGroups:groups,vehicles,trains,beachPets,pedestrianStats(){return{constructed:npcs.length,visible:npcs.filter(n=>n.obj.visible&&n.obj.parent.visible).length,groups:coreGroups.size,beachGroups:groups.size-coreGroups.size}},goldie,goldieContext,greetGoldie,commandGoldie,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,sampleLayers:roadSurface.sampleLayers,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;vehicleLamps.dispose();beachPets.dispose();realPeople.dispose();goldie.userData.character.dispose?.();traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}fleetVisuals.dispose()}};
 }
 export function ridePose(a,b,progress){return nearestRailRide(a,b,progress)}

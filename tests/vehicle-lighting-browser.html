@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><body style="margin:0;background:#18212c"><script type="module">
+import * as T from 'three';
+import {createFleetVisuals, mountSportsCar} from '/assets/drone/vehicle-assets.js';
+import {FLEET_VARIANTS} from '/assets/drone/fleet-visuals.js';
+import {makePersonalBike} from '/assets/drone/ronin-inspired-bike.js';
+import {createVehicleLampController} from '/assets/drone/vehicle-lighting.js';
+try{
+ const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
+ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
+ const scene=new T.Scene();scene.background=new T.Color('#1c2834');scene.add(new T.HemisphereLight('#b5d2ec','#4e4a42',.3));const key=new T.DirectionalLight('#f6d9bd',.5);key.position.set(2,5,-3);scene.add(key);
+ const camera=new T.PerspectiveCamera(47,innerWidth/innerHeight,.1,100);camera.position.set(6,3.25,6.6);camera.lookAt(0,.7,0);
+ const pool=createFleetVisuals(),lamps=createVehicleLampController();
+ const fleet=new T.Group();scene.add(fleet);
+ const actors=[];let allFleet=true;
+ for(const name of Object.keys(FLEET_VARIANTS)){const g=new T.Group();g.position.set(60,0,60);fleet.add(g);const m=await pool.closeModel(g,name,false,'#83999a');lamps.update(g,{time:'night',indicator:'right',speed:0},0);let count=0;g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.airLampMask)count++});if(!count)allFleet=false;actors.push([g,name,count]);}
+ const sedan=actors.find(x=>x[1]==='Sedan')[0];sedan.position.set(-2.7,0,0);for(const [g] of actors)if(g!==sedan)g.visible=false;
+ const sports=new T.Group();scene.add(sports);await mountSportsCar(sports,false);sports.position.set(0,0,0);
+ const bike=makePersonalBike(false);bike.position.set(2.25,0,0);scene.add(bike);
+ const countMask=g=>{let n=0;g.traverse(o=>{if(o.isMesh&&o.geometry.attributes.airLampMask)n++});return n};
+ for(const g of [sedan,sports,bike])lamps.update(g,{time:'day',parked:true,speed:0},1);
+ renderer.render(scene,camera);const beforeCalls=renderer.info.render.calls,gl=renderer.getContext(),pix=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pix);
+ for(const g of [sedan,sports,bike])lamps.update(g,{time:'night',speed:0,hazard:true},2);
+ renderer.render(scene,camera);const afterCalls=renderer.info.render.calls,pix2=new Uint8Array(pix.length);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pix2);
+ let diff=0;for(let i=0;i<pix.length;i+=4)if(Math.abs(pix[i]-pix2[i])+Math.abs(pix[i+1]-pix2[i+1])+Math.abs(pix[i+2]-pix2[i+2])>30)diff++;
+ window.lampResult={allFleet,actors:actors.map(([,name,n])=>[name,n]),sports:countMask(sports),bike:countMask(bike),beforeCalls,afterCalls,diff,glError:gl.getError()};
+}catch(e){window.lampResult={error:String(e.stack||e)};console.error(e)}
+</script></body></html>

@@ -1,3 +1,4 @@
+import {cameraBoom} from './camera-profiles.js';
 import {MOUNTAIN_PLAY_BOUNDS} from './planning/mountain-geography.js';
 export const DISTRICTS=[
  {id:'food',name:'Old Bazaar',x:0,z:-145,color:'#ffb76c',letter:'F',description:'Food campaigns, product pages and retail creative.'},
@@ -38,8 +39,8 @@ export const CAMERA_MODES=['Follow','Close','First person'];
 export function nextCamera(mode){return (mode+1)%CAMERA_MODES.length}
 export function cameraPose(s,mode,lookYaw=0,lookPitch=0){
  const yaw=(s.yaw||0)+lookYaw,f=forwardVector(yaw);
- if(mode===2)return {position:[s.x+f.x*.52,s.y+.34,s.z+f.z*.52],target:[s.x+f.x*18,s.y+Math.tan(lookPitch)*10,s.z+f.z*18]};
- const back=mode===1?3.5:5.9,rise=mode===1?1.0:1.7;
+ if(mode===2){const {distance,height}=cameraBoom('drone',mode);return {position:[s.x+f.x*distance,s.y+height,s.z+f.z*distance],target:[s.x+f.x*18,s.y+Math.tan(lookPitch)*10,s.z+f.z*18]};}
+ const {distance:back,height:rise}=cameraBoom('drone',mode);
  return {position:[s.x-f.x*back,s.y+rise+Math.sin(lookPitch)*back,s.z-f.z*back],target:[s.x+f.x*5.5,s.y+.22+Math.sin(lookPitch)*4,s.z+f.z*5.5]};
 }
 export function sweepPose(s,t){const x=clamp(t/5,0,1),a=x*Math.PI*.6;return {position:[118+Math.sin(a)*63,72-20*x,-90+86*Math.cos(a)],target:[113,16,-90]}}

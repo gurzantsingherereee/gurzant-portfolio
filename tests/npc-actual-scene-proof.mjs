@@ -14,12 +14,12 @@ try{
  const first=DISTRICTS[0];m.cityLife.update({x:first.x,y:1.2,z:first.z},time+=.2,{quality:'low',heightAboveGround:1.2,npcBudget:3});const nearBudget=m.cityLife.pedestrianStats();assert(nearBudget.visible<=3);m.cityLife.update({x:first.x,y:65,z:first.z},time+=.2,{quality:'high',heightAboveGround:65,npcBudget:28});assert.equal(m.cityLife.pedestrianStats().visible,0);
  // Grounded pet at the actual district street; the decorative arrival pad
  // was removed. A visible dog on a carriageway must not do a trick in traffic.
- const {walkCameraPose,resolvePedestrianFloor,prepareWalkObstacles,pedestrianClear}=await load('pedestrian');
+ const {walkCameraPose,resolvePedestrianFloor,prepareWalkObstacles,pedestrianClear}=await load('pedestrian');const {cameraFov}=await load('camera-profiles');
  const floor=(x,z,opt)=>resolvePedestrianFloor(x,z,opt,{terrain:m.terrainProfile,roadSurface:m.cityLife.roadSurface,authoredSurface:m.walkSurface});
  const busy=k=>/road|bridge|flyover|highway|junction|rail/i.test(k||'');
  const roadFloor=floor(first.x,first.z,{priorY:.17});assert(roadFloor&&busy(roadFloor.kind),'Old Bazaar arrival is an actual street after pad removal');
  const roadState={x:first.x,y:roadFloor.y+.025,z:first.z,yaw:0,walking:true,rideMode:'walk'};
- function frame(s){const cp=walkCameraPose(s,0);m.camera.position.fromArray(cp.position);m.camera.lookAt(...cp.target);m.camera.aspect=.48;m.camera.fov=66;m.camera.updateProjectionMatrix();}
+ function frame(s){const cp=walkCameraPose(s,0);m.camera.position.fromArray(cp.position);m.camera.lookAt(...cp.target);m.camera.aspect=.48;m.camera.fov=cameraFov('walk',0,{portrait:true});m.camera.updateProjectionMatrix();}
  function settle(s){frame(s);for(let i=0;i<8;i++)m.cityLife.update(s,time+=.12,{quality:'low',cam:m.camera,heightAboveGround:0,npcBudget:3});}
  settle(roadState);const pet=m.cityLife.goldie,character=pet.userData.character;await character.load();
  assert(pet.visible&&m.cityLife.goldieContext(roadState),'dog visible and within reach on street');

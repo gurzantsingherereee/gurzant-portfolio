@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {segmentHit} from './collision.js';
+import {FLEET_BODY_BOUNDS} from './fleet-visuals.js';
 // One disciplined lighting pass: no live reflection camera, no point-light shadows,
 // bounded screen/scene work and an explicit non-HDR path on low-end WebGL.
 export const VISUAL_TIERS=Object.freeze({
@@ -88,7 +90,19 @@ function headlightField(){
  }
  const texture=new T.DataTexture(data,w,h,T.RGBAFormat,T.UnsignedByteType);texture.colorSpace=T.SRGBColorSpace;texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearFilter;texture.needsUpdate=true;return texture;
 }
-export function createTrafficHeadlights(scene){
+// Conservative same-grade wall test: the whole cast is suppressed where any
+// real opaque static solid could sit between lens and illuminated pavement.
+export function headlightPathClear(origin,corners,queryBoxes){
+ if(!queryBoxes)return true;const xs=[origin[0],...corners.map(p=>p[0])],zs=[origin[2],...corners.map(p=>p[2])];
+ const boxes=queryBoxes(Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs));
+ for(const b of boxes||[]){
+  if(b.maxY<=Math.min(...corners.map(p=>p[1]))+.06)continue;
+  for(const c of corners){const hit=segmentHit(origin,c,b,.035);if(hit!==null&&hit<.99)return false;}
+  // Cover narrow obstructions between sampled rays (conservative AABB).
+  if(b.minX<=Math.max(...xs)&&b.maxX>=Math.min(...xs)&&b.minZ<=Math.max(...zs)&&b.maxZ>=Math.min(...zs)&&b.minY<origin[1]&&b.maxY>Math.min(...corners.map(p=>p[1]))+.1)return false;
+ }return true;
+}
+export function createTrafficHeadlights(scene,{queryBoxes}={}){
  const texture=headlightField(),geo=new T.PlaneGeometry(1,1);geo.rotateX(-Math.PI/2);
  const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:.65,blending:T.AdditiveBlending,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});const mesh=new T.InstancedMesh(geo,mat,12);mesh.name='nearby-vehicle-headlight-pools';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=5;scene.add(mesh);
  const v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),m=new T.Matrix4(),e=new T.Euler(0,0,0,'YXZ');let time='sunset',tier='low';
@@ -96,7 +110,7 @@ export function createTrafficHeadlights(scene){
   if(time==='day'){mesh.count=0;mesh.visible=false;return}
   const cap=tier==='low'?6:tier==='medium'?9:12,radius=tier==='low'?28:tier==='medium'?42:55;
   let count=0;for(const c of cars||[]){const p=c.pose;if(count>=cap||!p?.visible||!Number.isFinite(p.y)||Math.hypot(p.x-eye.x,p.z-eye.z)>radius)continue;
-   const yaw=p.yaw||0,front=c.type==='bus'?2.5:c.type==='cycle'?1:1.8,length=c.type==='cycle'?4.6:6.8,width=c.type==='cycle'?1.25:2.85,shift=front+length*.50,pitch=c.grounding?.contact?c.grounding.pitch:0,roll=c.grounding?.contact?c.grounding.roll:0;
+   const yaw=p.yaw||0,front=c.front??(FLEET_BODY_BOUNDS[c.v?.userData?.variant]?.l*.5||(c.type==='bus'?2.5:c.type==='cycle'?1:c.type==='bike'?.62:1.8)),length=c.type==='cycle'||c.type==='bike'?4.6:6.8,width=c.type==='cycle'||c.type==='bike'?1.25:2.85,shift=front+length*.50,pitch=c.grounding?.contact?c.grounding.pitch:0,roll=c.grounding?.contact?c.grounding.roll:0;
    const dx=-Math.sin(yaw),dz=-Math.cos(yaw),rightX=Math.cos(yaw),rightZ=-Math.sin(yaw),x=p.x+dx*shift,z=p.z+dz*shift;
    const expected=p.y+shift*Math.sin(pitch),y=surface?.sample?.(x,z,expected);if(!Number.isFinite(y)||Math.abs(y-expected)>.18)continue;
    // Reject off-pavement, over-kerb or overlapping grade samples. No glowing
@@ -105,7 +119,9 @@ export function createTrafficHeadlights(scene){
     const h=y+l*Math.sin(pitch)+w*Math.sin(roll),hit=surface.sample(x+dx*l+rightX*w,z+dz*l+rightZ*w,h);
     if(!Number.isFinite(hit)||Math.abs(hit-h)>.13)safe=false;
    }
-   if(!safe)continue;e.set(pitch,yaw,roll,'YXZ');q.setFromEuler(e);v.set(x,y+.048,z);s.set(width,1,length);mesh.setMatrixAt(count++,m.compose(v,q,s));
+   if(!safe)continue;
+   const origin=[p.x+dx*front,p.y+(c.type==='bike'?.85:.65),p.z+dz*front],corners=[];for(const l of [-length*.5,length*.5])for(const w of [-width*.5,width*.5])corners.push([x+dx*l+rightX*w,y+l*Math.sin(pitch)+w*Math.sin(roll)+.05,z+dz*l+rightZ*w]);
+   if(!headlightPathClear(origin,corners,queryBoxes))continue;e.set(pitch,yaw,roll,'YXZ');q.setFromEuler(e);v.set(x,y+.048,z);s.set(width,1,length);mesh.setMatrixAt(count++,m.compose(v,q,s));
   }mesh.count=count;mesh.visible=count>0;if(count)mesh.instanceMatrix.needsUpdate=true;
  },dispose(){mesh.removeFromParent();mesh.dispose();geo.dispose();mat.dispose();texture.dispose()}};
 }

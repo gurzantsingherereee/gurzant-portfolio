@@ -271,8 +271,22 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   if(x<(playableBounds?.minX??-232)-30||x>(playableBounds?.maxX??232)+30||z<(playableBounds?.minZ??-252)-30||z>(playableBounds?.maxZ??232)+30)return null;
   return{y:heightAt(x,z),kind:quay&&insideRect(x,z,PALM_QUAY)?'quay':'ground'};
  }
+ // Match terrain colour/shoulder masks; callers already resolve actual road
+ // triangles first, so a painted gravel verge never becomes a drivable deck.
+ // The broad feather is a material transition, not an extra road.
+ function groundMaterialAt(x,z){
+  if(waterAt(x,z))return null;
+  const shore=lakeSigned(x,z);
+  if((shore>=0&&shore<1.65)||seaSigned(x,z)<12)return 'sand';
+  if(quay&&insideRect(x,z,PALM_QUAY))return 'paving';
+  if(index.hits(x,z).some(q=>q.edge<3.2&&(q.y<1||(q.r.rural&&z>=-273))))return 'gravel';
+  if(mountain&&z<-273){
+   if(reservoirSigned(x,z)<2.2||(mountainRoadHit(x,z)?.edge??Infinity)<1.97)return 'gravel';
+  }
+  return 'grass';
+ }
  function placeFlight(s,minClearance=2.6){const floor=Math.max(heightAt(s.x,s.z),waterAt(s.x,s.z)?.level??-Infinity)+minClearance;return{...s,y:Math.max(s.y,floor),height:Math.max(s.height??s.y,floor)};}
- return{heightAt,waterAt,roadAt,surfaceAt,placeFlight,coastX,coastZ,seaSigned,riverSigned,lakeSigned,reservoirSigned,mountain,playableBounds,naturalHeightAt:(x,z)=>mountain?mountainLandHeight(x,z,naturalLand(x,z)):naturalLand(x,z),quay,inlet,
+ return{heightAt,waterAt,roadAt,surfaceAt,groundMaterialAt,placeFlight,coastX,coastZ,seaSigned,riverSigned,lakeSigned,reservoirSigned,mountain,playableBounds,naturalHeightAt:(x,z)=>mountain?mountainLandHeight(x,z,naturalLand(x,z)):naturalLand(x,z),quay,inlet,
   cfg:{bounds:plan.bounds,coastOrigin,waterLevels:WATER_LEVELS,quay,inlet,geography:geographySpec},diagnostics:{plotInletConflicts,leftmost,forced:forceInlet,inlet,roadSegments:index.all.length},_roadIndex:index};
 }
 function polygonBoxConflict(poly,b){

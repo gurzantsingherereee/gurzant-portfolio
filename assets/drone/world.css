@@ -434,3 +434,15 @@
 .drone-interface .air-audio-slider{display:grid;grid-template-columns:minmax(100px,1fr) minmax(82px,1fr) 34px;align-items:center;gap:8px;min-height:44px;color:#edf1f3}
 .drone-interface .air-audio-slider input{width:100%;min-width:0;accent-color:#ff864b}
 .drone-interface .air-audio-slider output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+/* Touch safety: separate driving controls from the contextual Exit vehicle button. */
+.drone-interface .flight-vehicle-actions{position:absolute;right:0;bottom:53px;display:grid;grid-template-columns:repeat(2,minmax(55px,1fr));gap:5px;max-width:calc(100% - 114px);pointer-events:auto;z-index:5}
+.drone-interface .flight-vehicle-actions[hidden],.drone-interface .flight-vehicle-actions button[hidden],.drone-interface.air-keyboard .flight-vehicle-actions{display:none!important}
+.drone-interface .flight-vehicle-actions button{min-width:55px;min-height:44px;padding:5px 9px;background:#192737ed;border-color:#d7e0e185;color:#fff;touch-action:manipulation}
+.drone-interface .flight-vehicle-actions button[aria-pressed="true"]{color:#141a20;background:#f2aa48;border-color:#f2aa48}
+@media(pointer:coarse) and (max-height:420px){.drone-interface .flight-vehicle-actions{grid-template-columns:repeat(4,minmax(44px,1fr));bottom:53px}}
+.drone-interface .air-garage{display:grid;gap:9px}
+.drone-interface .air-garage-preview{width:100%;height:auto;max-height:240px;object-fit:contain;border-radius:9px;background:#273443}
+.drone-interface .air-garage-preview[hidden]{display:none}
+.drone-interface .air-garage-swatches{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
+.drone-interface .air-garage-swatches span{display:flex;gap:6px;align-items:center}
+.drone-interface .air-garage-swatches i{width:19px;height:19px;border:1px solid #b9c3ce;border-radius:5px;display:block}

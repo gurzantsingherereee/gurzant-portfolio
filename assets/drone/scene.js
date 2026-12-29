@@ -1,4 +1,4 @@
-import {SceneColliderList} from './spatial-colliders.js';
+import {SceneColliderList,createColliderQuery} from './spatial-colliders.js';
 import {collectCameraVisualSolids} from './camera-visual-bounds.js';
 import streetKitURL from './street-infrastructure/urban-infrastructure-lite.glb?url';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -421,7 +421,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const droneShadow=shade(scene,0,5,4.1,4.1,.18);
  const rainField=createRainField(scene),balloon=createCampaignBalloon(scene,textures);
  let cityDetails=null,cityLighting=null;let cloudPanorama=null,cloudLoading=false;let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity,lastShadow=-Infinity,shadowRange=23,quality=lite?'low':'high',lastSelection=null,reflectionFailed=false;
- const trafficContacts=createTrafficContacts(scene,shadowTex),trafficHeadlights=createTrafficHeadlights(scene),selectionForward=V();
+ const trafficContacts=createTrafficContacts(scene,shadowTex),lampObstacles=createColliderQuery(),trafficHeadlights=createTrafficHeadlights(scene,{queryBoxes:(...args)=>lampObstacles.rect(...args)}),selectionForward=V();
  // Release heavyweight buffers promptly when dropping tiers; promises may finish
  // later but never re-enable a stale HDR or resurrect an exited scene.
  function releaseReflection(){
@@ -509,9 +509,9 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   if(downtown)downtown.root.visible=techNear&&downtown.root.userData.legacyHighwayTrianglesRemoved!==undefined;
   authoredFallbacks.get('food').visible=!foodNear;authoredFallbacks.get('tech').visible=!downtown?.root.visible;
   const bazaarReserved=foodNear?(oldBazaar?.visibleWalkers||0):0;
-  cityDetails.update(s,elapsed,weather,time,{quality,heightAboveGround,cam});cityLife.update(s,elapsed,{quality,cam,heightAboveGround,npcBudget:Math.max(0,stream.npcMax-bazaarReserved)});cityLighting?.update(s,elapsed);
+  cityDetails.update(s,elapsed,weather,time,{quality,heightAboveGround,cam});cityLife.update(s,elapsed,{quality,cam,heightAboveGround,time,weather,npcBudget:Math.max(0,stream.npcMax-bazaarReserved)});cityLighting?.update(s,elapsed);
   beach.update(s,elapsed,heightAboveGround,weather,time);villa?.update(s,elapsed,time);forestCabin.update(s,elapsed,time);localGrass.setWeather(weather);localGrass.update(cam.position,elapsed,heightAboveGround);
-  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);trafficHeadlights.update(cityLife.vehicles,cityLife.roadSurface,s);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle'].includes(s.rideMode)?{type:s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='bike'?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   cityWet.clock.value=elapsed;
   // Ground-relative drone contact shadow; for elevated decks use a validated roadway
   // below the drone (never paint the contact shadow at ocean level).

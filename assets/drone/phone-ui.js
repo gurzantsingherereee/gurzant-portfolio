@@ -22,7 +22,7 @@ function icon(doc,name){
 }
 function text(doc,tag,cls,value){const e=doc.createElement(tag);if(cls)e.className=cls;e.textContent=value;return e;}
 function button(doc,cls,label,fn,bind){const b=text(doc,'button',cls,label);b.type='button';if(typeof fn==='function')bind(b,fn);else b.disabled=true;return b;}
-export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',muted=false,bind=(el,fn)=>el.addEventListener('click',fn),onMap,onCamera,onGallery,onMessages,onCareer,onFieldNotes,onRewards,onRadio,onMute,balance=null,ledger=[],onResetProgress,onAudioSettings,onMenu,contactHref='/contact/'}={}){
+export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',muted=false,bind=(el,fn)=>el.addEventListener('click',fn),onMap,onCamera,onGallery,onMessages,onCareer,onFieldNotes,onRewards,onRadio,onMute,balance=null,ledger=[],onResetProgress,onAudioSettings,onMenu,onGarage,onMechanic,contactHref='/contact/'}={}){
  const root=doc.createElement('section');root.className='air-phone-shell';root.setAttribute('aria-label','AIR city phone');root.dataset.phoneScreen='home';
  let chosen=station(radio),silent=!!muted,lastApp='music';
  const score=number(points),starCount=number(stars,5),work=number(reviewed);
@@ -72,7 +72,7 @@ export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',mut
   const c=doc.createElement('div');c.className='air-phone-contact';c.append(icon(doc,'contacts'),text(doc,'h4','','Gurzant Singh'),text(doc,'p','air-phone-note','Creative portfolio contact'));
   // Deliberately allow only the known site route, not arbitrary supplied URLs.
   if(contactHref==='/contact/'){const a=text(doc,'a','air-phone-action','Open contact page');a.href=contactHref;c.append(a);}else c.append(button(doc,'air-phone-action','Contact page unavailable',null,bind));
-  body.append(c);
+  body.append(c);if(typeof onMechanic==='function')body.append(button(doc,'air-phone-action','AIR mechanic · recover my ride',onMechanic,bind));
  }
  function showWallet(){
   setView('wallet');subHead('Wallet preview','Fictional AIR game rewards only. No currency, bank details, payments or purchases.');
@@ -88,7 +88,7 @@ export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',mut
  function showSettings(){
   setView('settings');subHead('Settings','Adjust existing city controls. Progress is saved locally on this device.');
   body.append(button(doc,'air-phone-action','Audio settings',onAudioSettings||showMusic,bind));
-  if(typeof onMenu==='function')body.append(button(doc,'air-phone-action','Open city menu',onMenu,bind));
+  if(typeof onMenu==='function')body.append(button(doc,'air-phone-action','Open city menu',onMenu,bind));if(typeof onGarage==='function')body.append(button(doc,'air-phone-action','Garage & wardrobe',onGarage,bind));
   const reset=button(doc,'air-phone-action air-phone-danger','Reset local game progress',onResetProgress,bind);reset.dataset.phoneReset='';body.append(reset,text(doc,'p','air-phone-note',typeof onResetProgress==='function'?'A confirmation is required before saved progress is reset.':'Reset is unavailable in this version.'));
  }
  showHome(false);return root;

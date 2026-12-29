@@ -51,13 +51,14 @@ test('Goldie must be genuinely nearby, ahead, on screen and unoccluded; cannot s
  assert.equal(nearContext(s,{...q,stations:[{name:'Metro',x:4,z:0,y:0}]}).kind,'metro');
 });
 import * as T from 'three';
+import {cameraFov} from '../assets/drone/camera-profiles.js';
 import {companionSpot,companionStep} from '../assets/drone/companion-navigation.js';
 test('Dog formation keeps real scale in the portrait and landscape follow frames; alternate side if blocked',()=>{
  const p={x:0,y:.025,z:0,yaw:0},walk=(x,z)=>({x,y:0,z,kind:'sidewalk'}),right=companionSpot(p,1,walk,{kind:'sidewalk'});assert(right.x>0&&right.z<0);
  const left=companionSpot(p,1,(x,z)=>x>0?null:walk(x,z),{kind:'sidewalk'});assert(left.x<0&&left.z<0);
  const other=companionSpot(p,1,(x,z)=>({...walk(x,z),kind:x>0?'road':'sidewalk'}),{kind:'sidewalk'});assert(other.x<0);
  for(const aspect of [.47,.62,1.78])for(const mode of [0,1]){
-  const pose=walkCameraPose(p,mode),cam=new T.PerspectiveCamera(aspect<1?66:55,aspect,.05,100);cam.position.fromArray(pose.position);cam.lookAt(...pose.target);cam.updateMatrixWorld(true);
+  const pose=walkCameraPose(p,mode),cam=new T.PerspectiveCamera(cameraFov('walk',mode,{portrait:aspect<1}),aspect,.05,100);cam.position.fromArray(pose.position);cam.lookAt(...pose.target);cam.updateMatrixWorld(true);
   for(const center of [p,right,left]){
    const dog=center!==p;for(const dx of [-1,1])for(const dz of [-1,1])for(const y of [0,dog?.68:1.89]){
     const v=new T.Vector3(center.x+dx*(dog?.142:.24),center.y+y,center.z+dz*(dog?.55:.18)).project(cam);
