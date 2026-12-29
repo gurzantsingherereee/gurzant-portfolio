@@ -22,7 +22,7 @@ function icon(doc,name){
 }
 function text(doc,tag,cls,value){const e=doc.createElement(tag);if(cls)e.className=cls;e.textContent=value;return e;}
 function button(doc,cls,label,fn,bind){const b=text(doc,'button',cls,label);b.type='button';if(typeof fn==='function')bind(b,fn);else b.disabled=true;return b;}
-export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',muted=false,bind=(el,fn)=>el.addEventListener('click',fn),onMap,onCamera,onGallery,onMessages,onCareer,onFieldNotes,onRewards,onRadio,onMute,balance=null,ledger=[],onResetProgress,onAudioSettings,onMenu,onGarage,onMechanic,contactHref='/contact/'}={}){
+export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',muted=false,bind=(el,fn)=>el.addEventListener('click',fn),onMap,onCamera,onGallery,onMessages,onCareer,onFieldNotes,onRewards,onRadio,onMute,balance=null,ledger=[],onResetProgress,onAudioSettings,onMenu,onGarage,onMechanic,onGameLife,lifeEnabled,contactHref='/contact/'}={}){
  const root=doc.createElement('section');root.className='air-phone-shell';root.setAttribute('aria-label','AIR city phone');root.dataset.phoneScreen='home';
  let chosen=station(radio),silent=!!muted,lastApp='music';
  const score=number(points),starCount=number(stars,5),work=number(reviewed);
@@ -75,20 +75,21 @@ export function buildPhoneShell(doc,{points=0,stars=0,reviewed=0,radio='off',mut
   body.append(c);if(typeof onMechanic==='function')body.append(button(doc,'air-phone-action','AIR mechanic · recover my ride',onMechanic,bind));
  }
  function showWallet(){
-  setView('wallet');subHead('Wallet preview','Fictional AIR game rewards only. No currency, bank details, payments or purchases.');
+  setView('wallet');subHead('Wallet preview','Fictional AIR game rewards only. No real currency, bank details or payments.');
   const card=doc.createElement('div');card.className='air-phone-wallet';card.append(text(doc,'small','','VIRTUAL AIR POINTS'),text(doc,'strong','',score.toLocaleString('en-IN')),text(doc,'p','','Earn points from the existing city challenges. Points have no monetary value.'));
   body.append(card);
   if(fictional!==null){
-   const balanceCard=doc.createElement('div');balanceCard.className='air-phone-wallet';balanceCard.append(text(doc,'small','','FICTIONAL GAME MONEY'),text(doc,'strong','',fictional.toLocaleString('en-IN')),text(doc,'p','','Separate from AIR points. Virtual game money only; spending is not available.'));body.append(balanceCard);
+   const balanceCard=doc.createElement('div');balanceCard.className='air-phone-wallet';balanceCard.append(text(doc,'small','','FICTIONAL GAME MONEY · PLAY TOKENS'),text(doc,'strong','',fictional.toLocaleString('en-IN')),text(doc,'p','',typeof onGameLife==='function'?'Separate from AIR points. Virtual game tokens only; no real-world value.':'Separate from AIR points. Virtual game money only; spending is not available.'));body.append(balanceCard);
    if(entries.length){const list=doc.createElement('ul');list.className='air-phone-ledger';list.setAttribute('aria-label','Recent fictional game transactions');for(const e of entries){const li=doc.createElement('li'),label=text(doc,'span','',e.label),amount=text(doc,'b','',(e.amount>0?'+':'')+e.amount.toLocaleString('en-IN'));li.append(label,amount);list.append(li);}body.append(text(doc,'h4','air-phone-ledger-title','Recent game activity'),list);}
   }else body.append(text(doc,'p','air-phone-note','Fictional game money is not available in this version.'));
   body.append(button(doc,'air-phone-action','View existing rewards',onRewards,bind));
+  if(typeof onGameLife==='function'){const b=button(doc,'air-phone-action','Game life · '+(lifeEnabled?'On':'Off')+' / collection & street feed',onGameLife,bind);b.dataset.phoneGameLife='';body.append(b);}
   const unavailable=button(doc,'air-phone-action air-phone-future','City shop · not available',null,bind);unavailable.dataset.phoneFuture='';body.append(unavailable);
  }
  function showSettings(){
   setView('settings');subHead('Settings','Adjust existing city controls. Progress is saved locally on this device.');
   body.append(button(doc,'air-phone-action','Audio settings',onAudioSettings||showMusic,bind));
-  if(typeof onMenu==='function')body.append(button(doc,'air-phone-action','Open city menu',onMenu,bind));if(typeof onGarage==='function')body.append(button(doc,'air-phone-action','Garage & wardrobe',onGarage,bind));
+  if(typeof onMenu==='function')body.append(button(doc,'air-phone-action','Open city menu',onMenu,bind));if(typeof onGarage==='function')body.append(button(doc,'air-phone-action','Garage & wardrobe',onGarage,bind));if(typeof onGameLife==='function'){const b=button(doc,'air-phone-action','Game life · wallet, collection & street feed',onGameLife,bind);b.dataset.phoneGameLife='';body.append(b);}
   const reset=button(doc,'air-phone-action air-phone-danger','Reset local game progress',onResetProgress,bind);reset.dataset.phoneReset='';body.append(reset,text(doc,'p','air-phone-note',typeof onResetProgress==='function'?'A confirmation is required before saved progress is reset.':'Reset is unavailable in this version.'));
  }
  showHome(false);return root;

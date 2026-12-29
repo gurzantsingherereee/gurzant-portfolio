@@ -446,3 +446,8 @@
 .drone-interface .air-garage-swatches{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
 .drone-interface .air-garage-swatches span{display:flex;gap:6px;align-items:center}
 .drone-interface .air-garage-swatches i{width:19px;height:19px;border:1px solid #b9c3ce;border-radius:5px;display:block}
+
+/* Optional Phase 4 mode UI. Ordinary free roam and portfolio are unchanged. */
+.air-phase4-hud{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--air-top) + 58px);width:min(420px,calc(100% - 30px));display:grid;gap:4px;background:#14232ded;border:1px solid #ff9c5e75;border-radius:10px;padding:10px 12px;z-index:3;color:#f8e9d8;font:inherit}
+.air-phase4-hud strong{font-size:14px;color:#ffad7a}.air-phase4-hud small{font-size:11px;line-height:1.35;overflow-wrap:anywhere}.air-phase4-hud>div{display:flex;gap:6px}.drone-interface .air-phase4-hud button{padding:5px 10px;font-size:11px;min-height:32px;margin:0}.drone-interface .air-phase4-hud[hidden]{display:none!important}
+@media(max-width:480px){.air-phase4-hud{top:calc(var(--air-top) + 120px);width:min(312px,calc(100% - 26px));padding:8px}.drone-interface .air-phase4-hud button{min-height:36px}}
