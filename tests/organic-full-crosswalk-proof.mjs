@@ -23,7 +23,16 @@ try{
     else passed++;
    }
   }
-  console.log(JSON.stringify({tier: tier?'Low':'High',crossings:stats.crosswalks.length,passed,overlap,failures},null,2));
+  // Verify the actual retained asphalt (not the procedural approximation)
+  // is available under both wheel contacts without a raised pavement lip.
+  let bazaarTieBusContacts=0;
+  for(const [x,z] of [[1.575,-89.652],[-1.575,-90.091]]){
+   const layers=sampler.sampleLayers(x,z,true);
+   assert(layers.some(v=>v.kind==='road'&&Math.abs(v.y-.004)<.02),'retained Bazaar asphalt missing under bus contact');
+   assert(!layers.some(v=>v.kind==='sidewalk'&&Math.abs(v.y-.004)<.23),'raised sidewalk overlaps retained Bazaar bus track');
+   bazaarTieBusContacts++;
+  }
+  console.log(JSON.stringify({tier: tier?'Low':'High',crossings:stats.crosswalks.length,passed,overlap,failures,bazaarTieBusContacts},null,2));
   assert.equal(overlap,0,'full scene registered raised sidewalk over zebra');assert.equal(failures.length,0,'real full-scene crossing routes blocked');
  }finally{m.dispose()}
 }finally{await server.close();textures.forEach(t=>t.dispose());logo.dispose()}

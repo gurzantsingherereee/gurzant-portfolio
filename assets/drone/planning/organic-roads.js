@@ -250,8 +250,10 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  // for walkable paving. Pre-index once, so later route order cannot cover a zebra.
  const pavedMask=createPavementClipIndex(),walkMask=createPavementClipIndex(),curbMask=createPavementClipIndex();
  for(const [i,r] of roads.entries()){
-  const from=r.id==='existing-bazaar-launch-tie'?Math.max(0,r.path.length-1):0;
-  const g=organicRoadRibbon(r,from,r.path.length,{raise:.003+i*.00012,depth:0});pavedMask.add(g);g?.dispose();
+  // Only the last metre of the Bazaar launch tie needs new asphalt; its
+  // retained authored asphalt covers the rest. Exclude paving over the full
+  // carriageway, not just the generated metre, to preserve the bus wheel grade.
+  const g=organicRoadRibbon(r,0,r.path.length,{raise:.003+i*.00012,depth:0});pavedMask.add(g);g?.dispose();
  }
  for(const j of junctions){const members=[...j.roads].map(id=>byId.get(id)).filter(Boolean);if(members.length<2||members.every(r=>r.authored))continue;
   const g=junctionGeometry(j,members,near,j.y-surfaceHeight(terrain,j.x,j.z)>.8);pavedMask.add(g);g?.dispose();

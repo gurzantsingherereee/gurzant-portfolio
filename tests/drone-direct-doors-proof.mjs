@@ -123,7 +123,18 @@ try{
    console.log('PASS: house WASD translation/strafe, continuously dragged analog diagonal, independent 2-finger look/pitch, mouse drag, collision, reset and native video/modal pointer isolation');
   }
   assert.equal(visible('[data-room-journal]'),room==='cafe');if(room==='cafe'){const link=document.querySelector('[data-room-journal]');assert.equal(link.getAttribute('href'),'/blog/');assert.equal(link.target,'_blank')}
-  if(room==='house'){const dog=renderedScene.getObjectByName('Goldie · illustrative home figure');assert(dog);await dog.userData.character.load();assert.equal(dog.userData.character.status,'realistic','actual room decoded the licensed rig');assert(dog.userData.character.mesh.isSkinnedMesh);click('[data-room-goldie]');assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).goldieVisits,1)}
+  if(room==='house'){
+   const dog=renderedScene.getObjectByName('Goldie · illustrative home figure');assert(dog);await dog.userData.character.load();assert.equal(dog.userData.character.status,'realistic','actual room decoded the licensed rig');assert(dog.userData.character.mesh.isSkinnedMesh);
+   const count=()=>JSON.parse(win.localStorage.getItem('gurzant-air-v2')||'{}').goldieVisits||0;
+   const openGoldie=()=>{click('[data-room-goldie]');assert(visible('[data-dialog]'));assert(!visible('.flight-joystick'));assert.equal(document.querySelector('[data-dialog-title]').textContent,'Goldie');assert.deepEqual([...document.querySelectorAll('[data-goldie-action]')].map(b=>b.dataset.goldieAction),['hello','hop','bow','bark','sit','follow'])};
+   openGoldie();assert.equal(count(),0,'opening the action menu is not a greeting');
+   click('[data-goldie-action="hello"]');assert.equal(count(),1);assert(!visible('[data-dialog]'));assert(visible('.flight-joystick'));
+   openGoldie();click('[data-goldie-action="hop"]');assert.equal(dog.userData.character.action,'hop');assert(!visible('[data-dialog]'));steps(1);
+   openGoldie();click('[data-goldie-action="sit"]');assert.equal(dog.userData.character.action,'sit');assert(!visible('[data-dialog]'));
+   openGoldie();assert.equal(document.querySelector('[data-goldie-action="follow"]').textContent,'Stand');click('[data-goldie-action="follow"]');assert.equal(dog.userData.character.action,null);assert(!visible('[data-dialog]'));assert.equal(count(),1,'actions do not increase the greeting counter');
+   openGoldie();click('[data-dialog-close]');assert(!visible('[data-dialog]'));assert(visible('.flight-joystick'));assert.equal(count(),1);
+   console.log('PASS: Goldie home menu, explicit greeting persistence, hop/sit/stand on actual rig, close and movement restoration.');
+  }
   if(room==='cafe'||room==='disco'){const played=mediaPlays;click('[data-room-spotify]');const links=[...document.querySelectorAll('[data-dialog-content] a')];assert.equal(links.filter(a=>a.href.startsWith('https://open.spotify.com/track/')).length,4);assert.equal(mediaPlays,played);click('[data-dialog-close]')}
   if(room==='disco'){assert(visible('[data-room-motion]'));click('[data-room-motion]');click('[data-room-motion]')}
   click('[data-room-exit]');steps(4);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));assert(!visible('.flight-panel'));
