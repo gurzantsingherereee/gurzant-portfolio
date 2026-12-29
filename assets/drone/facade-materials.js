@@ -108,7 +108,17 @@ if(uAirFacadeDetail>.5){
  float fade=1.-smoothstep(.12,.7,footprint);
  if(fade>.001)airWeather=mix(.5,facadeNoise(airUV*vec2(.71,.37)),fade);
 }
-diffuseColor.rgb*=.95+.08*airWeather;
+// Existing original texture supplies micro pores; this broad vertical
+// weathering varies wall panels without adding a texture lookup.
+// Lower street-level bands become subtly darker with plausible accumulation.
+float airWallWeather=.95+.08*airWeather;
+if(uAirFacadeDetail>1.5){
+ float wallY=vAirFacadeWorld.y;
+ float facadeBase=1.-smoothstep(.35,2.6,wallY);
+ float runoff=smoothstep(.32,.72,airWeather);
+ airWallWeather*=1.-.065*facadeBase-.045*runoff;
+}
+diffuseColor.rgb*=airWallWeather;
 `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 roughnessFactor=clamp(roughnessFactor+(.5-airWeather)*.07,.32,.98);`);
   }else{
@@ -135,7 +145,7 @@ roughnessFactor=clamp(roughnessFactor+(.5-airWeather)*.07,.32,.98);`);
 `);
   }
  };
- material.customProgramCacheKey=()=>previousKey+'-air-facade-v1-'+(glass?'glass':'wall');
+ material.customProgramCacheKey=()=>previousKey+'-air-facade-v6-'+(glass?'glass':'wall');
  material.needsUpdate=true;
 }
 // Own resources per GLTF asset source, never per building instance. Keep displaced

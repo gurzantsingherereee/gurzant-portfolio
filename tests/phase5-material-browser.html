@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>AIR scene material proof</title><style>body{margin:0;background:#111}canvas{display:block}</style></head><body><script type="module">
+import * as T from 'three';
+import {buildScene} from '../assets/drone/scene.js';
+import {createArtworkStream} from '../assets/drone/artwork-stream.js';
+import {freshFlight} from '../assets/drone/flight.js';
+import {toWorld} from '../assets/drone/avenue/layout.js';
+import laneCacheURL from '../assets/drone/planning/organic-lane-cache-data.json.gz?url';
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,alpha:false,powerPreference:'low-power'});
+ renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.type=T.PCFSoftShadowMap;document.body.append(renderer.domElement);
+ const cacheRes=await fetch(laneCacheURL),bytes=new Uint8Array(await cacheRes.arrayBuffer()),laneCache=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(new TextDecoder().decode(bytes));
+ const artwork=createArtworkStream({limit:1,radius:100,size:384}),model=buildScene(renderer,artwork.textures,artwork.logo,true,{deferHDR:true,laneCache});
+ await Promise.allSettled([model.infill.ready,model.roadMaterial.ready,model.avenueRoad.ready,model.streetDetails.ready,model.avenue.ready].filter(Boolean));
+ const a=toWorld(-8,-14,4.8),b=toWorld(1,6,.75),s={...freshFlight(),x:toWorld(-6,-10).x,y:2.9,z:toWorld(-6,-10).z,rideMode:'drone',walking:false};
+ model.camera.aspect=innerWidth/innerHeight;model.camera.updateProjectionMatrix();model.camera.position.set(a.x,a.y,a.z);model.camera.lookAt(b.x,b.y,b.z);
+ model.camera.updateMatrixWorld();
+ let elapsed=0,ground=model.organicTerrain.ground.material,paver=model.pavingMaterial;
+ const gpuBound=t=>!!(t&&renderer.properties.get(t).__webglTexture);
+ const state=()=>({groundBound:[!!ground.map,!!ground.normalMap,!!ground.roughnessMap,!!ground.aoMap],paverBound:[!!paver.map,!!paver.normalMap,!!paver.roughnessMap,!!paver.aoMap],groundUploaded:[gpuBound(ground.map),gpuBound(ground.normalMap),gpuBound(ground.roughnessMap)],paverUploaded:[gpuBound(paver.map),gpuBound(paver.normalMap),gpuBound(paver.roughnessMap)]});
+ let firstOptional=null;
+ window.airMaterialQA={
+  async capture(tier,time='sunset',weather='clear'){
+   model.setGraphics(tier);model.environment(time,weather);renderer.shadowMap.enabled=tier!=='low';if(tier!=='low'){model.enableHDR();for(let i=0;i<8&&!model.visualState().hdr;i++)await new Promise(r=>setTimeout(r,300));}
+   for(let f=0;f<2;f++){model.update(s,elapsed+=1/30,model.camera);renderer.render(model.scene,model.camera);}
+   if(tier!=='low'&&!firstOptional)firstOptional=[ground.normalMap,ground.roughnessMap,paver.normalMap,paver.roughnessMap];
+   const gl=renderer.getContext(),pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+   let nonBlack=0,sum=0;for(let i=0;i<pixels.length;i+=4){const total=pixels[i]+pixels[i+1]+pixels[i+2];if(total>24)nonBlack++;sum+=total;}
+   return{tier,time,weather,visual:model.visualState(),...state(),oldOptionalUploaded:firstOptional?.map(gpuBound)??null,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,textures:renderer.info.memory.textures,programs:renderer.info.programs?.length,nonBlackFraction:nonBlack/(pixels.length/4),meanRGB:sum/(pixels.length/4*3),glError:gl.getError()};
+  },
+  framebufferPNG(){return renderer.domElement.toDataURL('image/png');},
+  release(){model.dispose();artwork.dispose();renderer.dispose();return true;}
+ };
+ window.airMaterialReady=true;
+}catch(error){window.airMaterialError=String(error.stack||error);console.error(error)}
+</script></body></html>

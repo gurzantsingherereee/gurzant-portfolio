@@ -36,17 +36,18 @@ export function originalPaverTexture(){
 // Original physically motivated staggered paver bond. The matching normal map
 // comes from the same continuous bevel/aggregate height, not a painted outline.
 export function originalPaverPBR(){
- const size=256,bytes=size*size,albedo=new Uint8Array(bytes*4),normal=new Uint8Array(bytes*4),height=new Float32Array(bytes);
+ const size=256,bytes=size*size,albedo=new Uint8Array(bytes*4),normal=new Uint8Array(bytes*4),arm=new Uint8Array(bytes*4),height=new Float32Array(bytes);
  const random=n=>{let k=(n*2654435761)>>>0;k=Math.imul(k^(k>>>16),0x45d9f3b);return((k^(k>>>16))>>>0)/4294967295;};
  const sm=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const row=y>>5,xx=(x+(row%2)*32)%size,brick=xx>>6,u=xx%64,v=y%32,edge=Math.min(u,63-u,v,31-v),bevel=sm((edge-.7)/2.7),n=random(y*size+x+37),tile=random(row*4+brick+191),grain=(n-.5)*10,wear=Math.sin(x*.159+y*.083)*3.3+Math.sin(y*.29-x*.19)*2.1,stone=174+tile*19+grain+wear;
   const k=(y*size+x)*4,L=121+(stone-121)*bevel;albedo[k]=L+4;albedo[k+1]=L+2;albedo[k+2]=L-5;albedo[k+3]=255;height[y*size+x]=bevel*.94+(n-.5)*.044+.006*wear;
+  arm[k]=Math.round(174+bevel*73);arm[k+1]=Math.round(240-bevel*(27+tile*22));arm[k+2]=0;arm[k+3]=255;
  }
  const at=(x,y)=>height[((y+size)%size)*size+(x+size)%size];for(let y=0;y<size;y++)for(let x=0;x<size;x++){
   const dx=(at(x+1,y)-at(x-1,y))*.80,dy=(at(x,y+1)-at(x,y-1))*.80,inv=1/Math.hypot(dx,dy,1),k=(y*size+x)*4;
   normal[k]=Math.round((-dx*inv*.5+.5)*255);normal[k+1]=Math.round((-dy*inv*.5+.5)*255);normal[k+2]=Math.round((inv*.5+.5)*255);normal[k+3]=255;
  }
  const tex=(data,srgb)=>{const t=new T.DataTexture(data,size,size,T.RGBAFormat,T.UnsignedByteType);t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t};
- return{map:tex(albedo,true),normal:tex(normal,false)};
+ return{map:tex(albedo,true),normal:tex(normal,false),arm:tex(arm,false)};
 }

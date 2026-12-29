@@ -1,5 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {fetchGLB} from './asset-transport.js';
+import infillGzip from './infill-transport-url.js';
 import infillUrl from './infill/infill.glb?url';
 import towerUrl from './infill/east-bank-towers.glb.bin?url';
 import EAST_BANK_TOWERS from './infill/east-bank-tower-bounds.json';
@@ -51,8 +53,7 @@ export function selectInfillLOD(grid,placements,camera,tier='low',{player=null,h
 }
 function disposeSource(source){const g=new Set(),m=new Set(),t=new Set();source?.traverse(o=>{if(!o.isMesh)return;g.add(o.geometry);for(const material of [].concat(o.material)){m.add(material);for(const v of Object.values(material))if(v?.isTexture&&!v.userData?.airFacadeAtlas)t.add(v)}});g.forEach(o=>o.dispose());m.forEach(o=>o.dispose());t.forEach(o=>{o.source?.data?.close?.();o.dispose()})}
 async function loadTowerAsset(){
- const r=await fetch(towerUrl);if(!r.ok)throw Error('East bank tower kit unavailable');
- const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const data=await fetchGLB(towerUrl);
  return new GLTFLoader().parseAsync(data,'');
 }
 export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,cellSize=INFILL_BUCKET_METRES,deferKits=false}={}){
@@ -87,7 +88,7 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  function requestKit(kit){
   if(closed||failed.has(kit))return Promise.resolve(false);if(sources.has(kit))return Promise.resolve(true);if(loading.has(kit))return loading.get(kit);
   stat.requestedKits.push(kit);Object.assign(root.userData,stat);
-  const promise=Promise.resolve().then(()=>kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):(load?load():fetch(infillUrl).then(r=>{if(!r.ok)throw Error('Citywide facade kit unavailable');return r.arrayBuffer()}).then(data=>new GLTFLoader().parseAsync(data,'')))).then(asset=>{
+  const promise=Promise.resolve().then(()=>kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):(load?load():fetchGLB([infillGzip,infillUrl]).then(data=>new GLTFLoader().parseAsync(data,'')))).then(asset=>{
    const source=asset.scene||asset;if(closed){disposeSource(source);return false}const facadeKit=createFacadeMaterialKit({tier});facadeKit.apply(source);facadeKits.set(kit,facadeKit);source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert(),created=[];
    try{
     for(const [name,v] of slot)if(v.kit===kit&&(!source.getObjectByName(name)||!CITY_INFILL_MODELS[name]))throw Error('Missing original facade '+name);

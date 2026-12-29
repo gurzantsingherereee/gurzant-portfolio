@@ -73,6 +73,14 @@ void main(){
   }
  }
  if(detail>.5&&p.y>.02)transmission=mix(transmission,vec3(.025,.27,.25),daylight*.36);
+ // Near crest and trough contrast from the existing physical wave model.
+// No extra texture read or geometry; distance/Low suppress capillary detail.
+ if(detail>1.5&&pixel<.45){
+  float nearBand=1.-smoothstep(.12,.45,pixel);
+  float waveTrough=smoothstep(-.035,.02,elevation);
+  float grazingAbsorption=.91+.09*NoV;
+  transmission*=mix(1.,grazingAbsorption*(.91+.18*waveTrough),nearBand);
+ }
  vec3 col=mix(transmission,environment,fresnel);
  // Broad direct sheen and a tightly bounded sun glint; footprint filtering
  // widens instead of sparkling individual subpixel waves at flight altitude.

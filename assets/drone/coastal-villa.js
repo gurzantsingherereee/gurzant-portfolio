@@ -7,17 +7,11 @@ import {createFleetVisuals} from './vehicle-assets.js';
 import {FLEET_BODY_BOUNDS} from './fleet-visuals.js';
 import {createGreeneryLayer} from './greenery.js';
 import {orientedPlacementBox} from './organic-placement.js';
+import {createCoastalVillaInterior} from './coastal-villa-interior.js';
+import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,decorateVillaExterior} from './coastal-villa-finish.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rampY=(r,x)=>{const f=clamp((x-r.x0)/(r.x1-r.x0),0,1);return r.y0+(r.y1-r.y0)*f*f*(3-2*f)};
-const hash=(x,y)=>{const t=Math.sin(x*127.1+y*311.7)*43758.5453;return t-Math.floor(t)};
-function materialTexture(wood){
- const n=128,a=new Uint8Array(n*n*4);
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const q=(y*n+x)*4,noise=hash(x,y),tone=wood?175+33*Math.sin(x*.71+2.4*Math.sin(y*.023))+18*Math.sin(x*.20+y*.081)+noise*16:207+19*Math.sin(x*.12+y*.08)*Math.cos(y*.17)+noise*18;
-  a[q]=tone;a[q+1]=tone*(wood?.85:.97);a[q+2]=tone*(wood?.69:.91);a[q+3]=255;
- }const t=new T.DataTexture(a,n,n);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t
-}
 function poolNormals(){
  const n=64,b=new Uint8Array(n*n*4),tau=Math.PI*2;
  for(let z=0;z<n;z++)for(let x=0;x<n;x++){
@@ -26,19 +20,19 @@ function poolNormals(){
  const t=new T.DataTexture(b,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(3,2);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t
 }
 function release(root){const gs=new Set(),ms=new Set(),ts=new Set();root?.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const t of Object.values(m))if(t?.isTexture)ts.add(t)}}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose());root?.removeFromParent()}
-export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false,onMooredObstacle=()=>{}}={}){
+export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false,textures=new Map(),onMooredObstacle=()=>{}}={}){
  if(!site)return null;
  const root=new T.Group();root.name='Fictional Coastal Mansion · three-level waterfront estate';root.position.set(site.x,site.y,site.z);scene.add(root);
- const batches=new Map(),materials=[],geometries=[],solids=[],meshList=[],t1=materialTexture(false),t2=materialTexture(true),ownerTextures=[t1,t2];let disposed=false,tier=lite?'low':'high',boatStarted=false,moored=null,boatReady=Promise.resolve(false);
+ const batches=new Map(),materials=[],geometries=[],solids=[],meshList=[],texturesFinish=createVillaSurfaceTextures(),ownerTextures=[...texturesFinish.textures];let disposed=false,tier=lite?'low':'high',boatStarted=false,moored=null,boatReady=Promise.resolve(false);
  const mat=(color,roughness=.84,metalness=0,params={})=>{const m=new T.MeshStandardMaterial({color,roughness,metalness,...params});materials.push(m);return m};
- const ivory=mat('#f4eadd',.74,0),warmStone=mat('#c4b39e',.91,0,{map:t1}),charcoal=mat('#242a2d',.43,.22),timber=mat('#aa7952',.62,0,{map:t2}),pavers=mat('#b7aea0',.95,0,{map:t1}),slate=mat('#756c60',.79,0),glass=mat('#8fc0bf',.16,.14,{transparent:true,opacity:.44,depthWrite:false,side:T.DoubleSide}),fabric=mat('#e6ded0',.96),seat=mat('#b39b84',.94),green=mat('#728a56',.90),leaf=mat('#47743a',.9),gold=mat('#f8d9a4',.38,.04,{emissive:'#ffc078',emissiveIntensity:1.2}),black=mat('#1b2529',.54,.26);
+ const ivory=metreTile(mat('#fff8ed',.93,0,villaMaterialMaps(texturesFinish.stone,.31)),1.8),warmStone=metreTile(mat('#d9cbb7',.98,0,villaMaterialMaps(texturesFinish.stone,.36)),1.45),charcoal=mat('#30383a',.46,.30),timber=metreTile(mat('#fff4dd',.95,0,villaMaterialMaps(texturesFinish.wood,.38)),1.4),pavers=metreTile(mat('#fff9ef',.98,0,villaMaterialMaps(texturesFinish.paver,.52)),2.0),slate=mat('#665f54',.82,0),glass=mat('#a5bdc2',.18,.12,{transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide,envMapIntensity:.8}),fabric=mat('#e6ded0',.96),seat=mat('#b39b84',.94),green=mat('#728a56',.90),leaf=mat('#47743a',.9),gold=mat('#f8d9a4',.38,.04,{emissive:'#ffc078',emissiveIntensity:1.2}),black=mat('#1b2529',.54,.26);
  const local=(x,y,z)=>({x:x+site.x,y:y+site.y,z:z+site.z});
  function solid(x,y,z,w,h,d,id,kind){const q=local(x,y,z),b=orientedPlacementBox(q.x,q.z,w,d,0,q.y-h/2,h);b.id='villa-'+id;if(kind)b.kind=kind;solids.push(b);}
- function add(g,m,x,y,z,rx=0,ry=0,rz=0){const o=new T.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.updateMatrix();const q=g.index?g.toNonIndexed():g.clone();g.dispose();q.applyMatrix4(o.matrix);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(q)}
+ function add(g,m,x,y,z,rx=0,ry=0,rz=0){const o=new T.Object3D();o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.updateMatrix();const q=g.index?g.toNonIndexed():g.clone();g.dispose();q.applyMatrix4(o.matrix);projectVillaUV(q,m.userData.villaTileMetres);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(q)}
  function box(x,y,z,w,h,d,m,id=null,kind=null){add(new T.BoxGeometry(w,h,d),m,x,y,z);if(id)solid(x,y,z,w,h,d,id,kind)}
  function cyl(x,y,z,rt,rb,h,m,n=12){add(new T.CylinderGeometry(rt,rb,h,n),m,x,y,z)}
  const poolNormal=poolNormals();ownerTextures.push(poolNormal);
- const poolTile=mat('#377776',.69,0),poolDark=mat('#346e77',.61,0),poolWater=mat('#45a4aa',.20,.02,{normalMap:poolNormal,normalScale:new T.Vector2(.64,.64),transparent:true,opacity:.86,side:T.DoubleSide});
+ const poolTile=metreTile(mat('#c7e5e2',.87,0,villaMaterialMaps(texturesFinish.mosaic,.51)),.8),poolDark=metreTile(mat('#b9d8d5',.91,0,villaMaterialMaps(texturesFinish.mosaic,.42)),.8),poolWater=mat('#65b1b7',.17,.02,{normalMap:poolNormal,normalScale:new T.Vector2(.50,.50),transparent:true,opacity:.80,side:T.DoubleSide,envMapIntensity:.85});
  const floor=.12,upper=3.47,third=6.82,roofTop=10.14,rear=-16,front=-.65,side=8.8,driveEnd=site.drivewayRamp.x0-site.x;
  const stairs=[{id:'main-stair',x0:-13.6,x1:-6.3,z0:5.2,z1:7,steps:18,bottom:floor,top:upper},{id:'upper-stair',x0:-6.2,x1:-13.5,z0:-7,z1:-5.2,steps:18,bottom:upper,top:third}];
  // Terraced foundation genuinely supports the house and parking; its
@@ -82,7 +76,6 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
   }
   for(const s of [-1,1]){const a=s<0?-l.z:3,b=s<0?-3:l.z;wallX(-9,a,s<0?-7.15:5.05,l.lo,l.hi,ivory,l.n+'-room-a-'+s);wallX(-9,s<0?-5.05:7.15,b,l.lo,l.hi,ivory,l.n+'-room-b-'+s)}
   box(l.b+.12,(l.lo+l.hi)/2,-l.z+.92,.28,l.hi-l.lo,1.12,warmStone,l.n+'-stone-feature');
-  for(let i=0;i<7;i++)box(l.b+.20,l.lo+1.50,l.z-2.65+i*.29,.21,2.65,.08,timber);
   for(const z of [-6.5,0,6.5])box((l.a+l.b)/2,l.hi-.10,z,l.b-l.a-.72,.032,.052,gold);
  }
  for(const [top,a,b,z] of [[upper,-18.45,1,9.55],[third,-17.55,-.1,9.30]]){
@@ -90,16 +83,8 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
   for(const s of [-1,1]){box((a+b)/2,top+.5,s*(z-.10),b-a-.23,1,.06,glass,'terrace-side-'+top+'-'+s);box((a+b)/2,top+1,s*(z-.10),b-a-.2,.082,.1,charcoal)}
  }
  for(const s of stairs){const w=Math.abs(s.x1-s.x0)/s.steps,sign=Math.sign(s.x1-s.x0);for(let i=0;i<s.steps;i++){const h=s.bottom+(s.top-s.bottom)*(i+1)/s.steps,x=s.x0+sign*(i+.5)*w;box(x,h-.075,(s.z0+s.z1)/2,w,.15,s.z1-s.z0,timber,s.id+'-'+i,'transport-deck');if(i%2===0)for(const z of [s.z0,s.z1])box(x,h+.43,z,.055,.86,.055,charcoal)}}
- function sofa(x,z,y,id){box(x,y+.27,z,3.5,.52,1.13,fabric,id);box(x,y+.72,z-.49,3.5,.55,.20,fabric,id+'-back');for(const a of [-1,1])box(x+a*1.62,y+.55,z,.22,.51,1.12,seat,id+'-arm-'+a)}
  function table(x,z,y,id,w=2,d=.95){box(x,y+.77,z,w,.10,d,timber,id);for(const a of [-1,1])for(const b of [-1,1])box(x+a*(w/2-.10),y+.39,z+b*(d/2-.10),.067,.75,.067,charcoal)}
- function bed(x,z,y,id){box(x,y+.26,z,2.02,.50,2.28,timber,id);box(x,y+.58,z,1.94,.19,2.18,fabric);box(x,y+.74,z+.73,1.78,.20,.51,seat);box(x,y+.89,z+1.07,2.03,.90,.12,timber,id+'-headboard')}
- sofa(-12.7,-6.30,floor,'ground-lounge');table(-13.1,-4.75,floor,'living-table',1.78,.72);box(-14.8,floor+.88,-6.25,.15,1.77,2.5,charcoal,'lounge-display');
- table(-3.6,5.19,floor,'dining-table',2.72,1.08);for(const d of [-1,1])for(const x of [-4.75,-3.6,-2.45]){box(x,floor+.45,5.19+d*.95,.55,.42,.59,seat,'dining-chair-'+d+'-'+x);box(x,floor+.78,5.19+d*1.15,.57,.52,.12,fabric)}
- box(-4.10,floor+.48,8.17,5.35,.95,.77,timber,'kitchen-counter');box(-4.10,floor+.99,8.17,5.41,.10,.83,warmStone);table(-4.2,-5.70,floor,'studio-desk',2.28,.82);box(-4.2,floor+1.28,-5.95,1.10,.66,.07,charcoal);
- // Keep centre hall clear on every floor and real stair approaches clear.
- sofa(-7.65,-1.85,upper,'middle-sofa');table(-3.4,-1.83,upper,'middle-table',1.37,.65);
- for(const s of [-1,1]){bed(-3.65,s*6.25,upper,'middle-front-bedroom-'+s);bed(-14.35,s*4.22,upper,'middle-rear-bedroom-'+s);bed(-6.2,s*6.03,third,'penthouse-bedroom-'+s);box(-5.0,third+1.05,s*7.77,2.05,2.1,.36,timber,'penthouse-wardrobe-'+s)}
- sofa(-12.1,1.90,third,'penthouse-sofa');table(-10.1,2.0,third,'penthouse-table',1.43,.68);
+ const interior=createCoastalVillaInterior({root,site,lite,mat,solid,ownerTextures,geometries,meshList,textures,floor,upper,third,stairs});
  const sideFence=11.85,frontFence=22.32,rearFence=-22.32;
  function fenceZ(z,a,b){box((a+b)/2,.29,z,b-a,.58,.3,warmStone,'side-base-'+z);for(const y of [.73,1.08,1.43])box((a+b)/2,y,z,b-a,.076,.12,charcoal);for(let x=a+.3;x<b;x+=.42)box(x,1.03,z,.054,1.08,.09,black);for(let x=a+.45;x<b;x+=3)box(x,1,z,.165,1.2,.165,charcoal);solid((a+b)/2,.94,z,b-a,1.31,.18,'side-rail-'+z)}
  function fenceX(x,a,b,id){box(x,.25,(a+b)/2,.29,.51,b-a,warmStone,id+'-base');for(const y of [.68,1.03,1.38])box(x,y,(a+b)/2,.11,.076,b-a,charcoal);for(let z=a+.26;z<b;z+=.42)box(x,1.01,z,.09,1.06,.060,black);solid(x,.94,(a+b)/2,.18,1.31,b-a,id+'-rail')}
@@ -127,7 +112,7 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
  const pw=new T.PlaneGeometry(pool.w-.45,pool.d-.5);pw.rotateX(-Math.PI/2);const pm=new T.Mesh(pw,poolWater);pm.position.set(pool.x,.56,pool.z);pm.name='Large sea-facing reflecting pool';pm.receiveShadow=!lite;root.add(pm);geometries.push(pw);meshList.push(pm);
  for(let i=0;i<4;i++){const z=3.4+i*1.42;box(-18.9,floor+.22,z,2.2,.44,.72,timber,'sea-lounger-'+i);box(-19.3,floor+.48,z,1.22,.09,.68,fabric);box(-18.05,floor+.62,z,.68,.12,.68,fabric)}
  table(-17.2,9.5,floor,'terrace-side-table',1.38,1.20);
- for(const s of [-1,1]){box(10.1,.29,s*10.72,14.85,.42,1.75,warmStone,'garden-bed-'+s);box(10.1,.51,s*10.72,14.6,.024,1.55,green);for(let i=0;i<12;i++){const g=new T.IcosahedronGeometry(.35,1);g.scale(1,.8,.85);add(g,i%2?leaf:green,3.4+i*1.18,.76,s*10.72)}for(const x of [2,19,-14.5,-21.6]){box(x,.40,s*2.97,.12,.79,.12,charcoal);box(x,.82,s*2.97,.16,.15,.16,gold)}}
+ for(const s of [-1,1]){box(10.1,.29,s*10.72,14.85,.42,1.75,warmStone,'garden-bed-'+s);box(10.1,.51,s*10.72,14.6,.024,1.55,green);for(const x of [2,19,-14.5,-21.6]){box(x,.40,s*2.97,.12,.79,.12,charcoal);box(x,.82,s*2.97,.16,.15,.16,gold)}}
  const pier=site.pier,px=(pier.minX+pier.maxX)/2-site.x,pz=(pier.minZ+pier.maxZ)/2-site.z,pLen=pier.maxX-pier.minX,py=(pier.maxY+pier.minY)/2-site.y;
  box(px,py,pz,pLen,pier.maxY-pier.minY,pier.maxZ-pier.minZ,timber);solids.push(pier);
  for(const d of [-1,1]){const xx=site.moored.x+d*1.52-site.x,yy=pier.maxY-site.y;box(xx,yy+.055,1.05,.19,.11,.09,charcoal);box(xx,yy+.115,1.05,.31,.045,.12,charcoal)}
@@ -136,6 +121,7 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
  for(const s of [-1,1]){const boat=s<0?site.berth.boat:site.moored;for(let u=pier.minX+.5;u<pier.maxX-.32;u+=2.1){if(Math.abs(u-boat.x)<2.75)continue;const xx=u-site.x,zz=s*1.23,yy=pier.maxY-site.y;box(xx,yy+.49,zz,.085,.98,.085,charcoal,'dock-post-'+s+'-'+u);box(xx+.70,yy+.94,zz,1.40,.075,.075,charcoal,'dockrail-'+s+'-'+u)}}
  function pathMesh(points){const vs=[],uv=[],ix=[];for(let i=0;i<points.length;i++){const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],p=points[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;for(const d of [-1,1]){const x=p.x+d*dz/l*2,z=p.z-d*dx/l*2;vs.push(x-site.x,terrain.heightAt(x,z)-site.y+.028,z-site.z);uv.push(x/2,z/2)}if(i){const j=i*2;ix.push(j-2,j,j-1,j-1,j,j+1)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,pavers);o.name='Coastal Mansion surveyed four-metre approach';o.material.side=T.DoubleSide;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o)}
  pathMesh(site.access);
+ const exteriorFinish=decorateVillaExterior({box,add,mat,levels,ivory,timber,charcoal,gold,warmStone,pavers,green,leaf,roofTop,upper,third,floor,pool});
  for(const [m,gs] of batches){const g=mergeGeometries(gs);gs.forEach(v=>v.dispose());const o=new T.Mesh(g,m);o.castShadow=!lite&&!m.transparent;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o)}
  const garden=new T.Group();garden.name='Coastal Mansion landscaped palms';scene.add(garden);const trees=[];
  for(const s of [-1,1])for(const [i,x] of [3.0,10.1,17.2].entries())trees.push({id:'mansion-drive-palm-'+s+'-'+i,x:site.x+x,z:site.z+s*10.72,y:site.y+.53,name:i%2?'PalmRoyal':'PalmCoconut',kind:'palm',scale:.46,yaw:i*.8});
@@ -147,7 +133,7 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
  for(const choice of choices){const sp=site.parking[choice.i],group=new T.Group(),proxy=fleet.proxy(choice.type,choice.slot,choice.colour,lite);group.name='Parked original car · '+sp.id;group.position.set(sp.x,floor,sp.z);group.rotation.y=sp.yaw;group.add(proxy);root.add(group);fleet.setProxyLOD(proxy,choice.colour,'medium');const a=FLEET_BODY_BOUNDS[proxy.userData.variant];solid(sp.x,floor+a.h/2,sp.z,a.w,a.h,a.l,'parked-'+sp.id);parkedCars.push({space:sp,group,proxy,choice,model:null,loading:false})}
  const lighting=[new T.PointLight('#ffd2a0',0,11.5,2),new T.PointLight('#ffd5a3',0,11,2),new T.PointLight('#ffd7ae',0,10,2)];
  for(const [i,l] of lighting.entries()){l.position.set(-8.25,[2.95,6.22,9.55][i],0);l.castShadow=false;l.visible=false;root.add(l)}
- root.userData={fictional:true,site};let lightingTime=null;
+ root.userData={fictional:true,site,exteriorFinish};let lightingTime=null;
  function loadMoored(){if(boatStarted)return boatReady;boatStarted=true;try{const y=createLuxuryYacht({lite:tier==='low'});if(disposed){y.dispose();return Promise.resolve(false)}moored=y;y.group.position.set(site.moored.x-site.x,terrain.cfg.waterLevels.sea-site.y,site.moored.z-site.z);y.group.rotation.y=site.moored.yaw;root.add(y.group);
   // Bow -Z and yaw π put the two actual stern cleats toward the jetty.
   // Add sagging original mooring lines to the physical deck cleats.
@@ -165,6 +151,6 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
   if(within(-18.45,1,9.55,stairs[0])){const q=available(site.y+upper,'villa upper floor');if(q&&(prior>site.y+upper-.43||spawn>=site.y+upper))return q}
   if(wx>=-22.45&&wx<=driveEnd&&Math.abs(wz)<=11.92)return available(site.y+floor,'villa terrace');return null
  }
- function update(p,t,time){const d=Math.hypot(p.x-site.x,p.z-site.z);root.visible=d<245;garden.visible=d<245;vegetation.update(d<80&&p.y<42?p:{x:1000,z:1000});updateFleet(p);const mood=time==='night'?'night':time==='sunset'?'sunset':'day';if(mood!==lightingTime){lightingTime=mood;gold.emissiveIntensity=mood==='night'?2.55:mood==='sunset'?1.65:.18;for(const [i,l] of lighting.entries())l.intensity=mood==='night'?10-i*.6:mood==='sunset'?7.8-i*.7:0;moored?.setEnvironment?.(time)}const lit=d<49&&p.y<36&&mood!=='day';for(const [i,l] of lighting.entries())l.visible=lit&&(tier==='high'||tier==='medium'&&i===0);if(d<60&&tier!=='low'){poolNormal.offset.x=t*.012;poolNormal.offset.y=t*.006}if(d<125){loadMoored();moored?.setEnvironment?.(time)}if(moored)moored.group.visible=d<230}
- return{root,site,solids,vegetation,walkSurface,vehicleSurface,update,pool,warmLights:lighting,parkedCars,get yacht(){return moored},get boatReady(){return boatReady},loadMoored,setTier(v){tier=v;vegetation.setTier(v);moored?.setTier(v);for(const mesh of meshList){mesh.castShadow=v!=='low'&&!mesh.material.transparent;mesh.receiveShadow=v!=='low'}},dispose(){disposed=true;vegetation.dispose();garden.removeFromParent();cheap.traverse(o=>{if(o.isMesh)o.geometry.dispose()});moored?.dispose();fleet.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownerTextures.forEach(t=>t.dispose())},berth:site.berth};
+ function update(p,t,time){const d=Math.hypot(p.x-site.x,p.z-site.z);root.visible=d<245;garden.visible=d<245;interior.update(p,tier);vegetation.update(d<80&&p.y<42?p:{x:1000,z:1000});updateFleet(p);const mood=time==='night'?'night':time==='sunset'?'sunset':'day';if(mood!==lightingTime){lightingTime=mood;gold.emissiveIntensity=mood==='night'?2.55:mood==='sunset'?1.65:.18;for(const [i,l] of lighting.entries())l.intensity=mood==='night'?10-i*.6:mood==='sunset'?7.8-i*.7:0;moored?.setEnvironment?.(time)}const lit=d<49&&p.y<36&&mood!=='day';for(const [i,l] of lighting.entries())l.visible=lit&&(tier==='high'||tier==='medium'&&i===0);if(d<60&&tier!=='low'){poolNormal.offset.x=t*.012;poolNormal.offset.y=t*.006}if(d<125){loadMoored();moored?.setEnvironment?.(time)}if(moored)moored.group.visible=d<230}
+ return{root,site,solids,vegetation,walkSurface,vehicleSurface,update,interior,interiorArtIds:interior.artIds,interiorInteractionPoints:interior.interactionPoints,pool,warmLights:lighting,parkedCars,get yacht(){return moored},get boatReady(){return boatReady},loadMoored,setTier(v){tier=v;vegetation.setTier(v);moored?.setTier(v);for(const mesh of meshList){mesh.castShadow=v!=='low'&&!mesh.material.transparent;mesh.receiveShadow=v!=='low'}},dispose(){disposed=true;vegetation.dispose();garden.removeFromParent();cheap.traverse(o=>{if(o.isMesh)o.geometry.dispose()});moored?.dispose();fleet.dispose();interior.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownerTextures.forEach(t=>t.dispose())},berth:site.berth};
 }

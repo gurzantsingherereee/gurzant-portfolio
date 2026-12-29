@@ -10,7 +10,7 @@ export function citySurface(material,kind,weather={value:0}){
  material.userData.citySurface=kind;material.userData.cityWeather=weather;
  // Same texture object = same source, UV channel and transform; only this
  // exact packed ARM case reuses an existing roughness sample for AO.
- const packed=()=>road&&material.roughnessMap&&material.roughnessMap===material.aoMap;
+ const packed=()=>(road||concrete||terrain)&&material.roughnessMap&&material.roughnessMap===material.aoMap;
  const previous=material.onBeforeCompile,previousKey=material.customProgramCacheKey?.call(material)||'';
  material.onBeforeCompile=(shader,renderer)=>{
   previous?.call(material,shader,renderer);shader.uniforms.uCityWet=weather;shader.uniforms.uCityDetail=detail;shader.uniforms.uCityClock=clock;
@@ -62,11 +62,11 @@ ${road?`// Nonmetal asphalt remains rough even when only damp. In true pooled
  // specular lobe becomes narrower rather than globally shiny.
  float cityDry=clamp(.74+(roughnessFactor-.55)*.26+(.5-fine)*.085,.63,.94);
  float cityDamp=mix(cityDry,max(.39,cityDry*.68),uCityWet);
- roughnessFactor=mix(cityDamp,mix(.21,.095,cityPuddle),cityPuddle);`:concrete?`roughnessFactor=clamp(mix(roughnessFactor,.72,uCityWet*.32),.50,1.);roughnessFactor=mix(roughnessFactor,.27,cityPuddle*.57);`:terrain?`roughnessFactor=clamp(.91+(fine-.5)*.09+(coarse-.5)*.06-uCityWet*.15,.70,.99);`:'roughnessFactor=clamp(roughnessFactor+(.5-coarse)*.035,.14,.62);'}`);
-  if(road||concrete){
+ roughnessFactor=mix(cityDamp,mix(.21,.095,cityPuddle),cityPuddle);`:concrete?`roughnessFactor=clamp(mix(roughnessFactor,.72,uCityWet*.32),.50,1.);roughnessFactor=mix(roughnessFactor,.27,cityPuddle*.57);`:terrain?`roughnessFactor=uCityDetail>.5?clamp(.89+(roughnessFactor-.86)*.52+(fine-.5)*.09+(coarse-.5)*.06-uCityWet*.15,.65,.99):clamp(.91+(fine-.5)*.09+(coarse-.5)*.06-uCityWet*.15,.70,.99);`:'roughnessFactor=clamp(roughnessFactor+(.5-coarse)*.035,.14,.62);'}`);
+  if(road||concrete||terrain){
    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`${nearNormal?'if(uCityDetail>.5){\n#include <normal_fragment_maps>\n}':'#include <normal_fragment_maps>'}
 #if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
- if(uCityWet>.01)normal=normalize(mix(normal,nonPerturbedNormal,cityPuddle*${road?'.86':'.45'}));
+ if(uCityWet>.01)normal=normalize(mix(normal,nonPerturbedNormal,${terrain?'uCityWet*.16':`cityPuddle*${road?'.86':'.45'}`}));
 #endif
  ${road?`// Close rain ripples: tiny view-space normal shifts in actual horizontal
  // film, absent at a distance or Low/Medium. No extra texture or screen pass.
@@ -82,6 +82,6 @@ ${road?`// Nonmetal asphalt remains rough even when only damp. In true pooled
    if(packed())shader.fragmentShader=shader.fragmentShader.replace('#include <aomap_fragment>',projectedAO);
   }
  };
- material.customProgramCacheKey=()=>previousKey+`-city-material-${kind}-v4-${packed()?1:0}-${nearNormal?1:0}`;
+ material.customProgramCacheKey=()=>previousKey+`-city-material-${kind}-v6-${packed()?1:0}-${nearNormal?1:0}`;
  material.needsUpdate=true;return material;
 }

@@ -2,6 +2,7 @@
  * Compressed binary GLB is fetched only inside Drone Mode; one asset per sample block. */
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {fetchGLB} from './asset-transport.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import modelUrl from './downtown/downtown.glb.bin?url';
 import sunsetUrl from './avenue/sunset_512.hdr?url';
@@ -40,8 +41,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
   if(typeof Image!=='undefined'&&item.image){const img=new Image();img.decoding='async';img.onload=()=>{if(closed||!img.naturalWidth||!img.naturalHeight)return;const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=lite?2:8;tex.needsUpdate=true;board.replaceTexture(tex);materialMaps.push(tex)};img.src=item.image}
  }
  const ready=(async()=>{
-  const response=await fetch(modelUrl);if(!response.ok)throw Error('Downtown GLB unavailable');
-  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const bytes=await fetchGLB(modelUrl);
   const gltf=await new GLTFLoader().parseAsync(bytes,'');if(closed){gltf.scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});return null}
   facadeKit.apply(gltf.scene);let removed=0,bakedFrames=0,skylineFaces=0,helipads=0;gltf.scene.traverse(o=>{if(!o.isMesh)return;helipads+=removeBakedHelipads(o);bakedFrames+=removeBakedCampaignFrames(o,layout.billboards);
   // Four authored façade glazing materials were nearly mirror-smooth. A

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { copyFileSync } from 'node:fs';
+import { airLosslessAssets } from './tools/air-lossless-assets.js';
 // Reuse the fingerprinted artwork for each new case study's link preview.
 const previews = {
   lloyd: 'wine-scale', havells: 'havells-pendant', zydus: 'complan',
@@ -9,6 +10,7 @@ const previews = {
 export default defineConfig({
   base: './',
   plugins: [
+    airLosslessAssets(),
     {name:'identity-first-load', transformIndexHtml(html) {
       const boot = "<script>(function(){var d=document.documentElement;try{if(matchMedia('(prefers-reduced-motion: reduce)').matches||sessionStorage.getItem('gurzant-intro-v1'))return;sessionStorage.setItem('gurzant-intro-v1','1');d.classList.add('gs-intro');var start=performance.now(),ended=false;function leave(){if(ended)return;ended=true;setTimeout(function(){d.classList.add('gs-intro-done');setTimeout(function(){d.classList.remove('gs-intro','gs-intro-done')},250)},Math.max(0,1050-(performance.now()-start)))}window.addEventListener('load',leave,{once:true});setTimeout(leave,1800)}catch(e){d.classList.remove('gs-intro','gs-intro-done')}})();</script>";
       const mark = "<div class=\"identity-preloader\" aria-hidden=\"true\"><div class=\"identity-preloader-inner\"><svg class=\"identity-preloader-mark\" viewBox=\"0 0 193 184\" focusable=\"false\"><path class=\"identity-preloader-frame\" fill=\"#151515\" d=\"M 59 12 H 132 L 170 50 H 133 L 121 38 H 70 L 38 70 V 113 L 70 145 H 116 L 90 172 H 59 L 12 125 V 58 Z\"/><path class=\"identity-preloader-fold\" fill=\"#FF5B26\" d=\"M 102 73 H 181 V 130 L 139 172 H 102 L 154 120 V 100 H 102 Z\"/></svg><span>GURZANT SINGH</span></div></div>";

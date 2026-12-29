@@ -2,6 +2,7 @@ import * as T from 'three';
 import {CAR_DRIVER} from './seated-driver.js';
 import {FLEET_VARIANTS,trafficVariant,makeFleetProxyGeometry} from './fleet-visuals.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {fetchGLB} from './asset-transport.js';
 export const CAR_CREDIT={name:'McLaren P1 GTR 2015',author:'LC Design ⓥⓘⓟ',source:'https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',changes:'Converted from the supplied USDZ, simplified geometry, resized textures, adjusted scale/orientation and wheel pivots. Added an original cockpit and adapted cloned glazing for the personalized driver. No sponsorship implied.'};
 let sportsPromise=null;
 export function loadSportsModel(){
@@ -38,12 +39,8 @@ export function prepareCarCockpit(wrapper){
 let fleetPromise=null;
 export function loadFleet(){
  if(!fleetPromise)fleetPromise=(async()=>{
-  const compressed=typeof DecompressionStream==='function',src=compressed?await import('./vehicles/generic-fleet.glb.gz?url'):await import('./vehicles/generic-fleet.glb?url');
-  const r=await fetch(src.default);if(!r.ok)throw Error('Fleet model unavailable');
-  let b=await r.arrayBuffer();
-  // Accept correctly content-decoded HTTP responses as well as stored gzip.
-  const h=new Uint8Array(b,0,Math.min(2,b.byteLength));
-  if(compressed&&h[0]===0x1f&&h[1]===0x8b)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const [compressed,raw]=await Promise.all([import('./vehicles/generic-fleet.glb.gz?url'),import('./vehicles/generic-fleet.glb?url')]);
+  const b=await fetchGLB([compressed.default,raw.default]);
   return (await new GLTFLoader().parseAsync(b,'')).scene;
  })().catch(e=>{fleetPromise=null;throw e});
  return fleetPromise;
