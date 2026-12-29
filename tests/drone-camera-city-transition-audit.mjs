@@ -8,7 +8,7 @@ const cache=JSON.parse(gunzipSync(fs.readFileSync('assets/drone/planning/organic
 const server=await createServer({configFile:false,logLevel:'error',server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'});let m;
 try{
  const load=n=>server.ssrLoadModule('/assets/drone/'+n+'.js'),[{buildScene},{projects},ped,cam,{createColliderQuery}]=await Promise.all(['scene','projects','pedestrian','camera-safety','spatial-colliders'].map(load)),t0=performance.now();
- const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})])),logo=new T.Texture();m=buildScene(null,textures,logo,true,{deferHDR:true,laneCache:cache});const v=m.villa,site=v.site,t=m.terrainProfile,sampler=m.cityLife.roadSurface,sp=createColliderQuery({projectBatch:ped.prepareWalkObstacles});sp.sync(m.colliders);
+ const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})])),logo=new T.Texture();m=buildScene(null,textures,logo,true,{deferHDR:true,laneCache:cache});const v=m.villa,site=v.site,t=m.terrainProfile,sampler=m.cityLife.roadSurface,sp=createColliderQuery({projectBatch:ped.prepareWalkObstacles});sp.sync(m.colliders);const rendered=createColliderQuery();rendered.sync([...(m.cameraSolids||[]),...(m.cityDetails?.cameraSolids||[])]);
  const actualFloor=(s,x,z)=>{let y=cam.cameraRoadFloor(Math.max(t.heightAt(x,z),t.waterAt(x,z)?.level??-Infinity),sampler.sampleLayers(x,z,true),s.y);const q=v.walkSurface(x,z,{priorY:s.y});if(q&&q.y<=s.y+.43)y=Math.max(y,q.y);return y};
  const solid=(p,b,r=.39)=>p[0]>b.minX-r&&p[0]<b.maxX+r&&p[1]>b.minY-r&&p[1]<b.maxY+r&&p[2]>b.minZ-r&&p[2]<b.maxZ+r;
  let poses=0,sky=0,overhead=0,inside=0,nearPlaneHits=0,examples=[],invalid=0,perMode={};
@@ -29,7 +29,7 @@ try{
       for(const yaw of [0,1.570796,3.141592,4.712389]){
        st.yaw=yaw;
        const want=ride==='walk'?ped.walkCameraPose(st,mode):ride==='drone'?cameraPose(st,mode):live?groundRideCameraPose(st,ride,mode):{position:[st.x+Math.sin(yaw)*6.8,st.y+2.75,st.z+Math.cos(yaw)*6.8],target:[st.x-Math.sin(yaw)*7,st.y+1,st.z-Math.cos(yaw)*7]};
-       const b=sp.camera(st,want.position,previous,4.6),floor=(x,z)=>ride==='walk'?actualFloor(st,x,z):cam.cameraRoadFloor(Math.max(t.heightAt(x,z),t.waterAt(x,z)?.level??-Infinity),sampler.sampleLayers(x,z,true),st.y,ride==='drone'?-.12:.45);
+       const b=[...sp.camera(st,want.position,previous,4.6),...rendered.camera(st,want.position,previous,4.6)],floor=(x,z)=>ride==='walk'?actualFloor(st,x,z):cam.cameraRoadFloor(Math.max(t.heightAt(x,z),t.waterAt(x,z)?.level??-Infinity),sampler.sampleLayers(x,z,true),st.y,ride==='drone'?-.12:.45);
        const p=cam.protectFlightCamera({state:st,wanted:want.position,target:want.target,boxes:b,floorAt:floor,mode:ride,firstPerson:mode===2,previous,previousTarget,smooth:previous?.length ? .12 : 1,manualLook:false,transitioning:live&&!!previous});
        const [dx,dy,dz]=p.target.map((v,j)=>v-p.position[j]),length=Math.hypot(dx,dy,dz),rise=dy/length;
        const hits=b.some(q=>solid(p.position,q)),rayEnd=p.position.map((v,j)=>v+(p.target[j]-v)*.18/length),near=b.some(q=>segmentHit(p.position,rayEnd,q,.01)!==null);
@@ -52,5 +52,5 @@ try{
   const state={x:20,y:20,z:20,yaw:.7},p=(ride==='drone'?cameraPose:ped.walkCameraPose)(state,mode,.2,pitch),q=cam.protectFlightCamera({state,wanted:p.position,target:p.target,mode:ride,firstPerson:mode===2,floorAt:()=>0,manualLook:true});
   assert.deepEqual(q.target,p.target,'manual pitch must remain exact');
  }
- console.log(JSON.stringify({site:[site.x,site.y,site.z],poses,skyOnly:sky,overhead,inside,nearPlaneHits,invalid,examples,perMode,cpuMs:performance.now()-t0},null,2));
+ console.log(JSON.stringify({site:[site.x,site.y,site.z],poses,cameraVisualSolids:(m.cameraSolids?.length||0)+(m.cityDetails?.cameraSolids?.length||0),skyOnly:sky,overhead,inside,nearPlaneHits,invalid,examples,perMode,cpuMs:performance.now()-t0},null,2));
 }finally{m?.dispose();await server.close()}

@@ -1,11 +1,28 @@
 // Follow-camera safety for *virtual* flight. Keep the near-plane volume outside
 // actual collision bounds, including ground slopes, and avoid rendering the
 // player's own drone/car from inside its model during a shortened follow shot.
-import {segmentHit} from './collision.js';
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const mix=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
 const finitePoint=p=>p?.length===3&&Array.from(p).every(Number.isFinite);
 function inside(p,b,r){return p[0]>b.minX-r&&p[0]<b.maxX+r&&p[1]>b.minY-r&&p[1]<b.maxY+r&&p[2]>b.minZ-r&&p[2]<b.maxZ+r}
+// Camera clearance is an OPEN padded volume, matching inside(). A ray
+// touching an edge while moving away or sliding along it is clear. The
+// game's general segmentHit deliberately treats touching as a collision;
+// reusing it here falsely pins every camera ray at t=0 on an exact face.
+export function cameraSegmentHit(a,b,box,pad=.4){
+ let lo=0,hi=1;
+ const tolerance=1e-8;
+ for(const [axis,min,max] of [[0,'minX','maxX'],[1,'minY','maxY'],[2,'minZ','maxZ']]){
+  // Numerical noise at the exact padded surface is not penetration.
+  const lower=box[min]-pad+tolerance,upper=box[max]+pad-tolerance,d=b[axis]-a[axis];
+  if(lower>=upper)return null;
+  if(Math.abs(d)<1e-9){if(a[axis]<=lower||a[axis]>=upper)return null;continue}
+  const t1=(lower-a[axis])/d,t2=(upper-a[axis])/d;
+  lo=Math.max(lo,Math.min(t1,t2));hi=Math.min(hi,Math.max(t1,t2));
+  if(hi<=lo)return null;
+ }
+ return lo;
+}
 const reach={drone:2.05,car:3.05,bike:2.2,cycle:2.2,walk:1.4};
 export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
  const lo=origin.map((x,i)=>Math.min(x,wanted[i])-pad),hi=origin.map((x,i)=>Math.max(x,wanted[i])+pad);
@@ -39,7 +56,7 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  const free=p=>finitePoint(p)&&p[1]>=ground(p)-.001&&!candidates.some(b=>inside(p,b,near));
  function safeSegment(a,b){
   if(!free(a)||!finitePoint(b))return null;
-  let maxT=1;for(const obstacle of candidates){const h=segmentHit(a,b,obstacle,near);if(h!==null)maxT=Math.min(maxT,Math.max(0,h-.012));}
+  let maxT=1;for(const obstacle of candidates){const h=cameraSegmentHit(a,b,obstacle,near);if(h!==null)maxT=Math.min(maxT,Math.max(0,h-.012));}
   const steps=Math.max(1,Math.ceil(dist(a,b)*maxT/.65));
   for(let i=1;i<=steps;i++){const t=maxT*i/steps,p=mix(a,b,t);if(!free(p))return mix(a,b,maxT*(i-1)/steps)}
   return mix(a,b,maxT);
@@ -54,7 +71,7 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
    // same storey at shoulder/chest height before lifting through a slab.
    outer:for(const h of [1.25,1.05,1.55])for(const radius of [0,.45,.85])for(const a of radius?[yaw,yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI]:[0]){
     const test=[state.x+Math.sin(a)*radius,state.y+h,state.z+Math.cos(a)*radius];
-    if(free(test)&&!candidates.some(b=>segmentHit(player,test,b,.06)!==null)){found=test;break outer}
+    if(free(test)&&!candidates.some(b=>cameraSegmentHit(player,test,b,.06)!==null)){found=test;break outer}
    }
   }
   if(!found)for(const y of [.45,.9,1.35,1.9,2.7,3.5]){const test=[anchor[0],anchor[1]+y,anchor[2]];if(free(test)){found=test;break}}

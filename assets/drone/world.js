@@ -42,6 +42,7 @@ import {lockFlightViewport} from './mobile-viewport.js';
 import {QualityGovernor,QUALITY_SETTINGS,RenderBudget,FramePacer} from './graphics-quality.js';
 import {useTouchControls} from './input-profile.js';
 import {createSimulationClock,SIMULATION_STEP} from './simulation-clock.js';
+import {restoreCanvasTarget,removeFailedPass} from './render-safety.js';
 import {createInteractionResolver,nativeInputOwns} from './interaction-resolver.js';
 import {createAirEventBus,AIR_EVENT} from './air-event-bus.js';
 import {createPlayerStateMachine,PLAYER_ACTION as PA} from './player-state-machine.js';
@@ -344,7 +345,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function applyGraphics(tier,notify=false){
     const settings=QUALITY_SETTINGS[tier];budget.reset(tier);lite=tier==='low';impactParticles?.setTier(tier);q('[data-fps]').textContent=(governor.fps?governor.fps+' FPS · ':'')+tier;
     if(renderer){renderer.shadowMap.enabled=!lite;model?.setGraphics?.(tier);
-      if(!settings.post){clearTimeout(graphicsTimer);graphicsTimer=0;aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();aoPass=bloom=outputPass=composer=renderPass=null;aoAttempted=false}
+      if(!settings.post){clearTimeout(graphicsTimer);graphicsTimer=0;disposePostprocessing();aoAttempted=false}
       else if(aoPass)aoPass.enabled=tier==='high';
       resize();if(settings.post&&model)queueHighGraphics(500)}
     if(notify)toast(governor.trial?'Testing Medium detail. Auto will return to Low if flight slows.':'Graphics adjusted to '+tier+' for smoother flight.');
@@ -422,9 +423,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   const groundIndex=makeGroundColliderIndex(),rideNotices=new Map();let lastRideNotice=-Infinity;
   function groundRideSurface(x,z,expectedY){return resolveGroundRideSurface(x,z,expectedY,{surface:model?.cityLife?.roadSurface,terrain:activeTerrain(),bounds:LIMITS,authored:model?.walkSurface});}
-  const buildings=createColliderQuery(),walkBuildings=createColliderQuery({projectBatch:prepareWalkObstacles}),walkProps=createColliderQuery(),emptyBounds=[];
+  const cameraVisualQuery=createColliderQuery(),cameraDetailsQuery=createColliderQuery(),buildings=createColliderQuery(),walkBuildings=createColliderQuery({projectBatch:prepareWalkObstacles}),walkProps=createColliderQuery(),emptyBounds=[];
   walkProps.sync(bazaarPropBounds);
   function staticQuery(){buildings.sync(model?.colliders||emptyBounds);return buildings}
+  function visualCameraBoxes(p,wanted,previous,pad=4.6){cameraVisualQuery.sync(model?.cameraSolids||emptyBounds);cameraDetailsQuery.sync(model?.cityDetails?.cameraSolids||emptyBounds);return [...cameraVisualQuery.camera(p,wanted,previous,pad),...cameraDetailsQuery.camera(p,wanted,previous,pad)]}
   const rideHullCache=new WeakMap();
   function surveyedRideHull(b){if(!physics)return b;if(rideHullCache.has(b))return rideHullCache.get(b);const q=prepareWalkObstacles([b])[0],out=q?.corners?.length>=3&&!q.kind?{...q,kind:'building'}:q;rideHullCache.set(b,out);return out;}
   function nearbyRideBoxes(s){groundIndex.sync(model?.colliders||[]);return [...[...groundIndex.nearby(s,15)].map(surveyedRideHull),...(model?.cityLife?.walkerObstacles?.(s)||[])];}
@@ -599,23 +601,30 @@ export async function startDrone({entry,onExit,runtime={}}) {
   // phase change, camera cut, frozen controls or HUD loss while free-flying.
   function startZoneIntro(d){zoneSeen.add(d.id);zoneIntro={d,elapsed:0};q('[data-zone-title]').textContent=d.name;q('[data-zone-event]').textContent=d.id==='village'&&stars(progress)>=2?'Baraat & kite festival unlocked':d.id==='drinks'&&stars(progress)>=3?'Street concert unlocked':d.id==='contact'&&stars(progress)>=5?'Rooftop fireworks unlocked':'Explore the real portfolio work';q('.zone-cinematic').hidden=false}
   let aoAttempted=false;
+  function resetCanvasTarget(force=false){restoreCanvasTarget(renderer,lastViewportW,lastViewportH,{force})}
+  function postprocessingSupported(){return !renderer?.extensions?.has||renderer.extensions.has('EXT_color_buffer_float')}
+  function disposePostprocessing(){
+    resetCanvasTarget(true);removeFailedPass(composer,aoPass);removeFailedPass(composer,bloom);removeFailedPass(composer,outputPass);try{composer?.dispose()}catch{}aoPass=bloom=outputPass=composer=renderPass=null;
+  }
   async function queueAO(){
-    if(aoAttempted||governor.tier!=='high'||!renderer?.capabilities?.isWebGL2||!composer||disposed)return;aoAttempted=true;
-    try{const {GTAOPass}=await import('three/addons/postprocessing/GTAOPass.js');if(disposed||!composer)return;
+    if(aoAttempted||governor.tier!=='high'||!renderer?.capabilities?.isWebGL2||!postprocessingSupported()||!composer||disposed)return;aoAttempted=true;
+    try{const {GTAOPass}=await import('three/addons/postprocessing/GTAOPass.js');if(disposed||!composer||governor.tier!=='high')return;
       aoPass=new GTAOPass(model.scene,model.camera,overlay.clientWidth,overlay.clientHeight);aoPass.blendIntensity=.42;
       aoPass.updateGtaoMaterial({radius:2.1,thickness:.45,distanceFallOff:1,samples:8,screenSpaceRadius:false});
       aoPass.updatePdMaterial({samples:8,radius:3});composer.insertPass(aoPass,1);resize(true);
-    }catch(e){console.warn('Optional ambient occlusion skipped',e?.message);aoPass?.dispose();aoPass=null;}
+    }catch(e){console.warn('Optional ambient occlusion skipped',e?.message);resetCanvasTarget(true);removeFailedPass(composer,aoPass);aoPass=null;}
   }
   function queueHighGraphics(delay=6500){
     clearTimeout(graphicsTimer);if(governor.tier==='low')return;if(!QUALITY_SETTINGS[governor.tier].post){graphicsTimer=setTimeout(()=>{if(!disposed&&governor.tier==='medium')model?.enableHDR?.()},delay);return}if(composer){queueAO();return}
-    graphicsTimer=setTimeout(()=>{if(disposed||!QUALITY_SETTINGS[governor.tier].post||!model||composer)return;try{model.enableHDR?.();composer=new EffectComposer(renderer);renderPass=new RenderPass(model.scene,model.camera);bloom=new UnrealBloomPass(new T.Vector2(overlay.clientWidth,overlay.clientHeight),.17,.31,.97);outputPass=new OutputPass();composer.addPass(renderPass);composer.addPass(bloom);composer.addPass(outputPass);resize(true);queueAO()}catch(e){console.warn('Optional high graphics skipped',e?.message);composer=null}},delay);
+    graphicsTimer=setTimeout(()=>{if(disposed||!QUALITY_SETTINGS[governor.tier].post||!model||composer)return;if(!postprocessingSupported()){governor.choose('medium');q('[data-quality]').value='medium';applyGraphics('medium');return}try{model.enableHDR?.();composer=new EffectComposer(renderer);renderPass=new RenderPass(model.scene,model.camera);bloom=new UnrealBloomPass(new T.Vector2(overlay.clientWidth,overlay.clientHeight),.17,.31,.97);outputPass=new OutputPass();composer.addPass(renderPass);composer.addPass(bloom);composer.addPass(outputPass);resize(true);queueAO()}catch(e){console.warn('Optional high graphics skipped',e?.message);disposePostprocessing()}},delay);
   }
   function renderFrame(scene,camera){
     if(!lite&&composer&&renderPass){
       renderPass.scene=scene;renderPass.camera=camera;if(aoPass){aoPass.scene=scene;aoPass.camera=camera;aoPass.enabled=governor.tier==='high'&&scene===model.scene&&camera.position.y<38;}
-      try{composer.render();return}catch(e){console.warn('AIR graphics fallback',e?.message);if(aoPass?.enabled){aoPass.enabled=false;try{composer.render();aoPass.dispose();composer.removePass(aoPass);aoPass=null;return}catch{}}governor.choose('low');q('[data-quality]').value='low';applyGraphics('low');}
-    }renderer.render(scene,camera);
+      const override=scene.overrideMaterial,autoClear=renderer.autoClear;
+      const recover=()=>{scene.overrideMaterial=override;if(autoClear!==undefined)renderer.autoClear=autoClear;resetCanvasTarget(true)};
+      try{resetCanvasTarget();composer.render();return}catch(e){console.warn('AIR graphics fallback',e?.message);recover();if(aoPass?.enabled){removeFailedPass(composer,aoPass);aoPass=null;try{composer.render();return}catch{recover()}}governor.choose('low');q('[data-quality]').value='low';applyGraphics('low');recover();}
+    }resetCanvasTarget();renderer.render(scene,camera);
   }
 
 
@@ -868,14 +877,14 @@ export async function startDrone({entry,onExit,runtime={}}) {
       // beside a ramp. Use only road top layers below its actual flight centre;
       // never pull a legitimately under-deck camera up through an overhead slab.
       const droneNearRoad=rideMode==='drone'&&state.y<=cameraFloor(state.x,state.z)+18;
-      const useRoadFloor=(groundCamera||droneNearRoad)&&roadLayers,authoredWalk=rideMode==='walk'&&(marine||model.villa||model.forestCabin),gradeMemo=useRoadFloor||authoredWalk?new Map():null;
+      const useRoadFloor=(groundCamera||droneNearRoad)&&roadLayers,authoredWalk=groundCamera&&(marine||model.villa||model.forestCabin||model.walkSurface),gradeMemo=useRoadFloor||authoredWalk?new Map():null;
       const followFloor=gradeMemo?(x,z)=>{const k=x+':'+z;if(gradeMemo.has(k))return gradeMemo.get(k);let y=cameraFloor(x,z);
        if(useRoadFloor)y=cameraRoadFloor(y,roadLayers(x,z,true),state.y,groundCamera?.45:-.12);
        // The mansion terrace, stair landings and private pier are measured
        // walkable surfaces, not necessarily members of the road index.
-       if(authoredWalk){const opts={priorY:state.y},q=marine?.walkSurface(x,z,opts)??model.villa?.walkSurface(x,z,opts)??model.forestCabin?.walkSurface(x,z,opts);if(q&&Number.isFinite(q.y)&&q.y<=state.y+.43)y=Math.max(y,q.y)}
+       if(authoredWalk){const opts={priorY:state.y},q=marine?.walkSurface(x,z,opts)??model.villa?.walkSurface(x,z,opts)??model.forestCabin?.walkSurface(x,z,opts)??model.walkSurface?.(x,z,opts);if(q&&Number.isFinite(q.y)&&q.y<=state.y+.43)y=Math.max(y,q.y)}
        gradeMemo.set(k,y);return y}:cameraFloor;
-      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,mode:rideMode,firstPerson:cameraMode===2,manualLook:Math.abs(lookPitch)>.02,transitioning:!firstFrame&&elapsed<cameraTransitionUntil,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
+      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...visualCameraBoxes(state,pose.position,previousEye),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,mode:rideMode,firstPerson:cameraMode===2,manualLook:Math.abs(lookPitch)>.02,transitioning:!firstFrame&&elapsed<cameraTransitionUntil,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
       if(protectedPose){cameraPosition.fromArray(protectedPose.position);cameraTarget.fromArray(protectedPose.target)}
       else{cameraPosition.lerp(new T.Vector3(...pose.position),smooth);cameraPosition.fromArray(protectCinematicEye(cameraPosition.toArray(),staticQuery().near(cameraPosition.x,cameraPosition.z,.4),cameraFloor));cameraTarget.lerp(new T.Vector3(...pose.target),smooth)}
       model.drone.visible=rideMode==='drone'&&(phase==='sweeping'||(!protectedPose?.hideOwn&&cameraMode!==2));firstFrame=false;

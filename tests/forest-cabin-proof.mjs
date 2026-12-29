@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {createForestCabin,FOREST_CABIN_FOOTPRINT} from '../assets/drone/forest-cabin.js';
+import {protectFlightCamera,cameraSegmentHit} from '../assets/drone/camera-safety.js';
 import {advanceWalk,pedestrianClear} from '../assets/drone/pedestrian.js';
 const scene=new T.Scene(),site={x:-5,y:7.3,z:-416},terrain={heightAt(x,z){return site.y+.007*Math.sin((x-site.x)*.8)*Math.cos((z-site.z)*.9)},waterAt(){return null}};
 for(const lite of [true,false]){
@@ -14,6 +15,25 @@ for(const lite of [true,false]){
  const ground=(x,z)=>({y:terrain.heightAt(x,z),kind:'ground'});
  const surf=(x,z,opts)=>m.walkSurface(x,z,opts)||ground(x,z);
  for(const b of m.solids){assert([b.minX,b.maxX,b.minY,b.maxY,b.minZ,b.maxZ].every(Number.isFinite));assert(b.maxX>b.minX&&b.maxY>b.minY&&b.maxZ>b.minZ);assert(b.minX>=site.x-11&&b.maxX<=site.x+11&&b.minZ>=site.z-12&&b.maxZ<=site.z+12)}
+ // Cast downward onto the actual charcoal roof triangles over the porch.
+ // Both underside and upper surface share the measured strip bounds.
+ const porchRoof=m.solids.filter(b=>b.id.includes('porch-roof-')||b.id.includes('porch-gutter'));
+ assert.equal(porchRoof.length,7);
+ const contains=(p,b)=>p.x>=b.minX-.002&&p.x<=b.maxX+.002&&p.y>=b.minY-.002&&p.y<=b.maxY+.002&&p.z>=b.minZ-.002&&p.z<=b.maxZ+.002;
+ let roofRays=0;
+ for(const x of [-4.6,-2,0,2,4.6])for(let z=4.24;z<=6.22;z+=.15){
+  const ray=new T.Raycaster(new T.Vector3(site.x+x,site.y+3.7,site.z+z),new T.Vector3(0,-1,0),0,1.25);
+  const hit=ray.intersectObject(m.root,true).find(h=>h.point.y>site.y+2.57&&h.point.y<site.y+3.16);
+  assert(hit,JSON.stringify({x,z}));
+  assert(porchRoof.some(b=>contains(hit.point,b)),'visible roof surface outside colliders '+JSON.stringify(hit.point));
+  roofRays++;
+ }
+ for(const z of [3.2,3.8,4.5,5.2]){
+  const state={x:site.x,y:site.y+.325,z:site.z+z,yaw:0};
+  const p=protectFlightCamera({state,wanted:[site.x+.1,state.y+2.75,site.z+5.15],target:[site.x,state.y+1.15,site.z+z-1.65],boxes:m.solids,mode:'walk',floorAt:()=>site.y+.30,manualLook:false});
+  assert(!porchRoof.some(b=>cameraSegmentHit(p.position,p.position,b,.39)!==null),'camera eye entered roof');
+ }
+ assert(roofRays===70);
  // Actual surface rays confirm exported floor/porch height matches geometry.
  for(const [x,z] of [[0,0],[.5,2.0],[-.5,4.5],[0,5.8]]){
   const floor=m.walkSurface(site.x+x,site.z+z);assert(floor);const ray=new T.Raycaster(new T.Vector3(site.x+x,floor.y+.06,site.z+z),new T.Vector3(0,-1,0),0,.13);

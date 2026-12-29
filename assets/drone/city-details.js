@@ -25,6 +25,30 @@ export const ORGANIC_LANDMARKS={
  farmPath:[[-79.2,106.6],[-70.8,105.2],[-61,106.6],[-52,107.6],[-45,108.0],[-41.4,105.6],[-37.0,102.7],[-32.7,101.6],[-30.3,100.45]],
  tractor:{x:-90,z:139},pump:{x:-40.2,z:104.5},dhaba:{x:-49,z:121},studioLab:{x:174.3,z:50},charpoys:[[-49.6,126.4],[-45.9,126.4]],baraat:{x:-73,z:147}
 };
+// Actual rendered Hill Viewpoint surfaces, not the old visual-only district
+// platform. Their survey footprints are unchanged; these are physical solid
+// decks, not highway layers or a route through the inside of a stage.
+export const HILL_WALKABLE_SURFACES=Object.freeze([
+ Object.freeze({id:'hill-sunset-deck',x:63,z:106,w:19,d:12,minY:0,top:1.30,kind:'plaza'}),
+ Object.freeze({id:'hill-open-air-stage',x:86,z:110,w:12,d:8,minY:0,top:2.0,kind:'stage'})
+]);
+export function hillSurfaceSolids(){
+ const out=HILL_WALKABLE_SURFACES.map(p=>({...aabb(p.x,(p.minY+p.top)/2,p.z,p.w,p.top-p.minY,p.d),kind:'transport-deck',id:p.id,landingSurface:'scenic-deck',landingLabel:p.kind==='stage'?'Clear stage':'Hill Viewpoint deck'}));
+ // The actual cylindrical base is contained by the sunset deck footprint;
+ // it extends below the upper deck and has no usable underpass.
+ out.push({...aabb(63,-.92,106,ORGANIC_LANDMARKS.hill.footRadius*2,3.1,ORGANIC_LANDMARKS.hill.footRadius*2*ORGANIC_LANDMARKS.hill.depthScale),id:'hill-landmark-base'});
+ for(let i=-3;i<=3;i++)out.push({...aabb(63+i*3,.9,112,.12,1.8,.15),id:'hill-deck-railing-post-'+i});
+ out.push({...aabb(63,1.8,112,19,.12,.14),id:'hill-deck-railing-top'});
+ return out;
+}
+export function hillWalkSurface(x,z,{priorY=null,spawnFromY=null}={}){
+ for(const p of HILL_WALKABLE_SURFACES){
+  if(Math.abs(x-p.x)>p.w/2-.035||Math.abs(z-p.z)>p.d/2-.035)continue;
+  if(Number.isFinite(priorY)&&Math.abs(priorY-p.top)>.43)continue;
+  if(Number.isFinite(spawnFromY)&&spawnFromY<p.top-.025)continue;
+  return {y:p.top,kind:p.kind};
+ }return null;
+}
 // Native dimensions of the *existing* checked-in campaign exports. The proof test reads
 // the WebP headers independently. A case with no image is never given substitute artwork.
 export const CAMPAIGN_SOURCE_PIXELS=Object.freeze({
@@ -141,7 +165,10 @@ export function chooseArtworkFacades(zone,projects,obstacles=[],layout=legacySur
 import {distanceToRoadNetwork,distanceToRailNetwork,distanceToMetroAccess} from './traffic-paths.js';
 export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkLayout=legacySurvey){
  const campaignPlanner=createCampaignFacadePlanner(artworkLayout),campaignGaps=[];
- const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],genericSites=[],placementRegistry=new Map();let night=false,wet=false,starCount=0,closed=false;const campaignMounts=[],nativeArt=new Set(),landmarks=[];
+ const mats=new Map(),textTex=[],chunks=new Map(),moving=[],lanterns=[],fireworks=[],events=[],frontages=[],interactionPoints=[],genericSites=[],placementRegistry=new Map();let night=false,wet=false,starCount=0,closed=false;const campaignMounts=[],nativeArt=new Set(),landmarks=[],cameraSolids=[];
+ // Register measured physical structures independently of streamed rendering,
+ // so a teleport/ride switch cannot briefly enter a still-decoding deck.
+ colliders.push(...hillSurfaceSolids());
  const ground=(x,z)=>activeTerrain()?.heightAt(x,z)??-.1;
  const mat=(color,emit=false)=>{const k=color+emit;if(!mats.has(k))mats.set(k,new T.MeshStandardMaterial({color,roughness:.77,metalness:.03,emissive:emit?color:'#000000',emissiveIntensity:emit?.7:0}));return mats.get(k)};
  const palette=['#bc5434','#e6bc67','#3b847d','#663f64','#f0dace','#a65686'];
@@ -237,8 +264,27 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
  function truck(p,x,z,c='#c24a36'){const g=new T.Group();p.add(g);g.position.set(x,0,z);box(g,0,1.1,0,2.2,2.1,5,c);box(g,0,1.8,1.35,2.2,1.1,2,'#f1c96e');box(g,0,1.9,2.38,1.7,.65,.12,'#274750');for(let i=-1;i<=1;i++)box(g,i*.65,1.65,-2.54,.45,.7,.13,palette[(i+3)%palette.length]);for(let s of [-1,1])for(let dz of [-1.55,1.5]){let o=cyl(g,s*1.09,.5,dz,.49,.49,.23,'#252827');o.rotation.z=Math.PI/2}return g}
  function boat(p,x,z){const g=new T.Group();p.add(g);g.position.set(x,.16,z);box(g,0,0,0,2.7,.55,6.3,'#b16d38');box(g,0,.3,0,2.35,.16,5.7,'#f5d49b');box(g,0,1.1,0,.12,1.8,.12,'#e7c995');mesh(new T.ConeGeometry(1.65,2.7,3), '#f2e8ce',g,0,1.4,0);moving.push({g,baseX:x,baseZ:z,boat:true});return g}
  function tower(p,x,z,w,h,d,c){colliders.push(aabb(p.position.x+x,h/2,p.position.z+z,w+.3,h+.3,d+.3));box(p,x,h/2,z,w,h,d,c);for(let k=1;k<h;k+=2.8){box(p,x,k,z+d/2+.05,w*.74,.86,.12,'#4b929c');box(p,x+w/2+.05,k,z,.12,.86,d*.75,'#4b929c')}box(p,x,h+.18,z,w+.3,.36,d+.3,'#d7d2b3')}
+ // Camera-only broad phase for previously render-only substantial static
+ // primitives. Capture actual transformed bounds before merged batching loses
+ // their object identities. Never submit them to vehicle/walk/drone contacts.
+ const cameraBounds=new T.Box3(),cameraSize=new T.Vector3();
+ function registerCameraSolids(p){
+  const skip=new Set([p.userData.shopProxies,...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g),...landmarks.map(l=>l.root)]);
+  p.updateMatrixWorld(true);let serial=0;
+  p.traverse(o=>{
+   if(!o.isMesh||o.isInstancedMesh||o.material?.transparent||o.material?.depthWrite===false||!['BoxGeometry','CylinderGeometry'].includes(o.geometry?.type))return;
+   for(let n=o;n&&n!==p;n=n.parent)if(skip.has(n)||!n.visible)return;
+   o.geometry.computeBoundingBox();cameraBounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);cameraBounds.getSize(cameraSize);
+   const {x:w,y:h,z:d}=cameraSize;if(Math.min(w,h,d)<.48||Math.max(w,d)<1.8||w*h*d<1.6)return;
+   const a=cameraBounds.min,b=cameraBounds.max;
+   // If actual physical collider already covers this whole primitive, there
+   // is no need to add another camera-only box.
+   if(colliders.some(q=>q.minX<=a.x+.06&&q.maxX>=b.x-.06&&q.minY<=a.y+.06&&q.maxY>=b.y-.06&&q.minZ<=a.z+.06&&q.maxZ>=b.z-.06))return;
+   cameraSolids.push({minX:a.x,maxX:b.x,minY:a.y,maxY:b.y,minZ:a.z,maxZ:b.z,id:'camera-only-'+p.name+'-'+serial++,kind:'camera-only',sourceGeometry:o.geometry.type});
+  });
+ }
  function batchChunk(p){
-   const skip=new Set([p.userData.shopProxies,...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g),...landmarks.map(l=>l.root)]);
+   registerCameraSolids(p);const skip=new Set([p.userData.shopProxies,...moving.map(m=>m.g),...lanterns.map(m=>m.o),...fireworks.map(m=>m.g),...events.map(m=>m.g),...landmarks.map(l=>l.root)]);
    const groups=new Map(),removes=[];p.updateMatrixWorld(true);const inv=p.matrixWorld.clone().invert();
    p.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.material.transparent||o.material.map||!o.geometry.attributes.uv)return;let n=o;while(n&&n!==p){if(skip.has(n))return;n=n.parent}const key=o.material.uuid;const entry=groups.get(key)||{material:o.material,geoms:[],cast:o.castShadow,receive:o.receiveShadow};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld));entry.geoms.push(g);groups.set(key,entry);removes.push(o)});
    for(const o of removes){o.removeFromParent();o.geometry.dispose()}
@@ -280,7 +326,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
    const {x:wx,z:wz}=ORGANIC_LANDMARKS.pump,x=wx-d.x,z=wz-d.z,y=ground(wx,wz);cyl(p,x,y+.62,z,.29,.38,1.24,'#71908a',14);box(p,x+1.1,y+.18,z,2.4,.20,.4,'#4e7775');sign(p,'TUBEWELL',x+.6,y+1.92,z+.28,2.6,.65);
    for(let i=0;i<4;i++){const k=new T.Mesh(new T.PlaneGeometry(1.8,1.8),new T.MeshBasicMaterial({color:palette[i],side:T.DoubleSide}));k.rotation.z=Math.PI/4;k.position.set(-12+i*9,10+i%2*2,-10);p.add(k);moving.push({g:k,baseX:k.position.x,baseZ:k.position.z,kite:true})}
   }
-  if(d.id==='contact'){shop(p,-24,12,'ROOFTOP CAFE','#b98355');const H=ORGANIC_LANDMARKS.hill,hill=cyl(p,H.x-d.x,-.92,H.z-d.z,H.topRadius,H.footRadius,3.1,'#8b9271',28);hill.scale.z=H.depthScale;box(p,0,.65,-25,19,1.3,12,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
+  if(d.id==='contact'){shop(p,-24,12,'ROOFTOP CAFE','#b98355');const H=ORGANIC_LANDMARKS.hill,hill=cyl(p,H.x-d.x,-.92,H.z-d.z,H.topRadius,H.footRadius,3.1,'#8b9271',28);hill.scale.z=H.depthScale;const deck=HILL_WALKABLE_SURFACES[0];box(p,deck.x-d.x,(deck.minY+deck.top)/2,deck.z-d.z,deck.w,deck.top-deck.minY,deck.d,'#b9976f');for(let i=-3;i<=3;i++)box(p,i*3,.9,-19, .12,1.8,.15,'#eee0c8');box(p,0,1.8,-19,19,.12,.14,'#eee0c8');sign(p,"LET'S TALK",0,3,-20,9,1.5)}
   // Original landmarks outside the central district: stadium and funfair.
   if(d.id==='tech'){cyl(p,45,.2,-30,12,12,.42,'#567b4d',32);const stand=mesh(new T.TorusGeometry(11,.8,6,40),'#e7d9c1',p,45,.8,-30);stand.rotation.x=Math.PI/2;sign(p,'STADIUM',45,2,-18,7,1.3)}
   if(d.id==='drinks'){const ring=mesh(new T.TorusGeometry(7,.13,8,40),'#e9ad68',p,39,8,-21);moving.push({g:ring,wheel:true});for(let i=0;i<12;i++){const a=i*Math.PI/6;box(p,39+Math.cos(a)*7,8+Math.sin(a)*7,-21,1.1,.85,1.2,palette[i%6])}box(p,39,3,-21,.35,6,.35,'#dde2d5');sign(p,'FUNFAIR',39,2,-18,6,1.3)}
@@ -290,7 +336,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   if(d.id==='village'){const g=new T.Group();p.add(g);g.position.set(ORGANIC_LANDMARKS.baraat.x-d.x,ground(ORGANIC_LANDMARKS.baraat.x,ORGANIC_LANDMARKS.baraat.z),ORGANIC_LANDMARKS.baraat.z-d.z-3.5);const t=truck(g,0,1,'#c48737');for(let i=0;i<8;i++){const a=box(g,-5+(i%4)*2,.75,4+Math.floor(i/4)*2,.44,1.5,.37,palette[i%6]);ball(g,a.position.x,1.72,a.position.z,.25,'#b9855b')}sign(g,'BARAAT / FESTIVAL',0,3,4,9,1.2);events.push({g,baseX:g.position.x,kind:'baraat',stars:2});for(let i=0;i<5;i++){const kite=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({color:palette[i],side:T.DoubleSide}));kite.rotation.z=Math.PI/4;kite.position.set(-10+i*4,13+i%2*2,9);g.add(kite)}}
   if(d.id==='drinks'){const g=new T.Group();p.add(g);g.position.set(ORGANIC_LANDMARKS.concert.x-d.x,ground(ORGANIC_LANDMARKS.concert.x,ORGANIC_LANDMARKS.concert.z),ORGANIC_LANDMARKS.concert.z-d.z);box(g,0,.55,0,9,1.1,5,'#5a486b');sign(g,'STREET CONCERT',0,2.7,2.55,7.3,1.28);for(let j=0;j<5;j++){box(g,-4+j*2,1.3,-1,.45,1.15,.35,palette[j]);ball(g,-4+j*2,2.15,-1,.25,'#b27b54')}events.push({g,baseX:g.position.x,kind:'concert',stars:3})}
   if(d.id==='village'||d.id==='contact'){for(let i=0;i<12;i++){const o=ball(p,-26+(i%6)*10,7+Math.floor(i/6)*2,-18+(i%3)*3,.31,mat('#ffc77d',true));lanterns.push({o,y:o.position.y,i})}}
-  if(d.id==='contact'){box(p,23,1,-21,12,2,8,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
+  if(d.id==='contact'){const stage=HILL_WALKABLE_SURFACES[1];box(p,stage.x-d.x,(stage.minY+stage.top)/2,stage.z-d.z,stage.w,stage.top-stage.minY,stage.d,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
     for(let j=0;j<3;j++){const g=new T.Group();g.position.set(-18+j*17,24+j*3,-31);p.add(g);for(let k=0;k<42;k++){const phi=k*2.399963,the=Math.acos(1-2*(k+.5)/42),r=2;ball(g,Math.cos(phi)*Math.sin(the)*r,Math.cos(the)*r,Math.sin(phi)*Math.sin(the)*r,.07,mat(j%2?'#ff905c':'#ffe09f',true),6)}fireworks.push({g,j})}}
   streetProp(p,'Rickshaw',-16,12);streetProp(p,'ScooterRed',17,15);streetProp(p,'TeaCart',-18,10,.3);streetProp(p,'MarketStall',18,8,-.3);
   const props=placementRegistry.get(p);if(props?.length){const inst=createBazaarFrontage(p,props,lite);inst.owner=p;inst.zone=d;inst.loaded=false;frontages.push(inst);inst.ready.then(()=>{inst.loaded=true;if(inst.root.visible&&p.userData.shopProxies)p.userData.shopProxies.visible=false}).catch(e=>{inst.root.visible=false;console.warn('District frontage load',e?.message)})}batchChunk(p);return p;
@@ -305,5 +351,5 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   for(const f of frontages){const near=f.owner.visible&&horizontalDistance(s,f.zone)<=Math.max(95,budget.propRadius+35)&&heightAboveGround<48;f.root.visible=near&&f.loaded;if(f.root.visible)frontCount++;if(f.owner.userData.shopProxies)f.owner.userData.shopProxies.visible=!f.root.visible;}
   detailStream.stats.activeFrontageKits=frontCount;
   for(const e of events){e.g.visible=starCount>=e.stars;e.g.position.x=e.baseX+(e.kind==='baraat'?Math.sin(t*.11)*.65:0)}for(const l of lanterns){l.o.visible=night&&starCount>=1;l.o.position.y=l.y+Math.sin(t*.4+l.i)*.5}for(const f of fireworks){const cycle=(t*.115+f.j*.27)%1;f.g.visible=night&&starCount>=5&&cycle>.12&&cycle<.88;f.g.scale.setScalar(.15+cycle*2.8)}for(const m of moving){if(!m.g.parent?.visible||heightAboveGround>45||horizontalDistance(s,{x:m.g.parent.position.x+m.g.position.x,z:m.g.parent.position.z+m.g.position.z})>budget.districtRadius)continue;if(m.boat){m.g.position.x=m.baseX+Math.sin(t*.2)*3;m.g.position.z=m.baseZ+Math.cos(t*.16)*2}else if(m.kite){m.g.position.x=m.baseX+Math.sin(t*.5)*1.4;m.g.rotation.y=Math.sin(t*.9)*.7}else if(m.wheel)m.g.rotation.z=t*.16}}
- return {update,environment,setStars,chunks,streaming:detailStream.stats,interactionPoints,genericSites,campaignMounts,campaignGaps,campaignPlanner,landmarks,dispose(){closed=true;landmarks.forEach(l=>l.dispose());nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
+ return {update,environment,setStars,chunks,streaming:detailStream.stats,interactionPoints,genericSites,campaignMounts,campaignGaps,campaignPlanner,landmarks,cameraSolids,walkSurface:hillWalkSurface,dispose(){closed=true;cameraSolids.length=0;landmarks.forEach(l=>l.dispose());nativeArt.forEach(t=>t.dispose());for(const c of campaignMounts){c.face.geometry.dispose();c.material.dispose()}frontages.forEach(f=>f.dispose());textTex.forEach(t=>t.dispose())}};
 }

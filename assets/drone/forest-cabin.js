@@ -109,7 +109,19 @@ export function createForestCabin(scene,site,terrain,{lite=false}={}){
  // Rustic roof treatment: timber rafter ends, porch lean-to and roof gutter.
  const porchCenter=4.88,porchSlope=.10;
  box(0,2.86,porchCenter,9.65,.16,2.89,roof,null,null,porchSlope);
- box(0,2.69,6.31,9.72,.16,.14,roofTrim);
+ // Six tight world-space strip AABBs follow the real rotated roof
+ // instead of a tall bounding block that would seal the open veranda.
+ // Apply precisely the same X rotation as the visible box above.
+ for(let j=0;j<6;j++){
+  const a=-2.89/2+j*2.89/6,b=a+2.89/6,ys=[],zs=[];
+  for(const y of [-.08,.08])for(const z of [a,b]){
+   ys.push(2.86+y*Math.cos(porchSlope)-z*Math.sin(porchSlope));
+   zs.push(porchCenter+y*Math.sin(porchSlope)+z*Math.cos(porchSlope));
+  }
+  const y0=Math.min(...ys),y1=Math.max(...ys),z0=Math.min(...zs),z1=Math.max(...zs);
+  solid(0,(y0+y1)/2,(z0+z1)/2,9.65,y1-y0,z1-z0,'porch-roof-'+j);
+ }
+ box(0,2.69,6.31,9.72,.16,.14,roofTrim,'porch-gutter');
  for(const x of [-4.38,-1.55,1.55,4.38]){
   box(x,1.50,5.92,.19,2.40,.19,trim,'porch-post-'+x);
   box(x,2.48,5.92,.35,.11,.35,barkDark);

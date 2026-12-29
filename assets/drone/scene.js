@@ -1,4 +1,5 @@
 import {SceneColliderList} from './spatial-colliders.js';
+import {collectCameraVisualSolids} from './camera-visual-bounds.js';
 import streetKitURL from './street-infrastructure/urban-infrastructure-lite.glb?url';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import busBayData from './planning/organic-bus-bay-data.json' with {type:'json'};
@@ -119,7 +120,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const cityWet={value:0,detail:{value:lite?0:2},clock:{value:0}};citySurface(asphalt,'road',cityWet);citySurface(concrete,'concrete',cityWet);citySurface(glass,'glass',cityWet)
  const lit=new T.MeshStandardMaterial({color:'#ffe2a1',emissive:'#ffc164',emissiveIntensity:.4,roughness:.45});
  const windowMat=new T.MeshStandardMaterial({color:'#8fa8aa',emissive:'#ffd0a0',emissiveIntensity:.08,roughness:.27,metalness:.55});
- const batches=new Map(),extraTextures=[],islands=[],baseDistricts=new Map(),padGroups=new Map(),colliders=new SceneColliderList();let oldBazaar=null,foodDecoded=false,downtown=null,closed=false,pureSky=null,pureSkyLoading=false;const frontageInstances=[],hdrPresets=new Map(),hdrLoading=new Set();
+ const batches=new Map(),extraTextures=[],islands=[],baseDistricts=new Map(),padGroups=new Map(),colliders=new SceneColliderList(),cameraSolids=new SceneColliderList();let oldBazaar=null,foodDecoded=false,downtown=null,closed=false,pureSky=null,pureSkyLoading=false;const frontageInstances=[],hdrPresets=new Map(),hdrLoading=new Set();
  const greeneryAssets=createGreeneryAssets();const avenueRoad=createAvenueRoad(lite,cityWet);const roadMaterial=cityRoadPBR(avenueRoad,asphalt,lite);const paving=mat('#dedbd2',.88,0),paver=originalPaverPBR();paving.map=paver.map;paving.normalMap=paver.normal;paving.normalScale.set(.53,.53);paving.userData.cityNearNormal=true;extraTextures.push(paver.map,paver.normal);citySurface(paving,'concrete',cityWet);const avenue=createPalmAvenue(scene,lite,colliders,greeneryAssets,cityWet);
  const staticRoot=new T.Group();scene.add(staticRoot);
  const streetLightPositions=LAMP_PLACEMENTS.map(p=>toWorld(p.x,p.z,3.7));
@@ -247,7 +248,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   batchPart(p);baseDistricts.set(d.id,p);return p;
  }
  function batchPart(p){
-  p.updateMatrixWorld(true);const inverse=p.matrixWorld.clone().invert(),entries=new Map(),remove=[];
+  collectCameraVisualSolids(p,cameraSolids,{prefix:p.name||'district'});p.updateMatrixWorld(true);const inverse=p.matrixWorld.clone().invert(),entries=new Map(),remove=[];
   p.traverse(o=>{if(!o.isMesh||o.material.transparent||o.material.map||!o.geometry.attributes.uv)return;const k=o.material.uuid+'-'+o.castShadow;const e=entries.get(k)||{m:o.material,cast:o.castShadow,geoms:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,o.matrixWorld));e.geoms.push(g);entries.set(k,e);remove.push(o)});
   remove.forEach(o=>{o.removeFromParent();o.geometry.dispose()});for(const e of entries.values()){const g=mergeGeometries(e.geoms,false);e.geoms.forEach(x=>x.dispose());if(g){const mesh=new T.Mesh(g,e.m);mesh.castShadow=e.cast;mesh.receiveShadow=!lite;p.add(mesh)}}
  }
@@ -374,7 +375,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  // Small stalls and trees at central square approach, not on the roadway.
  for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4,x=Math.cos(a)*25,z=Math.sin(a)*25;box(2.3,1.2,1.6,wood,staticRoot,x,.6,z);box(2.7,.14,2,orange,staticRoot,x,2.3,z);for(const s of [-1,1])box(.08,2.1,.08,steel,staticRoot,x+s,1.2,z);palm(staticRoot,x*1.2,z*1.2,i)}
  // Batch all static opaque pieces, keeping the real artwork and contact shadows intact.
- staticRoot.updateMatrixWorld(true);
+ collectCameraVisualSolids(staticRoot,cameraSolids,{prefix:'static-city'});staticRoot.updateMatrixWorld(true);
  const list=[];staticRoot.traverse(o=>{if(o.isMesh&&!o.material.transparent){const k=o.material.uuid+'-'+o.castShadow;const b=batches.get(k)||{m:o.material,cast:o.castShadow,geometries:[]};const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(o.material===asphalt)projectWorldUV(g,4);else if(o.material===paving)projectWorldUV(g,2.4);b.geometries.push(g);batches.set(k,b);list.push(o)}});
  for(const o of list){o.removeFromParent();o.geometry.dispose()}
  for(const b of batches.values()){const g=mergeGeometries(b.geometries,false);b.geometries.forEach(v=>v.dispose());if(g){const o=new T.Mesh(g,b.m);o.castShadow=b.cast;o.receiveShadow=!lite;scene.add(o)}}
@@ -526,7 +527,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   }
   rainField.update(cam.position,elapsed);balloon.update(cam,elapsed,quality,time,weather);
  }
- return {scene,camera,drone,rotors,environment,update,streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},setGraphics(tier){
+ return {scene,camera,drone,rotors,environment,update,streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,cameraSolids,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},setGraphics(tier){
  const previousQuality=quality;quality=tierBudget(tier)===tierBudget('low')?'low':tier;const b=tierBudget(quality);
  cityWet.detail.value=skyUniform.detail.value=waterU.detail.value=b.detail;lastSelection=null;
  beach.setTier(quality);villa?.setTier(quality);forestVegetation.setTier(quality);forestCabin.setTier(quality);localGrass.setTier(quality);infillInstances.setTier?.(quality);surveyedLamps.setTier(quality);avenue.setGraphics(quality);cityGreenery.setTier(quality);cityLighting?.setTier(quality);trafficContacts.set(quality,time);trafficHeadlights.set(quality,time);

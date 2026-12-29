@@ -27,6 +27,7 @@ function supportGrade(terrain,p,roof,sampleRoadLayers=null){
 function isSupport(b,c){
  if(c.kind==='roof')return b===c.support||(inside(c,b,.75)&&roofLike(b)&&Math.abs(b.maxY-c.surfaceY)<.30);
  if(c.kind==='bridge')return b.kind==='transport-deck'&&Math.abs(b.maxY-c.surfaceY)<.34;
+ if(c.kind==='scenic-deck')return b===c.support||b.id===c.support?.id&&b.landingSurface==='scenic-deck'&&Math.abs(b.maxY-c.surfaceY)<.16;
  return false;
 }
 // Test full descent shaft and rotor footprint, rather than just the drone centre.
@@ -84,6 +85,12 @@ export function resolveLandingTarget(s,{terrain,staticBoxes=[],movingBoxes=[],pa
   const surfaceY=supportGrade(terrain,s,{kind:'bridge',y:h.y},sampleRoadLayers);if(surfaceY!==null)candidates.push({kind:'bridge',x:s.x,z:s.z,surfaceY,label:'Clear bridge deck'});
  }
  const ground=supportGrade(terrain,s,null);if(ground!==null)candidates.push({kind:'ground',x:s.x,z:s.z,surfaceY:ground,label:'Clear ground'});
+ // Explicit measured scenic decks are not public road bridges and are
+ // not arbitrary low roof AABBs. Reuse actual nine-ray flat-surface proof
+ // at execution; their separate kind preserves safe walking on the top.
+ for(const b of boxes){if(b.kind!=='transport-deck'||b.landingSurface!=='scenic-deck'||!b.id||!inside(s,b)||b.maxY>s.y+.08)continue;
+  const y=preview?b.maxY:probeRoof?.(s,b,s);if(Number.isFinite(y)&&Math.abs(b.maxY-y)<.08)candidates.push({kind:'scenic-deck',x:s.x,z:s.z,surfaceY:y,support:b,label:b.landingLabel||'Clear scenic deck',needsRoofProof:preview});
+ }
  for(const b of boxes){if(!roofLike(b)||!inside(s,b)||b.maxY>s.y+.08)continue;
   const y=preview?b.maxY:probeRoof?.(s,b,s);if(Number.isFinite(y)&&Math.abs(b.maxY-y)<1.8)candidates.push({kind:'roof',x:s.x,z:s.z,surfaceY:y,support:b,label:preview?'Check rooftop':'Clear rooftop',needsRoofProof:preview});
  }
