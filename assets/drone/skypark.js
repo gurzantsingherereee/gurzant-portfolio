@@ -57,19 +57,54 @@ export function createSkyPark(scene,colliders,terrain,beach){
  }
  function board(g,x,z,id,back=false){
   const item=projects.find(p=>p.id===id);if(!item?.image)return;
-  const w=5.6,h=3.8,sgn=back?-1:1;
+  const w=item.video?4.8:5.6,h=item.video?4.8:3.8,sgn=back?-1:1;
   block(g,ink,x,1.25,z,.45,2.5,.4,true);block(g,ink,x,4,z,w+.27,h+.27,.24,true);
   const face=mesh(g,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({toneMapped:false}),x,4,z+sgn*.14);
   face.rotation.y=back?Math.PI:0;face.visible=false;
-  screens.push({g,item,face,w,h,x:g.position.x+x,z:g.position.z+z})
+  const reverse=face.clone();reverse.rotation.y+=Math.PI;reverse.position.z=z-sgn*.14;g.add(reverse);
+  block(g,orange,x,4+h/2+.16,z,w+.27,.07,.3);
+  screens.push({g,item,face,reverse,w,h,x:g.position.x+x,z:g.position.z+z})
  }
- let dead=false;
+ let dead=false,playing=null;
+ // Share one decoder across both sides of the nearest video board.
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ function display(s,tex,r){
+  for(const face of [s.face,s.reverse]){
+   face.scale.set(Math.min(s.w,s.h*r),Math.min(s.h,s.w/r),1);
+   face.material.map=tex;face.material.needsUpdate=true;face.visible=true
+  }
+ }
+ function stopFilm(){
+  if(!playing)return;
+  const {s,v,tex}=playing;playing=null;
+  v.onplaying=v.onerror=null;v.pause();v.removeAttribute('src');v.load();
+  display(s,s.cover,s.ratio);tex.dispose()
+ }
+ function screenMotion(p){
+  let near=null,d=46;
+  if(!document.hidden&&!reduce.matches&&!navigator.connection?.saveData){
+   for(const s of screens)if(s.g.visible&&s.cover&&s.item.video&&!s.blocked){
+    const dist=Math.hypot(p.x-s.x,p.z-s.z);
+    if(dist<d){d=dist;near=s}
+   }
+  }
+  if(near===playing?.s||(!near&&!playing))return;
+  stopFilm();if(!near)return;
+  const v=document.createElement('video');v.playsInline=v.muted=v.defaultMuted=v.loop=true;
+  v.src=near.item.video;
+  const tex=new T.VideoTexture(v);tex.colorSpace=T.SRGBColorSpace;
+  playing={s:near,v,tex};
+  v.onplaying=()=>{if(playing?.v===v)display(near,tex,v.videoWidth/v.videoHeight)};
+  const blocked=()=>{if(playing?.v===v){near.blocked=true;stopFilm()}};
+  v.onerror=blocked;v.play().catch(blocked)
+ }
+ document.addEventListener('visibilitychange',stopFilm);
  function requestScreen(s){
   s.requested=true;
   new T.TextureLoader().load(s.item.image,t=>{
    if(dead){t.dispose();return}
    const r=t.image.width/t.image.height;t.colorSpace=T.SRGBColorSpace;loaded.push(t);
-   s.face.scale.set(Math.min(s.w,s.h*r),Math.min(s.h,s.w/r),1);s.face.material.map=t;s.face.material.needsUpdate=true;s.face.visible=true
+   s.cover=t;s.ratio=r;display(s,t,r)
   },undefined,()=>{s.face.visible=false})
  }
  const airport=group(206,B,-390,215);
@@ -166,12 +201,13 @@ export function createSkyPark(scene,colliders,terrain,beach){
    if(park.visible){wheel.rotation.z=t*.21;for(let c of cabins)c.rotation.z=-wheel.rotation.z}
    for(const {g,toy,z} of animated)if(g.visible){toy.position.z=z+1.48*Math.sin(t*2);toy.position.y=.9+1.7*Math.cos(t*2)**2}
    for(let s of screens)if(s.g.visible&&!s.requested&&Math.hypot(p.x-s.x,p.z-s.z)<72)requestScreen(s);
+   screenMotion(p);
    const dx=(t*12)%720-360,dy=Math.max(0,Math.abs(dx)-52);
    airliner.position.set(205+dx,8.46+dy*.48,-390);
    airliner.rotation.order='YXZ';airliner.rotation.x=Math.sign(dx)*Math.min(.39,dy*.024);
    airliner.visible=Math.hypot(p.x-airliner.position.x,p.z+390)<215;
   },
-  dispose(){dead=true;for(let m of batches)m.dispose();for(let x of [...geometry,...materials,...loaded])x.dispose();
+  dispose(){dead=true;document.removeEventListener('visibilitychange',stopFilm);stopFilm();for(let m of batches)m.dispose();for(let x of [...geometry,...materials,...loaded])x.dispose();
    airliner.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}});root.removeFromParent();airliner.removeFromParent()}
  }
 }
