@@ -5,6 +5,12 @@ import {DISTRICTS,LAUNCH,ROAD_LINKS} from '../assets/drone/flight.js';
 import {walkSurface} from '../assets/drone/pedestrian.js';
 import {AVENUE,toWorld} from '../assets/drone/avenue/layout.js';
 import {roadRibbon,roadStrip} from '../assets/drone/road-ribbon.js';
+import {activeTransport} from './active-transport-fixture.mjs';
+import {ORGANIC_CITY,planNearest} from '../assets/drone/planning/organic-plan.js';
+import {sampleLane,createOrganicTraffic,vehicleOverlap,vehicleSpec} from '../assets/drone/planning/organic-lane-network.js';
+import {organicSample} from '../assets/drone/planning/organic-roads.js';
+import {METRO_TRACKS,METRO_LOOP,metroRoutes} from '../assets/drone/metro-network.js';
+import {mountainClosestRoad} from '../assets/drone/planning/mountain-geography.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),studio=DISTRICTS.find(d=>d.id==='studio'),food=DISTRICTS.find(d=>d.id==='food');
 const ids=r=>r.a.id+'-'+r.b.id;
 const same=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<1e-8;
@@ -35,19 +41,40 @@ test('continuous ribbons use path points, true world height, normals and path-fo
   g.dispose();side?.dispose();
  }
 });
-test('NPC lanes and player drive snapping share the actual curves and avoid occupied junction centers',()=>{
- const curved=trafficRoutes().filter(r=>r.road?.curved);
- assert(curved.length>=16);
- for(const r of curved)for(let f=.03;f<.99;f+=.07){const p=samplePath(r.path,r.path.length*f),hit=nearestPathPoint(p,r.road.path);assert(hit.distance>2.5&&hit.distance<2.9,ids(r.road));assert(closestRoad(p).distance<.1)}
- const lanes=trafficRoutes().filter(r=>r.road?.a===LAUNCH);for(const r of lanes)assert(Math.hypot(r.path.points[0].x-LAUNCH.x,r.path.points[0].z-LAUNCH.z)>25);
- const f=curved.filter(r=>r.road.a===LAUNCH).flatMap(r=>Array.from({length:r.count},(_,index)=>({route:r,index,count:r.count,type:'sedan'})));
- for(let i=0;i<180;i++){tickFleet(f,.11,i*.11);for(let j=0;j<f.length;j++)for(let k=j+1;k<f.length;k++)assert(!trafficOverlap(f[j].pose,f[k].pose,f[j].footprint,f[k].footprint))}
+test('Active NPC lanes and player snaps use the same directed, level-aware roads including the rural gateway',()=>{
+ const {network:n,dispose}=activeTransport();try{
+  assert(n.cacheHit);assert.equal(n.lanes.length,802);assert.equal(n.turns.length,1768);
+  let nSamples=0,worst=0;
+  for(const l of n.lanes)for(const f of [.07,.21,.39,.57,.75,.93]){
+   const p=sampleLane(l.path,l.path.length*f),q=closestRoad({...p,y:p.y+.1,levelAware:true});
+   assert(q&&q.distance<.1&&Math.abs(q.y-p.y)<.15,'active lane snap '+l.id+' '+f+' / '+q?.distance);
+   assert(n.paved(p,0),'active lane leaves real road '+l.id);nSamples++;worst=Math.max(worst,q.distance);
+  }
+  // The rural gateway continues to route onto the real scenic road rather
+  // than an urban lane far behind it.
+  const rural=mountainClosestRoad({x:-95,z:-548,y:8.75});
+  assert(rural);const hit=closestRoad({...rural,y:rural.y+.1,levelAware:true});
+  assert(hit?.road===rural.road&&hit.distance<.2);
+  const sim=createOrganicTraffic(n,{maxVehicles:36,seed:81});let peak=0,poses=0;
+  for(let i=0;i<300;i++){
+   const p=i<150?{x:0,y:4.4,z:5}:{x:22,y:6.5,z:-218},v=sim.update(p,.1,i*.1).filter(o=>o.active);
+   peak=Math.max(peak,v.length);for(const a of v){assert(n.paved(a.pose,0),'active vehicle departed pavement');poses++;}
+   for(let j=0;j<v.length;j++)for(let k=j+1;k<v.length;k++)assert(!vehicleOverlap(v[j].pose,v[k].pose,vehicleSpec(v[j].type),vehicleSpec(v[k].type)));
+  }
+  assert(nSamples===4812&&peak>=10&&poses>=1800);console.log('Active lane snap probes',nSamples,'worst metres',worst,'traffic poses',poses,'peak',peak);
+ }finally{dispose()}
 });
-test('walking, lake bypass and separate straight rail corridors remain geometrically consistent',()=>{
- for(const r of roadRoutes())for(let f=.10;f<.91;f+=.08){const p=samplePath(r.path,r.len*f),s=walkSurface(p.x,p.z,{priorY:.06});assert(s,['water on',ids(r),f]);assert(['road','junction','landing pad'].includes(s.kind),s.kind)}
- const r=roadRoutes().find(r=>ids(r)==='drinks-beauty');
- for(let i=0;i<90;i++){const a=i*Math.PI/45,p={x:-140+20*Math.cos(a),z:-69+14*Math.sin(a)};assert(nearestPathPoint(p,r.path).distance>ROAD_WIDTH/2+2.06)}
- const rails=railRoutes();assert.equal(rails.length,8);for(let i=0;i<rails.length;i++){const r=rails[i],n=rails[(i+1)%rails.length];assert(r.path.points.length>2);assert(Math.hypot(r.end.x-n.start.x,r.end.z-n.start.z)<.01);}
-
- assert.equal(walkSurface(LAUNCH.x+8,LAUNCH.z,{priorY:.06}).kind,'junction');
+test('Active 292 roads and dual-track metro retain continuous physical pedestrian grade without walking into water',()=>{
+ const {terrain,dispose}=activeTransport();try{
+  let samples=0,wet=0,worst=0;
+  for(const r of ORGANIC_CITY.roads)for(let d=1;d<r.path.length-.8;d+=.5){
+   const p=organicSample(r,d),q=walkSurface(p.x,p.z,{priorY:p.y+.025}),water=terrain.waterAt(p.x,p.z,.02);
+   assert(q&&Math.abs(q.y-p.y)<.5,'active walk floor '+r.id+' '+d);samples++;worst=Math.max(worst,Math.abs(q.y-p.y));
+   if(water){wet++;assert(r.grade&&q.y>=water.level+.19,'walkable water without actual raised deck '+r.id);}
+  }
+  assert(samples>23000&&wet>400);assert.equal(METRO_TRACKS.length,2);assert(METRO_LOOP.length>1500);
+  for(const track of METRO_TRACKS){const a=track.path.points[0],b=track.path.points.at(-1);assert(same(a,b));}
+  const routes=metroRoutes();assert.equal(routes.length,8);for(let i=0;i<routes.length;i++)assert(same(routes[i].end,routes[(i+1)%routes.length].start));
+  assert(walkSurface(LAUNCH.x,LAUNCH.z,{priorY:.06}));console.log('Active walk probes',samples,'raised water crossings',wet,'worst metres',worst);
+ }finally{dispose()}
 });

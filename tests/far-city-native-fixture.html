@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Native far-city render profile</title><style>body{margin:0}canvas{display:block}</style></head><body>
+<script type="module">
+import * as T from 'three';
+import {buildScene} from '../assets/drone/scene.js';
+import {createArtworkStream} from '../assets/drone/artwork-stream.js';
+import {cameraPose,freshFlight} from '../assets/drone/flight.js';
+import {cameraFov} from '../assets/drone/camera-profiles.js';
+import {createContinentalHighway} from '../assets/drone/continental-highway.js';
+import {createContinentalProfile,createContinentalTerrain} from '../assets/drone/planning/continental-terrain.js';
+import {createRegionalFeatureStream} from '../assets/drone/regional-feature-stream.js';
+import {createContinentalLife} from '../assets/drone/continental-life.js';
+import laneCacheURL from '../assets/drone/planning/organic-lane-cache-data.json.gz?url';
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,alpha:false,powerPreference:'low-power'});renderer.setSize(390,844);renderer.setPixelRatio(Math.sqrt(185000/(390*844)));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.enabled=false;document.body.append(renderer.domElement);
+ const bytes=new Uint8Array(await(await fetch(laneCacheURL)).arrayBuffer()),laneCache=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(new TextDecoder().decode(bytes));
+ const artwork=createArtworkStream({limit:1,radius:100,size:384}),model=buildScene(renderer,artwork.textures,artwork.logo,true,{deferHDR:true,laneCache});
+ const baseExtension=createContinentalProfile(model.terrainProfile,{capitalGround:model.organicTerrain.ground,capitalGrid:model.organicTerrain.stats.grid});
+ const highway=createContinentalHighway(model.scene,{terrain:baseExtension,groundMesh:model.organicTerrain.ground,material:model.roadMaterial});highway.regradeForest(model);
+ const continent=createContinentalTerrain(model.scene,{profile:highway.profile,tier:'low'});model.setContinentalProfile(highway.profile,{nearObstacles:(x,z,r)=>continent.nearObstacles(x,z,r)});
+ const region=createRegionalFeatureStream(model.scene,{profile:highway.profile,tier:'low',nearObstacles:(x,z,r)=>continent.nearObstacles(x,z,r),hasTileAt:(x,z)=>continent.hasTileAt(x,z)});
+ const life=createContinentalLife(model.scene,{terrain:highway.profile,terrainLayer:continent,tier:'low'});
+ await Promise.allSettled([model.infill.ready,model.roadMaterial.ready,model.avenueRoad.ready,model.streetDetails.ready,model.avenue.ready].filter(Boolean));
+ let elapsed=0,draws=[],hooks=new WeakSet();
+ function addHooks(){
+  model.scene.traverse(o=>{if(!o.isMesh||hooks.has(o))return;hooks.add(o);const previous=o.onBeforeRender;o.onBeforeRender=function(...args){previous?.apply(this,args);const g=this.geometry,n=Math.min(g.drawRange.count,(g.index?.count??g.attributes.position.count)-g.drawRange.start),tri=n/3*(this.isInstancedMesh?this.count:1);let root=this;while(root.parent&&root.parent!==model.scene)root=root.parent;draws.push({mesh:this.name||this.geometry.type,root:root.name||'root/'+root.id,mat:this.material?.name||this.material?.type,tri:Math.round(tri),id:this.id});};});
+ }
+ const end=highway.stats.end;
+ const state={...freshFlight(),x:end.x,z:end.z,y:end.y+5,rideMode:'drone',walking:false,yaw:3.20886};
+ function update(s,frames=1){const pose=cameraPose(s,0);model.camera.aspect=390/844;model.camera.fov=cameraFov('drone',0,{portrait:true,speed:0});model.camera.updateProjectionMatrix();model.camera.position.fromArray(pose.position);model.camera.lookAt(...pose.target);model.drone.position.set(s.x,s.y,s.z);model.drone.rotation.y=s.yaw;for(let f=0;f<frames;f++){model.update(s,elapsed+=.17,model.camera);continent.update(s);region.update(s);life.update(s,elapsed,{quality:'low',heightAboveGround:s.y-highway.profile.heightAt(s.x,s.z)});}model.distantVista.mesh.visible=false;}
+ function capture(s,frames=1){update(s,frames);draws=[];addHooks();renderer.render(model.scene,model.camera);model.restoreRenderStreams();const roots={};for(const d of draws){const v=roots[d.root]??={tri:0,draws:0};v.tri+=d.tri;v.draws++;}return{calls:renderer.info.render.calls,tri:renderer.info.render.triangles,roots:Object.entries(roots).sort((a,b)=>b[1].tri-a[1].tri).slice(0,30),top:draws.sort((a,b)=>b.tri-a.tri).slice(0,25),glError:renderer.getContext().getError(),tiles:continent.stats};}
+ window.qa={capture:(yaw=3.20886)=>capture({...state,yaw},10),local:()=>capture({...freshFlight(),rideMode:'drone',walking:false,yaw:0},5),framebuffer:()=>renderer.domElement.toDataURL(),roots:()=>model.scene.children.map(o=>({id:o.id,name:o.name,type:o.type,visible:o.visible})),model,renderer,state};
+ window.ready=true;
+}catch(error){window.error=String(error.stack||error);console.error(error)}
+</script></body></html>

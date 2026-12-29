@@ -55,7 +55,7 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
     if(o.material.name!=='river water'&&x>25&&x<45&&z>-1&&z<7){pos.setZ(i,z+10);changed=true}}
    if(changed){pos.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()}
   }if(o.material.name==='river water'&&waterMaterial){o.material.dispose();o.material=waterMaterial;o.castShadow=false;}});
-  root.userData.bakedSkylineTrianglesRemoved=skylineFaces;root.userData.roofHelipadTrianglesRemoved=helipads;root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;root.add(gltf.scene);root.add(createDowntownStreetfront(layout));return root
+  root.userData.bakedSkylineTrianglesRemoved=skylineFaces;root.userData.roofHelipadTrianglesRemoved=helipads;root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;gltf.scene.name='original-downtown-glb-host';root.add(gltf.scene);root.add(createDowntownStreetfront(layout));return root
  })();
  return{root,ready,get facadeMaterials(){return facadeKit.stats()},dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose());facadeKit.dispose()}};
 }

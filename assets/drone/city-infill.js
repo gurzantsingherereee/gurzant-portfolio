@@ -33,17 +33,19 @@ export function buildInfillBuckets(placements,cellSize=INFILL_BUCKET_METRES){
  return{buckets:[...buckets.values()],placementMatrices:matrices,placementBounds};
 }
 const frustum=new T.Frustum(),viewProjection=new T.Matrix4(),expanded=new T.Box3(),eye=new T.Vector3();
-export function selectInfillBuckets(buckets,camera,tier='high'){
+export function selectInfillBuckets(buckets,camera,tier='high',{farCity=false}={}){
  if(!camera?.isCamera)return buckets;
  const p=streamBudget(tier);camera.updateWorldMatrix(true,false);camera.getWorldPosition(eye);viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(viewProjection);
- return buckets.filter(b=>b.bounds.distanceToPoint(eye)<=p.proxyRadius&&(frustum.intersectsBox(expanded.copy(b.bounds).expandByScalar(p.padding))||(p.shadowRadius>0&&b.bounds.distanceToPoint(eye)<=p.shadowRadius)));
+ const radius=farCity?Math.min(4000,camera.far+32):p.proxyRadius;
+ return buckets.filter(b=>b.bounds.distanceToPoint(eye)<=radius&&(frustum.intersectsBox(expanded.copy(b.bounds).expandByScalar(p.padding))||(!farCity&&p.shadowRadius>0&&b.bounds.distanceToPoint(eye)<=p.shadowRadius)));
 }
 const horizontalBoxDistance=(p,b)=>Math.hypot(Math.max(b.min.x-p.x,0,p.x-b.max.x),Math.max(b.min.z-p.z,0,p.z-b.max.z));
-export function selectInfillLOD(grid,placements,camera,tier='low',{player=null,height=null}={}){
+export function selectInfillLOD(grid,placements,camera,tier='low',{player=null,height=null,farCity=false}={}){
  if(!camera?.isCamera){const ids=placements.map((_,i)=>i);return{buckets:grid.buckets,visible:ids,detail:ids,proxy:[],radius:Infinity,cap:placements.length};}
- const p=streamBudget(tier),picked=selectInfillBuckets(grid.buckets,camera,tier);
- const c=camera.getWorldPosition(eye),origin=player||{x:c.x,y:c.y,z:c.z},heightAbove=height??Math.max(0,origin.y),budget=altitudeDetail(tier,heightAbove,{walking:!!player?.walking});
- const visible=new Set(picked.flatMap(b=>b.indices).filter(i=>{const box=grid.placementBounds[i];return box.distanceToPoint(c)<=p.proxyRadius&&(frustum.intersectsBox(expanded.copy(box).expandByScalar(p.padding))||(p.shadowRadius>0&&box.distanceToPoint(c)<=p.shadowRadius));}));
+ const p=streamBudget(tier),picked=selectInfillBuckets(grid.buckets,camera,tier,{farCity});
+ const c=camera.getWorldPosition(eye),origin=player||{x:c.x,y:c.y,z:c.z},heightAbove=height??Math.max(0,origin.y),budget=farCity?{radius:0,cap:0}:altitudeDetail(tier,heightAbove,{walking:!!player?.walking});
+ const radius=farCity?Math.min(4000,camera.far+32):p.proxyRadius;
+ const visible=new Set(picked.flatMap(b=>b.indices).filter(i=>{const box=grid.placementBounds[i];return box.distanceToPoint(c)<=radius&&(frustum.intersectsBox(expanded.copy(box).expandByScalar(p.padding))||(!farCity&&p.shadowRadius>0&&box.distanceToPoint(c)<=p.shadowRadius));}));
  // A tiny mandatory neighborhood survives a quick camera swing while offscreen
  // distant chunks do not consume the detailed geometry budget.
  if(budget.cap)for(let i=0;i<grid.placementBounds.length;i++)if(horizontalBoxDistance(origin,grid.placementBounds[i])<11)visible.add(i);

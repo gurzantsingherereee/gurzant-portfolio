@@ -7,3 +7,20 @@ function fixture(){const window=new Window(),d=window.document,plot=d.createElem
 test('asymmetric map uses identical physical scale on both axes',()=>{const p=continentMapProjection(bounds),a=p.project({x:bounds.minX,z:bounds.minZ}),b=p.project({x:bounds.maxX,z:bounds.maxZ}),c=p.project({x:0,z:0});assert.ok(Math.abs((b.x-a.x)/(b.y-a.y)-2000/1125)<1e-6);assert.ok(c.x>100);assert.ok(c.y>100);assert.equal(p.project(null),null);});
 test('switches on real authored boundary, preserves existing HUD and restores every pad',()=>{const {d,plot,city,marker,pad,m}=fixture();assert.equal(m.update({x:310,z:262,yaw:0}),false);assert.equal(m.svg.style.display,'none');assert.equal(m.update({x:311,z:262,yaw:Math.PI/2},{x:0,z:0}),true);assert.equal(m.svg.style.display,'block');assert.equal(city.style.display,'none');assert.equal(marker.style.display,'none');assert.equal(pad.style.display,'none');assert.match(m.svg.querySelector('[data-regional-player]').getAttribute('transform'),/rotate\(-90.00\)/);assert.equal(m.svg.querySelector('[data-regional-guide]').getAttribute('display'),null);const p2=d.createElement('button');p2.className='flight-map-pad';plot.append(p2);m.update({x:1000,z:262,yaw:0});assert.equal(p2.style.display,'none');assert.equal(m.svg.querySelector('[data-regional-guide]').getAttribute('display'),'none');assert.equal(m.update({x:0,z:0,yaw:0}),false);assert.equal(city.style.display,'');assert.equal(marker.style.display,'');assert.equal(pad.style.display,'grid');assert.equal(p2.style.display,'');m.update({x:1000,z:262,yaw:0});m.dispose();assert.equal(city.style.display,'');assert.equal(plot.contains(m.svg),false);});
 test('distance labels are appropriately scaled and bounds accept existing flight keys',()=>{assert.equal(formatMapDistance(75.2),'75 m');assert.equal(formatMapDistance(1600),'1.6 km');assert.equal(formatMapDistance(1332307),'1332 km');assert.equal(formatMapDistance(NaN),'—');assert.equal(inCityMapBounds({x:0,z:-5},{minX:-10,maxX:10,far:-10,near:10}),true);});
+
+test('near-capital regional navigation pans at true local scale; long-distance overview remains available',()=>{
+ const {d,plot,city,marker,m}=fixture();
+ const physical=[{x:-100,z:-525},{x:-100,z:-700},{x:-120,z:-1100}];m.setLocalRoads([physical]);
+ const roads=m.svg.querySelector('[data-local-physical-roads]');assert.equal(roads.children.length,2);
+ assert.match(roads.lastElementChild.getAttribute('points'),/-120.00,-1100.00$/);
+ assert.equal(m.update({x:-100,z:-900,yaw:0},{x:5,z:0}),true);assert.equal(m.mapMode,'local');
+ assert.equal(m.svg.dataset.mapScale,'local');assert.equal(m.svg.querySelector('[data-regional-local]').getAttribute('display'),'inline');
+ const transform=m.svg.querySelector('[data-local-world]').getAttribute('transform');assert.match(transform,/translate\(100 900\)/);
+ assert.match(m.svg.querySelector('[data-regional-player]').getAttribute('transform'),/translate\(100.00 100.00\)/);
+ assert.equal(m.svg.querySelector('[data-regional-destination]').getAttribute('display'),'none');
+ m.update({x:-100,z:-910,yaw:0},{x:-100,z:-930});assert.notEqual(m.svg.querySelector('[data-local-world]').getAttribute('transform'),transform);
+ assert.equal(m.svg.querySelector('[data-regional-destination]').getAttribute('display'),null);
+ m.update({x:-100,z:-910,yaw:0},{x:5,z:0},true);assert.equal(m.mapMode,'continent');assert.equal(m.svg.querySelector('[data-continent-overview]').getAttribute('display'),'inline');
+ m.update({x:90000,z:-90000,yaw:0});assert.equal(m.mapMode,'continent');
+ m.update({x:0,z:0,yaw:0});assert.equal(m.mapMode,'city');assert.equal(city.style.display,'');m.dispose();
+});

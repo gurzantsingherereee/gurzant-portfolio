@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+import * as T from 'three';
+import {createRegionalGrass} from '../assets/drone/regional-grass.js';
+import {withFloatingOrigin} from '../assets/drone/world-origin.js';
+const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(360,260);document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#8997a8');scene.add(new T.HemisphereLight(0xd6eaff,0x625334,2.0));const sun=new T.DirectionalLight(0xffe5ac,2.0);sun.position.set(4,10,5);scene.add(sun);
+const p={x:900000,y:2,z:-400000},floor=new T.Mesh(new T.PlaneGeometry(70,70),new T.MeshStandardMaterial({color:0x55714c,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.set(p.x,0,p.z);scene.add(floor);
+const profile={heightAt:()=>0,waterAt:()=>null,continentSample:()=>({biome:'forest'})};const layer=createRegionalGrass(scene,{profile,tier:'low'}),camera=new T.PerspectiveCamera(50,360/260,.1,150);camera.position.set(p.x+1,1.8,p.z+3);camera.lookAt(p.x,0,p.z-5);
+function capture(){withFloatingOrigin(scene,camera,()=>renderer.render(scene,camera));const gl=renderer.getContext(),a=new Uint8Array(360*260*4);gl.readPixels(0,0,360,260,gl.RGBA,gl.UNSIGNED_BYTE,a);return a}
+const low=capture();layer.setTier('high');layer.update(p,1,{heightAboveGround:2});const high=capture();let changed=0;for(let i=0;i<low.length;i+=4)if(low[i]!==high[i]||low[i+1]!==high[i+1]||low[i+2]!==high[i+2])changed++;
+const result={changed,stats:layer.stats,glError:renderer.getContext().getError(),webgl2:renderer.capabilities.isWebGL2};window.proof=result;console.log(JSON.stringify(result));
+</script>

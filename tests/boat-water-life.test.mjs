@@ -35,3 +35,20 @@ test('tiny original flow texture and real shader hook are bounded, directional a
  const orig='void main(){vec3 n=normalize(vec3((a*.075+b*.035+c*.013)*(1.+weather),1.,(a*.043-b*.047+c*.012)*(1.+weather)));}';
  const mat=new T.ShaderMaterial({fragmentShader:orig,uniforms:{}}),effect=installDirectionalWater(mat,t);assert(effect.installed);assert.equal(effect.bytes,96*96*4);assert(mat.fragmentShader.includes('airDirectionalWaterNormal'));assert(mat.fragmentShader.includes('texture2D(airFlowField'));effect.dispose();assert.equal(mat.fragmentShader,orig);assert.equal(mat.uniforms.airFlowField,undefined);mat.dispose();
 });
+
+test('current PBR water normal hook preserves existing optional mirror shader and reverses independently',async()=>{
+ const {WATER_FRAGMENT}=await import('../assets/drone/water-surface.js');
+ const {createPlanarWaterReflection}=await import('../assets/drone/planar-water-reflection.js');
+ const mat=new T.ShaderMaterial({fragmentShader:WATER_FRAGMENT,uniforms:{}}),scene=new T.Scene();
+ const renderer={capabilities:{isWebGL2:true,maxTextureSize:4096},extensions:{has:()=>true}};
+ const mirror=createPlanarWaterReflection(renderer,scene,mat),reflected=mat.fragmentShader;
+ assert(mirror.stats.supported);assert(reflected.includes('airPlanarReflectionMap'));
+ const flow=installDirectionalWater(mat,t);assert(flow.installed);
+ assert(mat.fragmentShader.includes('slope=mix(slope,flowSlope,.42*currentBand)'));
+ assert(mat.fragmentShader.includes('airPlanarReflectionMap'));
+ assert(mat.fragmentShader.includes('slope*=1.+rain*.36;vec3 n=normalize(vec3(-slope.x,1.,-slope.y));'));
+ assert.equal(flow.bytes,96*96*4);
+ flow.dispose();assert.equal(mat.fragmentShader,reflected);assert.equal(mat.uniforms.airFlowField,undefined);
+ mirror.dispose();assert.equal(mat.fragmentShader,WATER_FRAGMENT);
+ mat.dispose();
+});

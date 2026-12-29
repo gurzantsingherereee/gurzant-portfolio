@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
 import {createOrganicTerrainProfile,createOrganicTerrain} from '../assets/drone/planning/organic-terrain.js';
+import {advanceWalk} from '../assets/drone/pedestrian.js';
 import {CONTINENT_DESTINATIONS,CONTINENT_RIVERS,CONTINENT_LAKES} from '../assets/drone/continent-zoning.js';
 import {CONTINENT_BOUNDS,CAPITAL_TERRAIN_EDGE,createContinentalProfile,createContinentalTerrain,inCapitalTerrain} from '../assets/drone/planning/continental-terrain.js';
 const base=createOrganicTerrainProfile(ORGANIC_CITY);
@@ -126,4 +127,44 @@ test('continental ground and botanical soft-shadow flags are tier-bounded',()=>{
  layer.setTier('medium');let medium=audit('medium');assert.ok(medium.ground>0&&medium.casters===0);
  layer.setTier('high');let high=audit('high');assert.ok(high.ground>0&&high.casters>0&&high.casters<=36,'wood/leaf pairs for at most 18 detailed trees');assert.ok(high.draws<=6&&high.triangles<65000);assert.equal(layer.stats.visibleForest.shadowTriangles,high.triangles);
  layer.setTier('low');assert.equal(audit('low').casters,0);assert.equal(layer.stats.visibleForest.shadowTriangles,0);layer.dispose();assert.equal(layer.foliageMaterial,null);
+});
+
+test('accepted RAF token shares one regular chunk budget and manual walking crosses a chunk seam',()=>{
+ const scene=new T.Scene(),layer=createContinentalTerrain(scene,{profile:p}),d=CONTINENT_DESTINATIONS.find(s=>s.id==='woodland-reserve'),seam=Math.ceil(d.x/280)*280;
+ const center={x:seam-5,z:d.z,y:p.heightAt(seam-5,d.z)+.025};settle(layer,center);
+ let chosen=null;for(let dz=-30;dz<=30;dz+=1.5){const z=d.z+dz,boxes=layer.nearPlannedObstacles(seam,z,20);if(boxes.some(b=>b.minX<seam+10&&b.maxX>seam-6&&b.minZ<z+.45&&b.maxZ>z-.45))continue;
+  if(Array.from({length:32},(_,i)=>seam-5+i*.5).some(x=>p.waterAt(x,z,.34)))continue;chosen=z;break;}
+ assert.ok(Number.isFinite(chosen),'survey found clear actual 15m manual walking corridor');let player={x:seam-5,z:chosen,y:p.heightAt(seam-5,chosen)+.025,vx:0,vz:0,yaw:-Math.PI/2};
+ const start=player.x,physical=(x,z,opts)=>p.waterAt(x,z,.34)?null:{y:p.heightAt(x,z),kind:'ground'};
+ for(let f=0;f<100;f++){const token=f+1000;layer.prepare(player,{frameToken:token});advanceWalk(player,{forward:1},.05,layer.nearObstacles(player.x,player.z,4),physical);layer.update(player,{frameToken:token});layer.update(player,{frameToken:token});
+  const s=layer.stats.scheduling;assert.ok(s.lastRegular<=1&&s.lastEssential<=4);assert.ok(!s.lastEssential||!s.lastRegular,'synchronous safety work replaces regular loading budget');assert.ok(layer.hasTileAt(player.x,player.z));
+  const collision=layer.nearObstacles(player.x,player.z,24),planned=layer.nearPlannedObstacles(player.x,player.z,24);assert.equal(collision.length,planned.length,'all trees near walker are visibly selected');
+ }
+ assert.ok(player.x>seam+5&&player.x-start>12,'manual input traversed actual chunk boundary');
+ const s=layer.stats.scheduling;assert.ok(s.maxRegular<=1&&s.prepares===100);layer.dispose();
+});
+
+test('split preparation/RAF updates keep synchronous current tile but spend at most one Low regular load',()=>{
+ const scene=new T.Scene(),layer=createContinentalTerrain(scene,{profile:p}),d=CONTINENT_DESTINATIONS.find(s=>s.id==='woodland-reserve');let before=0;
+ for(let f=0;f<100;f++){
+  const x=d.x+Math.floor(f/8)*280+10,z=d.z+3,p0={x,z,y:p.heightAt(x,z)+4},p1={...p0,x:x+.2};
+  layer.prepare(p0,{frameToken:f});assert.ok(layer.hasTileAt(x,z),'pre-physics current tile mounted');const afterPre=layer.stats.scheduling.regularBuilds;assert.equal(afterPre,before,'prepare never spends regular budget');
+  layer.update(p1,{frameToken:f});const afterPost=layer.stats.scheduling.regularBuilds;assert.ok(afterPost-before<=1);layer.update(p1,{frameToken:f});assert.equal(layer.stats.scheduling.regularBuilds,afterPost);before=afterPost;
+ }
+ assert.equal(layer.stats.scheduling.frames,100);assert.ok(layer.stats.scheduling.regularBuilds<100);assert.ok(layer.stats.scheduling.maxRegular<=1);
+ // Far loaded potential trees are planning-only when omitted by the actual
+ // selected forest draw batches, not invisible collision blockers.
+ settle(layer,{x:d.x,z:d.z,y:p.heightAt(d.x,d.z)+4});let found=false;
+ for(const k of layer.stats.keys){const [i,j]=k.split(':').map(Number),x=(i+.5)*280,z=(j+.5)*280;if(Math.hypot(x-d.x,z-d.z)<660)continue;const planned=layer.nearPlannedObstacles(x,z,45);if(planned.length){assert.equal(layer.nearObstacles(x,z,45).length,0);found=true;break;}}
+ assert.ok(found,'test surveyed loaded but visually omitted far tree site');layer.dispose();
+});
+
+test('high-altitude coarse horizon covers 4.2km without adding physical tiles or frame budget',()=>{
+ const scene=new T.Scene(),layer=createContinentalTerrain(scene,{profile:p}),d=CONTINENT_DESTINATIONS.find(s=>s.id==='woodland-reserve'),high={x:d.x,z:d.z,y:p.heightAt(d.x,d.z)+3400};
+ for(let f=0;f<20;f++){layer.prepare(high,{frameToken:f});layer.update(high,{frameToken:f});assert.ok(layer.stats.scheduling.lastHorizon+layer.stats.scheduling.lastRegular<=1);assert.ok(!layer.stats.scheduling.lastEssential||!layer.stats.scheduling.lastHorizon);}
+ const h=layer.stats.horizon;assert.equal(h.loaded,4);assert.equal(h.pending,0);assert.ok(h.draws<=8&&h.triangles<13000);assert.ok(h.renderOnly);
+ scene.updateMatrixWorld(true);let region=new T.Box3();for(const g of layer.root.children)if(g.name.startsWith('Continental aerial horizon strip'))region.union(new T.Box3().setFromObject(g));
+ assert.ok(region.min.x<d.x-4000&&region.max.x>d.x+4000&&region.min.z<d.z-4000&&region.max.z>d.z+4000,'horizon extends beyond camera far limit');
+ assert.equal(layer.hasTileAt(d.x+2600,d.z),false);assert.equal(layer.nearObstacles(d.x+2600,d.z,20).length,0);assert.equal(layer.nearPlannedObstacles(d.x+2600,d.z,20).length,0);
+ layer.update({...high,y:p.heightAt(d.x,d.z)+40},{frameToken:21});assert.equal(layer.stats.horizon.loaded,0);assert.equal(layer.stats.horizon.active,false);layer.dispose();assert.equal(scene.children.length,0);
 });

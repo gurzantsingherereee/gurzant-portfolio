@@ -166,7 +166,7 @@ try{
  Object.assign(lastWalk,{x:npcPosition.x+.4,z:npcPosition.z+.4,y:npcPosition.y+.025,vx:0,vz:0});steps(2);
  const speaker=liveScene.cityLife.nearest(lastWalk);assert.equal(speaker.id,'chai');
  click('[data-menu]');click('[data-talk]');assert(/GAME FICTION/.test(document.querySelector('[data-dialog-content]').textContent));assert(document.querySelector('[data-dialog-content] a').getAttribute('href').startsWith('/projects/'));click('[data-dialog-close]');
- click('[data-menu]');click('[data-talk]');assert(/Good to see you again/.test(document.querySelector('[data-dialog-content]').textContent));click('[data-dialog-close]');
- assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).npcVisits.chai,2);console.log('PASS: real chai resident offers labelled game-fiction dialogue, real work link and a persisted repeat greeting.');
+ click('[data-menu]');click('[data-talk]');assert(/Phir milkar achha laga\./.test(document.querySelector('[data-dialog-content]').textContent));click('[data-dialog-close]');
+ assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).npcVisits.chai,2);assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).residentmemory.chai.visits,2);console.log('PASS: real chai resident offers labelled game-fiction dialogue, real work link and a persisted repeat greeting.');
  exit();await start();steps(5);assert(visible('.flight-hud'));click('.flight-tools [data-exit]');assert.equal(stopped,2);
 }finally{await server.close();win.happyDOM.cancelAsync()}

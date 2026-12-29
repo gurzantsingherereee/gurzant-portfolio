@@ -96,7 +96,7 @@ try{
   report.push({id,room,guide:event.id,input:touch?'analog touch':'keyboard',walked:+walked.toFixed(2)});
  }
  const state=JSON.parse(win.localStorage.getItem('gurzant-air-v2')).venues;assert.equal(state.saved.length,3);assert.equal(state.seen.length,3);
- click('[data-menu]');click('[data-phone]');const notes=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Field notes');notes.click();assert(document.querySelector('[data-dialog-content]').textContent.includes('3 saved discoveries'));click('[data-dialog-close]');
+ click('[data-menu]');click('[data-phone]');const notes=document.querySelector('[data-phone-app="notes"]');assert(notes&&notes.getAttribute('aria-label')==='Field notes');notes.click();assert(document.querySelector('[data-dialog-content]').textContent.includes('3 saved discoveries'));click('[data-dialog-close]');
  exit();assert.equal(stopped,1);await start();steps(4);assert.equal(JSON.parse(win.localStorage.getItem('gurzant-air-v2')).venues.saved.length,3);click('.flight-tools [data-exit]');
  console.log('PASS: three actual courtyard sidewalk approaches, validated physical thresholds, original room guides, verified portfolio connections, optional native motion, persisted bookmarks and exact street returns.',JSON.stringify(report));
 }finally{await server.close();win.happyDOM.cancelAsync()}

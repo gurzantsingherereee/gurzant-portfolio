@@ -46,8 +46,12 @@ export function organicRuntimeFloor(x,z,opts={}){
  return profile?.surfaceAt(x,z,opts)??null;
 }
 export function organicRuntimeRoad(p){
- const mountain=mountainClosestRoad(p);if(mountain&&p.z<-218&&(!Number.isFinite(p.y)||Math.abs(mountain.y-(p.y-.1))<.8))return mountain;
- if(laneNetwork?.closestLane){const hit=laneNetwork.closestLane(p,{levelAware:!!p.levelAware,priorY:Number.isFinite(p.y)?p.y-.10:null});if(hit&&Number.isFinite(hit.yaw)&&Number.isFinite(hit.distance))return hit;}
- return organicClosestRoad(p,{levelAware:!!p.levelAware||(Number.isFinite(p.y)&&p.y<3.2)});
+ // The physical gateway overlaps the north-inner city feeder's survey radius.
+ // Compare real lane distances instead of snapping a vehicle on the active
+ // city carriageway onto a mountain lane several metres away.
+ const mountain=mountainClosestRoad(p),rural=mountain&&p.z<-218&&(!Number.isFinite(p.y)||Math.abs(mountain.y-(p.y-.1))<.8)?mountain:null;
+ const hit=laneNetwork?.closestLane?.(p,{levelAware:!!p.levelAware,priorY:Number.isFinite(p.y)?p.y-.10:null});
+ const urban=hit&&Number.isFinite(hit.yaw)&&Number.isFinite(hit.distance)?hit:organicClosestRoad(p,{levelAware:!!p.levelAware||(Number.isFinite(p.y)&&p.y<3.2)});
+ return rural&&(!urban||rural.distance<urban.distance)?rural:urban;
 }
 export {organicRoadDistance};

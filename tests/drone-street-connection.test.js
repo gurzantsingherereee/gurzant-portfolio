@@ -1,7 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {DISTRICTS,CONTACT,LAUNCH} from '../assets/drone/flight.js';
 import {roadRoutes,districtStreetRoutes,downtownHighway,nearestPathPoint,samplePath,closestRoad,localStreetFloor} from '../assets/drone/traffic-paths.js';
-import {walkSurface} from '../assets/drone/pedestrian.js';
+import {walkSurface,resolvePedestrianFloor} from '../assets/drone/pedestrian.js';
+import {activeTransport} from './active-transport-fixture.mjs';
+import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {organicSample} from '../assets/drone/planning/organic-roads.js';
+import {sampleLane} from '../assets/drone/planning/organic-lane-network.js';
 import {gradedRoadRibbon} from '../assets/drone/road-ribbon.js';
 import {OLD_BAZAAR_COLLIDERS} from '../assets/drone/bazaar/layout.js';
 import {AVENUE,AVENUE_HOUSES,avenueBounds} from '../assets/drone/avenue/layout.js';
@@ -21,13 +25,26 @@ test('Rerouted and connector street centers avoid original building colliders; P
  for(const r of [...roadRoutes().filter(r=>r.rerouted).map(r=>({...r,id:r.a.id+'-'+r.b.id})),...locals])for(let d=0;d<=r.path.length;d+=.5){const p=samplePath(r.path,d);for(const b of [...tech,...food,...ave])assert(!(p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ),r.id)}
  const palm=roadRoutes().find(r=>r.a.id==='tech'&&r.b.id==='studio');assert.equal(palm.start.x,AVENUE.start.x);assert.equal(palm.start.z,AVENUE.start.z);
 });
-test('Bridge deck and two flyover ramps have continuous rendered grade, walkable floor and level-aware road snap',()=>{
- for(const r of locals.filter(s=>s.graded)){
-  const g=gradedRoadRibbon(r.path,r.width,0,.006,.3);
-  for(let i=0;i<r.path.points.length;i++)assert(Math.abs(g.attributes.position.getY(i*2)-r.path.points[i].y-.006)<1e-5);
-  g.dispose();
-  for(let d=1;d<r.path.length;d+=.25){const p=samplePath(r.path,d),floor=localStreetFloor(p.x,p.z,p.y+.025),walk=walkSurface(p.x,p.z,{priorY:p.y+.025});assert(floor&&Math.abs(floor.y-p.y)<.48,r.id);assert(walk&&Math.abs(walk.y-p.y)<.50,r.id);assert(closestRoad({...p,y:p.y+.1}).distance<4.2,r.id)}
- }
- assert.equal(walkSurface(147,-92,{priorY:.42}).kind,'road');
- assert.equal(walkSurface(147,-80,{priorY:.42}),null,'water remains impassable outside the deck');
+test('Active bridges, redesigned downtown ramps and ring decks have actual merged pavement, walkable grade and level-aware lane snap',()=>{
+ const {network,terrain,surface,geometry,dispose}=activeTransport({mesh:true});try{
+  const graded=ORGANIC_CITY.roads.filter(r=>r.grade&&!r.authored);assert(graded.some(r=>r.id==='organic-downtown-west-ramp'));assert(graded.some(r=>r.id==='existing-downtown-flyover-east-ramp'));assert(graded.some(r=>r.id==='existing-downtown-river-bridge'));
+  let meshProbes=0,walkProbes=0,wet=0;
+  for(const r of graded){
+   assert(geometry.stats.roadSegments.some(s=>s.id===r.id),'active graded road unrendered '+r.id);
+   for(let d=.15;d<r.path.length-.15;d+=.65){const p=organicSample(r,d);for(const f of [-.32,0,.32]){
+    const x=p.x+p.dz*p.width*f,z=p.z-p.dx*p.width*f,layer=surface.sampleLayers(x,z,false).find(q=>Math.abs(q.y-p.y)<.15);
+    assert(layer,'no rendered same-grade road triangle '+r.id+' '+d+' / '+f);meshProbes++;
+   }}
+  }
+  for(const l of network.lanes.filter(l=>l.road.grade))for(let d=.45;d<l.path.length-.4;d+=.65){
+   const p=sampleLane(l.path,d),r=surface.sampleKind(p.x,p.z,p.y,false),walk=resolvePedestrianFloor(p.x,p.z,{priorY:p.y+.025},{terrain,roadSurface:surface}),snap=closestRoad({...p,y:p.y+.1,levelAware:true});
+   assert(r&&Math.abs(r.y-p.y)<.20,'active rendered lane floor '+l.id);
+   assert(walk&&Math.abs(walk.y-p.y)<.50,'active grade walking '+l.id);
+   assert(snap&&snap.distance<.1&&Math.abs(snap.y-p.y)<.15,'active grade snap '+l.id);walkProbes++;
+   if(terrain.waterAt(p.x,p.z,.04)){wet++;assert(r.y>=terrain.waterAt(p.x,p.z,.04).level+.19);}
+  }
+  assert(meshProbes>9500&&walkProbes>8000&&wet>300);
+  const openWater={x:147,z:-80};assert(terrain.waterAt(openWater.x,openWater.z));assert.equal(walkSurface(openWater.x,openWater.z,{priorY:.42}),null,'water outside rendered deck remains impassable');
+  console.log('Active graded render probes',meshProbes,'walk and drive probes',walkProbes,'wet deck probes',wet);
+ }finally{dispose()}
 });

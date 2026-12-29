@@ -18,9 +18,12 @@ try{
   for(const face of faces){
    const id=face.userData.campaignPoster,aspect=CAMPAIGN_PIXELS[id][0]/CAMPAIGN_PIXELS[id][1],p=face.geometry.parameters;
    assert.equal(face.material.map,tex.get(id));assert.equal(face.material.toneMapped,false);assert.equal(face.material.fog,false);assert(Math.abs(p.width/p.height-aspect)<1e-6,id+' stretched original');
-   const hostRoot=type==='food'?root.getObjectByName('original-glb-instanced-street'):root.children.at(-1);
+   // The independently added architectural podium is the final child,
+   // not the decoded original tower wall. Select the original host by
+   // its explicit source identity and reject an empty projection.
+   const hostRoot=root.getObjectByName(type==='food'?'original-glb-instanced-street':'original-downtown-glb-host');assert(hostRoot,id+' missing original host');
    const host=panelTriangles(face,[hostRoot],{filter:o=>type==='tech'||o.name.startsWith('bazaar-instance-House_'),minZ:-4,maxZ:3,marginX:4,marginY:4});
-   const projection=frontmostHost(host,.035);assert(projection.front<-.08,id+' actual GLB geometry enters screen: '+JSON.stringify(projection));
+   assert(host.rows.length>0,id+' original wall has no decoded triangles');const projection=frontmostHost(host,.035);assert(Number.isFinite(projection.front)&&projection.front<-.08,id+' actual GLB geometry enters screen: '+JSON.stringify(projection));
    const rays=geometryRays(host.rows),bearing=[];
    const supports=face.parent.children.filter(o=>o.name==='Campaign wall cantilever');assert.equal(supports.length,4);
    for(const s of supports){
