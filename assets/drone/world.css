@@ -380,3 +380,12 @@
 .venue-discovery img.photo-preview{max-height:170px;width:100%;object-fit:contain}
 .venue-discovery [role=status]{font-size:12px;color:#f0c68a}
 .venue-discovery .flight-motion{max-width:100%}
+
+/* Native, labelled wardrobe controls: stay within the same scrolling safe
+   dialog as other AIR tools instead of another overlay covering controls. */
+.flight-dialog label:has([data-wardrobe-outfit]),.flight-dialog label:has([data-wardrobe-pagg]){
+ display:block;margin:10px 0;font-weight:600
+}
+.flight-dialog select:is([data-wardrobe-outfit],[data-wardrobe-pagg]),.flight-dialog [data-wardrobe-apply]{
+ min-height:44px;max-width:100%
+}

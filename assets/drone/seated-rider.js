@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {PERSONAL_BIKE_DIMENSIONS} from './ronin-inspired-bike.js';
 const v=(x,y,z)=>new T.Vector3(x,y,z);
-export function seatRealPlayer(model,bike){
+export function seatRealPlayer(model,bike,{seat=[0,PERSONAL_BIKE_DIMENSIONS.seatHeight+.085,.34],peg=[.214,.397,.16],grip=[.345,1.04,-.392],lean=.54}={}){
  const get=n=>model.getObjectByName('Bip01_'+n),pelvis=get('Pelvis');if(!pelvis)return null;
  model.updateWorldMatrix(true,true);bike.updateWorldMatrix(true,true);
  const world=(x,y,z)=>bike.localToWorld(v(x,y,z));
@@ -28,20 +28,20 @@ export function seatRealPlayer(model,bike){
  }
  // Lean the torso a little into the existing real handlebar. Bike and rider
  // share a parent, so banking/road pitch moves the finished pose together.
- const pelvisTarget=world(0,PERSONAL_BIKE_DIMENSIONS.seatHeight+.085,.34);
+ const pelvisTarget=world(...seat);
  const shift=pelvisTarget.clone().sub(pos(pelvis));const parentInverse=quat(model.parent).invert();model.position.add(shift.applyQuaternion(parentInverse));model.updateWorldMatrix(true,true);
- const leanAxis=v(1,0,0).applyQuaternion(bikeQ),spine=get('Spine');if(spine)setQ(spine,new T.Quaternion().setFromAxisAngle(leanAxis,-.54).multiply(quat(spine)));
- const head=get('Head');if(head)setQ(head,new T.Quaternion().setFromAxisAngle(leanAxis,.54).multiply(quat(head)));
+ const leanAxis=v(1,0,0).applyQuaternion(bikeQ),spine=get('Spine');if(spine)setQ(spine,new T.Quaternion().setFromAxisAngle(leanAxis,-lean).multiply(quat(spine)));
+ const head=get('Head');if(head)setQ(head,new T.Quaternion().setFromAxisAngle(leanAxis,lean).multiply(quat(head)));
  const errors=[];
  for(const c of contacts){
   const {s,thigh,calf,foot,hand,arm,forearm,palm}=c;
   if(![thigh,calf,foot,hand,arm,forearm].every(Boolean))return null;
-  const peg=world(s*.214,.397,.16),ankle=world(s*.214,.397+.102,.16+.055);
+  const pegTarget=world(s*peg[0],peg[1],peg[2]),ankle=world(s*peg[0],peg[1]+.102,peg[2]+.055);
   const footError=solve(thigh,calf,foot,ankle,v(s*.72,.06,-.90).applyQuaternion(bikeQ));setQ(foot,c.footQ);
-  const palmDirection=v(-s*.25,-.26,-1).normalize().applyQuaternion(bikeQ),palmLength=palm.length()||.06,grip=world(s*.345,1.04,-.392),wrist=grip.clone().addScaledVector(palmDirection,-palmLength);
+  const palmDirection=v(-s*.25,-.26,-1).normalize().applyQuaternion(bikeQ),palmLength=palm.length()||.06,gripTarget=world(s*grip[0],grip[1],grip[2]),wrist=gripTarget.clone().addScaledVector(palmDirection,-palmLength);
   const handError=solve(arm,forearm,hand,wrist,v(s*.6,-.60,.42).applyQuaternion(bikeQ));
   const rotatePalm=new T.Quaternion().setFromUnitVectors(palm.clone().normalize(),palmDirection);setQ(hand,rotatePalm.multiply(c.handQ));
-  errors.push({handError,footError,gripError:c.middle?pos(c.middle).distanceTo(grip):handError,pegError:pos(foot).add(v(0,-.102,-.055).applyQuaternion(bikeQ)).distanceTo(peg)});
+  errors.push({handError,footError,gripError:c.middle?pos(c.middle).distanceTo(gripTarget):handError,pegError:pos(foot).add(v(0,-.102,-.055).applyQuaternion(bikeQ)).distanceTo(pegTarget)});
  }
  return {errors,pelvisError:pos(pelvis).distanceTo(pelvisTarget)};
 }

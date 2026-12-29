@@ -3,7 +3,7 @@ import {renderVehicleDamage,clearVehicleDamage} from './vehicle-damage.js';
 import {closestRoad,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import * as T from 'three';
 import {makePerson} from './npc-characters.js';
-import {createHumanUpgrader} from './rocketbox-human.js';
+import {createPersonalPlayer} from './personal-player.js';
 import {seatRealPlayer} from './seated-rider.js';
 import {makePersonalBike,posePersonalRider} from './ronin-inspired-bike.js';
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,distanceToPad,clamp} from './flight.js';
@@ -19,19 +19,29 @@ export function groundAllowed(s){
  if([LAUNCH,...DISTRICTS,CONTACT].some(p=>distanceToPad(s,p)<(p===LAUNCH?20:49)))return true;
  return distanceToRoadNetwork(s)<ROAD_WIDTH/2+2.05
 }
-export function createRides(scene,lite){
+export function createRides(scene,lite,{wardrobe,playerOptions={},onWardrobeStatus=()=>{}}={}){
  const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.72});
  function box(g,x,y,z,w,h,d,c){const o=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));o.position.set(x,y,z);g.add(o);return o}
  function wheel(g,x,y,z,r){const o=new T.Mesh(new T.CylinderGeometry(r,r,.18,14),mat('#23282a'));o.position.set(x,y,z);o.rotation.z=Math.PI/2;g.add(o);return o}
  function head(g,x,y,z,r){const o=new T.Mesh(new T.SphereGeometry(r,12,8),mat('#b4825c'));o.position.set(x,y,z);g.add(o)}
  const car=new T.Group(),fleetVisuals=createFleetVisuals(),carFallback=fleetVisuals.proxy('sedan',0,'#d16c38',lite);
  car.add(carFallback);
- const cycle=new T.Group();wheel(cycle,0,.42,-.93,.42);wheel(cycle,0,.42,.93,.42);box(cycle,0,.76,0,.09,.12,1.7,'#ff752f');box(cycle,0,1,.25,.29,.1,.36,'#181f24');box(cycle,0,.9,-.72,.92,.09,.1,'#3a4949');head(cycle,0,2,0,.2);box(cycle,0,1.53,0,.42,.63,.27,'#667d6e');
- const bike=makePersonalBike(lite),rider=makePerson('player');bike.add(rider);bike.userData.riderContacts=posePersonalRider(rider,bike);const seated=new T.Group();bike.add(seated);rider.removeFromParent();seated.add(rider);seated.userData.character={mesh:rider,variant:'player',animate:()=>{},seatPose:model=>seatRealPlayer(model,bike)};const walk=makePerson('player');const realWalker=createHumanUpgrader({lite,limit:1,floorClearance:.025});
+ const cycle=new T.Group();wheel(cycle,0,.42,-.93,.42);wheel(cycle,0,.42,.93,.42);box(cycle,0,.76,0,.09,.12,1.7,'#ff752f');box(cycle,0,1,.25,.29,.1,.36,'#181f24');box(cycle,0,1.15,-.48,.72,.047,.05,'#3a4949');
+ const stem=box(cycle,0,.785,-.705,.06,.85,.06,'#4b5554');stem.rotation.x=.55;
+ const cycleSeat=new T.Group(),cycleFallback=new T.Group();cycle.add(cycleSeat);cycleSeat.add(cycleFallback);head(cycleFallback,0,2,0,.2);box(cycleFallback,0,1.53,0,.42,.63,.27,'#667d6e');
+ cycleSeat.userData.character={mesh:cycleFallback,variant:'player'};
+ // Bicycle seat / bars / pedals are actual current ride geometry, not
+ // moved to an arbitrary human pose. Two small pedal shapes establish contact.
+ for(const side of [-1,1])box(cycle,side*.16,.42,.08,.18,.045,.11,'#27292a');
+ const cycleContact={seat:[0,1.11,.25],peg:[.16,.42,.08],grip:[.31,1.15,-.48],lean:.78};
+ const bike=makePersonalBike(lite),rider=makePerson('player');bike.add(rider);bike.userData.riderContacts=posePersonalRider(rider,bike);const seated=new T.Group();bike.add(seated);rider.removeFromParent();seated.add(rider);seated.userData.character={mesh:rider,variant:'player',animate:()=>{},seatPose:model=>seatRealPlayer(model,bike)};const walk=makePerson('player');const player=createPersonalPlayer({...playerOptions,lite,initial:wardrobe,onStatus:onWardrobeStatus});
+ const slots={walk:{group:walk,fallback:walk.userData.character.mesh},bike:{group:seated,fallback:rider,seat:model=>seatRealPlayer(model,bike)},cycle:{group:cycleSeat,fallback:cycleFallback,seat:model=>seatRealPlayer(model,cycle,cycleContact)}};
  let sports=null,loadingSports=false,spin=0,walkCycle=0,lastTime=null,active=true;const fallbackCarParts=car.children.slice();const models={car,bike,cycle,walk};Object.entries(models).forEach(([kind,g])=>{g.name='player-'+kind;scene.add(g);g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}})});
- function update(s,mode,t,hideOwn=false){realWalker.setActive(!hideOwn&&(mode==='walk'||mode==='bike')?[mode==='bike'?seated:walk]:[]);const dt=lastTime===null?0:Math.max(0,Math.min(.14,t-lastTime));lastTime=t;
+ function update(s,mode,t,hideOwn=false){const dt=lastTime===null?0:Math.max(0,Math.min(.14,t-lastTime));lastTime=t;
   if(mode==='car'&&!sports&&!loadingSports){loadingSports=true;mountSportsCar(car,lite).then(result=>{if(!active){result.root.removeFromParent();return;}clearVehicleDamage(car);sports=result;fallbackCarParts.forEach(o=>o.visible=false)}).catch(e=>console.warn('Licensed car fallback:',e?.message))}
   if(sports&&mode==='car'){spin+=(Number.isFinite(s.groundSpeed)?s.groundSpeed:Math.hypot(s.vx||0,s.vz||0))*dt/.34;for(const w of sports.wheels)w.rotation.x=spin}
-  for(const [k,g] of Object.entries(models)){g.visible=mode===k&&!hideOwn;if(mode===k){g.position.set(s.x,k==='walk'?s.y:Math.max(0,s.y-.10),s.z);if(k==='walk')g.rotation.set(0,s.yaw||0,0,'YXZ');else g.rotation.set(s.pitch||0,s.yaw||0,s.roll||0,'YXZ');if(k==='car')renderVehicleDamage(car,s.rideDamage);if(k==='walk'){const speed=Math.hypot(s.vx||0,s.vz||0);walk.userData.character.animate(t,speed)}if(k==='bike'){const speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:Math.hypot(s.vx||0,s.vz||0);for(const w of bike.userData.wheels)w.rotation.x-=speed*dt/w.userData.radius}}}}
- return {update,dispose(){active=false;realWalker.dispose();clearVehicleDamage(car);fleetVisuals.dispose();Object.values(models).forEach(g=>g.removeFromParent())}}
+  for(const [k,g] of Object.entries(models)){g.visible=mode===k&&!hideOwn;if(mode===k){g.position.set(s.x,k==='walk'?s.y:Math.max(0,s.y-.10),s.z);if(k==='walk')g.rotation.set(0,s.yaw||0,0,'YXZ');else g.rotation.set(s.pitch||0,s.yaw||0,s.roll||0,'YXZ');if(k==='car')renderVehicleDamage(car,s.rideDamage);if(k==='walk'&&walk.userData.character.mesh.visible&&!hideOwn){const speed=Math.hypot(s.vx||0,s.vz||0);walk.userData.character.animate(t,speed)}if(k==='bike'){const speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:Math.hypot(s.vx||0,s.vz||0);for(const w of bike.userData.wheels)w.rotation.x-=speed*dt/w.userData.radius}}}
+  player.update(hideOwn?null:slots[mode]||null,t,Math.hypot(s.vx||0,s.vz||0));
+ }
+ return {update,setWardrobe:value=>player.choose(value),get wardrobeStatus(){return player.status},dispose(){active=false;player.dispose();clearVehicleDamage(car);fleetVisuals.dispose();Object.values(models).forEach(g=>g.removeFromParent())}}
 }

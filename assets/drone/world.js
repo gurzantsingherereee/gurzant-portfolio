@@ -30,6 +30,7 @@ import {readProgress,saveProgress,stamp,rewards,RACE_START,RINGS,raceStep,startR
 import {createGameScene} from './game-scene.js';
 import {framedPoster} from './poster-hunt.js';
 import {stars,missionFor,reviewMission,zoneCinematicPose,groundAllowed,createRides,RIDES} from './cinematic.js';
+import {normalizeWardrobe,WARDROBE_OUTFITS,WARDROBE_PAGGS} from './personal-player.js';
 import {resolveMovement,segmentHit} from './collision.js';
 import {LANDING_RADIUS,resolveLandingTarget,createRoofLandingProbe,clearLandingColumn,landingApproachClear} from './free-landing.js';
 import {protectFlightCamera,protectCinematicEye} from './camera-safety.js';
@@ -44,7 +45,7 @@ const HTML = `
 <div class="flight-hud" hidden>
  <div class="creative-ticker"><span data-stars>Creative stars 0/5</span><span class="ticker-work" data-news></span><span data-art-stream></span></div>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-credits>Credits</button><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-wardrobe>Wardrobe</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><button data-credits>Credits</button><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
  <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-motion-nearby" data-motion-outdoor hidden>Play nearby motion</button>
  <button class="flight-context" data-interact hidden><small>E / TAP</small><span data-context-label></span></button>
@@ -80,6 +81,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   document.querySelectorAll('audio, video').forEach(m=>m.pause());
   const storage=(()=>{try{return window.localStorage}catch{return {getItem:()=>null,setItem:()=>{}}}})();
   const progress=readProgress(storage),persist=()=>saveProgress(storage,progress),posters=makePosters(districtProjects);
+  progress.wardrobe=normalizeWardrobe(progress.wardrobe);
   let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(progress.stamps), muted=false, state=freshFlight(), transition=null;
   let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,aoPass=null,outputPass=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
   let audio=null,marine=null,marineRequest=null,marineGuide=false;
@@ -490,6 +492,17 @@ export async function startDrone({entry,onExit,runtime={}}) {
     });
   }
   on(q('[data-ride]'),'click',rideDialog);
+  function wardrobeDialog(){
+    const w=document.createElement('div'),p=document.createElement('p');
+    p.textContent='Choose Gurzant’s original outfit and pagg. Your choice is saved on this device. The character appears when you walk, ride the motorcycle or cycle in the city.';
+    w.append(p);const make=(caption,items,current,key)=>{const label=document.createElement('label'),select=document.createElement('select');label.textContent=caption;select.dataset[key]='';select.setAttribute('aria-label',caption);for(const [value,text] of Object.entries(items)){const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option)}select.value=current;label.append(select);w.append(label);return select};
+    const outfit=make('Outfit',WARDROBE_OUTFITS,progress.wardrobe.outfit,'wardrobeOutfit'),pagg=make('Pagg colour',WARDROBE_PAGGS,progress.wardrobe.paggColor,'wardrobePagg');
+    const status=document.createElement('p');status.setAttribute('role','status');status.dataset.wardrobeStatus='';status.textContent=rides?.wardrobeStatus==='loading'?'Preparing your current wardrobe…':'Choose any pairing.';w.append(status);
+    const apply=document.createElement('button');apply.textContent='Apply wardrobe';apply.dataset.wardrobeApply='';w.append(apply);on(apply,'click',()=>{
+      progress.wardrobe=normalizeWardrobe({outfit:outfit.value,paggColor:pagg.value});persist();rides?.setWardrobe(progress.wardrobe);closeDialog();toast('Wardrobe saved · '+WARDROBE_OUTFITS[progress.wardrobe.outfit]+' / '+WARDROBE_PAGGS[progress.wardrobe.paggColor]);
+    });showDialog('Gurzant / Wardrobe',w)
+  }
+  on(q('[data-wardrobe]'),'click',wardrobeDialog);
   on(q('[data-credits]'),'click',()=>{const w=document.createElement('div'),p=document.createElement('p');p.textContent=CAR_CREDIT.name+' by '+CAR_CREDIT.author+' — '+CAR_CREDIT.changes;w.append(p);for(const [label,url] of [['Original model',CAR_CREDIT.source],[CAR_CREDIT.license,CAR_CREDIT.licenseUrl],...[...AVENUE_CREDITS,SKY_CREDIT,GOLDIE_CREDIT].map(c=>[c.name+' ('+c.license+')',c.source])]){const a=document.createElement('a');a.href=url;a.textContent=label;a.target='_blank';a.rel='noopener';w.append(a,document.createElement('br'))}showDialog('Asset credits',w)});
   function endZoneIntro(){zoneIntro=null;phase='flying';firstFrame=true;q('.zone-cinematic').hidden=true;q('.flight-hud').hidden=false;canvas.focus({preventScroll:true})}
   on(q('[data-skip-zone]'),'click',endZoneIntro);
@@ -784,7 +797,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;
     const laneCache=await laneCacheRequest;if(disposed||phase==='error')return null;
-    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite);resize();progressBar.value=4;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite,{wardrobe:progress.wardrobe,playerOptions:runtime.playerOptions||{},onWardrobeStatus:text=>{const status=q('[data-wardrobe-status]');if(status)status.textContent=text;if(text.includes('could not load'))toast(text)}});resize();progressBar.value=4;
     loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:4.4}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.
