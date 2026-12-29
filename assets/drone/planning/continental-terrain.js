@@ -213,7 +213,7 @@ function createRegionalForest(root){
    const mesh=new T.InstancedMesh(geo,part==='wood'?wood:leaf,capacity);mesh.name=`Continental forest ${kind} ${lod} ${part}`;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(mesh);batches.push({mesh,kind,lod,part});
   }
  }}
- const dummy=new T.Object3D(),tint=new T.Color();let signature='',stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0};
+ const dummy=new T.Object3D(),tint=new T.Color();let signature='',stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0,shadowTriangles:0,shadowDraws:0};
  function update(tiles,p,profile,tier,originX,originZ,epoch){
   const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch].join(':');if(signature===nextSignature)return;signature=nextSignature;
   const list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<qual.radius)list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
@@ -229,14 +229,19 @@ function createRegionalForest(root){
     selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
-  let tris=0,draws=0;for(const b of batches){if(b.lod==='far')b.mesh.geometry=prototypes.get(b.kind)[aerial?'farAerial':'far'].leaf;
+  let tris=0,draws=0,shadowTriangles=0,shadowDraws=0;for(const b of batches){if(b.lod==='far')b.mesh.geometry=prototypes.get(b.kind)[aerial?'farAerial':'far'].leaf;
    let n=0;for(const s of selected[b.lod]){if(s.kind!==b.kind)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=b.lod==='far'&&!aerial?Math.atan2(p.x-s.x,p.z-s.z):s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);
     const h=hash(Math.floor(s.x),Math.floor(s.z),27),v=.88+.14*h;tint.setRGB(v,v*(.96+.05*h),v*(.91+.12*h));b.mesh.setColorAt(n,tint);n++;
-   }b.mesh.count=n;b.mesh.visible=n>0;if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*(b.mesh.geometry.index?.count??b.mesh.geometry.attributes.position.count)/3;}
+   }b.mesh.count=n;b.mesh.visible=n>0;
+   // Directional shadows come from the existing live scene key. Only the
+   // bounded, physically close detailed trees may cast in High. Far cards
+   // and undergrowth never pay shadow draws; Low receives/casts nothing.
+   b.mesh.castShadow=tier==='high'&&b.lod==='near';b.mesh.receiveShadow=tier!=='low'&&b.lod==='near';
+   if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;const count=n*(b.mesh.geometry.index?.count??b.mesh.geometry.attributes.position.count)/3;tris+=count;if(b.mesh.castShadow){shadowTriangles+=count;shadowDraws++;}}
   }
-  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0),triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length};
+  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0),triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length,shadowTriangles,shadowDraws};
  }
- return {update,get stats(){return stats},hide(){group.visible=false;signature='';},show(){group.visible=true;},dispose(){group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
+ return {update,leafMaterial:leaf,get stats(){return stats},hide(){group.visible=false;signature='';},show(){group.visible=true;},dispose(){group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
 }
 function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dispose();tile.water?.geometry.dispose();}
 /** Chunk stream for the existing scene. The current and next-nearest tile are
@@ -260,7 +265,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
  }}
  function position(tile){tile.root.position.set(tile.ox-originX,0,tile.oz-originZ);}
  function request(i,j,lod,trees){const k=key(i,j),old=tiles.get(k);if(old&&old.lod===lod&&old.treeBudget===trees)return old;if(old){disposeTile(old);tiles.delete(k);disposed++;}const r=tileRect(i,j);if(!validRect(r)||capitalTile(i,j))return null;
-  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
+  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];tile.ground.receiveShadow=current!=='low'&&tile.lod===1;position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
  }
  function rebuildPlan(x,z){const i0=Math.floor(x/TILE),j0=Math.floor(z/TILE),b=TIERS[current],wanted=new Map();pending.length=0;
   for(let j=j0-b.radius;j<=j0+b.radius;j++)for(let i=i0-b.radius;i<=i0+b.radius;i++){
@@ -284,10 +289,10 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   for(let n=0;n<TIERS[current].builds&&pending.length;n++){const t=pending.shift();request(t.i,t.j,t.lod,t.treeBudget);}
   lastPlayer=p;if(!forest&&[...tiles.values()].some(t=>t.treeSites.length))forest=createRegionalForest(root);if(forest){forest.show();forest.update(tiles,p,profile,current,originX,originZ,built+disposed);}
  }
- function setTier(t){t=tierName(t);if(t!==current){current=t;groundPBR?.setTier(t);lastKey='';}}
+ function setTier(t){t=tierName(t);if(t!==current){current=t;groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
  function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);for(const tile of tiles.values())position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
  function nearObstacles(x,z,r=12){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++)for(const s of tiles.get(key(i,j))?.treeSites||[]){if(Math.hypot(x-s.x,z-s.z)>r+s.radius)continue;boxes.push({minX:s.x-s.radius,maxX:s.x+s.radius,minZ:s.z-s.radius,maxZ:s.z+s.radius,minY:s.y,maxY:s.y+s.height,id:`continent-tree:${i}:${j}:${s.x}:${s.z}`});}return boxes;}
- return {root,profile,heightAt:profile.heightAt,waterAt:profile.waterAt,update,setTier,setOrigin,nearObstacles,hasTileAt:(x,z)=>tiles.has(key(Math.floor(x/TILE),Math.floor(z/TILE))),
+ return {root,profile,heightAt:profile.heightAt,waterAt:profile.waterAt,update,setTier,setOrigin,nearObstacles,get foliageMaterial(){return closed?null:forest?.leafMaterial??null;},hasTileAt:(x,z)=>tiles.has(key(Math.floor(x/TILE),Math.floor(z/TILE))),
   get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0),trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
   dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;profile.clearContinentCache();root.removeFromParent();groundMat.dispose();waterMat.dispose();forest?.dispose();groundPBR?.dispose();}};
 }

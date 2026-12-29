@@ -113,3 +113,17 @@ test('regional procedural PBR textures have correct UVs, color spaces, channels,
  layer.setTier('low');assert.equal(m.normalMap,null);assert.equal(m.roughnessMap,null);assert.equal(m.aoMap,null);assert.equal(normalReleased,1);assert.equal(armReleased,1);assert.equal(layer.stats.terrainPBR.activeGPUTextures,1);
  layer.setTier('high');assert.equal(m.normalMap,normal);layer.dispose();assert.equal(layer.stats.terrainPBR,null);assert.ok(normalReleased>=2&&armReleased>=2&&albedoReleased===1);assert.equal(scene.children.length,0);env.dispose();
 });
+
+test('continental ground and botanical soft-shadow flags are tier-bounded',()=>{
+ const scene=new T.Scene(),layer=createContinentalTerrain(scene,{profile:p}),d=CONTINENT_DESTINATIONS.find(s=>s.id==='woodland-reserve'),pos={x:d.x,z:d.z,y:p.heightAt(d.x,d.z)+3.5};
+ assert.equal(layer.foliageMaterial,null);settle(layer,pos);assert.ok(layer.foliageMaterial?.isMeshStandardMaterial);assert.ok(layer.foliageMaterial.alphaTest>0);
+ function audit(tier){let ground=0,casters=0,triangles=0,draws=0;layer.root.traverse(m=>{
+  if(!m.isMesh)return;if(m.name==='Continental terrain (sampled physical floor)'){assert.equal(m.castShadow,false);if(m.receiveShadow){ground++;assert.notEqual(tier,'low');assert.ok(m.parent.name.endsWith('L1'));}}
+  if(m.name.startsWith('Continental forest ')){if(m.castShadow){assert.equal(tier,'high');assert.ok(m.name.includes(' near '));if(m.visible){casters+=m.count;triangles+=m.count*(m.geometry.index?.count??m.geometry.attributes.position.count)/3;draws++;}}
+   if(m.receiveShadow){assert.notEqual(tier,'low');assert.ok(m.name.includes(' near '));}}
+ });return{ground,casters,triangles,draws};}
+ assert.deepEqual(audit('low'),{ground:0,casters:0,triangles:0,draws:0});
+ layer.setTier('medium');let medium=audit('medium');assert.ok(medium.ground>0&&medium.casters===0);
+ layer.setTier('high');let high=audit('high');assert.ok(high.ground>0&&high.casters>0&&high.casters<=36,'wood/leaf pairs for at most 18 detailed trees');assert.ok(high.draws<=6&&high.triangles<65000);assert.equal(layer.stats.visibleForest.shadowTriangles,high.triangles);
+ layer.setTier('low');assert.equal(audit('low').casters,0);assert.equal(layer.stats.visibleForest.shadowTriangles,0);layer.dispose();assert.equal(layer.foliageMaterial,null);
+});

@@ -1,0 +1,30 @@
+import * as T from 'three';
+import {createAtmosphericEffects} from '../assets/drone/atmospheric-effects.js';
+const size=320,renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(size,size,false);renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+document.body.append(renderer.domElement);
+const gl=renderer.getContext();
+function pixels(scene,camera){renderer.render(scene,camera);const p=new Uint8Array(size*size*4);gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,p);return p;}
+function delta(a,b,rect=[0,0,size,size]){let count=0,max=0,sum=0;for(let y=rect[1];y<rect[3];y++)for(let x=rect[0];x<rect[2];x++){const k=(y*size+x)*4,d=Math.abs(b[k]-a[k])+Math.abs(b[k+1]-a[k+1])+Math.abs(b[k+2]-a[k+2]);if(d>0)count++;max=Math.max(max,d);sum+=d;}return{count,max,sum}}
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.15,3800),sun={value:new T.Vector3(0,.1,-1).normalize()};
+scene.background=new T.Color('#537188');const fx=createAtmosphericEffects(scene,{tier:'high',sun});
+const block=new T.Mesh(new T.PlaneGeometry(3.4,3.4),new T.MeshBasicMaterial({color:'#25343c',side:T.DoubleSide}));block.position.set(0,0,-8);scene.add(block);
+fx.setEnabled(false);fx.update(cam,1);const baseline=pixels(scene,cam);
+fx.setEnabled(true);fx.update(cam,1);const shown=pixels(scene,cam);
+const whole=delta(baseline,shown),interior=delta(baseline,shown,[130,130,190,190]);
+fx.setTier('low');fx.update(cam,1);const low=delta(baseline,pixels(scene,cam));
+fx.dispose();block.material.dispose();block.geometry.dispose();
+const s2=new T.Scene(),c2=new T.PerspectiveCamera(48,1,.1,3800);c2.position.set(0,0,5);c2.lookAt(0,0,0);s2.background=new T.Color('#333333');
+const leafMaterial=new T.MeshStandardMaterial({color:'#739646',roughness:.9,side:T.DoubleSide}),leaf=new T.Mesh(new T.PlaneGeometry(5,5),leafMaterial);leaf.receiveShadow=true;s2.add(leaf);
+const light=new T.DirectionalLight('#fff8d0',2.7);light.position.set(0,.3,-4);light.target.position.set(0,0,0);light.castShadow=true;Object.assign(light.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:20});light.shadow.mapSize.set(256,256);s2.add(light,light.target);
+const fx2=createAtmosphericEffects(s2,{tier:'high',sun});fx2.bindFoliage(leafMaterial);
+fx2.setEnabled(false);fx2.update(c2,1);const leafBase=pixels(s2,c2);
+fx2.setEnabled(true);fx2.update(c2,1);const leafShown=pixels(s2,c2);
+const transmission=delta(leafBase,leafShown,[130,130,190,190]);
+const occluder=new T.Mesh(new T.BoxGeometry(2,2,.4),new T.MeshStandardMaterial({color:0x343434}));occluder.position.set(0,.15,-2);occluder.castShadow=true;s2.add(occluder);
+fx2.update(c2,1);const shadowed=pixels(s2,c2);
+const shadowError=delta(leafBase,shadowed,[145,145,175,175]);
+light.visible=false;fx2.update(c2,1);const noDirectional=pixels(s2,c2);fx2.setEnabled(false);fx2.update(c2,1);const noLightBase=pixels(s2,c2);
+const noLights=delta(noDirectional,noLightBase,[130,130,190,190]);
+fx2.dispose();leaf.material.dispose();leaf.geometry.dispose();occluder.material.dispose();occluder.geometry.dispose();light.shadow.map?.dispose();
+window.result={whole,interior,low,transmission,shadowError,noLights,glError:gl.getError(),isWebGL2:renderer.capabilities.isWebGL2};document.title='finished';
