@@ -35,7 +35,7 @@ try{
  const playerOptions={enabled:true,loadModel:async id=>{
    modelCalls.push(id);const b=await fs.readFile(new URL('../assets/drone/humans/'+id+'.glb',import.meta.url));return loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')
  },loadTexture:async name=>{const b=await fs.readFile(new URL('../assets/drone/player-wardrobe/'+name,import.meta.url));assert.equal(b.toString('ascii',8,12),'WEBP');const t=new T.Texture();t.name=name;return t}};
- const runtime={forceLow:true,playerOptions,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>buildScene(null,t,l,low,opts),createAudio:()=>audio};
+ const runtime={forceLow:true,skipStartHub:true,playerOptions,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>buildScene(null,t,l,low,opts),createAudio:()=>audio};
  async function launch(){
   let done=false,error;const p=startDrone({entry:q('#entry'),onExit:()=>{},runtime}).then(v=>{stop=v;done=true},e=>{error=e;done=true});
   for(let i=0;i<100&&!done;i++){await sleep(0);if(q('[data-skip-launch]')&&!q('[data-skip-launch]').disabled)q('[data-skip-launch]').click();step()}

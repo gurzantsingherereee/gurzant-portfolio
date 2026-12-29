@@ -32,7 +32,7 @@ try{
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {DISTRICTS,CONTACT}=await server.ssrLoadModule('/assets/drone/flight.js');
  const renderer=()=>({setSize(){},setPixelRatio(){},shadowMap:{},render(sc,cam){renders++;renderedCamera=cam;renderedScene=sc},dispose(){},forceContextLoss(){}});
- const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{lastWalk=s;return update(s,...rest)};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
+ const runtime={forceLow:true,skipStartHub:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{lastWalk=s;return update(s,...rest)};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
  let renderedCamera=null,renderedScene=null;
  async function start(rt=runtime){
   let done=false,error=null,result;

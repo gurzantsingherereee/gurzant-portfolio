@@ -1,0 +1,51 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createFlightAudio} from '../assets/drone/audio.js';
+class Param{constructor(value=0){this.value=value;this.events=[]}cancelScheduledValues(t){this.events.push(['cancel',t])}setValueAtTime(v,t){this.value=v;this.events.push(['set',v,t])}setTargetAtTime(v,t,c){this.value=v;this.events.push(['target',v,t,c])}exponentialRampToValueAtTime(v,t){this.value=v;this.events.push(['ramp',v,t])}}
+class Node{constructor(ctx){this.ctx=ctx;this.frequency=new Param();this.gain=new Param();this.Q=new Param();this.disconnects=0;this.starts=0;this.stops=0;this.onended=null}connect(n){this.next=n;return n}disconnect(){this.disconnects++}start(at=0){this.starts++;this.startedAt=at}stop(at=0){this.stops++;this.stopAt=at}}
+class Context{
+ static instances=[];constructor(){Context.instances.push(this);this.state='suspended';this.currentTime=0;this.sampleRate=1000;this.destination={};this.nodes=[];this.resumes=[];this.resumeCount=0;this.closeCount=0;this.listeners=new Map();this.allow=false}
+ node(){const n=new Node(this);this.nodes.push(n);return n}createGain(){return this.node()}createOscillator(){return this.node()}createBufferSource(){return this.node()}createBiquadFilter(){return this.node()}createBuffer(c,n){const data=new Float32Array(n);return{getChannelData(){return data}}}
+ addEventListener(k,f){this.listeners.set(k,f)}removeEventListener(k,f){if(this.listeners.get(k)===f)this.listeners.delete(k)}
+ resume(){this.resumeCount++;if(!this.allow)return new Promise(resolve=>this.resumes.push(resolve));this.state='running';this.resumes.splice(0).forEach(f=>f());this.listeners.get('statechange')?.();return Promise.resolve()}
+ suspend(){this.state='suspended';this.listeners.get('statechange')?.();return Promise.resolve()}close(){this.closeCount++;this.state='closed';return Promise.resolve()}
+ tick(t){this.currentTime=t;for(const n of this.nodes)if(n.stopAt!==undefined&&n.stopAt<=t&&n.onended)n.onended()}
+}
+const settle=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();};
+function world({hidden=false}={}){const listeners=new Map();Context.instances.length=0;globalThis.window={AudioContext:Context,document:{hidden},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k,f){if(listeners.get(k)===f)listeners.delete(k)}};return{listeners,fire(k){listeners.get(k)?.()}}}
+test('import creates no audio; blocked resume remains quiet, trusted later gesture invokes a fresh resume and unlocks',async()=>{
+ const w=world();assert.equal(Context.instances.length,0);const audio=createFlightAudio(),c=Context.instances[0];assert.equal(c.resumeCount,1);assert.equal(audio.metrics().state,'suspended');assert.equal(audio.metrics().master,0);
+ audio.radio('pulse');audio.ambient({dogs:1,club:1});audio.effect('takeoff');assert.equal(audio.metrics().activeVoices,0);
+ c.allow=true;w.fire('pointerdown');await settle();assert.equal(c.resumeCount,2);assert.equal(audio.metrics().state,'running');assert(audio.metrics().master>0);
+ audio.ambient({dogs:1,club:1});assert(audio.metrics().activeVoices>0);await audio.close();assert.equal(w.listeners.size,0);assert.equal(c.listeners.size,0);assert.equal(c.closeCount,1);
+});
+test('distance ambience, separate rain and speed-driven drone/car/bike/boat pitch; walk and cycle have no engine',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('keydown');await settle();
+ const before=audio.metrics().persistentSources;audio.motor(0,true,'drone');const drone=audio.metrics().motorHz;audio.motor(12,true,'drone');assert(audio.metrics().motorHz>drone);
+ audio.motor(12,true,'car');const car=audio.metrics().motorHz;assert.equal(audio.metrics().motorMode,'car');audio.motor(0,true,'car');assert(audio.metrics().motorHz<car);
+ audio.motor(7,true,'bike');assert(audio.metrics().motorHz>70);audio.motor(7,true,'boat');assert(audio.metrics().motorHz<70);
+ audio.motor(0,true,'walk');assert.equal(audio.metrics().motorLevel,0);audio.motor(3,true,'cycle');assert.equal(audio.metrics().motorLevel,0);assert.equal(audio.metrics().persistentSources,before);
+ audio.ambient({water:1,traffic:.5,train:.6,rain:1});const amounts=c.nodes.filter(n=>n.gain.events.some(e=>e[0]==='target')).map(n=>n.gain.value);for(const v of [.22,.16,.228,.13])assert(amounts.some(a=>Math.abs(a-v)<1e-6),JSON.stringify(amounts));
+ audio.ambient({});assert(c.nodes.filter(n=>n.gain.events.some(e=>e[0]==='target'&&e[1]===0)).length>=4);await audio.close();
+});
+test('mute, zero volume, hidden tab and radio switch cancel queued tones; resumed audio no catch-up voices',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('touchend');await settle();audio.radio('pulse');audio.ambient({club:1,dogs:1});assert(audio.metrics().activeVoices>0);
+ audio.mute(true);assert.equal(audio.metrics().master,0);assert.equal(audio.metrics().activeVoices,0);audio.effect('impact',{speed:10});assert.equal(audio.metrics().activeVoices,0);
+ audio.mute(false);audio.ambient({club:1});assert(audio.metrics().activeVoices>0);audio.radio('coast');const remaining=audio.metrics().activeVoices;assert(remaining>0);audio.radio('off');audio.ambient({});assert.equal(audio.metrics().activeVoices,0);
+ audio.radio('pulse');audio.ambient({club:1});audio.visible(false);assert.equal(audio.metrics().activeVoices,0);assert.equal(audio.metrics().master,0);assert.equal(audio.metrics().state,'suspended');c.tick(100);audio.ambient({club:1,dogs:1});assert.equal(audio.metrics().activeVoices,0);
+ audio.visible(true);await settle();audio.ambient({club:1,dogs:1});assert(audio.metrics().activeVoices<=8);
+ audio.volume(0);assert.equal(audio.metrics().master,0);assert.equal(audio.metrics().activeVoices,0);audio.volume(.8);assert.equal(audio.metrics().master,.8*.18);
+ await audio.close();assert.equal(audio.metrics().persistentSources,0);assert.equal(audio.metrics().activeVoices,0);assert.equal(audio.metrics().state,'closed');await audio.close();assert.equal(c.closeCount,1);
+});
+test('bounded procedural one-shots and footstep/impact cooldown, all nodes disconnect on Exit',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('pointerdown');await settle();
+ audio.effect('impact',{speed:8,surface:'vehicle'});assert.equal(audio.metrics().activeVoices,2);audio.effect('impact',{speed:10});assert.equal(audio.metrics().activeVoices,2);
+ audio.step(2,'sidewalk');assert.equal(audio.metrics().activeVoices,3);audio.step(2,'sidewalk');assert.equal(audio.metrics().activeVoices,3);
+ for(let i=0;i<200;i++)audio.effect('arrival');assert(audio.metrics().activeVoices<=20);assert.equal(audio.metrics().peak,20);c.tick(2);assert.equal(audio.metrics().activeVoices,0);
+ await audio.close();assert(c.nodes.every(n=>n.disconnects>0));const scheduled=audio.metrics().scheduled;audio.effect('arrival');audio.motor(10,true,'car');audio.ambient({club:1});assert.equal(audio.metrics().scheduled,scheduled);
+});
+test('hidden initial mount and unsupported environments stay silent and recover only after explicit visibility/gesture',async()=>{
+ globalThis.window={};assert.equal(createFlightAudio(),null);const w=world({hidden:true}),audio=createFlightAudio(),c=Context.instances[0];assert.equal(c.resumeCount,0);w.fire('pointerdown');assert.equal(c.resumeCount,0);audio.visible(true);assert.equal(c.resumeCount,1);c.allow=true;w.fire('keydown');await settle();assert.equal(audio.metrics().state,'running');await audio.close();
+});
+
+test('permanently pending browser resume cannot accumulate unbounded requests on game input',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];for(let i=0;i<100;i++)w.fire('pointerdown');assert.equal(c.resumeCount,2);assert.equal(audio.metrics().pendingResumes,2);assert.equal(audio.metrics().master,0);await audio.close();
+});

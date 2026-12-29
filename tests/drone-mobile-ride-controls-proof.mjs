@@ -31,7 +31,7 @@ try{
  const {startDrone}=await server.ssrLoadModule('/assets/drone/world.js'),{buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const renderer={setPixelRatio(){},setSize(){},shadowMap:{},render(){},dispose(){},forceContextLoss(){}};
  const audio={radio(){},mute(){},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}};
- let done=false,initError;const launched=startDrone({entry:q('#entry'),onExit:()=>{},runtime:{forceLow:true,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>{scene=buildScene(null,t,l,low,opts);const update=scene.update;scene.update=(s,...args)=>{lastState={...s};return update(s,...args)};return scene},createAudio:()=>audio}}).then(v=>{stop=v;done=true},e=>{initError=e;done=true});
+ let done=false,initError;const launched=startDrone({entry:q('#entry'),onExit:()=>{},runtime:{forceLow:true,skipStartHub:true,createRenderer:()=>renderer,createScene:(_r,t,l,low,opts)=>{scene=buildScene(null,t,l,low,opts);const update=scene.update;scene.update=(s,...args)=>{lastState={...s};return update(s,...args)};return scene},createAudio:()=>audio}}).then(v=>{stop=v;done=true},e=>{initError=e;done=true});
  for(let i=0;i<80&&!done;i++){await sleep(0);if(q('[data-skip-launch]')&&!q('[data-skip-launch]').disabled)q('[data-skip-launch]').click();step()}
  await launched;if(initError)throw initError;assert.equal(typeof stop,'function');steps(22);if(visible('.sweep-label'))click('[data-skip-sweep]');if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);
  const joy=q('.flight-joystick'),canvas=q('.flight-canvas'),up=q('[data-up]'),down=q('[data-down]');

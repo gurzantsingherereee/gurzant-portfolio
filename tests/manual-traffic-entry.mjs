@@ -32,7 +32,7 @@ try{
  const {DISTRICTS,CONTACT}=await server.ssrLoadModule('/assets/drone/flight.js');
  const {sampleLane}=await server.ssrLoadModule('/assets/drone/planning/organic-lane-network.js');let liveScene,lastState;
  const renderer=()=>({setSize(){},setPixelRatio(){},shadowMap:{},render(){renders++},dispose(){},forceContextLoss(){}});
- const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{liveScene=buildScene(null,t,l,low,opts);const update=liveScene.update;liveScene.update=(s,...args)=>{lastState={...s};return update(s,...args)};return liveScene},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
+ const runtime={forceLow:true,skipStartHub:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{liveScene=buildScene(null,t,l,low,opts);const update=liveScene.update;liveScene.update=(s,...args)=>{lastState={...s};return update(s,...args)};return liveScene},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
  async function start(rt=runtime){
   let done=false,error=null,result;
   const p=startDrone({entry:document.querySelector('#entry'),onExit(){stopped++},runtime:rt}).then(v=>{done=true;result=v},e=>{done=true;error=e});

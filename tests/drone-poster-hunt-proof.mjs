@@ -6,6 +6,7 @@ const server=await createServer({configFile:false,logLevel:'error',server:{middl
 // Real city, original project identifiers, real rendered meshes and camera, no GPU.
 const [{buildScene},{districtProjects,projects},{DISTRICTS,LAUNCH,CONTACT},{framedPoster},{makePosters,readProgress,photograph}]=await Promise.all(['scene','projects','flight','poster-hunt','games'].map(load));
 const targets=makePosters(districtProjects),progress=readProgress({getItem:()=>null});
+const {objectivePosterViewpoints,getGameObjective,gameScore,GAME_POINTS}=await load('game-objective');
 let textures,logo,sourceStream=null;
 // Optional native CPU run decodes the actual project originals rather than
 // just constructing a texture-sized test double. Optional dev dependency:
@@ -29,6 +30,7 @@ try{const m=buildScene(null,textures,logo,true,{deferHDR:true});try{
  await Promise.all([m.infill.ready,m.avenue.ready,m.streetDetails.ready,m.greenery.city.ready]);
  const cam=new T.PerspectiveCamera(53,16/9,.075,1500),center=new T.Vector3(),eye=new T.Vector3(),aim=new T.Vector3();
  const {prepareWalkObstacles}=await load('pedestrian');const city={boxes:prepareWalkObstacles(m.colliders),ground:m.terrainProfile.heightAt};
+ const viewpoints=objectivePosterViewpoints(m.cityDetails.campaignMounts,targets);assert.equal(new Set(viewpoints.map(p=>p.id)).size,10,'every actual target has a surveyed street viewpoint');
  const shot=()=>framedPoster(m.scene,cam,targets,progress,{city});let oldMiss=0,maxCost=0;
  for(const p of targets){
   const c=m.cityDetails.campaignMounts.find(c=>c.id===p.id);assert(c,p.id+' physical mount');
@@ -36,6 +38,7 @@ try{const m=buildScene(null,textures,logo,true,{deferHDR:true});try{
   m.scene.updateMatrixWorld(true);c.face.getWorldPosition(center);eye.set(c.eye.x,c.eye.y,c.eye.z);cam.position.copy(eye);cam.lookAt(center);cam.updateMatrixWorld();
   const d=DISTRICTS.find(d=>d.id===p.zone),items=districtProjects[p.zone],idx=items.findIndex(x=>x.id===p.id);
   if(Math.hypot(eye.x-d.x-(idx-(items.length-1)/2)*13,eye.z-d.z+21)>=22)oldMiss++;
+  const goal=getGameObjective({state:c.eye,posters:targets,posterLocations:viewpoints,progress,hunt:true});assert.equal(goal.id,p.id,'nearby real photo viewpoint guides to the actual work');assert.equal(goal.distance,0);assert.equal(goal.areaOnly,false);
   const start=performance.now(),captured=shot();maxCost=Math.max(maxCost,performance.now()-start);
   assert.equal(captured,p.id,'real street-eye billboard '+p.id);
   cam.lookAt(aim.copy(eye).sub(center).add(eye));assert.notEqual(shot(),p.id,'behind the camera is not a picture');
@@ -44,6 +47,7 @@ try{const m=buildScene(null,textures,logo,true,{deferHDR:true});try{
   assert.equal(photograph(progress,targets,captured)?.id,p.id);
   assert.equal(photograph(progress,targets,captured),null,'same poster twice');
  }
+ assert.equal(gameScore(progress).points,10*GAME_POINTS.poster,'all ten unique poster scores exactly once');assert.equal(getGameObjective({state:{x:0,y:0,z:0},hunt:true,posters:targets,progress,posterLocations:viewpoints}).completed,true);
  assert.equal(new Set(progress.posters).size,10);assert(oldMiss>=5,'old arrival-centre proxy was meaningfully different');
  console.log('PASS: all 10 real street-front posters framed and collected, reverse views rejected, duplicate saves rejected. Old hotspots missed '+oldMiss+'/10 source views; max observed CPU shutter query '+maxCost.toFixed(1)+' ms (cloud, not device FPS).');
 }finally{m.dispose()}}finally{if(sourceStream)sourceStream.dispose();else textures.forEach(t=>t.dispose());logo.dispose();await server.close()}
