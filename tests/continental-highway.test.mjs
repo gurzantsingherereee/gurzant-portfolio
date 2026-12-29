@@ -52,3 +52,11 @@ test('outside corridor remains original and dispose restores terrain exactly',()
  highway.dispose();assert.deepEqual(Array.from(p.array),baseline);
  originalRoad.geometry.dispose();originalRoad.material.dispose();original.dispose();
 });
+
+test('capital road PBR controller resolves to visible THREE material; borrowed material is retained',()=>{
+ const scene=new T.Scene(),profile=createOrganicTerrainProfile(ORGANIC_CITY),asphalt=new T.MeshStandardMaterial({color:0x373737});
+ let disposed=0;asphalt.addEventListener('dispose',()=>disposed++);
+ const road=createContinentalHighway(scene,{terrain:profile,material:{material:asphalt,ready:Promise.resolve(true)}});
+ assert.equal(road.mesh.material,asphalt);assert.equal(road.mesh.material.isMaterial,true);assert.equal(road.mesh.material.visible,true);
+ road.dispose();assert.equal(disposed,0);asphalt.dispose();assert.equal(disposed,1);
+});

@@ -129,7 +129,8 @@ export function createContinentalHighway(scene,{terrain,groundMesh=null,material
   if(a.d>5&&b.d<plan.length-10){strip(-2.70,.10,sidePaint);strip(2.70,.10,sidePaint);if(Math.floor(a.d/3.9)%2===0)strip(0,.115,paint)}
  }
  asphalt.push(...endpointTriangles);
- const ownMat=!material,roadMat=material||new T.MeshStandardMaterial({color:0x373a3b,roughness:.92}),white=new T.MeshStandardMaterial({color:0xe8e4d4,roughness:1}),yellow=new T.MeshStandardMaterial({color:0xd5b55a,roughness:1});
+ const roadSource=material?.isMaterial?material:material?.material?.isMaterial?material.material:null;
+ const ownMat=!roadSource,roadMat=roadSource||new T.MeshStandardMaterial({color:0x373a3b,roughness:.92}),white=new T.MeshStandardMaterial({color:0xe8e4d4,roughness:1}),yellow=new T.MeshStandardMaterial({color:0xd5b55a,roughness:1});
  function add(tris,mat,name){const m=new T.Mesh(makeGeometry(tris),mat);m.name=name;m.receiveShadow=true;root.add(m);return m}
  const mesh=add(asphalt,roadMat,'Driveable northern road and turnaround');mesh.userData.trafficRoadSurface=true;
  add(sidePaint,white,'Northern route edge markings');add(paint,yellow,'Northern route center markings');
