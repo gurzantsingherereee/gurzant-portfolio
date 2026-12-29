@@ -8,7 +8,8 @@ import {FLEET_BODY_BOUNDS} from './fleet-visuals.js';
 import {createGreeneryLayer} from './greenery.js';
 import {orientedPlacementBox} from './organic-placement.js';
 import {createCoastalVillaInterior} from './coastal-villa-interior.js';
-import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,decorateVillaExterior} from './coastal-villa-finish.js';
+import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,decorateVillaExterior,createVillaDrivewayVisual,conformVillaDrivewayVisual} from './coastal-villa-finish.js';
+import {grassMeshHeight} from './grass-detail.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const rampY=(r,x)=>{const f=clamp((x-r.x0)/(r.x1-r.x0),0,1);return r.y0+(r.y1-r.y0)*f*f*(3-2*f)};
@@ -101,8 +102,16 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
  const ng=[];for(const [i,sp] of site.parking.entries()){const g=new T.PlaneGeometry(.68,.68);g.rotateX(-Math.PI/2);g.rotateY(sp.yaw);const uv=g.attributes.uv;for(let k=0;k<uv.count;k++)uv.setX(k,(uv.getX(k)+i)/10);g.translate(sp.x,floor+.025,sp.z-Math.sign(sp.z)*2.45);ng.push(g)}
  {const geo=mergeGeometries(ng);ng.forEach(g=>g.dispose());const mesh=new T.Mesh(geo,lm);mesh.name='Ten numbered parking bays';root.add(mesh);geometries.push(geo)}
  // Entry ramp, and independent rear dry boardwalk ramp down to water.
- function rampMesh(r,m,id){const len=r.x1-r.x0,n=Math.ceil(len/.22),vs=[],uv=[],ix=[];for(let i=0;i<=n;i++){const a=i/n,wx=r.x0+len*a,yy=rampY(r,wx);for(const d of [-1,1]){vs.push(wx-site.x,yy-site.y,d*r.half);uv.push(wx/2,d*r.half/2)}if(i){const j=i*2;ix.push(j-2,j-1,j,j-1,j+1,j);const from=r.x0+len*(i-1)/n,h0=rampY(r,from);solids.push({id:id+'-'+i,minX:from,maxX:wx,minZ:site.z-r.half,maxZ:site.z+r.half,minY:Math.min(h0,yy)-.15,maxY:Math.max(h0,yy),kind:'transport-deck'})}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();const o=new T.Mesh(g,m);o.name=id;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o)}
- rampMesh(site.drivewayRamp,pavers,'mansion entrance ramp');rampMesh(site.beachRamp,timber,'mansion rear beach boardwalk');
+ function rampMesh(r,m,id){
+  const len=r.x1-r.x0,n=Math.ceil(len/.22),vs=[],uv=[],ix=[];
+  // Keep exactly the original transport-deck bounds and their ordering.
+  for(let i=0;i<=n;i++){const a=i/n,wx=r.x0+len*a,yy=rampY(r,wx);for(const d of [-1,1]){vs.push(wx-site.x,yy-site.y,d*r.half);uv.push(wx/2,d*r.half/2)}
+   if(i){const j=i*2;ix.push(j-2,j-1,j,j-1,j+1,j);const from=r.x0+len*(i-1)/n,h0=rampY(r,from);solids.push({id:id+'-'+i,minX:from,maxX:wx,minZ:site.z-r.half,maxZ:site.z+r.half,minY:Math.min(h0,yy)-.15,maxY:Math.max(h0,yy),kind:'transport-deck'})}}
+  let g;if(id==='mansion entrance ramp')g=createVillaDrivewayVisual(r,site,n);else{g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();}
+  const o=new T.Mesh(g,m);o.name=id;o.receiveShadow=!lite;root.add(o);geometries.push(g);meshList.push(o);return o;
+ }
+ const entranceRampVisual=rampMesh(site.drivewayRamp,pavers,'mansion entrance ramp');rampMesh(site.beachRamp,timber,'mansion rear beach boardwalk');
+ function conformPavedSurfaces(ground,grid){const metric=conformVillaDrivewayVisual(entranceRampVisual.geometry,site.drivewayRamp,site,(x,z)=>terrain.heightAt(x,z),(x,z)=>grassMeshHeight(ground,grid,x,z));root.userData.drivewayFinish=metric;return metric}
  // Open pedestrian approach to house, with decorative posts at sides only.
  for(const z of [-2.90,2.90]){box(.18,.41,z,.17,.62,.17,charcoal,'lobby-post-'+z);box(.18,.75,z,.18,.085,.18,gold)}
  slab(-22.40,-15.75,-10.98,10.98,floor,pavers,'sea-terrace',.065);
@@ -152,5 +161,5 @@ export function createCoastalVilla(scene,site,terrain,greeneryAssets,{lite=false
   if(wx>=-22.45&&wx<=driveEnd&&Math.abs(wz)<=11.92)return available(site.y+floor,'villa terrace');return null
  }
  function update(p,t,time){const d=Math.hypot(p.x-site.x,p.z-site.z);root.visible=d<245;garden.visible=d<245;interior.update(p,tier);vegetation.update(d<80&&p.y<42?p:{x:1000,z:1000});updateFleet(p);const mood=time==='night'?'night':time==='sunset'?'sunset':'day';if(mood!==lightingTime){lightingTime=mood;gold.emissiveIntensity=mood==='night'?2.55:mood==='sunset'?1.65:.18;for(const [i,l] of lighting.entries())l.intensity=mood==='night'?10-i*.6:mood==='sunset'?7.8-i*.7:0;moored?.setEnvironment?.(time)}const lit=d<49&&p.y<36&&mood!=='day';for(const [i,l] of lighting.entries())l.visible=lit&&(tier==='high'||tier==='medium'&&i===0);if(d<60&&tier!=='low'){poolNormal.offset.x=t*.012;poolNormal.offset.y=t*.006}if(d<125){loadMoored();moored?.setEnvironment?.(time)}if(moored)moored.group.visible=d<230}
- return{root,site,solids,vegetation,walkSurface,vehicleSurface,update,interior,interiorArtIds:interior.artIds,interiorInteractionPoints:interior.interactionPoints,pool,warmLights:lighting,parkedCars,get yacht(){return moored},get boatReady(){return boatReady},loadMoored,setTier(v){tier=v;vegetation.setTier(v);moored?.setTier(v);for(const mesh of meshList){mesh.castShadow=v!=='low'&&!mesh.material.transparent;mesh.receiveShadow=v!=='low'}},dispose(){disposed=true;vegetation.dispose();garden.removeFromParent();cheap.traverse(o=>{if(o.isMesh)o.geometry.dispose()});moored?.dispose();fleet.dispose();interior.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownerTextures.forEach(t=>t.dispose())},berth:site.berth};
+ return{root,site,solids,vegetation,walkSurface,vehicleSurface,conformPavedSurfaces,update,interior,interiorArtIds:interior.artIds,interiorInteractionPoints:interior.interactionPoints,pool,warmLights:lighting,parkedCars,get yacht(){return moored},get boatReady(){return boatReady},loadMoored,setTier(v){tier=v;vegetation.setTier(v);moored?.setTier(v);for(const mesh of meshList){mesh.castShadow=v!=='low'&&!mesh.material.transparent;mesh.receiveShadow=v!=='low'}},dispose(){disposed=true;vegetation.dispose();garden.removeFromParent();cheap.traverse(o=>{if(o.isMesh)o.geometry.dispose()});moored?.dispose();fleet.dispose();interior.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());ownerTextures.forEach(t=>t.dispose())},berth:site.berth};
 }

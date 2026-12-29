@@ -381,6 +381,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const waterSurface=createWaterSurface(skyUniform,lite),waterU=waterSurface.uniforms;
  const water=new T.Mesh(new T.PlaneGeometry(5200,5200),waterSurface.material);
  const organicTerrain=createOrganicTerrain(scene,ORGANIC_CITY,{profile:terrainProfile,lite,groundTexture:groundTex,waterMaterial:water.material,includeRetainedRiverSurface:false});
+ villa?.conformPavedSurfaces?.(organicTerrain.ground,organicTerrain.stats.grid);
  groundPBR.bind(organicTerrain.ground.material);citySurface(organicTerrain.ground.material,'terrain',cityWet);
  const distantVista=createDistantVista(scene,terrainProfile,{lite});
  // Actual surveyed rural roots follow the rendered terrain triangles. Extra

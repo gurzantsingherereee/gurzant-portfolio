@@ -133,3 +133,47 @@ export function decorateVillaExterior({box,add,mat,levels,ivory,timber,charcoal,
  detail(pool.x+pool.w/2-.15,.625,pool.z,.012,.012,pool.d-.12,bronze);
  return{decorativePieces:count,structuralChanges:0,source:'AIR original generated veneer, soffit and landscape detail'};
 }
+
+// Pure visual-only driveway crossfall repair. The physical ramp remains flat
+// across its original 6.8m width, with exactly the original x slices and
+// transport-deck collision array. Only the exposed paving follows high ground.
+const drivewayHeight=(r,x)=>{const u=clamp((x-r.x0)/(r.x1-r.x0));return r.y0+(r.y1-r.y0)*u*u*(3-2*u)};
+export function createVillaDrivewayVisual(r,site,segments){
+ const pos=[],uv=[],ix=[],cols=16;
+ function row(x,width,base){for(let j=0;j<=cols;j++){const z=(j/cols*2-1)*width;pos.push(x-site.x,base-site.y,z);uv.push(x/2,z/2)}}
+ function connect(a,b){for(let j=0;j<cols;j++)ix.push(a+j,a+j+1,b+j,a+j+1,b+j+1,b+j);}
+ for(let i=0;i<=segments;i++){const x=r.x0+(r.x1-r.x0)*i/segments,k=pos.length/3;row(x,r.half,drivewayHeight(r,x));if(i)connect(k-cols-1,k)}
+ const deckVertexCount=pos.length/3;
+ // A short, exact 4m-wide visual seam apron overlaps the *existing* ramp by
+ // 4cm, and the already surveyed straight 0.7m lead to the approach. No new
+ // reserved road width or physics surface. Its outer edge is never extended.
+ const apronLength=.70,overlap=.04,rows=5;
+ for(let i=0;i<=rows;i++){const x=r.x1-overlap+(apronLength+overlap)*i/rows,k=pos.length/3;row(x,2,drivewayHeight(r,x));if(i)connect(k-cols-1,k);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();g.userData.drivewayVisual={deckVertexCount,cols,apronLength,overlap};return g;
+}
+export function conformVillaDrivewayVisual(g,r,site,analytic,rendered){
+ const data=g.userData.drivewayVisual;if(!data)return null;const p=g.attributes.position;let maxLift=0,centerLift=0,clipped=0;
+ const sample=(x,z)=>{const y=rendered?.(x,z);return Number.isFinite(y)?y:analytic(x,z)};
+ const capY=z=>Math.max(r.y1+.004,sample(r.x1,site.z+z)+.025);
+ const oldPathY=(x,z)=>{
+  // Original first ribbon segment is straight and 0.7m long, two edge
+  // samples at each surveyed row. Interpolate that actual old mesh surface
+  // rather than letting a raised apron hide a different footprint.
+  const start=r.x1,end=r.x1+data.apronLength,u=clamp((x-start)/(end-start)),v=clamp((z+2)/4);
+  const a=analytic(start,site.z-2),b=analytic(start,site.z+2),c=analytic(end,site.z-2),d=analytic(end,site.z+2);
+  return (v>=u?a*(1-v)+b*(v-u)+d*u:a*(1-u)+c*(u-v)+d*v)+.028;
+ };
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)+site.x,z=p.getZ(i),physical=drivewayHeight(r,x),ground=sample(x,site.z+z);
+  const clearance=.004+.021*clamp(Math.abs(z)/.8);let y=Math.max(physical+.004,ground+clearance);
+  if(i>=data.deckVertexCount){
+   const u=clamp((x-r.x1)/data.apronLength),smooth=u*u*(3-2*u),old=oldPathY(x,z);
+   if(x<r.x1)y=Math.max(physical+.012,ground+.033);
+   else y=Math.max(ground+.033,old+.008,capY(z)*(1-smooth)+old*smooth+.006);
+  }else{
+   maxLift=Math.max(maxLift,y-physical);if(Math.abs(z)<1e-6)centerLift=Math.max(centerLift,y-physical);if(y-physical>.01)clipped++;
+  }
+  p.setY(i,y-site.y);
+ }
+ p.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();return{maxLift,centerLift,clipped,vertices:p.count,triangles:g.index.count/3};
+}

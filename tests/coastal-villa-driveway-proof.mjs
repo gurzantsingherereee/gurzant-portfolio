@@ -1,0 +1,17 @@
+import fs from 'node:fs';import {gunzipSync} from 'node:zlib';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {createServer} from 'vite';import * as T from 'three';import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';installGLTFTestTransport();
+const cv=()=>{const ctx={createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),measureText:s=>({width:String(s).length*8})};return{width:512,height:512,getContext:()=>new Proxy(ctx,{get:(o,k)=>k in o?o[k]:()=>{}})}};
+globalThis.document={createElement(tag){return tag==='canvas'?cv():{play:async()=>{},pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}}},createElementNS(){return{addEventListener(){},removeEventListener(){},set src(v){this._src=v},get src(){return this._src}}}};
+const cache=JSON.parse(gunzipSync(fs.readFileSync('assets/drone/planning/organic-lane-cache-data.json.gz'))),server=await createServer({configFile:false,logLevel:'error',server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'});let m;
+try{
+const [{buildScene},{projects},{grassMeshHeight}]=await Promise.all(['scene','projects','grass-detail'].map(n=>server.ssrLoadModule('/assets/drone/'+n+'.js')));
+const maps=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})]));m=buildScene(null,maps,new T.Texture(),true,{deferHDR:true,laneCache:cache});
+const v=m.villa,ground=m.organicTerrain.ground,grid=m.organicTerrain.stats.grid,s=v.site,oldDigest=createHash('sha256').update(JSON.stringify(v.solids)).digest('hex');assert.equal(oldDigest,'cab782d6c2c982892951cf28e6ef609ea843e464d00f03676138c8e75028acc0');
+const metric=v.conformPavedSurfaces(ground,grid),ramp=v.root.getObjectByName('mansion entrance ramp'),p=ramp.geometry.attributes.position,index=ramp.geometry.index;
+let min=Infinity,max=-Infinity,nearGround=0,n=0,center=0,minNormal=1;const sample=(x,z)=>grassMeshHeight(ground,grid,x,z);
+for(let i=0;i<index.count;i+=3){const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);for(let j=0;j<=4;j++)for(let k=0;k<=4-j;k++){const u=j/4,w=k/4,q=1-u-w,x=p.getX(a)*q+p.getX(b)*u+p.getX(c)*w+s.x,z=p.getZ(a)*q+p.getZ(b)*u+p.getZ(c)*w+s.z,y=p.getY(a)*q+p.getY(b)*u+p.getY(c)*w+s.y,diff=y-sample(x,z);min=Math.min(min,diff);max=Math.max(max,diff);n++;if(diff<-.001)nearGround++;}}
+for(let i=0;i<p.count;i++)minNormal=Math.min(minNormal,ramp.geometry.attributes.normal.getY(i));
+const physical=(x)=>{const r=s.drivewayRamp,u=Math.min(1,Math.max(0,(x-r.x0)/(r.x1-r.x0)));return r.y0+(r.y1-r.y0)*u*u*(3-2*u)};
+for(let i=0;i<ramp.geometry.userData.drivewayVisual.deckVertexCount;i++){if(Math.abs(p.getZ(i))<1e-6){const x=p.getX(i)+s.x;center=Math.max(center,Math.abs(p.getY(i)+s.y-physical(x)));assert(Math.abs(v.vehicleSurface(x,s.z,{priorY:physical(x)}).y-physical(x))<1e-5)}}
+assert.equal(nearGround,0,'terrain still protrudes through entrance ramp');assert(center<.016,'ramp centre deviates from its physical floor');assert(minNormal>0,'upward paving winding');assert.equal(createHash('sha256').update(JSON.stringify(v.solids)).digest('hex'),oldDigest);assert(metric.maxLift<.24);
+console.log(JSON.stringify({site:[s.x,s.y,s.z],metric,samples:n,minAboveRendered:min,maxAboveRendered:max,terrainProtrusions:nearGround,maxCenterVisualOffset:center,minNormal,solidCount:v.solids.length,solidDigest:oldDigest,physicalRampPreserved:true},null,2));
+}finally{m?.dispose();await server.close()}
