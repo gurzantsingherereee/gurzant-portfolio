@@ -36,7 +36,13 @@ try{
    const rain=m.scene.getObjectByName('city-camera-rain');assert(rain?.isLineSegments);assert.equal(rain.visible,weather==='rain');assert.equal(rain.geometry.drawRange.count,weather==='rain'?2*(tier==='low'?240:tier==='medium'?420:850):0);
    if(weather==='rain'){assert(rain.position.equals(m.camera.position));assert.equal(rain.geometry.attributes.position.version,0)}
    const state=m.visualState();assert.equal(state.quality,tier);assert.equal(state.detail,tier==='low'?0:tier==='medium'?1:2);assert.equal(state.hdr,false);
-   const sun=m.scene.children.find(o=>o.isDirectionalLight),hemi=m.scene.children.find(o=>o.isHemisphereLight);assert(!sun.shadow.autoUpdate);assert.equal(sun.castShadow,tier!=='low');assert(hemi.intensity>=.83);assert(head.count<=(tier==='low'?6:tier==='medium'?9:12));if(time==='day')assert(!head.visible);
+   const sun=m.scene.children.find(o=>o.isDirectionalLight),hemi=m.scene.children.find(o=>o.isHemisphereLight);
+   const sky=m.scene.children.find(o=>o.material?.uniforms?.hdrMix),skyU=sky.material.uniforms;
+   assert(skyU.haze.value.equals(m.scene.fog.color),'horizon haze must equal the world fog colour');
+   assert(sun.position.clone().sub(sun.target.position).normalize().distanceTo(skyU.sun.value)<.00001,'visible/reflection sun matches the directional key');
+   assert.equal(skyU.hdrMix.value,0,'CPU or unsupported HDR remains genuine analytic sky');
+   assert.equal(m.scene.environmentRotation.y,0,'no photo reflection rotation on analytic fallback');
+   assert(!sun.shadow.autoUpdate);assert.equal(sun.castShadow,tier!=='low');assert(hemi.intensity>=.83);assert(head.count<=(tier==='low'?6:tier==='medium'?9:12));if(time==='day')assert(!head.visible);
    output.push({tier,time,weather,cpuUpdateMeanMs:Math.round(sum/24*100)/100,headlightCount:head.count,ambient:hemi.intensity,shadowHz:state.budget.shadowHz,hdr:state.hdr})
   }
  }

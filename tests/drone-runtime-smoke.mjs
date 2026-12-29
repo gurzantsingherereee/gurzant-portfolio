@@ -26,13 +26,13 @@ const server=await createServer({server:{middlewareMode:true,hmr:false},appType:
 const click=s=>{const el=document.querySelector(s);assert(el,s);el.click()};
 const visible=s=>{const el=document.querySelector(s);return !!el&&!el.hidden&&!el.closest('[hidden]')};
 const change=(s,value)=>{const e=document.querySelector(s);assert(e,s);e.value=value;e.dispatchEvent(new win.Event('change',{bubbles:true}))};
-let stopped=0,muted=false,renders=0,liveScene=null,lastWalk=null,motionCamera=null;
+let stopped=0,muted=false,renders=0,liveScene=null,lastWalk=null,motionCamera=null,liveState=null;
 try{
  const {startDrone}=await server.ssrLoadModule('/assets/drone/world.js');
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {DISTRICTS,CONTACT}=await server.ssrLoadModule('/assets/drone/flight.js');
  const renderer=()=>({setSize(){},setPixelRatio(){},shadowMap:{},render(){renders++},dispose(){},forceContextLoss(){}});
- const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{lastWalk={...s};const result=update(s,...rest);if(motionCamera){m.camera.position.copy(motionCamera);m.camera.lookAt(motionCamera.x,motionCamera.y,motionCamera.z-1)}return result};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
+ const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{liveState=s;lastWalk={...s};const result=update(s,...rest);if(motionCamera){m.camera.position.copy(motionCamera);m.camera.lookAt(motionCamera.x,motionCamera.y,motionCamera.z-1)}return result};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
  async function start(rt=runtime){
   let done=false,error=null,result;
   const p=startDrone({entry:document.querySelector('#entry'),onExit(){stopped++},runtime:rt}).then(v=>{done=true;result=v},e=>{done=true;error=e});
@@ -67,6 +67,30 @@ try{
  click('[data-land]');steps(15);assert(lastWalk.y>=8.6,'rooftop takeoff above roof, not global ground height');assert(Math.hypot(lastWalk.x-roofXY.x,lastWalk.z-roofXY.z)<.001);
  liveScene.scene.remove(testRoof);liveScene.colliders.splice(liveScene.colliders.indexOf(support),1);testRoof.geometry.dispose();testRoof.material.dispose();
  console.log('Free rooftop actual entry / visible fixture surface / exact elevated takeoff passed');
+ // Actual controller: a roof-like collider without a rendered surface passes
+ // the inexpensive preview but must fail the exact on-demand roof raycast.
+ // Repeated Space must neither restart that work nor produce a popup.
+ const phantom={minX:roofXY.x-3,maxX:roofXY.x+3,minY:0,maxY:6,minZ:roofXY.z-3,maxZ:roofXY.z+3};
+ liveScene.colliders.push(phantom);steps(4);
+ const landingButton=document.querySelector('[data-land]'),notice=document.querySelector('.photo-notice'),beforeNotice=notice.textContent;
+ assert(!landingButton.disabled&&document.querySelector('[data-landing-name]').textContent.includes('rooftop'),'optimistic roof preview must allow exact confirmation');
+ const updateMatrix=liveScene.scene.updateMatrixWorld;let worldUpdates=0;liveScene.scene.updateMatrixWorld=function(...args){worldUpdates++;return updateMatrix.apply(this,args)};
+ click('[data-land]');assert(landingButton.disabled&&landingButton.dataset.ready==='false','failed exact landing disables only that location');assert.equal(worldUpdates,1,'one full-world rooftop proof');
+ for(let i=0;i<8;i++){key('keydown',' ');key('keyup',' ');click('[data-land]')}
+ assert.equal(worldUpdates,1,'repeated in-place landing attempts do not rescan roof');assert.equal(notice.textContent,beforeNotice,'no warning toast replaces another notice');
+ liveScene.scene.updateMatrixWorld=updateMatrix;liveScene.colliders.splice(liveScene.colliders.indexOf(phantom),1);await pause(520);steps(3);
+ assert(!landingButton.disabled&&landingButton.dataset.ready==='true','after obstacle clears landing becomes available again');
+ assert(!visible('.flight-panel')&&lastWalk.y>=8.6,'unsafe repeated landing never starts descent');
+ console.log('Silent denied landing: one failed geometry query, eight repeated keyboard/click attempts suppressed; button recovers when clear.');
+ // The first zone title is now passive: a genuine visiting flight can keep
+ // turning while the designed title is on screen. Revisiting the same area
+ // does not interrupt, and the title never hides the ordinary HUD.
+ const saved={...liveState},zone=DISTRICTS.find(d=>d.id==='food');Object.assign(liveState,{x:zone.x,z:zone.z,y:40,height:40,vx:0,vz:0});
+ steps(2);assert(visible('.zone-cinematic')&&visible('.flight-hud'),'first district title remains visible without hiding controls');
+ const yawBefore=lastWalk.yaw;key('keydown','a');steps(4);key('keyup','a');assert(Math.abs(lastWalk.yaw-yawBefore)>.05,'manual turning stays active under first-visit title');
+ steps(16);assert(!visible('.zone-cinematic'));Object.assign(liveState,{x:zone.x+80,z:zone.z,y:40,height:40,vx:0,vz:0});steps(2);
+ Object.assign(liveState,{x:zone.x,z:zone.z,y:40,height:40,vx:0,vz:0});steps(3);assert(!visible('.zone-cinematic'),'re-entry never repeats same district title');
+ Object.assign(liveState,saved);steps(3);console.log('First district title is non-blocking, manual turn passes, same-district return has no overlay.');
 
 
  // Walk from actual street terrain, step via W/S and turn A/D, then context-open the district from on foot.
@@ -101,6 +125,16 @@ try{
  liveScene.interactionPoints=liveScene.interactionPoints.filter(p=>p!==door);click('[data-walk]');steps(2);console.log('Direct doorway context / room movement / exact walk return passed (registered test fixture).');
  console.log('Walk controls, street return, true map marker, and contextual district interaction passed');
  click('[data-avenue]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);assert(document.querySelector('[data-zone]').textContent.includes('Palm Avenue'));click('[data-walk]');steps(2);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));click('[data-walk]');steps(2);console.log('Palm Avenue direct review route and actual walkable surface passed');
+ // New scenic extension is discoverable through the real ride menu. The skip
+ // must arrive above actual elevated ground, not clip through the terrain.
+ click('[data-ride]');assert(visible('[data-forest-guide]'));click('[data-forest-guide]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(3);
+ assert(document.querySelector('[data-zone]').textContent.includes('Mountain Lake'));
+ assert(lastWalk.z<-390&&lastWalk.y>liveScene.terrainProfile.heightAt(lastWalk.x,lastWalk.z)+2.4);
+ assert(liveScene.forestCabin&&liveScene.forestVegetation.stats.placements>=700);
+ click('[data-walk]');steps(4);assert(document.querySelector('.drone-interface').classList.contains('air-walking'));
+ assert(lastWalk.z<-390&&Math.abs(lastWalk.y-liveScene.terrainProfile.heightAt(lastWalk.x,lastWalk.z))<.6);
+ click('[data-walk]');steps(3);click('[data-reset]');steps(3);assert(lastWalk.z>-20);
+ console.log('Forest Cabin direct menu travel / elevated safe arrival / walk / reset passed');
 
 
  for(const d of [...DISTRICTS,CONTACT]){

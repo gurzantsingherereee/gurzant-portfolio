@@ -24,7 +24,7 @@ function bedSampler(terrainMesh,grid,original){
 }
 function release(root){const g=new Set(),m=new Set();root?.traverse(o=>{if(o.isMesh){g.add(o.geometry);for(const a of [].concat(o.material))m.add(a)}});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());root?.removeFromParent()}
 export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}={}){
- const physical=model.terrainProfile,layout=marinaLayout(physical),terrain={...physical,heightAt:bedSampler(model.organicTerrain.ground,model.organicTerrain.stats.grid,physical)},dockBoxes=[...marinaBoatObstacles(MARINA_DECKS,physical.cfg.waterLevels.sea),layout.gangway];
+ const physical=model.terrainProfile,layout=marinaLayout(physical),terrain={...physical,heightAt:bedSampler(model.organicTerrain.ground,model.organicTerrain.stats.grid,physical)},dockBoxes=[...marinaBoatObstacles(MARINA_DECKS,physical.cfg.waterLevels.sea),layout.gangway],berths=[{id:'marina',name:MARINA_NAME,boat:layout.boat,walk:layout.walk},...(model.villa?.berth?[model.villa.berth]:[])];
  const ceilingAt=(x,z)=>{const a=model.cityLife.roadSurface?.sampleLayers(x,z,true)||[];let h=Infinity;for(const q of a)h=Math.min(h,q.y-.58);return h};
  const nav=createBoatWaterQuery({terrain,ceilingAt,queryBoxes:b=>[...queryBoxes(b),...dockBoxes]}),initial=createBoatRideState(layout.boat,nav);
  if(!initial)throw Error('The Marina berth has no clear water');
@@ -43,9 +43,11 @@ export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}
   const f=opts.priorY,h=opts.spawnFromY;if(x<g.minX+.20||x>g.maxX-.20||z<g.minZ-.25||z>g.maxZ-.20||Number.isFinite(f)&&Math.abs(f-g.maxY)>.43||Number.isFinite(h)&&h<g.maxY-.025)return null;
   return{y:g.maxY,kind:'marina pier'};
  }
- function board(p){if(active||!assetReady||!p.walking||Math.abs(p.y-layout.walk.y)>.4||Math.hypot(p.x-layout.walk.x,p.z-layout.walk.z)>1.55||Math.hypot(state.x-layout.boat.x,state.z-layout.boat.z)>.65)return null;active=true;shipYaw=state.yaw;return{...state,rideMode:'boat',walking:false,height:4.4};}
- function disembark(s,floor){if(!active||!canDisembarkBoat(s,{boat:layout.boat,walk:layout.walk},floor,nav,SMALL_LAUNCH))return null;active=false;state={...s,speed:0,vx:0,vz:0};return{...layout.walk,y:layout.walk.y+.025,yaw:-Math.PI/2,kind:'marina pier',walking:true,rideMode:'walk',height:4.4,vx:0,vz:0,pitch:0,roll:0,groundSpeed:0};}
- function advance(s,input,dt,time){stepBoatRide(s,input,dt,nav,{time,nearBerth:Math.hypot(s.x-layout.boat.x,s.z-layout.boat.z)<15});state=s;return s;}
+ function dockForBoat(p,radius=3){return berths.find(b=>Math.hypot(p.x-b.boat.x,p.z-b.boat.z)<radius)||null}
+ function dockForWalker(p){if(active||!assetReady||!p.walking)return null;return berths.find(b=>Math.abs(p.y-b.walk.y)<.4&&Math.hypot(p.x-b.walk.x,p.z-b.walk.z)<1.55&&Math.hypot(state.x-b.boat.x,state.z-b.boat.z)<.65)||null}
+ function board(p){if(!dockForWalker(p))return null;active=true;shipYaw=state.yaw;return{...state,rideMode:'boat',walking:false,height:4.4};}
+ function disembark(s,floor){const dock=berths.find(b=>canDisembarkBoat(s,b,floor,nav,SMALL_LAUNCH));if(!active||!dock)return null;active=false;state={...s,speed:0,vx:0,vz:0};return{...dock.walk,y:dock.walk.y+.025,yaw:-Math.PI/2,kind:'marina pier',walking:true,rideMode:'walk',height:4.4,vx:0,vz:0,pitch:0,roll:0,groundSpeed:0};}
+ function advance(s,input,dt,time){stepBoatRide(s,input,dt,nav,{time,nearBerth:berths.some(b=>Math.hypot(s.x-b.boat.x,s.z-b.boat.z)<15)});state=s;return s;}
  function reset(){state={...initial};active=false;life.reset();}
  function update(player,mode,time,dt,camera,quality,hide=false){
   life.setTier(quality); // setTier is cheap/no-op at unchanged tier (below).
@@ -59,5 +61,5 @@ export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}
   // offshore fish should not cost CPU while a visitor is deep in the city.
   const aquatic=ridden||distance<50||!!physical.waterAt(player.x,player.z,18);if(aquatic){life.root.visible=true;life.update(player,time,{boat:ridden?state:null})}else if(life.root.visible){life.reset();life.root.visible=false;}
  }
- return{layout,nav,ready:loading,board,disembark,walkSurface,advance,reset,update,get driverSlot(){return active&&assetReady?driverSlot:null},get active(){return active},get loaded(){return assetReady},get error(){return error},get boatState(){return state},dispose(){closed=true;life.dispose();flow.dispose();driverGroup.removeFromParent();release(root);}};
+ return{layout,berths,dockForWalker,dockForBoat,nav,ready:loading,board,disembark,walkSurface,advance,reset,update,get driverSlot(){return active&&assetReady?driverSlot:null},get active(){return active},get loaded(){return assetReady},get error(){return error},get boatState(){return state},dispose(){closed=true;life.dispose();flow.dispose();driverGroup.removeFromParent();release(root);}};
 }

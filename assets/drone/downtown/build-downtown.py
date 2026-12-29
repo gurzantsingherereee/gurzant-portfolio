@@ -84,11 +84,7 @@ def tower(x,y,w,d,h,typ,signature=False):
   cyl(steel,x,y,h+.8,.16,4,8,.05);cyl(rim,x,y,h+4.7,.1,.36,10);cyl(steel,x,y,h+.9,w*.35,.7,16,w*.24);cyl(cyan,x,y,h+1.55,w*.24,.18,16,w*.24)
  else:
   if h>25:cyl(steel,x,y,h+.5,.10,2.4,8,.04)
- # roof landing markings for visual only, existing ground pad remains active
- if typ==3:
-  rect(charcoal,x,y-d*.12,h+.53,w*.48,d*.40,.06,ch=.45)
-  for a in [-1,1]:rect(lane,x+a*.65,y-d*.12,h+.60,.16,1.9,.025)
-  rect(lane,x,y-d*.12,h+.60,1.38,.16,.025)
+ # Roof surfaces remain actual architecture, never airport-style H markings.
 coll=[]
 def T(x,y,w,d,h,t,s=False):
  tower(x,y,w,d,h,t,s);coll.append([x,-y,w+1.8,d+1.8,h+(5 if s else 1)])

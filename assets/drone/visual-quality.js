@@ -6,17 +6,32 @@ export const VISUAL_TIERS=Object.freeze({
  medium:Object.freeze({detail:1,shadowSize:1024,shadowHz:8,lamps:3,lampRadius:52,contactCount:18,contactRadius:56,rainCount:420,selectionHz:12,envSize:128}),
  high:Object.freeze({detail:2,shadowSize:2048,shadowHz:15,lamps:5,lampRadius:65,contactCount:20,contactRadius:64,rainCount:850,selectionHz:20,envSize:256})
 });
+// Desired world azimuth is retained, but sunset and moon elevations match the
+// measured bundled CC0 sky panoramas (6.152° and 41.133° respectively).
+const direction=(az,elev)=>[Math.cos(az)*Math.cos(elev),Math.sin(elev),Math.sin(az)*Math.cos(elev)];
 export const MOODS={
- sunset:{dir:[-.82,.34,-.55],sky:'#537f9f',horizon:'#f2c49b',fog:'#d6b8a9',light:'#ffe2bd',power:3.3,ambient:1.48,hemi:'#dcebf2',ground:'#8b8276',ocean:'#2c697b',env:.96},
- day:{dir:[-.46,.82,-.33],sky:'#648db2',horizon:'#d5e4e8',fog:'#beced3',light:'#fff3df',power:3.65,ambient:1.62,hemi:'#e2efff',ground:'#969889',ocean:'#287c90',env:.88},
- night:{dir:[-.45,.42,-.78],sky:'#17283d',horizon:'#596779',fog:'#414f63',light:'#c0d4f5',power:.76,ambient:1.08,hemi:'#b4c9ea',ground:'#727985',ocean:'#1d384c',env:.62}
+ sunset:{dir:direction(Math.atan2(-.55,-.82),6.15234375*Math.PI/180),sky:'#567caa',horizon:'#e9b198',fog:'#c6a39c',light:'#ffd2a1',power:3.3,ambient:1.24,hemi:'#c7dcf5',ground:'#a58b78',ocean:'#2c697b',env:.73},
+ day:{dir:[-.46,.82,-.33],sky:'#247ecd',horizon:'#abd5ec',fog:'#b4c7d3',light:'#fff4e7',power:3.45,ambient:1.48,hemi:'#d5e7fa',ground:'#a3a092',ocean:'#287c90',env:.78},
+ night:{dir:direction(Math.atan2(-.78,-.45),41.1328125*Math.PI/180),sky:'#15243a',horizon:'#435269',fog:'#394961',light:'#bbd1f6',power:.48,ambient:.99,hemi:'#a8bbdc',ground:'#6b7080',ocean:'#1d384c',env:.48}
 };
+// Three's PMREM world-normal lookup rotates an environmental panorama by
+// the inverse scene.environmentRotation. Its azimuth delta therefore matches
+// the visible sky's equirectangular sampling rotation.
+export function environmentAzimuth(sourceAz,worldSun){
+ const worldAz=Math.atan2(worldSun.z,worldSun.x),a=sourceAz-worldAz;
+ return Math.atan2(Math.sin(a),Math.cos(a));
+}
+// Contact-tightening bias tied to actual shadow texel world size. No extra
+// cascade or shadow renders; large aerial view retains enough slope offset.
+export function shadowNormalBias(range,size){
+ return Math.max(.032,Math.min(.075,.025+(2*range/Math.max(1,size))*.64));
+}
 export function tierBudget(t){return VISUAL_TIERS[t]||VISUAL_TIERS.low}
 export function moodFor(time,weather,tier){
  const p=MOODS[time]||MOODS.sunset,storm=weather==='rain'?1:weather==='fog'?.65:0;
- return{...p,storm,direct:p.power*(1-storm*.55),ambient:Math.max(.83,p.ambient*(1-storm*.15)),fogColor:weather==='fog'?(time==='night'?'#667383':'#abbac2'):p.fog,
-  fogDensity:weather==='fog'?.010:weather==='rain'?.0052:time==='night'?.0041:.00245,
-  reflection:p.env*(1-storm*.20),tier:tierBudget(tier)};
+ return{...p,storm,direct:p.power*(1-storm*.65),ambient:Math.max(.83,p.ambient*(1-storm*.12)),fogColor:weather==='fog'?(time==='night'?'#586579':'#b3bfc6'):weather==='rain'?(time==='night'?'#435466':'#939ea9'):p.fog,
+  fogDensity:weather==='fog'?.010:weather==='rain'?.0052:time==='night'?.0041:time==='day'?.00165:.00195,
+  reflection:p.env*(1-storm*.23),tier:tierBudget(tier)};
 }
 export function supportsReflection(renderer){
  // PMREM uses an off-screen half-float render target. Some constrained GPUs
@@ -51,7 +66,7 @@ export function createTrafficContacts(scene,texture){
  const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:.42,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const mesh=new T.InstancedMesh(geo,mat,20);mesh.name='nearby-vehicle-contact-shadows';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=4;scene.add(mesh);
  const matrix=new T.Matrix4(),v=new T.Vector3(),q=new T.Quaternion(),scale=new T.Vector3(),e=new T.Euler(0,0,0,'YXZ');let tier='low',time='sunset';
- return{mesh,set(t,p){tier=t;time=p;mat.opacity=t==='low'?(p==='night'?.25:.50):.23},update(cars,roadSurface,observer){
+ return{mesh,set(t,p){tier=t;time=p;mat.opacity=t==='low'?(p==='night'?.23:.42):(p==='night'?.16:p==='sunset'?.26:.28)},update(cars,roadSurface,observer){
    const b=tierBudget(tier);let count=0;
    for(const item of cars||[]){const p=item.pose;if(count>=b.contactCount||!p?.visible||!Number.isFinite(p.y)||Math.hypot(p.x-observer.x,p.z-observer.z)>b.contactRadius)continue;
     const y=roadSurface?.sample?.(p.x,p.z,p.y);if(!Number.isFinite(y)||Math.abs(y-p.y)>.25)continue;

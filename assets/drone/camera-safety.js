@@ -4,6 +4,7 @@
 import {segmentHit} from './collision.js';
 const dist=(a,b)=>Math.hypot(...a.map((x,i)=>x-b[i]));
 const mix=(a,b,f)=>a.map((x,i)=>x+(b[i]-x)*f);
+const finitePoint=p=>p?.length===3&&Array.from(p).every(Number.isFinite);
 function inside(p,b,r){return p[0]>b.minX-r&&p[0]<b.maxX+r&&p[1]>b.minY-r&&p[1]<b.maxY+r&&p[2]>b.minZ-r&&p[2]<b.maxZ+r}
 const reach={drone:2.05,car:3.05,bike:2.2,cycle:2.2,walk:1.4};
 export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
@@ -12,17 +13,25 @@ export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
 }
 // A street-level view must not snap above a bridge it is driving under. Only
 // consider a road layer at or below the current grounded vehicle's level.
-export function cameraRoadFloor(terrainY,layers,playerY){
- return Math.max(terrainY,...(layers||[]).filter(q=>Number.isFinite(q.y)&&q.y<=playerY+.45).map(q=>q.y));
+export function cameraRoadFloor(terrainY,layers,playerY,margin=.45){
+ let y=terrainY;for(const q of layers||[])if(Number.isFinite(q.y)&&q.y<=playerY+margin)y=Math.max(y,q.y);return y;
 }
 export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1}){
+ if(![state.x,state.y,state.z].every(Number.isFinite)){
+  const eye=finitePoint(previous)?previous.slice():[0,6,12];
+  const aim=finitePoint(previousTarget)&&dist(eye,previousTarget)>=.7?previousTarget.slice():[eye[0],eye[1],eye[2]-5];
+  return {position:eye,target:aim,hideOwn:true,shortened:true};
+ }
+ const yaw=Number.isFinite(state.yaw)?state.yaw:0;
  const origin=[state.x,state.y+(mode==='walk'?1.65:mode==='drone'?.48:1.65),state.z],player=[state.x,state.y+(mode==='walk'?.9:mode==='drone'?.15:.85),state.z];
  const near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(.68,y+near+.08):.68};
- let goal=wanted.slice();goal[1]=Math.max(goal[1],ground(goal));
+ previous=finitePoint(previous)?previous:null;previousTarget=finitePoint(previousTarget)?previousTarget:null;smooth=Number.isFinite(smooth)?Math.max(0,Math.min(1,smooth)):1;
+ target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+.5,state.z-Math.cos(yaw)*5];
+ let goal=finitePoint(wanted)?wanted.slice():[state.x+Math.sin(yaw)*3.2,state.y+2.7,state.z+Math.cos(yaw)*3.2];goal[1]=Math.max(goal[1],ground(goal));
  let candidates=nearbyCameraBoxes(origin,goal,boxes,4.6);if(previous)candidates=[...new Set([...candidates,...nearbyCameraBoxes(origin,previous,boxes,4.6)])];
- const free=p=>p[1]>=ground(p)-.001&&!candidates.some(b=>inside(p,b,near));
+ const free=p=>finitePoint(p)&&p[1]>=ground(p)-.001&&!candidates.some(b=>inside(p,b,near));
  function safeSegment(a,b){
-  if(!free(a))return null;
+  if(!free(a)||!finitePoint(b))return null;
   let maxT=1;for(const obstacle of candidates){const h=segmentHit(a,b,obstacle,near);if(h!==null)maxT=Math.min(maxT,Math.max(0,h-.012));}
   const steps=Math.max(1,Math.ceil(dist(a,b)*maxT/.65));
   for(let i=1;i<=steps;i++){const t=maxT*i/steps,p=mix(a,b,t);if(!free(p))return mix(a,b,maxT*(i-1)/steps)}
@@ -31,7 +40,17 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  let anchor=origin.slice();anchor[1]=Math.max(anchor[1],ground(anchor));
  // If the previous camera and the new player origin straddle a structure,
  // prefer a nearby verified camera anchor, not .03 of a segment starting inside it.
- if(!free(anchor)){let found=null;for(const y of [.45,.9,1.35,1.9,2.7,3.5]){const test=[anchor[0],anchor[1]+y,anchor[2]];if(free(test)){found=test;break}}
+ if(!free(anchor)){let found=null;
+  if(mode==='walk'){
+   // A walker's physical body can fit under a stair or low ceiling while
+   // the larger camera safety sphere at head height does not. Search the
+   // same storey at shoulder/chest height before lifting through a slab.
+   outer:for(const h of [1.25,1.05,1.55])for(const radius of [0,.45,.85])for(const a of radius?[yaw,yaw+Math.PI/2,yaw-Math.PI/2,yaw+Math.PI]:[0]){
+    const test=[state.x+Math.sin(a)*radius,state.y+h,state.z+Math.cos(a)*radius];
+    if(free(test)&&!candidates.some(b=>segmentHit(player,test,b,.06)!==null)){found=test;break outer}
+   }
+  }
+  if(!found)for(const y of [.45,.9,1.35,1.9,2.7,3.5]){const test=[anchor[0],anchor[1]+y,anchor[2]];if(free(test)){found=test;break}}
   if(!found){const top=Math.max(anchor[1],...candidates.filter(b=>anchor[0]>=b.minX-near&&anchor[0]<=b.maxX+near&&anchor[2]>=b.minZ-near&&anchor[2]<=b.maxZ+near).map(b=>b.maxY+near+.10));const test=[anchor[0],Math.max(top,ground(anchor)),anchor[2]];if(free(test))found=test}
   if(found)anchor=found;
  }
@@ -41,22 +60,40 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  // the player's model. Test alternate overhead and forward-ish clear anchors.
  let fallback=!safe||(!firstPerson&&dist(safe,player)<(reach[mode]||2));
  if(fallback){
-  const yaw=state.yaw||0,alts=[[state.x+Math.sin(yaw)*3.2,state.y+3.4,state.z+Math.cos(yaw)*3.2],[state.x,state.y+3.5,state.z],
+  const alts=[[state.x+Math.sin(yaw)*3.2,state.y+3.4,state.z+Math.cos(yaw)*3.2],[state.x,state.y+3.5,state.z],
    [state.x-Math.sin(yaw)*.7,state.y+(mode==='walk'?1.7:mode==='drone'?1.35:2.4),state.z-Math.cos(yaw)*.7],anchor];
   for(const alt of alts){alt[1]=Math.max(alt[1],ground(alt));const p=safeSegment(anchor,alt);if(p&&free(p)&&dist(p,player)>=Math.min(2.2,reach[mode]||2)){safe=p;fallback=false;break}}
   if(!safe||!free(safe))safe=free(anchor)?anchor:alts.find(free);
-  if(!safe){const roof=Math.max(...boxes.filter(b=>origin[0]>=b.minX-near&&origin[0]<=b.maxX+near&&origin[2]>=b.minZ-near&&origin[2]<=b.maxZ+near).map(b=>b.maxY),ground(origin));safe=[origin[0],roof+near+.25,origin[2]];fallback=true}
+  if(!safe){const roof=Math.max(...boxes.filter(b=>origin[0]>=b.minX-near&&origin[0]<=b.maxX+near&&origin[2]>=b.minZ-near&&origin[2]<=b.maxZ+near).map(b=>b.maxY).filter(Number.isFinite),ground(origin));safe=[origin[0],roof+near+.25,origin[2]];fallback=true}
  }
  const hideOwn=firstPerson||dist(safe,player)<(reach[mode]||2)||fallback;
  // Protect the actual smoothed direction rather than just the desired eye.
  // A shortened eye can end up facing a surface centimeters away while the
  // old target still interpolates through it, blanking most of the view.
  let aim=previousTarget&&smooth<1?mix(previousTarget,target,smooth):target.slice();
- if(dist(safe,aim)<.7){aim=[state.x-Math.sin(state.yaw||0)*5,state.y+.5,state.z-Math.cos(state.yaw||0)*5]}
- if(['car','bike','cycle','walk'].includes(mode)){
-  const clearView=a=>{const length=dist(safe,a);if(length<.7)return false;const end=mix(safe,a,Math.min(1,1.25/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
-  if(!clearView(aim)){const alternatives=[target,anchor,[safe[0],safe[1]+3,safe[2]-.25],[safe[0]+Math.cos(state.yaw||0)*3,safe[1],safe[2]-Math.sin(state.yaw||0)*3]];const clear=alternatives.find(clearView);if(clear)aim=clear.slice()}
+ if(!finitePoint(aim)||dist(safe,aim)<.7){aim=[safe[0]-Math.sin(yaw)*5,safe[1],safe[2]-Math.cos(yaw)*5]}
+ if(!firstPerson&&['car','bike','cycle','walk','drone'].includes(mode)){
+  // A third-person emergency target must retain a usable level view. The
+  // previous upward-only fallback could point directly at the sky when the
+  // camera shortened inside a furnished room or against a coastal fence.
+  const usable=a=>finitePoint(a)&&dist(safe,a)>=.7&&a[1]-safe[1]<=Math.max(.45,.90*Math.hypot(a[0]-safe[0],a[2]-safe[2]));
+  const clearView=a=>{if(!usable(a))return false;const length=dist(safe,a),end=mix(safe,a,Math.min(1,1.25/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
+  if(!clearView(aim)){
+   const desired=Math.hypot(target[0]-safe[0],target[2]-safe[2])>.2?Math.atan2(target[2]-safe[2],target[0]-safe[0]):Math.atan2(-Math.cos(yaw),-Math.sin(yaw));
+   const horizontal=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI].map(d=>[safe[0]+Math.cos(desired+d)*4,safe[1],safe[2]+Math.sin(desired+d)*4]);
+   // Prefer the desired view and a view of the visitor before looking aside.
+   const alternatives=[target,player,anchor,...horizontal],clear=alternatives.find(clearView);
+   if(clear)aim=clear.slice();
+   else{
+    // Tight corners may have no completely clear 1.25 metre ray. Keep the
+    // level bearing with the greatest genuine clearance, never an empty sky.
+    let best=horizontal[0],score=-1;
+    for(const a of horizontal){const end=mix(safe,a,1.25/4),p=safeSegment(safe,end),d=p?dist(safe,p):0;if(d>score){score=d;best=a}}
+    aim=best;
+   }
+  }
  }
+ if(!finitePoint(aim)||dist(safe,aim)<.7)aim=[safe[0]-Math.sin(yaw)*5,safe[1],safe[2]-Math.cos(yaw)*5];
  return{position:safe,target:aim,hideOwn,shortened:dist(safe,goal)>.1};
 }
 

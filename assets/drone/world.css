@@ -395,3 +395,9 @@
 .drone-interface .flight-body-actions button{min-height:40px;min-width:46px;background:#24291fe8;border-color:#ffffff5a;touch-action:manipulation}
 .drone-interface .flight-body-actions button[aria-pressed="true"]{background:#f57c3b;color:#151515;border-color:#f57c3b}
 @media(pointer:coarse),(max-width:760px){.drone-interface .flight-hud .flight-body-actions{position:absolute;bottom:0;right:0;display:flex;flex-direction:column;gap:5px}.drone-interface .flight-body-actions button{min-height:44px;min-width:65px}}
+
+/* Keep the portfolio’s orange brand cursor on the normal site only. */
+.drone-interface,.drone-interface .flight-canvas{cursor:default}
+.drone-interface :is(a,button,summary){cursor:pointer}
+.drone-interface .flight-canvas:active{cursor:grabbing}
+.drone-interface .flight-licence-link{color:inherit;opacity:.65;font-size:11px;align-self:center;text-decoration:underline;text-underline-offset:3px}

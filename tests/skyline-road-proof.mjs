@@ -28,7 +28,7 @@ try{
      skyline.push({mesh,b,i,id:mesh.name||'unnamed-perimeter-cube',x:+c.x.toFixed(2),z:+c.z.toFixed(2),h:+size.y.toFixed(2)});meshSet.add(mesh);
     }
    }
-   const bodies=skyline.filter(q=>q.h>4);assert(bodies.length>=3,'retained skyline should not disappear');
+   const bodies=skyline.filter(q=>q.h>4);assert.equal(bodies.length,0,'obsolete disconnected skyline cubes must not render');assert(!m.colliders.some(b=>String(b.id).startsWith('perimeter-skyline-')),'obsolete skyline must not leave invisible collision');const lots=['organic-architecture-data','organic-backlot-data'].flatMap(name=>JSON.parse(fs.readFileSync(new URL('../assets/drone/planning/'+name+'.json',import.meta.url))).lots);assert.equal(m.infillPlacements.length,lots.filter(l=>!m.campusSite?.replace.includes(l.id)).length,'exact surveyed architecture retained');assert.equal(m.infill.stats.buildings,m.infillPlacements.length);
    const intersections=new Map(),rayHits=new Map(),surfaceMiss=[],ray=new T.Raycaster(),dir=new T.Vector3(),eye=new T.Vector3();let samples=0,rays=0;
    for(const road of ORGANIC_CITY.roads){
     for(let d=0;d<=road.path.length;d+=.5){

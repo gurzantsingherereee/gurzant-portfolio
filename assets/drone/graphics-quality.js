@@ -38,6 +38,15 @@ export class QualityGovernor{
     if(++this.longFrames>=3){this.fps=Math.max(1,Math.round(1/delta));return this.changeTier('low',false,true)}
    }else this.longFrames=0;
   }
+  // Three consecutive visible desktop stalls at <8fps are enough evidence to
+  // retreat immediately. The ordinary 2s windows intentionally ignore long
+  // callbacks, so an overloaded desktop could otherwise remain High forever.
+  // Single stalls, transitions, manual quality and healthy cadence are unchanged.
+  if(!this.mobile&&this.mode==='auto'&&this.tier!=='low'){
+   if(delta>.125){
+    if(++this.longFrames>=3){this.fps=Math.max(1,Math.round(1/delta));return this.changeTier(TIERS[TIERS.indexOf(this.tier)-1]);}
+   }else this.longFrames=0;
+  }
   if(delta>.75){
    const longFrames=this.longFrames;this.resetWindow();this.longFrames=longFrames;return null;
   }

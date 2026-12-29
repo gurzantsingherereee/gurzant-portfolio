@@ -31,7 +31,7 @@ export function surveyPlacement({graph,lanes=[],railPaths=[],accessPaths=[],fixe
 }
 function sample(r,d){const c=r.path.cumulative,p=r.path.points;let i=1;while(i<c.length-1&&c[i]<d)i++;const a=p[i-1],b=p[i],t=(d-c[i-1])/Math.max(.001,c[i]-c[i-1]),dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;return{x:a.x+dx*t,z:a.z+dz*t,y:a.y+(b.y-a.y)*t,dx:dx/l,dz:dz/l}}
 const actualSidewalk=r=>r.kind==='arterial'?1.85:r.kind==='collector'?1.5:r.kind==='local'?1.12:0;
-export const LAMP_BOUNDS=Object.freeze({w:.704,d:.388,h:3.871,baseWidth:.298,headY:3.68});
+export const LAMP_BOUNDS=Object.freeze({w:.704,d:.388,h:3.871,baseWidth:.298,headY:3.33});
 export function planSurveyedLamps(graph,survey,{terrain,limit=180,existing=[]}={}){
  const placements=[],rejected={},occupied=existing.map(p=>orientedPlacementBox(p.x,p.z,LAMP_BOUNDS.w,LAMP_BOUNDS.d,p.yaw||0,p.y||0,LAMP_BOUNDS.h));
  const streets=graph.roads.filter(r=>!r.grade&&!r.authored&&!r.id.startsWith('existing-')&&actualSidewalk(r)>0).sort((a,b)=>(a.kind==='local')-(b.kind==='local')||a.id.localeCompare(b.id));
@@ -80,13 +80,13 @@ export function planDistrictGallery(zone,items,survey,{terrain,preferredRadius=7
  }
  return {placements:accepted,viewReserves,missing};
 }
-export function planDistrictMarker(zone,survey,{terrain}={}){
+export function planDistrictMarker(zone,survey,{terrain,width=5}={}){
  const key={launch:'central civic plaza',drinks:'night landing',beauty:'lake landing',studio:'studio landing',village:'village landing',contact:'hill landing'}[zone.id],ignore=q=>q.id===key;
  for(const radius of [6.5,8.5,11.5,14.5,18])for(const a of [Math.PI,2.5,-2.5,1.9,-1.9,1.2,-1.2,.6,-.6,0]){
   const x=zone.x+Math.sin(a)*radius,z=zone.z-Math.cos(a)*radius,yaw=Math.atan2(zone.x-x,zone.z-z),y=terrain?.heightAt(x,z)??0;
-  const b=orientedPlacementBox(x,z,5,.24,yaw,y,1.3);if(shortDist(zone.x,zone.z,b)<4.65||survey.fit(b,{ignore,margin:.18}))continue;
+  const b=orientedPlacementBox(x,z,width,.24,yaw,y,1.3);if(shortDist(zone.x,zone.z,b)<4.65||survey.fit(b,{ignore,margin:.18}))continue;
   if(survey.occupied.some(q=>!ignore(q)&&segmentHitsBox(zone,{x,z},q)))continue;
-  const p={id:'district-name-'+zone.id,x,y,z,yaw,bounds:b};survey.add(b);return p;
+  const p={id:'district-name-'+zone.id,x,y,z,yaw,width,bounds:b};survey.add(b);return p;
  }
  return null;
 }

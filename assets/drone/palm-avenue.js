@@ -62,7 +62,7 @@ function placeInstances(target,source,placements,lite){
  }
  return owned;
 }
-export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null){
+export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null,weather={value:0,detail:{value:lite?0:2}}){
  const root=new T.Group();root.name='Palm Avenue / residential street';root.position.set(AVENUE.center.x,0,AVENUE.center.z);root.rotation.y=AVENUE.angle;scene.add(root);
  const ownMaterials=[],geometries=[],ownedSources=[],textures=[],lights=[],fallbacks=[],placements=[],batches=new Map(),staticMeshes=[],oldPlants=[],newPlants=[];
  const assets=sharedGreenery||createGreeneryAssets();let fallbackPlants=null,activePlantIds=new Set(),plantIndex=0,quality=lite?'low':'high';
@@ -73,6 +73,7 @@ export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null){
  function mat(color,opts={}){const m=new T.MeshStandardMaterial({color,roughness:.84,...opts});ownMaterials.push(m);return m}
  const pavingMap=texturedFloor('paving'),grassMap=texturedFloor('grass');textures.push(pavingMap,grassMap);
  const grass=mat('#a4b69b',{map:grassMap}),pave=mat('#d7c5ac',{map:pavingMap}),walk=mat('#cabca5'),post=mat('#c7bdad'),wood=mat('#6b4934'),metal=mat('#353d46',{metalness:.35}),paint=mat('#f6e4be'),busPaint=mat('#2d6170'),glass=mat('#83b8c5',{transparent:true,opacity:.33,roughness:.16,metalness:.18});
+ citySurface(grass,'terrain',weather);citySurface(pave,'concrete',weather);citySurface(walk,'concrete',weather);
  const addBox=(x,y,z,w,h,d,m)=>{const g=new T.BoxGeometry(w,h,d),o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=!lite&&h>.2;o.receiveShadow=true;root.add(o);geometries.push(g);if(!m.transparent)staticMeshes.push(o);return o};
  function collider(x,z,w,d,h,y=0){colliders.push(avenueBounds(x,z,w,d,h,y))}
  const L=AVENUE.length;

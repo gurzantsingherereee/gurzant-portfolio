@@ -70,7 +70,13 @@ export function resolveLandingTarget(s,{terrain,staticBoxes=[],movingBoxes=[],pa
  const accept=(c)=>{c.y=c.surfaceY+SKID_CLEARANCE;c.takeoffY=Math.max(c.surfaceY+3.0,c.kind==='roof'?c.support.maxY+2.65:c.surfaceY+2.65);if(c.y>s.y+EPS)return null;
   if(!clearLandingColumn(s,c,boxes,moving)||!landingApproachClear(s,c,[...boxes,...moving]))return null;return c};
  if(pad&&Math.hypot(s.x-pad.x,s.z-pad.z)<5.0){
-  const t=supportGrade(terrain,pad,null);if(t!==null){const c=accept({kind:'pad',pad,x:pad.x,z:pad.z,surfaceY:Math.max(.158,t),label:pad.name});if(c)return c}
+  const t=supportGrade(terrain,pad,null);if(t!==null){
+   // Destination remains logically a project pad; physical support is the
+   // actual dry terrain / ground-level roadway, never a fictitious raised H.
+   const measured=sampleRoadLayers?samples(pad).map(q=>(sampleRoadLayers(q.x,q.z,true)||[]).filter(v=>Math.abs(v.y-t)<.24).sort((a,b)=>Math.abs(a.y-t)-Math.abs(b.y-t))[0]?.y):[];
+   const surfaceY=measured.length&&measured.every(Number.isFinite)&&Math.max(...measured)-Math.min(...measured)<=.22?Math.max(...measured):t;
+   const c=accept({kind:'pad',pad,x:pad.x,z:pad.z,surfaceY,label:pad.name});if(c)return c
+  }
  }
  // Actual graded road sections under the craft. Do not infer a bridge from water.
  const hits=terrain?._roadIndex?.hits?.(s.x,s.z)||[];

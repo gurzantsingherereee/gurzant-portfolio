@@ -17,7 +17,21 @@ function rounded(g,x,y,z,w,h,d,r,m,lite){const o=new T.Mesh(new RoundedBoxGeomet
 function beam(g,a,b,w,d,m){const p=new T.Vector3(...a),q=new T.Vector3(...b),v=q.clone().sub(p),o=new T.Mesh(new T.BoxGeometry(w,v.length(),d),m);o.position.copy(p.add(q).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(o);return o}
 function cylinder(g,x,y,z,r,h,m,axis='y',n=10){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,n),m);o.position.set(x,y,z);if(axis==='x')o.rotation.z=Math.PI/2;g.add(o);return o}
 function strip(root,path,width,offset,y,depth,mat){const g=roadRibbon(path,width,offset,y,depth);if(g){const o=new T.Mesh(g,mat);root.add(o);return o}}
-function instanced(root,geometry,mat,rows,lite){if(!rows.length)return null;const o=new T.InstancedMesh(geometry,mat,rows.length),mx=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),sc=new T.Vector3(1,1,1);for(let i=0;i<rows.length;i++){const p=rows[i];q.setFromAxisAngle(new T.Vector3(0,1,0),p.yaw);mx.compose(v.set(p.x,p.y,p.z),q,sc);o.setMatrixAt(i,mx)}o.castShadow=!lite;o.receiveShadow=!lite;o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();root.add(o);return o}
+// Previously both track-wide hardware batches intersected nearly every
+// camera (including the much smaller sun-shadow frustum). Keep identical
+// source instances and transforms, but bound each batch locally so Three
+// can independently reject offscreen pieces in both render passes.
+const HARDWARE_CELL=80;
+function instanced(root,geometry,mat,rows,lite,name){
+ if(!rows.length)return [];const cells=new Map();
+ for(const p of rows){const key=Math.floor(p.x/HARDWARE_CELL)+','+Math.floor(p.z/HARDWARE_CELL);let a=cells.get(key);if(!a){a=[];cells.set(key,a)}a.push(p);}
+ const meshes=[],mx=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),sc=new T.Vector3(1,1,1),axis=new T.Vector3(0,1,0);
+ for(const [key,items] of cells){const o=new T.InstancedMesh(geometry,mat,items.length);o.name='Metro '+name+' '+key;o.userData.metroHardware=name;
+  for(let i=0;i<items.length;i++){const p=items[i];q.setFromAxisAngle(axis,p.yaw);mx.compose(v.set(p.x,p.y,p.z),q,sc);o.setMatrixAt(i,mx)}
+  o.castShadow=!lite;o.receiveShadow=!lite;o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();root.add(o);meshes.push(o);
+ }
+ return meshes;
+}
 function stationSign(s,signTextures){
  const c=document.createElement('canvas');c.width=640;c.height=160;const ctx=c.getContext('2d');
  ctx.fillStyle='#163845';ctx.fillRect(0,0,640,160);ctx.fillStyle='#ef8a50';ctx.fillRect(0,0,14,160);ctx.fillStyle='#98dfe4';ctx.font='bold 27px sans-serif';ctx.textAlign='center';ctx.fillText('AIR METRO  /  '+String(s.index+1).padStart(2,'0'),320,43);
@@ -39,8 +53,8 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
   for(const side of [-1,1]){strip(root,t.path,.17,side*TRACK_GAUGE,h-.095,.035,M.rail);strip(root,t.path,.065,side*TRACK_GAUGE,h-.035,.08,M.steel);strip(root,t.path,.095,side*TRACK_GAUGE,h,.045,M.rail)}
   for(let d=0;d<t.path.length;d+=lite?1.28:.75){const p=metroSample(t.path,d);ties.push({...p,y:h-.12});if(!lite)for(const sign of [-1,1])clips.push({x:p.x+p.dz*sign*TRACK_GAUGE,z:p.z-p.dx*sign*TRACK_GAUGE,y:h-.072,yaw:p.yaw})}
  }
- stats.sleepers=ties.length;instanced(repeatRoot,new T.BoxGeometry(2.10,.12,.23),M.sleeper,ties,lite);
- if(clips.length)instanced(repeatRoot,new T.BoxGeometry(.24,.047,.14),M.black,clips,lite);
+ stats.sleepers=ties.length;instanced(repeatRoot,new T.BoxGeometry(2.10,.12,.23),M.sleeper,ties,lite,'sleepers');
+ if(clips.length)instanced(repeatRoot,new T.BoxGeometry(.24,.047,.14),M.black,clips,lite,'clips');
  // Authored piers and roadside portals: never insert columns into travel lanes.
  for(const support of METRO_SUPPORTS){
   const p=metroSample(METRO_LOOP,support.along),offs=support.feet.map(f=>(f.x-p.x)*p.dz-(f.z-p.z)*p.dx),H=h-.7;
@@ -111,7 +125,7 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
    for(const offset of [.45,.94])beam(station,[sx+side*.77,.08+offset,dir*19],[sx+side*.77,top+offset,dir*6],.065,.065,M.steel);
   }
  }
- return {repeatRoot,stats,stationColliders:colliders.slice(stationColliderStart),dispose(){repeatRoot.traverse(o=>{if(o.isInstancedMesh)o.geometry.dispose()});repeatRoot.removeFromParent()}};
+ return {repeatRoot,stats,stationColliders:colliders.slice(stationColliderStart),dispose(){const geometries=new Set();repeatRoot.traverse(o=>{if(o.isInstancedMesh){geometries.add(o.geometry);o.dispose()}});geometries.forEach(g=>g.dispose());repeatRoot.removeFromParent()}};
 }
 function batchStaticCar(car,doors,lite){
  const skip=new Set(doors),parts=new Map(),remove=[];car.updateMatrixWorld(true);

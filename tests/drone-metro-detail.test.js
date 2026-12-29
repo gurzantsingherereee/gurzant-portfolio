@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
 import {METRO_DETAIL,metroMaterials,buildMetroInfrastructure,buildMetroTrain} from '../assets/drone/metro-detail.js';
-import {METRO_SURFACE,METRO_STATIONS,METRO_TRACKS,metroSample,metroWalkSurface} from '../assets/drone/metro-network.js';
+import {METRO_SURFACE,TRACK_GAUGE,METRO_STATIONS,METRO_TRACKS,metroSample,metroWalkSurface} from '../assets/drone/metro-network.js';
 import {pedestrianClear} from '../assets/drone/pedestrian.js';
 import {nearestPathPoint} from '../assets/drone/traffic-paths.js';
 globalThis.document={createElement(){return {width:640,height:160,getContext:()=>({fillStyle:'',font:'',textAlign:'',fillRect(){},fillText(){}})}}};
@@ -35,4 +35,28 @@ test('Detailed body and sliding leaves fit actual car pitch, track separation an
  }
  // Same two authoritative rails and carriage positions, not a decorative dummy route.
  for(let d=0;d<METRO_TRACKS[0].path.length;d+=5)assert(nearestPathPoint(metroSample(METRO_TRACKS[0].path,d),METRO_TRACKS[1].path).distance>3.1);
+});
+test('Hardware tiles preserve every sleeper/clip matrix, and independently cull offscreen instances',()=>{
+ const scene=new T.Scene(),root=new T.Group();scene.add(root);const mats=metroMaterials(),colliders=[],piers=[],signs=[];
+ const model=buildMetroInfrastructure({scene,root,lite:false,materials:mats,colliders,railPillars:piers,signTextures:signs});
+ const expected=new Map(),actual=new Map(),quant=v=>Math.fround(v).toFixed(6),key=(kind,m)=>kind+':'+m.elements.map(quant).join(',');
+ const m=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3(1,1,1),axis=new T.Vector3(0,1,0);
+ // Directly recreate the authoritative original matrix rows. Each is exact
+ // geometry; spatial culling never changes or deletes the underlying route.
+ const add=(map,k)=>map.set(k,(map.get(k)||0)+1);
+ for(const t of METRO_TRACKS)for(let d=0;d<t.path.length;d+=.75){
+  const p=metroSample(t.path,d);q.setFromAxisAngle(axis,p.yaw);
+  add(expected,key('sleepers',m.compose(pos.set(p.x,METRO_SURFACE-.12,p.z),q,scale)));
+  for(const sign of [-1,1])add(expected,key('clips',m.compose(pos.set(p.x+p.dz*sign*TRACK_GAUGE,METRO_SURFACE-.072,p.z-p.dx*sign*TRACK_GAUGE),q,scale)));
+ }
+ for(const mesh of model.repeatRoot.children){
+  assert(mesh.castShadow&&mesh.receiveShadow&&mesh.frustumCulled);assert(mesh.boundingSphere.radius<90);
+  for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,m);add(actual,key(mesh.userData.metroHardware,m));}
+ }
+ assert.deepEqual(actual,expected);
+ scene.updateMatrixWorld(true);const camera=new T.PerspectiveCamera(55,1200/800,.1,1500);camera.position.set(113,12,-68);camera.lookAt(113,10,-95);camera.updateMatrixWorld(true);
+ const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ const counts=model.repeatRoot.children.reduce((s,o)=>{s.total+=o.count;if(frustum.intersectsObject(o)){s.visible+=o.count;s.draws++;}return s},{total:0,visible:0,draws:0});
+ assert(counts.visible<counts.total*.6);console.log('Exact Downtown metro instance culling',counts);
+ model.dispose();signs.forEach(t=>t.dispose());Object.values(mats).forEach(m=>m.dispose());
 });

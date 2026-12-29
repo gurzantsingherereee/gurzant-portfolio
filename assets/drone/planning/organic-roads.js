@@ -86,9 +86,9 @@ function indexRoads(roads){
  return (x,z)=>grid.get(Math.floor(x/cellSize)+','+Math.floor(z/cellSize))||[];
 }
 function hit(row,x,z){const u=clamp(((x-row.a.x)*row.dx+(z-row.a.z)*row.dz)/row.n,0,1),xx=row.a.x+row.dx*u,zz=row.a.z+row.dz*u,d=row.d0+(row.d1-row.d0)*u;return{distance:Math.hypot(x-xx,z-zz),y:row.a.y+(row.b.y-row.a.y)*u,width:organicRoadWidth(row.r,d),d}}
-const sideWidth=r=>r.id==='existing-palm-avenue'?2.05:r.id.startsWith('existing-downtown-main-')?0:r.id.includes('west-tie')?.2:r.kind==='arterial'?1.85:r.kind==='collector'?1.5:r.kind==='local'?1.12:0;
+const sideWidth=r=>r.rural?0:r.id==='existing-palm-avenue'?2.05:r.id.startsWith('existing-downtown-main-')?0:r.id.includes('west-tie')?.2:r.kind==='arterial'?1.85:r.kind==='collector'?1.5:r.kind==='local'?1.12:0;
 function pathHeight(r,d){return organicSample(r,d).y}
-function gradeDeck(r){return r.kind==='expressway'||r.grade||r.id.includes('river-bridge')||r.path.points.some(p=>p.y>.85)}
+function gradeDeck(r){return !r.rural&&(r.kind==='expressway'||r.grade||r.id.includes('river-bridge')||r.path.points.some(p=>p.y>.85))}
 function junctionsFor(graph,near){
  const list=[],add=(x,z,y,ids,source)=>{let j=list.find(p=>Math.hypot(p.x-x,p.z-z)<.55&&Math.abs(p.y-y)<.2);if(!j){j={x,z,y,roads:new Set(),source};list.push(j)}for(const id of ids)j.roads.add(id)};
  for(const q of graph.audit?.crossings||graph.crossings||[]){if(q.kind!=='join'&&q.kind!=='at-grade')continue;if(Math.abs(q.y1-q.y2)>.19)continue;add(q.x,q.z,(q.y1+q.y2)/2,[q.a,q.b],q.kind)}
@@ -103,13 +103,13 @@ function hullXZ(raw){
  for(const p of points.slice().reverse()){while(hi.length>=2&&cross(hi.at(-2),hi.at(-1),p)<=.000001)hi.pop();hi.push(p)}
  lo.pop();hi.pop();return [...lo,...hi];
 }
-function junctionGeometry(j,members,near,deck){
+function junctionGeometry(j,members,near,deck,{extra=()=>0,raise=.021}={}){
  const raw=[];
  for(const r of members){let best=null;for(const row of near(j.x,j.z)){if(row.r!==r)continue;const h=hit(row,j.x,j.z);if(!best||h.distance<best.distance)best=h}
   if(!best)continue;
   // Build a real bevel from incident edge vertices instead of a minimum-radius sticker.
   for(const d of [Math.max(0,best.d-.38),best.d,Math.min(r.path.length,best.d+.38)]){
-   const p=organicSample(r,d),t=sourceTangent(r,d),w=p.width/2;for(const side of [-1,1])raw.push({x:p.x+t.dz*side*w,y:p.y+.021,z:p.z-t.dx*side*w})
+   const p=organicSample(r,d),t=sourceTangent(r,d),w=p.width/2+extra(r);for(const side of [-1,1])raw.push({x:p.x+t.dz*side*w,y:p.y+raise,z:p.z-t.dx*side*w})
   }
  }
  const h=hullXZ(raw);if(h.length<3)return null;const center={x:h.reduce((a,p)=>a+p.x,0)/h.length,z:h.reduce((a,p)=>a+p.z,0)/h.length,y:h.reduce((a,p)=>a+p.y,0)/h.length},pos=[],uv=[],indices=[];
@@ -133,7 +133,7 @@ function collides(b,others){return others.some(c=>b.minX<c.maxX&&b.maxX>c.minX&&
 // Keep signatures explicit; graph JSON and terrain/metro modules remain the sole authoritative route data.
 export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false,railPaths=null,terrain=null,busBays=[]}={}){
  const group=new T.Group();group.name='AIR organic shared roads';root.add(group);
- const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[],pavementClips:0,curbRamps:0,walkLinkClips:0},created=[];
+ const roads=graph.roads,byId=new Map(roads.map(r=>[r.id,r])),near=indexRoads(roads),junctions=junctionsFor(graph,near),batches=new Map(),stats={routes:roads.length,rendered:0,authoredSkipped:[],junctions:0,junctionPoints:[],deckBounds:0,piers:0,guardrails:0,supportPoints:[],pedestrianLinks:0,roadSegments:[],crosswalks:[],directionArrows:[],foldRepairs:0,medians:[],medianJoins:[],pavementClips:0,curbRamps:0,walkLinkClips:0,junctionWalkJoins:[],junctionCurbJoins:[]},created=[];
  const asphalt=materials.asphalt,concrete=materials.concrete||materials.paving,stone=materials.stone||concrete,white=materials.white,steel=materials.steel,yellow=materials.yellow||white,walkMat=materials.paver||concrete,median=materials.median||concrete,palm=materials.avenueRoad?.material||materials.avenueRoad||asphalt;
  const allMats=[asphalt,concrete,stone,white,steel];if(allMats.some(m=>!m))throw new Error('Missing organic road materials');
  const add=(g,m)=>{if(!g)return;stats.foldRepairs+=g.userData.foldRepairs||0;const k=m.uuid;let v=batches.get(k);if(!v){v={m,gs:[]};batches.set(k,v)}if(g.index){const q=g.toNonIndexed();g.dispose();g=q}v.gs.push(g)};
@@ -350,7 +350,8 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
      for(let d=a+3;d<b-2;d+=7){const q=organicSample(r,d);if(q.width<13.65)continue;if(decorationOK(r,d,lane(q),.12,true))add(organicRoadRibbon(r,d-1.55,d+1.55,{width:.12,offset:lane,raise:.035,depth:0}),white)}
     }
    }else{
-    for(let d=Math.max(a+2.8,raisedMainEast?7.4:a+2.8);d<b-2;d+=6.6)if(!nearCrossing(r,d)&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:.032,depth:0}),r.kind==='arterial'?yellow:white);
+    for(let d=Math.max(a+2.8,raisedMainEast?7.4:a+2.8);d<b-2;d+=6.6)if(!nearCrossing(r,d)&&decorationOK(r,d,0,.12,true))add(organicRoadRibbon(r,d-1.25,d+1.25,{width:.12,raise:r.rural?baseRaise+.006:.032,depth:0}),r.kind==='arterial'||r.rural?yellow:white);
+    if(r.rural&&r.width>=5.5)for(const side of [-1,1])decorated(r,a,b,.105,q=>side*(q.width/2-.30),baseRaise+.005,0,white,true);
     if(r.kind==='arterial')for(const side of [-1,1])for(const [u,v] of clipBaySidewalkSpans(busBays,r.id,side,a,b))decorated(r,u,v,.105,q=>side*(q.width/2-.28),.030,0,white,true)
    }
   }
@@ -385,6 +386,32 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  for(const j of junctions){const members=[...j.roads].map(id=>byId.get(id)).filter(Boolean);if(members.length<2||members.every(r=>r.authored))continue;
   const deck=j.y-surfaceHeight(terrain,j.x,j.z)>.8,g=junctionGeometry(j,members,near,deck);if(!g)continue;
   const radius=g.userData.radius;add(g,asphalt);stats.junctions++;stats.junctionPoints.push({x:j.x,y:j.y,z:j.z,radius,roads:members.map(r=>r.id),source:j.source});
+ }
+ // The carriageway bevel can bridge several unequal-width source endcaps.
+ // Its exterior corners do not all belong to one side ribbon: finish their
+ // kerb and sidewalk envelopes against the same exact asphalt triangles.
+ // Only dry, ordinary same-grade junctions. Preserve existing access ramps,
+ // retained authored pavements, bus bays and the surveyed road network.
+ function corner(ring,m,masks,depth,j,statsKey){
+  const g=clipGroundPaving(ring,masks,depth);if(!g)return;
+  const p=g.attributes.position;let area=0,witness=null,maxFace=0;
+  for(let i=0;i<p.count;i+=3){const a={x:p.getX(i),z:p.getZ(i),y:p.getY(i)},b={x:p.getX(i+1),z:p.getZ(i+1),y:p.getY(i+1)},c={x:p.getX(i+2),z:p.getZ(i+2),y:p.getY(i+2)},up=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);if(up<1e-7)continue;
+   const probes=[a,b,c,{x:(a.x+b.x+c.x)/3,z:(a.z+b.z+c.z)/3,y:(a.y+b.y+c.y)/3},{x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2},{x:(a.x+c.x)/2,z:(a.z+c.z)/2,y:(a.y+c.y)/2},{x:(b.x+c.x)/2,z:(b.z+c.z)/2,y:(b.y+c.y)/2}];
+   if(probes.some(q=>waterAt(terrain,q.x,q.z)||surfaceHeight(terrain,q.x,q.z)>q.y+.035||colliders.some(o=>q.x>o.minX&&q.x<o.maxX&&q.z>o.minZ&&q.z<o.maxZ&&q.y>o.minY-.02&&q.y<o.maxY+.02))){g.dispose();return}
+   area+=up*.5;if(up>maxFace){maxFace=up;witness=probes[3]}
+  }
+  // Ignore microscopic subpixel tessellation remnants; leave no separate
+  // curb obstacle or seam from independent colliders.
+  if(area<.045){g.dispose();return;}
+  const isCurb=statsKey==='junctionCurbJoins';(isCurb?curbMask:walkMask).add(g);add(g,m);
+  stats[statsKey].push({x:j.x,z:j.z,y:j.y,roads:[...j.roads],area,witness});
+ }
+ for(const j of junctions){const members=[...j.roads].map(id=>byId.get(id)).filter(Boolean);if(members.length<2||members.some(r=>r.authored||gradeDeck(r)||sideWidth(r)<.70||r.id.startsWith('existing-')))continue;
+  if(busBays.some(b=>b.roadId&&members.some(r=>r.id===b.roadId)))continue;
+  // Use exactly the same incident road widths and surveyed path tangents as
+  // the original bevel. Do not enlarge asphalt, alter traffic or fill crossings.
+  corner(junctionGeometry(j,members,near,false,{extra:()=>.17,raise:.145}),stone,[pavedMask,curbMask,walkMask,padMask],.13,j,'junctionCurbJoins');
+  corner(junctionGeometry(j,members,near,false,{extra:r=>.10+sideWidth(r),raise:.115}),walkMat,[pavedMask,walkMask,curbMask,padMask],.12,j,'junctionWalkJoins');
  }
  for(const link of graph.pedestrianLinks||[]){pavement(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.115,depth:0}),walkMat,{link:true,depth:.12});stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).

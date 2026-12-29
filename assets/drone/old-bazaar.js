@@ -1,6 +1,7 @@
 // Original street art pass. Building & prop geometry: procedural modular GLB, authored specifically for this portfolio.
 // Coordinates remain district-local; caller attaches once, updates during nearby flight, and disposes on exit.
 import * as T from 'three';
+import {createFacadeMaterialKit} from './facade-materials.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import architectureUrl from './bazaar/architecture.glb?url';
@@ -9,14 +10,18 @@ import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS,bazaarPropEnvelope,BAZAAR_PARK_BA
 import {districtProjects} from './projects.js';
 import {buildStreetCampaign,BAZAAR_CAMPAIGN_MOUNTS} from './campaign-board.js';
 import {streamBudget} from './streaming-policy.js';
+import {citySurface} from './surface-shaders.js';
 export {OLD_BAZAAR_COLLIDERS,OLD_BAZAAR_LAYOUT} from './bazaar/layout.js';
 
-let kitPromise=null;
+let kitPromise=null,facadeKit=null,facadeTier='low';
+export function setBazaarFacadeTier(tier){facadeTier=tier;facadeKit?.setTier(tier);}
+export function bazaarFacadeStats(){return facadeKit?.stats()||null;}
 const v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(),matrix=new T.Matrix4(),Y=new T.Vector3(0,1,0);
 function loadKit(){
  if(!kitPromise){
   const loader=new GLTFLoader();
   kitPromise=Promise.all([loader.loadAsync(architectureUrl),loader.loadAsync(propsUrl)]).then(files=>{
+   facadeKit=createFacadeMaterialKit({tier:facadeTier});facadeKit.apply(files[0].scene);
    const models=new Map();
    for(const f of files){f.scene.updateMatrixWorld(true);for(const o of f.scene.children)models.set(o.name,o)}
    return models;
@@ -55,7 +60,7 @@ function instanceModules(root,models,placements,lite){
  */
 export function createBazaarFrontage(parent,placements,lite=false){
  const root=new T.Group();root.name='original-bazaar-frontage';parent?.add(root);
- let disposed=false;
+ let disposed=false;setBazaarFacadeTier(lite?'low':'high');
  const ready=loadKit().then(models=>{if(!disposed)instanceModules(root,models,placements,lite);return root});
  return {root,ready,dispose(){disposed=true;root.removeFromParent();root.clear()}};
 }
@@ -103,7 +108,7 @@ const rgb=hex=>new T.Color(hex);
 export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  const root=new T.Group();root.name='old-bazaar-original-art';root.position.set(district.x||0,0,district.z||0);scene?.add(root);
  const ownGeo=new Set(),ownMats=new Set(),ownTextures=new Set(),walkers=[],headlightMats=[];
- let disposed=false,night=null,rain=false,glowApplied=null;const rand=rng(6231);
+ let disposed=false,night=null,rain=false,puddleQuality=null,glowApplied=null;const rand=rng(6231),wetSurface={value:0,detail:{value:lite?0:2},clock:{value:0}};
  const material=(color,params={})=>{const a=new T.MeshStandardMaterial({color,roughness:.8,...params});ownMats.add(a);return a};
  function mesh(g,m,x,y,z,yaw=0,rx=0){
   ownGeo.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,yaw,0);o.receiveShadow=true;root.add(o);return o;
@@ -114,6 +119,7 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  const ground=material('#a98c65'),asphalt=material('#fff',{map:asphaltMaps.base,normalMap:asphaltMaps.normal,normalScale:new T.Vector2(.25,.25),roughnessMap:asphaltMaps.rough,aoMap:asphaltMaps.ao,aoMapIntensity:.36,roughness:.91});
  const curbLight=material('#d4bf96'),curbDark=material('#655e4e'),paintMat=material('#cabc8a',{roughness:.95});
  const sidewalkMat=material('#fff',{map:addTexture(tileMap())});
+ citySurface(asphalt,'road',wetSurface);citySurface(ground,'terrain',wetSurface);citySurface(sidewalkMat,'concrete',wetSurface);citySurface(curbLight,'concrete',wetSurface);citySurface(curbDark,'concrete',wetSurface);
  // Raised, continuous local land surface. The central road sits slightly below the separate landing ring.
  box(0,-.25,0,100,.46,120,ground);
  mesh(new T.PlaneGeometry(12.45,117),asphalt,0,.004,0,0,-Math.PI/2).userData.trafficRoadSurface=true;
@@ -158,7 +164,7 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
   for(const z of [z0,z1])parkMarks.setMatrixAt(pm++,parkMatrix.makeScale(.52,1,.045).setPosition(x+side*.26,.013,z));
  }parkMarks.name='Old Bazaar curb parking markings';parkMarks.instanceMatrix.needsUpdate=true;parkMarks.computeBoundingSphere();root.add(parkMarks);
  // Weather-driven irregular puddles with restrained Fresnel shine. No expensive cube reflection pass.
- const puddles=[],water=material('#938b7b',{roughness:.14,metalness:.48,transparent:true,opacity:.24,depthWrite:false});
+ const puddles=[],water=material('#938b7b',{roughness:.14,metalness:0,transparent:true,opacity:.18,depthWrite:false});
  for(let i=0;i<(lite?8:18);i++){
   const x=(i%2?-1:1)*(2.9+rand()*2.6),z=(rand()-.5)*102;
   const shape=new T.Shape(),rx=.38+rand()*1.2,ry=.54+rand()*1.5;
@@ -247,9 +253,12 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  let visibleWalkers=0;
  function update(state,t=0,weather='clear',time='day',{quality=lite?'low':'high',heightAboveGround=Math.max(0,state.y)}={}){
   // Accept normal world weather names and optional numeric time fraction; current world night/material changes remain compatible.
-  const wet=weather==='rain'||weather==='storm'||weather===true;
+  setBazaarFacadeTier(quality);const wet=weather==='rain'||weather==='storm'||weather===true;
   const dark=time==='night'||time==='midnight'||(typeof time==='number'&&(time<.18||time>.82));
-  if(rain!==wet){rain=wet;asphalt.roughness=wet?.40:.91;asphalt.metalness=wet?.13:0;asphalt.needsUpdate=true;puddles.forEach(p=>p.visible=wet)}
+  // Original asphalt is dielectric, even wet. Live surface uniforms control
+  // damp aggregate/film; only Low needs the legacy extra puddle visual.
+  wetSurface.value=wet?1:0;wetSurface.detail.value=quality==='high'?2:quality==='medium'?1:0;wetSurface.clock.value=t;
+  if(rain!==wet||puddleQuality!==quality){rain=wet;puddleQuality=quality;for(const p of puddles)p.visible=wet&&quality==='low'}
   if(night!==dark){night=dark;headlightMats.forEach(m=>m.emissiveIntensity=night?1.6:.55);}
   // Shared GLB glow materials are part of loaded named models and adjust with day/night.
   if(frontage&&glowApplied!==night){glowApplied=night;frontage.traverse(o=>{if(o.isMesh){const m=o.material;if(m?.name==='warm-window'||m?.name==='lamp-glow')m.emissiveIntensity=night?1.8:.55}});}

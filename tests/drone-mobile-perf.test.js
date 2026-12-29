@@ -147,3 +147,26 @@ test('short follow camera rejects stale smoothed aim facing very near blocker',(
  const p=protectFlightCamera({state:s,wanted:[0,2.85,6.8],target:[0,1.1,-7],boxes:[wall],mode:'car',floorAt:()=>0,previousTarget:[-12,2.85,6.8],smooth:.05});
  assert(p.target[0]>-1,JSON.stringify(p));
 });
+
+test('drone camera is raised only above a road deck below the actual craft, never through an overhead bridge',async()=>{
+ const {cameraRoadFloor}=await import('../assets/drone/camera-safety.js');
+ const layers=[{y:6.5,kind:'road'},{y:.1,kind:'road'}],deck=box(-6,6,5.9,6.5,-9,9);
+ assert.equal(cameraRoadFloor(0,layers,6.8,-.12),6.5);
+ assert.equal(cameraRoadFloor(0,layers,6.4,-.12),.1);
+ const s={x:0,y:7.1,z:0,yaw:0},floor=()=>cameraRoadFloor(0,layers,s.y,-.12);
+ const p=protectFlightCamera({state:s,wanted:[0,7.8,6],target:[0,7.4,-6],boxes:[deck],mode:'drone',floorAt:floor,previous:[0,.8,6],previousTarget:[0,6.1,5],smooth:.1});
+ assert(p.position[1]>=6.98,JSON.stringify(p));assert(p.position[1]>deck.maxY+.4);
+ const under={x:0,y:2.1,z:0,yaw:0};
+ const q=protectFlightCamera({state:under,wanted:[0,3.0,6],target:[0,2.4,-6],boxes:[deck],mode:'drone',floorAt:()=>cameraRoadFloor(0,layers,under.y,-.12),previous:[0,9,6],smooth:.12});
+ assert(q.position[1]<deck.minY-.4&&q.position[1]>.58,JSON.stringify(q));
+ const wall=box(-.9,-.5,0,8,4,8),r=protectFlightCamera({state:{x:0,y:2,z:0,yaw:0},wanted:[0,3,6],target:[0,2.5,-7],boxes:[wall],mode:'drone',floorAt:()=>0,previousTarget:[-12,3,6],smooth:.05});
+ assert(r.target[0]>-1,'drone smoothed look target cannot keep aiming into a nearby slab');
+});
+
+test('emergency follow camera remains finite and level while first-person upward look stays explicit',()=>{
+ const s={x:0,y:.1,z:0,yaw:0},wall=box(-.9,-.5,0,5,4,8);
+ const p=protectFlightCamera({state:s,wanted:[0,2.85,6.8],target:[0,1.1,-7],boxes:[wall],mode:'walk',floorAt:()=>0,previousTarget:[-12,36,6.8],smooth:.05});
+ const rise=p.target[1]-p.position[1],run=Math.hypot(p.target[0]-p.position[0],p.target[2]-p.position[2]);assert(p.position.every(Number.isFinite)&&p.target.every(Number.isFinite));assert(rise<=Math.max(.45,run*.90),'no implicit sky orientation');
+ const q=protectFlightCamera({state:s,wanted:[0,1.74,-.28],target:[0,20,-.28],mode:'walk',firstPerson:true,floorAt:()=>0});assert(q.target[1]>10,'deliberate first-person upward view retained');
+ const invalid=protectFlightCamera({state:s,wanted:[NaN,Infinity,0],target:[NaN,1,1],mode:'walk',previous:[Infinity,0,0],floorAt:()=>0});assert(invalid.position.every(Number.isFinite)&&invalid.target.every(Number.isFinite));
+});

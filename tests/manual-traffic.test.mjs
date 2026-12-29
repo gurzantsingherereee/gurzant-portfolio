@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';
-import {advanceGroundRide,groundShape,makeGroundColliderIndex,applyRideDamage,safeGroundSpawn,resolveGroundRideSurface} from '../assets/drone/manual-traffic.js';
+import {advanceGroundRide,rideTraction,groundShape,makeGroundColliderIndex,applyRideDamage,safeGroundSpawn,resolveGroundRideSurface} from '../assets/drone/manual-traffic.js';
 import {renderVehicleDamage,clearVehicleDamage} from '../assets/drone/vehicle-damage.js';
 import {createRoadSurfaceSampler} from '../assets/drone/vehicle-grounding.js';
 const road=(x,z,y)=>({y:0,kind:'road'}),route=s=>({distance:0,yaw:0,lane:{road:{kind:'local'}}});
@@ -42,3 +42,5 @@ test('same-place offroad spawn, physical curb and bridge deck, signal courtesy; 
  const guard=base();run(guard,{forward:1},{staticBoxes:[{kind:'transport-guardrail',minX:-3,maxX:3,minY:0,maxY:.7,minZ:-4.2,maxZ:-3.8,groundWidth:.14,groundLength:6,groundYaw:Math.PI/2}]},80);assert(guard.z>-1.9);assert(guard.rideCollision);
  const under=base();run(under,{forward:1},{staticBoxes:[{kind:'transport-deck',minX:-3,maxX:3,minY:.9,maxY:1.5,minZ:-6,maxZ:-5}]},80);assert(under.z>-2.8);assert(under.rideCollision);
 });
+
+test('rain changes vehicle grip, braking and steering without changing collision or dry tuning',()=>{const dry=base(),wet=base(),mud=base();dry.groundSpeed=wet.groundSpeed=mud.groundSpeed=5;mud.groundKind='ground';run(dry,{forward:0},{},90);run(wet,{forward:0},{weather:'rain'},90);run(mud,{forward:0},{weather:'rain',surfaceAt:()=>({y:0,kind:'ground'})},90);assert(Math.abs(wet.z)>Math.abs(dry.z)*1.35);assert(Math.abs(mud.z)>Math.abs(wet.z));assert.equal(wet.groundSpeed,0);assert.equal(mud.groundSpeed,0);assert(rideTraction('road','rain').turn<1);assert(rideTraction('ground','rain').brake<rideTraction('road','rain').brake);const block=base();run(block,{forward:1},{weather:'rain',surfaceAt:(x,z)=>z<-2?null:{y:0,kind:'road'}},90);assert(block.z>-2.01&&block.groundSpeed===0);});

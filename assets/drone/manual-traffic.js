@@ -67,22 +67,31 @@ function physicalSurface(p,shape,query,previous,speed,mode){
  return{y:ground+.1,pitch,roll,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb};
 }
 function speedLimit(mode,road,kind,damage){const shape=groundShape(mode),r=road?.lane?.road??road?.lane;const limit=kind==='sidewalk'?2.8:kind==='ground'?4.8:r?.kind==='expressway'?13.5:r?.kind==='arterial'?9:r?.kind==='collector'?7:5.5;return Math.min(shape.max,limit)*(1-.30*Math.min(1,damage?.total||0))}
-export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0}={}){
+// Gameplay traction factors, not measured real-world tyre coefficients. A wet
+// road has longer stopping distance and less steering authority; loose wet
+// soil/paving has still less traction. Dry responses retain tuned routes.
+export function rideTraction(kind,weather='clear'){
+ if(weather!=='rain')return {accel:1,brake:1,turn:1,speed:1};
+ if(kind==='ground')return {accel:.60,brake:.53,turn:.70,speed:.72};
+ if(kind==='sidewalk')return {accel:.67,brake:.58,turn:.75,speed:.78};
+ return {accel:.78,brake:.65,turn:.86,speed:.88};
+}
+export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear'}={}){
  const shape=groundShape(mode);dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
- const road=nearestRoad?.(s),limit=speedLimit(mode,road,s.groundKind,s.rideDamage),throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
+ const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather),limit=speedLimit(mode,road,s.groundKind,s.rideDamage)*traction.speed,throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
  if(input.boost&&limit<shape.max-.1)onRule('speed-limit');
  const wrongWay=road&&road.distance<1.6&&Math.cos((s.yaw||0)-road.yaw)<-.55&&Math.abs(speed)>1.5;
  if(wrongWay)onRule('keep-left');
  const wanted=throttle>0?limit*throttle:throttle<0?-shape.reverse*Math.abs(throttle):0;
  const effective=wanted;
- const rate=Math.sign(effective)!==Math.sign(speed)||Math.abs(effective)<Math.abs(speed)?shape.brake:shape.accel;
+ const rate=Math.sign(effective)!==Math.sign(speed)||Math.abs(effective)<Math.abs(speed)?shape.brake*traction.brake:shape.accel*traction.accel;
  speed+=clamp(effective-speed,-rate*dt,rate*dt);if(Math.abs(speed)<.03)speed=0;
  const pieces=Math.max(1,Math.ceil(Math.max(Math.abs(speed)*dt/.25,Math.abs(steer)*dt/.08))),step=dt/pieces;
  const origin={x:s.x,z:s.z};let hit=false;
  for(let i=0;i<pieces;i++){
   const prev={...s},steering=steer+(i===0?clamp(input.swipeYaw||0,-.16,.16)/Math.max(step,.015):0);
-  const turnRate=(mode==='car'?1.05:1.55)*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.sign(speed||1);
+  const turnRate=(mode==='car'?1.05:1.55)*rideTraction(s.groundKind,weather).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.sign(speed||1);
   const yaw=(s.yaw||0)+clamp(steering,-1,1)*turnRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
   if(!signalAllows(candidate,prev))onRule('yield'); // courtesy warning, not an invisible wall
   const ground=physicalSurface(candidate,shape,surfaceAt,prev,speed,mode);

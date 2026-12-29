@@ -14,6 +14,9 @@ try{
  assert.equal(plan.placements.length,180);const p=plan.placements[0],at=(d,y=p.y+LAMP_BOUNDS.headY)=>camera.position.set(p.x+d,y,p.z);
  lamps=createSurveyedStreetLamps(scene,plan,{lite:true});at(0);lamps.update(camera);await lamps.ready;assert(lamps.root.userData.lodReady,'real reduced GLB must decode and share source materials');
  const local=new T.Matrix4(),exact=[],far=[];
+ const lens=lamps.root.children.find(o=>o.isInstancedMesh&&o.material.name==='street_lamp_01_glass'&&o.count>0);assert(lens&&lens.material.emissiveIntensity>.5,'decoded actual lens glows');lens.geometry.computeBoundingBox();lens.getMatrixAt(0,local);const glass=lens.geometry.boundingBox.clone().applyMatrix4(local),c=glass.getCenter(new T.Vector3()),head=plan.placements.reduce((a,b)=>Math.hypot(a.x-c.x,a.z-c.z)<Math.hypot(b.x-c.x,b.z-c.z)?a:b);assert(Math.abs(c.y-(head.y+LAMP_BOUNDS.headY))<.025,'direct light aligns to actual glass');
+ const {createCityLighting}=await server.ssrLoadModule('/assets/drone/city-lighting.js'),lighting=createCityLighting(scene,plan.placements.map(p=>({x:p.x,y:p.y+LAMP_BOUNDS.headY,z:p.z})),{lite:true});
+ for(const [time,elapsed,expected] of [['day',0,0],['sunset',25,.55*2.85*.36],['night',50,.55*2.85]]){lighting.set(time,'clear');for(let i=0;i<16;i++)lighting.update({...p,y:p.y+.8},elapsed+i*.1);assert(Math.abs(lens.material.emissiveIntensity-expected)<1e-8,'street lens '+time);if(time==='night'){const light=lighting.lights[0];assert(light.intensity>0&&Math.abs(light.position.y-p.y-LAMP_BOUNDS.headY)<.025);}}lighting.dispose();
  const classify=()=>{
   exact.length=far.length=0;const materialExact=new Set(),materialFar=new Set(),tri={exact:0,far:0};scene.updateMatrixWorld(true);const nearIDs=new Set(),farIDs=new Set();
   for(const mesh of lamps.root.children.filter(o=>o.isInstancedMesh)){

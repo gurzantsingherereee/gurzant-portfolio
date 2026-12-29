@@ -40,7 +40,7 @@ export function distanceToPath(x,z,points){
 export function walkSurface(x,z,{priorY=null}={}){
  if(x<LIMITS.minX+R||x>LIMITS.maxX-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
  const metro=metroWalkSurface(x,z,{priorY});if(metro)return metro;
- if(ORGANIC_V2){if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.4))return {y:.145,kind:'landing pad'};return organicRuntimeFloor(x,z,{priorY});}
+ if(ORGANIC_V2)return organicRuntimeFloor(x,z,{priorY});
  // Actual Downtown flyover is at Y=6.50. At ground level the same XY is UNDER the deck, not atop it.
  const high=distanceToPath(x,z,downtownHighway.points),local=localStreetFloor(x,z,priorY);
  if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(HIGHWAY_DECK-priorY))return local;

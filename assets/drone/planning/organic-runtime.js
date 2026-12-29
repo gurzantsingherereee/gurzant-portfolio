@@ -5,6 +5,7 @@ import bayData from './organic-bus-bay-data.json' with {type:'json'};
 import {METRO_ACCESS_PATHS} from '../metro-network.js';
 import {planNearest} from './organic-plan.js';
 import {createOrganicTerrainProfile} from './organic-terrain.js';
+import {mountainClosestRoad} from './mountain-geography.js';
 export const ORGANIC_V2=true;
 let profile=null,laneNetwork=null;
 export function initOrganicRuntime({plots=[],protectedBounds=[],network=null}={}){
@@ -45,6 +46,7 @@ export function organicRuntimeFloor(x,z,opts={}){
  return profile?.surfaceAt(x,z,opts)??null;
 }
 export function organicRuntimeRoad(p){
+ const mountain=mountainClosestRoad(p);if(mountain&&p.z<-218&&(!Number.isFinite(p.y)||Math.abs(mountain.y-(p.y-.1))<.8))return mountain;
  if(laneNetwork?.closestLane){const hit=laneNetwork.closestLane(p,{levelAware:!!p.levelAware,priorY:Number.isFinite(p.y)?p.y-.10:null});if(hit&&Number.isFinite(hit.yaw)&&Number.isFinite(hit.distance))return hit;}
  return organicClosestRoad(p,{levelAware:!!p.levelAware||(Number.isFinite(p.y)&&p.y<3.2)});
 }
