@@ -22,16 +22,16 @@ export function freshFlight(){return {x:LAUNCH.x,z:LAUNCH.z,y:4.4,vx:0,vz:0,vy:0
 export const distanceToPad=(s,p=PAD)=>Math.hypot(s.x-p.x,s.z-p.z);
 export const canLand=(s,p=PAD)=>distanceToPad(s,p)<5.0;
 export function nearestPad(s,available=DISTRICTS){return available.reduce((a,b)=>distanceToPad(s,a)<distanceToPad(s,b)?a:b)}
-export function advance(s,input,dt){
+export function advance(s,input,dt,limits=LIMITS){
  dt=clamp(dt,0,.13);
  s.yaw=(s.yaw||0)+(input.turn||0)*dt*1.95+(input.swipeYaw||0);
  const f=forwardVector(s.yaw),r=rightVector(s.yaw),x=input.forward!==undefined?f.x*input.forward+r.x*(input.strafe||0):(input.x||0),z=input.forward!==undefined?f.z*input.forward+r.z*(input.strafe||0):(input.z||0);
  const len=Math.max(1,Math.hypot(x,z)),blend=1-Math.exp(-4.7*dt),speed=input.speed||13.5;
  s.vx+=(x/len*speed-s.vx)*blend;s.vz+=(z/len*speed-s.vz)*blend;
- s.height=clamp(s.height+(input.height||0)*dt*4,LIMITS.low,LIMITS.high);
- s.x=clamp(s.x+s.vx*dt,LIMITS.minX,LIMITS.maxX);s.z=clamp(s.z+s.vz*dt,LIMITS.far,LIMITS.near);s.y+=(s.height-s.y)*blend;
- if(s.x===LIMITS.minX||s.x===LIMITS.maxX)s.vx*=-.16;
- if([LIMITS.far,LIMITS.near].includes(s.z))s.vz*=-.16;
+ s.height=clamp(s.height+(input.height||0)*dt*(input.climbRate||4),limits.low,limits.high);
+ s.x=clamp(s.x+s.vx*dt,limits.minX,limits.maxX);s.z=clamp(s.z+s.vz*dt,limits.far,limits.near);s.y+=(s.height-s.y)*blend;
+ if(s.x===limits.minX||s.x===limits.maxX)s.vx*=-.16;
+ if([limits.far,limits.near].includes(s.z))s.vz*=-.16;
  const strafe=s.vx*r.x+s.vz*r.z,forward=s.vx*f.x+s.vz*f.z;s.roll+=(-strafe*.012+(input.turn||0)*.13-s.roll)*blend;s.pitch+=(-forward*.014-s.pitch)*blend;return s;
 }
 export function routeInput(s,p){const d=distanceToPad(s,p);return {x:(p.x-s.x)/Math.max(d,1),z:(p.z-s.z)/Math.max(d,1),height:0,speed:Math.min(42,d*2.4)}}

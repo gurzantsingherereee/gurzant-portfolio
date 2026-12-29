@@ -24,20 +24,57 @@ export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_C
  const g=mesh?.geometry;if(!g||(g.index?.count??g.attributes.position.count)/3<minTriangles||Array.isArray(mesh.material)||mesh.material?.wireframe||g.groups.length>1)return null;
  const part=partitionStaticTriangles(g,size);if(!part||part.cells.length<3)return null;
  const originalIndex=g.index,originalArray=originalIndex?.array,compactArray=new part.packed.constructor(part.packed.length),compact=originalIndex||new T.BufferAttribute(compactArray,1);compact.setUsage(T.DynamicDrawUsage);
- const projection=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Box3();let last=[],count=0,active=false,priorRange=null,disposed=false,needsCompactUpload=false,gpuIndexIsCompact=false;
+ const projection=new T.Matrix4(),frustum=new T.Frustum();
+ // Keep exact world bounds for static batches. Camera movement changes the
+ // frustum only. A parent transform or origin shift invalidates every box.
+ const worldBoxes=part.cells.map(()=>new T.Box3()),world=new T.Matrix4(),eye=new T.Matrix4();
+ let worldValid=false,eyeValid=false;
+ // Regional road cut/fill may re-seat the original terrain's Y coordinates
+ // after this stream is constructed. The packed triangle membership remains
+ // valid, but every local AABB must be rebuilt from the live vertices.
+ let positionRef=g.attributes.position,positionVersion=positionRef.version;
+ function refreshChangedPositions(){
+  const p=g.attributes.position;
+  if(p===positionRef&&p.version===positionVersion)return;
+  positionRef=p;positionVersion=p.version;worldValid=false;eyeValid=false;
+  for(const cell of part.cells){
+   const min=cell.box.min,max=cell.box.max;cell.box.makeEmpty();
+   for(let i=cell.start;i<cell.start+cell.count;i++){const j=part.packed[i],x=p.getX(j),y=p.getY(j),z=p.getZ(j);
+    min.x=Math.min(min.x,x);min.y=Math.min(min.y,y);min.z=Math.min(min.z,z);
+    max.x=Math.max(max.x,x);max.y=Math.max(max.y,y);max.z=Math.max(max.z,z);
+   }
+  }
+ }
+ let chosen=[],last=[],count=0,active=false,priorRange=null,disposed=false,needsCompactUpload=false,gpuIndexIsCompact=false;
  const stats={full:part.triangles,submitted:part.triangles,cells:part.cells.length,selected:part.cells.length,updates:0,compactBytes:compactArray.byteLength};
  const previousBefore=mesh.onBeforeRender,previousAfter=mesh.onAfterRender;
  function restore(){if(!active)return;if(originalIndex)originalIndex.array=originalArray;g.setIndex(originalIndex);g.setDrawRange(priorRange.start,priorRange.count);active=false;priorRange=null}
  function select(camera){
-  if(disposed||tier!=='low'||!camera?.isCamera){stats.submitted=part.triangles;stats.selected=part.cells.length;return null}
-  camera.updateWorldMatrix(true,false);projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
-  const chosen=[];
-  for(let i=0;i<part.cells.length;i++){const b=part.cells[i];bounds.copy(b.box).applyMatrix4(mesh.matrixWorld);bounds.expandByScalar(.08);if(frustum.intersectsBox(bounds))chosen.push(i)}
-  if(chosen.length!==last.length||chosen.some((v,i)=>v!==last[i])){
-   count=0;for(const i of chosen){const b=part.cells[i],src=part.packed.subarray(b.start,b.start+b.count);compactArray.set(src,count);count+=b.count}
-   needsCompactUpload=true;last=chosen;stats.updates++;
+  if(disposed||tier!=='low'||!camera?.isCamera){eyeValid=false;stats.submitted=part.triangles;stats.selected=part.cells.length;return null}
+  refreshChangedPositions();
+  camera.updateWorldMatrix(true,false);
+  projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  if(!worldValid||!world.equals(mesh.matrixWorld)){
+   world.copy(mesh.matrixWorld);
+   for(let i=0;i<worldBoxes.length;i++)worldBoxes[i].copy(part.cells[i].box).applyMatrix4(world).expandByScalar(.08);
+   worldValid=true;eyeValid=false;
   }
-  stats.submitted=count/3;stats.selected=chosen.length;
+  // No thresholds: even tiny turns, zooms and alternate cameras must be exact.
+  if(eyeValid&&eye.equals(projection))return count===part.packed.length?null:count;
+  eye.copy(projection);eyeValid=true;
+  frustum.setFromProjectionMatrix(projection);
+  chosen.length=0;
+  let changed=false;
+  for(let i=0;i<worldBoxes.length;i++){
+   if(!frustum.intersectsBox(worldBoxes[i]))continue;
+   if(last[chosen.length]!==i)changed=true;
+   chosen.push(i);
+  }
+  if(changed||chosen.length!==last.length){
+   count=0;for(const i of chosen){const b=part.cells[i],src=part.packed.subarray(b.start,b.start+b.count);compactArray.set(src,count);count+=b.count}
+   needsCompactUpload=true;const old=last;last=chosen;chosen=old;stats.updates++;
+  }
+  stats.submitted=count/3;stats.selected=last.length;
   // Do not add an index when all triangles survive. The exact source draw
   // remains available at the original cheap single draw for aerial framing.
   return count===part.packed.length?null:count;
@@ -57,6 +94,6 @@ export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_C
  // only during rendering; nonindexed ones acquire one compact GPU attribute.
  // Register before Three's allocation so disposal also frees that index.
  g.addEventListener('dispose',()=>{if(disposed)return;restore();disposed=true;g.setIndex(compact);mesh.onBeforeRender=previousBefore;mesh.onAfterRender=previousAfter});
- const handle={stats,select,restore,setTier(next){if(tier===next)return;restore();if(originalIndex&&gpuIndexIsCompact&&next!=='low'){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}tier=next;last=[];count=0;stats.submitted=part.triangles;stats.selected=part.cells.length}};
+ const handle={stats,select,restore,setTier(next){if(tier===next)return;restore();if(originalIndex&&gpuIndexIsCompact&&next!=='low'){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}tier=next;eyeValid=false;last.length=0;count=0;stats.submitted=part.triangles;stats.selected=part.cells.length}};
  mesh.userData.staticTriangleStream=handle;return handle;
 }

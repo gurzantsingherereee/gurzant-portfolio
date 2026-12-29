@@ -1,0 +1,293 @@
+// AIR World: deterministic render/surface stream beyond the retained physical city.
+// World coordinates are meters; chunks own local coordinates so the caller may
+// shift its render origin without changing any geographical/physics data.
+import * as T from 'three';
+import {createForestAtlas,createForestBark} from '../forest-foliage.js';
+import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
+import {createGroundPBR} from '../ground-materials.js';
+import {CONTINENT_BOUNDS,CONTINENT_LAKES,continentGeography,continentBoundsContains} from '../continent-zoning.js';
+export {CONTINENT_BOUNDS};
+export const CAPITAL_TERRAIN_EDGE=840;
+export const CONTINENT_CHUNK_METRES=280;
+export const CONTINENT_CELL_METRES=14;
+const SEA=-.35, OLD_OCEAN_EDGE=2600, JOIN=1800, CELL=CONTINENT_CELL_METRES, TILE=CONTINENT_CHUNK_METRES;
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t)};
+const finite=(v,d=0)=>Number.isFinite(v)?v:d;
+const key=(x,z)=>x+':'+z;
+export const inCapitalTerrain=(x,z)=>Math.max(Math.abs(x),Math.abs(z))<=CAPITAL_TERRAIN_EDGE;
+function hash(i,j,s=13579){let n=(Math.imul(i,1836311903)^Math.imul(j,2971215073)^s)|0;n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)/4294967296;}
+function noise(x,z,scale,seed){const u=x/scale,v=z/scale,i=Math.floor(u),j=Math.floor(v),a=smooth(u-i),b=smooth(v-j);return mix(mix(hash(i,j,seed),hash(i+1,j,seed),a),mix(hash(i,j+1,seed),hash(i+1,j+1,seed),a),b);}
+// Relief is intentionally authored as a continuous, gently rolling profile in
+// the basin and a higher ridged profile in the forested north. Biome labels do
+// not introduce height steps at their boundaries.
+function relief(x,z){
+ const latitude=smooth((-z+100000)/420000),b=noise(x,z,97000,31),r=1-Math.abs(noise(x,z,31000,98)*2-1);
+ const hill=noise(x,z,5100,321),fine=noise(x,z,740,804),grain=noise(x,z,124,288);
+ return 14+26*b+(18+27*latitude)*hill+(4+12*latitude)*fine+(1.3+3.5*latitude)*grain+latitude*(300+440*r+100*hill)*(.35+.65*b);
+}
+function macroSample(x,z,geography){
+ const g=geography(x,z),coast=finite(g.coastDistance,1e6),river=finite(g.riverShoreDistance,1e6),distance=finite(g.waterDistance,g.waterKind?-10:Math.min(coast,river));
+ const lake=finite(g.lakeShoreDistance,1e6),lakeNear=lake<=river&&lake<=coast&&g.waterKind!=='ocean',riverNear=river<coast&&river<lake&&g.waterKind!=='ocean',ocean=!riverNear&&!lakeNear;
+ const elevation=relief(x,z),nearestLake=lakeNear?CONTINENT_LAKES.reduce((a,b)=>Math.hypot((x-a.x)/a.rx,(z-a.z)/a.rz)<Math.hypot((x-b.x)/b.rx,(z-b.z)/b.rz)?a:b):null,level=ocean?SEA:Math.max(SEA,(nearestLake?relief(nearestLake.x,nearestLake.z):elevation)*.66-4),shoreWidth=ocean?3600:1400;
+ const bed=ocean?1.6+64*smooth(-distance/13000):.5+9*smooth(-distance/900);
+ const height=distance<0?level-bed:mix(level+.045,elevation,smooth(distance/shoreWidth));
+ const biome=g.biome||'grassland';
+ return {height,level,distance,kind:g.waterKind==='ocean'?'sea':g.waterKind||null,biome,color:g.color,regionName:g.regionName,regionId:g.regionId,agricultural:g.agricultural};
+}
+function triangleBlend(a,b,c,d,u,v){return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+function capCoord(x,z){return [clamp(x,-CAPITAL_TERRAIN_EDGE,CAPITAL_TERRAIN_EDGE),clamp(z,-CAPITAL_TERRAIN_EDGE,CAPITAL_TERRAIN_EDGE)];}
+function bracket(values,q){let lo=0,hi=values.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(values[mid]<=q)lo=mid;else hi=mid;}return [lo,hi];}
+function capitalGridSampler(ground,grid){
+ const a=ground?.geometry?.attributes?.position,[nx,nz]=grid||[];if(!a||!nx||!nz||a.count<nx*nz)return null;
+ const xs=Array.from({length:nx},(_,i)=>a.getX(i)),zs=Array.from({length:nz},(_,i)=>a.getZ(i*nx));
+ if(xs.some((v,i)=>i&&v<=xs[i-1])||zs.some((v,i)=>i&&v<=zs[i-1]))return null;
+ return {xs,zs,height(x,z){const [i,j]=bracket(xs,x),[k,l]=bracket(zs,z),u=(x-xs[i])/(xs[j]-xs[i]),v=(z-zs[k])/(zs[l]-zs[k]);return triangleBlend(a.getY(k*nx+i),a.getY(k*nx+j),a.getY(l*nx+i),a.getY(l*nx+j),u,v);}};
+}
+function gridCell(extras,q,step=CELL){let lo=Math.floor(q/step)*step,hi=lo+step;
+ if(extras?.length&&q>=extras[0]&&q<=extras.at(-1)){const [i,j]=bracket(extras,q);lo=Math.max(lo,extras[i]);hi=Math.min(hi,extras[j]);}
+ if(!(hi>lo))hi=lo+step;return [lo,hi];
+}
+
+/** Preserve the exact original city query semantics and data objects. Outside
+ * the city, heightAt follows the same fixed 14m triangulation as near render
+ * tiles, not an unrelated invisible physics plane. Distant LOD has skirts. */
+export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null}={}){
+ if(!base?.heightAt||!base?.waterAt)throw new TypeError('existing capital terrain profile is required');
+ const cache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
+ // Existing geography contains a discontinuous analytical sea bank beyond
+ // the old gameplay boundary. The existing renderer already triangulates it.
+ // Use that exact outer grid beyond the old playable area, preserving every authored city
+ // road/building/forest coordinate while matching the actual visual shoreline.
+ const atRetainedEdge=(x,z)=>capitalSampler&&Math.max(Math.abs(x),Math.abs(z))>=620;
+ function capitalHeight(x,z){const extent=Math.max(Math.abs(x),Math.abs(z));if(!atRetainedEdge(x,z))return base.heightAt(x,z);const h=capitalSampler.height(x,z);return extent>=700?h:mix(base.heightAt(x,z),h,smooth((extent-620)/80));}
+ function capitalWater(x,z,radius=0){if(!atRetainedEdge(x,z))return base.waterAt(x,z,radius);
+  const h=capitalHeight(x,z),w=base.waterAt(x,z,radius);if(h<SEA+Math.max(0,radius)*.02)return {kind:'sea',level:SEA};return w?.kind!=='sea'?w:null;}
+ function raw(x,z){
+  const m=macroSample(x,z,geography),[ex,ez]=capCoord(x,z),d=Math.max(Math.abs(x),Math.abs(z))-CAPITAL_TERRAIN_EDGE;
+  if(d>=JOIN)return m;
+  const h=capitalHeight(ex,ez),w=capitalWater(ex,ez),wLevel=w?.level??SEA;
+  const localSea=finite(base.seaSigned?.(ex,ez),w?-Math.max(.1,wLevel-h):Math.max(.1,h-wLevel));
+  const localDistance=w?Math.min(-.001,localSea):Math.max(.001,localSea);
+  // Cap only wet-distance for blending. Distances in the macro map are km;
+  // an inland capital's existing coast should not suddenly dry at the seam.
+  const t=smooth(d/JOIN),dist=mix(clamp(localDistance,-420,420),clamp(m.distance,-420,420),t),level=w?.kind==='sea'&&dist<0&&m.kind===null?SEA:mix(wLevel,m.level,t);
+  const blended=mix(h,m.height,t);
+  const height=dist<0?Math.min(blended,level-.015):Math.max(blended,level+.02);
+  return {...m,height,level,distance:dist,kind:dist<0?(t<.5&&w?w.kind:m.kind||'sea'):null,
+   biome:dist<0?'ocean':t<.65?'grassland':m.biome,color:dist<0?undefined:t<.65?undefined:m.color};
+ }
+ function vertex(x,z){
+  const k=key(x,z);let v=cache.get(k);if(v)return v;
+  if(inCapitalTerrain(x,z)){
+   const h=capitalHeight(x,z),w=capitalWater(x,z),d=finite(base.seaSigned?.(x,z),w?-1:1);
+   v={height:h,level:w?.level??SEA,distance:w?Math.min(-.001,d):Math.max(.001,d),kind:w?.kind||null,biome:w?'ocean':'grassland'};
+  }else v=raw(x,z);
+  if(cache.size>=16000)cache.clear();cache.set(k,v);return v;
+ }
+ function surfaceSample(x,z){
+  if(inCapitalTerrain(x,z))return vertex(x,z);
+  const [x0,x1]=gridCell(capitalSampler?.xs,x),[z0,z1]=gridCell(capitalSampler?.zs,z),u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0);
+  const a=vertex(x0,z0),b=vertex(x1,z0),c=vertex(x0,z1),d=vertex(x1,z1);
+  const pick=(f)=>triangleBlend(a[f],b[f],c[f],d[f],u,v),selected=u<.5?(v<.5?a:c):(v<.5?b:d);
+  const metric=pick('distance'),height=pick('height'),level=pick('level'),wet=height<level;
+  // Mesh shoreline uses the same interpolated bed-to-level comparison.
+  const distance=Math.abs(metric)*(wet?-1:1);
+  return {...selected,height,level,distance,kind:wet?selected.kind||[a,b,c,d].find(q=>q.kind)?.kind||'sea':null};
+ }
+ function heightAt(x,z){return inCapitalTerrain(x,z)?capitalHeight(x,z):surfaceSample(x,z).height;}
+ function waterAt(x,z,radius=0){
+  if(inCapitalTerrain(x,z))return capitalWater(x,z,radius);
+  const q=surfaceSample(x,z);if(q.distance<radius)return{kind:q.kind||'sea',level:q.level,region:q.regionId||'continental',distance:q.distance};
+  return null;
+ }
+ function surfaceAt(x,z,opts={}){
+  if(inCapitalTerrain(x,z)){
+   const s=base.surfaceAt?.(x,z,opts);if(s)return s;
+   // Original physical dry terrain extends beyond its older gameplay bound.
+   if(!capitalWater(x,z,opts.radius||.34)&&!opts.vehicle){return{y:capitalHeight(x,z),kind:'ground'};}
+   return null;
+  }
+  if(!continentBoundsContains(x,z)||waterAt(x,z,opts.radius||.34))return null;
+  return {y:heightAt(x,z),kind:'ground'};
+ }
+ function groundMaterialAt(x,z){
+  if(inCapitalTerrain(x,z))return base.groundMaterialAt?base.groundMaterialAt(x,z):'grass';
+  const s=surfaceSample(x,z);return s.distance<0?null:s.distance<18?'sand':s.biome==='mountain'?'gravel':'grass';
+ }
+ function placeFlight(s,minClearance=2.6){
+  if(inCapitalTerrain(s.x,s.z)&&!atRetainedEdge(s.x,s.z)&&base.placeFlight)return base.placeFlight(s,minClearance);
+  const floor=Math.max(heightAt(s.x,s.z),waterAt(s.x,s.z)?.level??-Infinity)+minClearance;
+  return {...s,y:Math.max(s.y,floor),height:Math.max(s.height??s.y,floor)};
+ }
+ return {...base,heightAt,waterAt,surfaceAt,groundMaterialAt,placeFlight,
+  roadAt:(x,z,opts)=>inCapitalTerrain(x,z)?base.roadAt?.(x,z,opts)??null:null,
+  naturalHeightAt:(x,z)=>inCapitalTerrain(x,z)?base.naturalHeightAt?.(x,z)??base.heightAt(x,z):heightAt(x,z),
+  playableBounds:CONTINENT_BOUNDS,capitalPlayableBounds:base.playableBounds,continental:true,
+  continentSample:surfaceSample,continentVertex:vertex,continentGeography:geography,
+  continentAxes(min,max,stride,axis){const extras=axis==='x'?capitalSampler?.xs:capitalSampler?.zs;return [...new Set([...axes(min,max,stride),...(extras||[]).filter(v=>v>min&&v<max)])].sort((a,b)=>a-b);},
+  clearContinentCache(){cache.clear()},
+  get continentalCacheSize(){return cache.size;}};
+}
+const palette={grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
+function landColor(s,x,z){
+ const c=new T.Color(palette[s.biome]??s.color??palette.grassland);if(s.biome==='ocean'&&s.distance<0)c.setHex(palette.ocean);
+ if(s.distance>=0&&s.distance<12)c.lerp(new T.Color(palette.coast),1-smooth(s.distance/12));
+ if(s.biome==='forest'&&s.distance>12){const patch=noise(x,z,58,812),moss=new T.Color(0x789c52),litter=new T.Color(0xa29b6c);c.lerp(patch>.28?moss:litter,.34);}
+ if(s.biome==='farmland'&&s.distance>30){const row=Math.floor((x+z*.14)/44),col=Math.floor((z-x*.14)/70),v=hash(row,col,777);c.lerp(new T.Color(v<.4?0xb8ae64:v<.7?0x83934b:0xb4a46a),.54);}
+ return c.multiplyScalar(.84+noise(x,z,70,555)*.20+noise(x,z,480,334)*.13);
+}
+// Clip a triangle against wet distance and the old ocean rectangle. This
+// prevents both dry-land water polygons and coplanar sea double draws.
+const interp=(a,b,t)=>({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),level:mix(a.level,b.level,t),height:mix(a.height,b.height,t),distance:mix(a.distance,b.distance,t),kind:a.kind||b.kind});
+function clip(poly,value){const out=[];if(!poly.length)return out;let a=poly.at(-1),da=value(a);for(const b of poly){const db=value(b);if((da>=0)!==(db>=0))out.push(interp(a,b,da/(da-db)));if(db>=0)out.push(b);a=b;da=db;}return out;}
+function outsideOldOcean(poly){
+ if(!poly.length)return [];
+ const mid=clip(clip(poly,p=>p.x+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.x);
+ return [clip(poly,p=>-OLD_OCEAN_EDGE-p.x),clip(poly,p=>p.x-OLD_OCEAN_EDGE),clip(mid,p=>-OLD_OCEAN_EDGE-p.z),clip(mid,p=>p.z-OLD_OCEAN_EDGE)].filter(p=>p.length>=3);
+}
+function geometry(p,c,i){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(c)g.setAttribute('color',new T.Float32BufferAttribute(c,3));if(i)g.setIndex(i);g.computeVertexNormals();g.computeBoundingSphere();return g;}
+const TIERS={low:{radius:3,detail:1,trees:1,builds:1},medium:{radius:4,detail:1,trees:1,builds:1},high:{radius:5,detail:2,trees:1,builds:2}};
+const tierName=t=>TIERS[t]?t:'low';
+function tileRect(i,j){return {minX:Math.max(CONTINENT_BOUNDS.minX,i*TILE),maxX:Math.min(CONTINENT_BOUNDS.maxX,(i+1)*TILE),minZ:Math.max(CONTINENT_BOUNDS.minZ,j*TILE),maxZ:Math.min(CONTINENT_BOUNDS.maxZ,(j+1)*TILE)};}
+const validRect=r=>r.maxX>r.minX&&r.maxZ>r.minZ;
+const capitalTile=(i,j)=>i>=-3&&i<3&&j>=-3&&j<3;
+function axes(min,max,stride){const a=[min];for(let v=(Math.floor(min/stride)+1)*stride;v<max-1e-8;v+=stride)a.push(v);if(max>min)a.push(max);return a;}
+function makeChunk(profile,i,j,lod,groundMat,waterMat){
+ const r=tileRect(i,j),xs=profile.continentAxes?.(r.minX,r.maxX,CELL*lod,'x')??axes(r.minX,r.maxX,CELL*lod),zs=profile.continentAxes?.(r.minZ,r.maxZ,CELL*lod,'z')??axes(r.minZ,r.maxZ,CELL*lod),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
+ const pos=[],colors=[],ind=[],points=[],water=[],root=new T.Group();root.name=`Continental physical tile ${i},${j} L${lod}`;
+ for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);points.push({...s,x,z});}
+ function emitWater(tri){const wet=clip(tri,p=>p.level-p.height);if(wet.length<3)return;// Existing city ocean covers the inner square at SEA. Preserve only
+  // genuinely elevated inland water there; all sea polygons are cut away.
+  const inner=clip(clip(clip(clip(wet,p=>p.x+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.x),p=>p.z+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.z),raised=clip(inner,p=>p.level-(SEA+.02));
+  for(const poly of [...outsideOldOcean(wet),...(raised.length>=3?[raised]:[])])for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]])water.push(p.x-ox,p.level+.004,p.z-oz);
+ }
+ for(let jz=0;jz<zs.length-1;jz++)for(let ix=0;ix<xs.length-1;ix++){
+  const a=jz*n+ix,b=a+n,c=a+1,d=b+1;
+  ind.push(a,b,c,c,b,d);if(points[a].height<points[a].level||points[b].height<points[b].level||points[c].height<points[c].level)emitWater([points[a],points[b],points[c]]);
+  if(points[c].height<points[c].level||points[b].height<points[b].level||points[d].height<points[d].level)emitWater([points[c],points[b],points[d]]);
+ }
+ // Downward edge skirts are render-only. They eliminate LOD T-junction
+ // cracks without putting any collision obstacles on the walkable terrain.
+ const rim=[];for(let a=0;a<n;a++)rim.push(a);for(let j=1;j<zs.length;j++)rim.push(j*n+n-1);for(let a=n-2;a>=0;a--)rim.push((zs.length-1)*n+a);for(let j=zs.length-2;j>0;j--)rim.push(j*n);
+ const start=pos.length/3,skirt=lod===1?5:20;
+ for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-skirt,pos[ix*3+2]);colors.push(colors[ix*3]*.77,colors[ix*3+1]*.77,colors[ix*3+2]*.77);}
+ for(let k=0;k<rim.length;k++){const next=(k+1)%rim.length;ind.push(rim[k],start+k,rim[next],rim[next],start+k,start+next);}
+ const groundGeo=geometry(pos,colors,ind),uv=[];for(let n=0;n<pos.length;n+=3){uv.push((pos[n]+ox%40)/40,(pos[n+2]+oz%40)/40);}groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const ground=new T.Mesh(groundGeo,groundMat);ground.name='Continental terrain (sampled physical floor)';ground.receiveShadow=false;root.add(ground);
+ let wetMesh=null;if(water.length){wetMesh=new T.Mesh(geometry(water,null,null),waterMat);wetMesh.name='Continental water surface';root.add(wetMesh);}
+ return {root,ground,water:wetMesh,ox,oz,i,j,lod,r,treeSites:[],triangles:ind.length/3+water.length/9};
+}
+// Use the project's original botanical alpha atlas and tapered real branch
+// prototypes. A global instanced selection keeps forest density independent
+// of draw count (not one tree draw or per-tile material for each species).
+const TREE_CELL=12, TREE_KINDS=['pine','fir','broadleaf'], DETAIL_BUDGET={
+ low:{near:8,mid:24,far:850,under:40,radius:570},medium:{near:12,mid:38,far:1250,under:65,radius:760},high:{near:18,mid:52,far:1750,under:92,radius:1000}
+};
+function treeSites(tile,profile){
+ const {r,lod}=tile,out=[];for(let giz=Math.floor(r.minZ/TREE_CELL);giz<=Math.floor(r.maxZ/TREE_CELL);giz++)for(let gix=Math.floor(r.minX/TREE_CELL);gix<=Math.floor(r.maxX/TREE_CELL);gix++){
+  // Same deterministic world lattice at every LOD: lower-density far tiles
+  // are subsets and cannot relocate trunks when walking approaches them.
+  if(lod>1&&(gix%lod!==0||giz%lod!==0))continue;
+  const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
+  if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
+  const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='coast'||s.height>1000)continue;
+  const density=s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
+  const v=hash(gix,giz,68),kind=s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
+  const scale=.65+Math.pow(hash(gix,giz,98),.8)*.80,angle=hash(gix,giz,44)*Math.PI*2;
+  out.push({id:`${gix}:${giz}`,x,z,y:s.height,kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
+ }return out;
+}
+function createRegionalForest(root){
+ const group=new T.Group();group.name='Continental botanical forest LOD';root.add(group);
+ const atlas=createForestAtlas(),barkMap=createForestBark(),prototypes=createForestPrototypes();
+ const leaf=new T.MeshStandardMaterial({map:atlas,alphaTest:.31,side:T.DoubleSide,roughness:.94,vertexColors:true,transparent:false}),wood=new T.MeshStandardMaterial({map:barkMap,vertexColors:true,roughness:1});
+ // Restrained sky transmission is proportional to the existing live hemi
+ // light; it adds no glowing leaves at night and no extra render pass.
+ leaf.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+#if NUM_HEMI_LIGHTS > 0
+ reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .24;
+#endif`);};leaf.customProgramCacheKey=()=> 'air-continental-leaf-transmission';
+ const kinds=[...TREE_KINDS,'fern','shrub'],batches=[];
+ for(const kind of kinds){for(const lod of kind==='fern'||kind==='shrub'?['under']:['near','mid','far']){
+  const source=prototypes.get(kind)[lod],capacity=DETAIL_BUDGET.high[lod];for(const [part,geo] of Object.entries(source)){
+   const mesh=new T.InstancedMesh(geo,part==='wood'?wood:leaf,capacity);mesh.name=`Continental forest ${kind} ${lod} ${part}`;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(mesh);batches.push({mesh,kind,lod,part});
+  }
+ }}
+ const dummy=new T.Object3D(),tint=new T.Color();let signature='',stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0};
+ function update(tiles,p,profile,tier,originX,originZ,epoch){
+  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch].join(':');if(signature===nextSignature)return;signature=nextSignature;
+  const list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<qual.radius)list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
+  const selected={near:[],mid:[],far:[],under:[]};for(const {s,d} of list){
+   if(!aerial&&d<27&&selected.near.length<qual.near)selected.near.push(s);else if(!aerial&&d<76&&selected.mid.length<qual.mid)selected.mid.push(s);else if(selected.far.length<qual.far){
+    // Full forest density close, progressively thinner same canopy at the horizon.
+    const [ix,iz]=s.id.split(':').map(Number);if(d<105||d<250&&hash(ix,iz,841)>.54||d>=250&&hash(ix,iz,841)>.83)selected.far.push(s);
+   }
+  }
+  if(!aerial&&['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)){
+   const r=25,step=4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)||hash(ix,iz,52)>.82)continue;
+    selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
+   }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
+  }
+  let tris=0,draws=0;for(const b of batches){if(b.lod==='far')b.mesh.geometry=prototypes.get(b.kind)[aerial?'farAerial':'far'].leaf;
+   let n=0;for(const s of selected[b.lod]){if(s.kind!==b.kind)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=b.lod==='far'&&!aerial?Math.atan2(p.x-s.x,p.z-s.z):s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);
+    const h=hash(Math.floor(s.x),Math.floor(s.z),27),v=.88+.14*h;tint.setRGB(v,v*(.96+.05*h),v*(.91+.12*h));b.mesh.setColorAt(n,tint);n++;
+   }b.mesh.count=n;b.mesh.visible=n>0;if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*(b.mesh.geometry.index?.count??b.mesh.geometry.attributes.position.count)/3;}
+  }
+  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0),triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length};
+ }
+ return {update,get stats(){return stats},hide(){group.visible=false;signature='';},show(){group.visible=true;},dispose(){group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
+}
+function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dispose();tile.water?.geometry.dispose();}
+/** Chunk stream for the existing scene. The current and next-nearest tile are
+ * prioritized; first arrival/teleport always builds the actual current tile
+ * synchronously. No whole-country mesh or asset array is constructed. */
+export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low'}={}){
+ profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
+ const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);
+ const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),waterMat=new T.MeshStandardMaterial({color:0x337d87,roughness:.28,metalness:.15,side:T.DoubleSide});
+ const tiles=new Map(),pending=[];let current=tierName(tier),originX=0,originZ=0,lastKey='',closed=false,built=0,disposed=0,forest=null,groundPBR=null,lastPlayer=null;
+ function resources(){if(!groundPBR){
+  // Share the existing original, tileable procedural soil/turf PBR kit. UVs
+  // are world-metre aligned across chunks (40m UV period, 8m texture repeat).
+  // The albedo is sRGB; normal and packed AO(R)/roughness(G) are linear data.
+  // Three's StandardMaterial inherits the scene's actual PMREM/HDRI map.
+  // Low uses only albedo and vertex biome/noise colour; medium/high activate
+  // normal and packed ARM without allocating extra geometries or passes.
+  groundPBR=createGroundPBR({tier:current,geometryTileMetres:40});groundPBR.bind(groundMat);
+  groundMat.name='AIR continental turf: procedural albedo + tiered normal/roughness/AO';
+  groundMat.userData.pbr={source:'Original deterministic soil/turf',tileMetres:8,aoChannel:'R',roughnessChannel:'G',normal:'tangent-space',environment:'inherited scene PMREM/HDRI when enabled'};
+ }}
+ function position(tile){tile.root.position.set(tile.ox-originX,0,tile.oz-originZ);}
+ function request(i,j,lod,trees){const k=key(i,j),old=tiles.get(k);if(old&&old.lod===lod&&old.treeBudget===trees)return old;if(old){disposeTile(old);tiles.delete(k);disposed++;}const r=tileRect(i,j);if(!validRect(r)||capitalTile(i,j))return null;
+  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
+ }
+ function rebuildPlan(x,z){const i0=Math.floor(x/TILE),j0=Math.floor(z/TILE),b=TIERS[current],wanted=new Map();pending.length=0;
+  for(let j=j0-b.radius;j<=j0+b.radius;j++)for(let i=i0-b.radius;i<=i0+b.radius;i++){
+   if(capitalTile(i,j)||!validRect(tileRect(i,j)))continue;
+   const d=Math.max(Math.abs(i-i0),Math.abs(j-j0)),lod=d<=b.detail?1:d<=b.detail+1?2:4,treeBudget=b.trees;
+   const k=key(i,j),t={i,j,lod,treeBudget,d,distance:Math.hypot(i-i0,j-j0)};wanted.set(k,t);
+  }
+  for(const [k,o] of tiles)if(!wanted.has(k)){disposeTile(o);tiles.delete(k);disposed++;}
+  for(const [k,t] of wanted){const old=tiles.get(k);if(!old||old.lod!==t.lod||old.treeBudget!==t.treeBudget)pending.push(t);}
+  pending.sort((a,b)=>a.d-b.d||a.distance-b.distance||a.i-b.i||a.j-b.j);
+  // At a teleport the current tile is essential for collision/render agreement.
+  while(pending.length&&pending[0].d===0){const t=pending.shift();request(t.i,t.j,t.lod,t.treeBudget);}
+ }
+ function update(p,z,tier){if(closed)return;if(typeof p==='number')p={x:p,z};if(tier)setTier(tier);if(!Number.isFinite(p?.x)||!Number.isFinite(p?.z))return;
+  // Original city central startup remains entirely on its existing meshes.
+  // Warm the outer ring within 420m of the edge; the nearest physical tile
+  // is nevertheless generated synchronously on a direct arrival/teleport.
+  const warm=Math.max(Math.abs(p.x),Math.abs(p.z))>CAPITAL_TERRAIN_EDGE-420;
+  if(!warm){if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}return;}
+  const k=key(Math.floor(p.x/TILE),Math.floor(p.z/TILE))+':'+current;if(k!==lastKey){lastKey=k;rebuildPlan(p.x,p.z);}
+  for(let n=0;n<TIERS[current].builds&&pending.length;n++){const t=pending.shift();request(t.i,t.j,t.lod,t.treeBudget);}
+  lastPlayer=p;if(!forest&&[...tiles.values()].some(t=>t.treeSites.length))forest=createRegionalForest(root);if(forest){forest.show();forest.update(tiles,p,profile,current,originX,originZ,built+disposed);}
+ }
+ function setTier(t){t=tierName(t);if(t!==current){current=t;groundPBR?.setTier(t);lastKey='';}}
+ function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);for(const tile of tiles.values())position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
+ function nearObstacles(x,z,r=12){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++)for(const s of tiles.get(key(i,j))?.treeSites||[]){if(Math.hypot(x-s.x,z-s.z)>r+s.radius)continue;boxes.push({minX:s.x-s.radius,maxX:s.x+s.radius,minZ:s.z-s.radius,maxZ:s.z+s.radius,minY:s.y,maxY:s.y+s.height,id:`continent-tree:${i}:${j}:${s.x}:${s.z}`});}return boxes;}
+ return {root,profile,heightAt:profile.heightAt,waterAt:profile.waterAt,update,setTier,setOrigin,nearObstacles,hasTileAt:(x,z)=>tiles.has(key(Math.floor(x/TILE),Math.floor(z/TILE))),
+  get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0),trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
+  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;profile.clearContinentCache();root.removeFromParent();groundMat.dispose();waterMat.dispose();forest?.dispose();groundPBR?.dispose();}};
+}

@@ -253,5 +253,13 @@ export function createForestVegetation(scene,input,{tier='high'}={}){
   if(skip)return;
   last={eye:eye.clone(),forward:forward.clone(),tier:currentTier,height:h};const selected=selectForest(placements,lastCamera,currentTier,context);apply(selected,last.eye,h);
  }
- return {root,placements,stats,update,setTier(next){if(!FOREST_BUDGETS[next]||next===currentTier||closed)return;currentTier=next;last=null;if(lastCamera||lastContext)update(lastCamera,next,lastContext||{});},dispose(){if(closed)return;closed=true;root.removeFromParent();for(const b of batches){b.mesh.removeFromParent();b.mesh.dispose();}for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkAtlas.dispose();material.dispose();bark.dispose();batches.length=0;}};
+ // Keep real forest visuals and collision roots aligned if a surveyed road
+ // cut locally changes terrain after scene construction. No model replacement.
+ function regrade(groundAt,accept=()=>true){
+  let changed=0;if(closed)return changed;
+  for(let i=0;i<placements.length;i++){const o=placements[i];if(!accept(o))continue;const y=groundAt(o.x,o.z);if(!Number.isFinite(y)||Math.abs(y-o.y)<1e-6)continue;const d=y-o.y;o.y=y;o.center.y+=d;matrices[i].setPosition(o.x,y,o.z);changed++;}
+  if(changed){last=null;lastSignature='';for(const b of batches)b.key='';if(lastCamera||lastContext)update(lastCamera,currentTier,lastContext||{});}
+  return changed;
+ }
+ return {root,placements,stats,update,regrade,setTier(next){if(!FOREST_BUDGETS[next]||next===currentTier||closed)return;currentTier=next;last=null;if(lastCamera||lastContext)update(lastCamera,next,lastContext||{});},dispose(){if(closed)return;closed=true;root.removeFromParent();for(const b of batches){b.mesh.removeFromParent();b.mesh.dispose();}for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkAtlas.dispose();material.dispose();bark.dispose();batches.length=0;}};
 }

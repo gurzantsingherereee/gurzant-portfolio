@@ -109,30 +109,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
    if(duePose(motion,t,residentPoseRate(!!ch.realMesh,dist,tier==='low')))ch.animate(t,motion.speed,n.phase)
   }
   beachPets.update(candidates,visible,s,t,tier,height);
-  if(goldie.visible&&goldiePlaced)presentCharacter(goldie,dogMotion,t);
-  if(t<lastGoldie||t-lastGoldie>=.10){
-   const elapsed=lastGoldie<0?0:Math.min(.22,Math.max(0,t-lastGoldie));lastGoldie=t;goldie.visible=!!s.walking||Math.hypot(s.x-village.x,s.z-village.z)<55&&s.y<35;
-   if(goldie.visible){
-    dogBuildings.sync(colliders);const occupied=[...movingObstacles(s),...walkerObstacles(s),...beachPets.obstacles(s)];
-    const floorAt=(x,z,priorY)=>authoredWalk?.(x,z,{priorY})??resolvePedestrianFloor(x,z,{priorY},{terrain:activeTerrain(),roadSurface});
-    const probe=(x,z,priorY,ignoreObstacles=false)=>{const f=floorAt(x,z,priorY);if(!f)return null;const point={x,z,y:f.y,kind:f.kind};
-     if(!ignoreObstacles){const near=dogBuildings.near(x,z,.52);for(const b of occupied)if(b.minX<=x+.52&&b.maxX>=x-.52&&b.minZ<=z+.52&&b.maxZ>=z-.52)near.push(b);
-      if(!pedestrianClear({...point,y:f.y+.025},near,.30))return null}return point};
-    const playerFloor=s.walking?floorAt(s.x,s.z,s.y):null,target=s.walking?companionSpot(s,dogSide,probe,playerFloor):probe(village.x+8,village.z+8,null);
-    const p=goldie.position,pet=goldie.userData.character,clearGround=pet.action?probe(p.x,p.z,p.y):null;
-    const hold=!!pet.action&&s.walking&&companionInReach(s,p)&&clearGround&&!/road|bridge|flyover|highway|junction|rail/i.test(clearGround.kind||'');
-    if(pet.action&&!hold)pet.command?.('follow');
-    const relocate=!goldiePlaced||(s.walking&&Math.hypot(p.x-s.x,p.z-s.z)>32)||(!s.walking&&target&&Math.hypot(p.x-target.x,p.z-target.z)>32);
-    dogMotion.speed=0;
-    if(hold){dogMotion.duration=0;planCharacter(goldie,dogMotion,t,p.x,p.y,p.z,Math.atan2(p.x-s.x,p.z-s.z),.18)}
-    else if(target){dogSide=target.side||dogSide;if(relocate){p.set(target.x,target.y,target.z);goldie.rotation.y=s.yaw||0;goldiePlaced=true;dogMotion.duration=0;dogMotion.nextPose=-Infinity}
-     else{const step=companionStep(p,target,s.walking?s:target,elapsed,probe,playerFloor);if(step){planCharacter(goldie,dogMotion,t,step.x,step.y,step.z,step.yaw,elapsed||.1);dogMotion.speed=step.speed}
-      else if(s.walking&&Math.hypot(p.x-target.x,p.z-target.z)<.18)planCharacter(goldie,dogMotion,t,p.x,p.y,p.z,s.yaw||0,.16)}
-    }
-    if(!goldiePlaced||relocate&&!target)goldie.visible=false;
-   }else{if(goldie.userData.character.action)goldie.userData.character.command?.('follow');dogMotion.duration=0;dogMotion.nextPose=-Infinity}
-  }
-  if(goldie.visible&&goldiePlaced){const d=Math.hypot(s.x-goldie.position.x,s.z-goldie.position.z);if(duePose(dogMotion,t,d<10?(tier==='low'?18:24):10))goldie.userData.character.animate(t,dogMotion.speed)}
+  updateGoldie(s,t,tier);
   for(const b of birds){b.obj.visible=b.obj.parent.visible&&height<45&&distanceToPad(s,b.d)<budget.propRadius;if(!b.obj.visible)continue;const scatter=distanceToPad(s,b.d)<20?5:1;b.obj.position.set(Math.sin(t*.3+b.i)*13*scatter,7+b.i*.9+Math.sin(t+b.i),Math.cos(t*.3+b.i)*13*scatter);b.obj.rotation.y=t*.5+b.i;b.obj.children[0].rotation.z=Math.sin(t*9+b.i)*.5;b.obj.children[1].rotation.z=-Math.sin(t*9+b.i)*.5}
   const dt=lastTrafficTime===null?0:Math.min(.13,Math.max(0,t-lastTrafficTime));lastTrafficTime=t;if(traffic){const obstacles=['car','bike','cycle'].includes(s.rideMode)?[{x:s.x,y:s.y-.10,z:s.z,yaw:s.yaw||0,visible:true,footprint:groundShape(s.rideMode)}]:[];if(s.parkedRide){const p=s.parkedRide;obstacles.push({x:p.x,y:p.y-.10,z:p.z,yaw:p.yaw,visible:true,footprint:groundShape(p.rideMode)})}obstacles.push(...externalTrafficPoses(s));traffic.update(s,dt,t,s.walking?s:null,obstacles);for(const v of vehicles)v.pose=v.slot.pose;}else tickFleet(vehicles,dt,t,s.walking?s:null);
   // LOD selection is bounded and hysteretic: an aerial tour or a hidden
@@ -175,6 +152,44 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
 
    signals.forEach((sig,i)=>sig.material.color.set(Math.floor(t/8+i)%2?'#ff5c42':'#64e484'));
  }
+ // Outside the authored capital, preserve the player's real companion without
+ // waking city NPCs, traffic, metro, or their GLB selection loops. The streamed
+ // profile remains the authority for dry ground and optional trunk colliders.
+ let companionTerrain=null,companionObstacleQuery=null;
+ function companionFloor(x,z,priorY){
+  if(!companionTerrain)return authoredWalk?.(x,z,{priorY})??resolvePedestrianFloor(x,z,{priorY},{terrain:activeTerrain(),roadSurface});
+  const wet=companionTerrain.waterAt?.(x,z,.30);if(wet)return null;
+  const q=companionTerrain.surfaceAt?.(x,z,{priorY,radius:.30})??{y:companionTerrain.heightAt?.(x,z),kind:'ground'};
+  if(!Number.isFinite(q.y)||Number.isFinite(priorY)&&Math.abs(q.y-priorY)>.5)return null;
+  return q;
+ }
+ function updateGoldie(s,t,tier,terrain=null,nearObstacles=null){
+  companionTerrain=terrain;companionObstacleQuery=nearObstacles;
+  if(goldie.visible&&goldiePlaced)presentCharacter(goldie,dogMotion,t);
+  if(t<lastGoldie||t-lastGoldie>=.10){
+   const elapsed=lastGoldie<0?0:Math.min(.22,Math.max(0,t-lastGoldie));lastGoldie=t;goldie.visible=!!s.walking||Math.hypot(s.x-village.x,s.z-village.z)<55&&s.y<35;
+   if(goldie.visible){
+    dogBuildings.sync(colliders);const occupied=[...movingObstacles(s),...walkerObstacles(s),...beachPets.obstacles(s)];
+    const floorAt=(x,z,priorY)=>companionFloor(x,z,priorY);
+    const probe=(x,z,priorY,ignoreObstacles=false)=>{const f=floorAt(x,z,priorY);if(!f)return null;const point={x,z,y:f.y,kind:f.kind};
+     if(!ignoreObstacles){const near=[...dogBuildings.near(x,z,.52),...(companionObstacleQuery?.(x,z,.52)||companionTerrain?.obstaclesNear?.(x,z,.52)||[])];for(const b of occupied)if(b.minX<=x+.52&&b.maxX>=x-.52&&b.minZ<=z+.52&&b.maxZ>=z-.52)near.push(b);
+      if(!pedestrianClear({...point,y:f.y+.025},near,.30))return null}return point};
+    const playerFloor=s.walking?floorAt(s.x,s.z,s.y):null,target=s.walking?companionSpot(s,dogSide,probe,playerFloor):probe(village.x+8,village.z+8,null);
+    const p=goldie.position,pet=goldie.userData.character,clearGround=pet.action?probe(p.x,p.z,p.y):null;
+    const hold=!!pet.action&&s.walking&&companionInReach(s,p)&&clearGround&&!/road|bridge|flyover|highway|junction|rail/i.test(clearGround.kind||'');
+    if(pet.action&&!hold)pet.command?.('follow');
+    const relocate=!goldiePlaced||(s.walking&&Math.hypot(p.x-s.x,p.z-s.z)>32)||(!s.walking&&target&&Math.hypot(p.x-target.x,p.z-target.z)>32);
+    dogMotion.speed=0;
+    if(hold){dogMotion.duration=0;planCharacter(goldie,dogMotion,t,p.x,p.y,p.z,Math.atan2(p.x-s.x,p.z-s.z),.18)}
+    else if(target){dogSide=target.side||dogSide;if(relocate){p.set(target.x,target.y,target.z);goldie.rotation.y=s.yaw||0;goldiePlaced=true;dogMotion.duration=0;dogMotion.nextPose=-Infinity}
+     else{const step=companionStep(p,target,s.walking?s:target,elapsed,probe,playerFloor);if(step){planCharacter(goldie,dogMotion,t,step.x,step.y,step.z,step.yaw,elapsed||.1);dogMotion.speed=step.speed}
+      else if(s.walking&&Math.hypot(p.x-target.x,p.z-target.z)<.18)planCharacter(goldie,dogMotion,t,p.x,p.y,p.z,s.yaw||0,.16)}
+    }
+    if(!goldiePlaced||relocate&&!target)goldie.visible=false;
+   }else{if(goldie.userData.character.action)goldie.userData.character.command?.('follow');dogMotion.duration=0;dogMotion.nextPose=-Infinity}
+  }
+  if(goldie.visible&&goldiePlaced){const d=Math.hypot(s.x-goldie.position.x,s.z-goldie.position.z);if(duePose(dogMotion,t,d<10?(tier==='low'?18:24):10))goldie.userData.character.animate(t,dogMotion.speed)}
+ }
  function nearest(s){return npcs.filter(n=>!n.ambient&&n.obj.visible&&n.obj.parent.visible&&Math.abs((s.y||0)-n.obj.position.y)<4).map(n=>({...n,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)})).sort((a,b)=>a.distance-b.distance)[0]||null}
  function movingObstacles(s){return [...vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<24).map(v=>{const p=v.pose,f=FLEET_BODY_BOUNDS[v.v.userData.variant]||vehicleFootprint(v.type),c=Math.abs(Math.cos(p.yaw)),q=Math.abs(Math.sin(p.yaw)),h=f.h||(v.type==='bus'?2.5:1.6);return aabb(p.x,p.y+h/2,p.z,c*f.w+q*f.l,h,q*f.w+c*f.l)}),...externalVehicleBounds(s)]}
  function baseWalkerObstacles(s){return npcs.filter(n=>n.obj.visible&&n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>({...aabb(n.d.x+n.obj.position.x,n.obj.position.y+.85,n.d.z+n.obj.position.z,.45,1.7,.4),kind:'person',id:'person-'+n.obj.uuid}))}
@@ -185,9 +200,9 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  function commandGoldie(s,name){
   const ch=goldie.userData.character;if(name==='follow'){ch.command?.(name);return true}
   if(!s.walking||!goldieContext(s))return false;
-  const p=goldie.position,f=authoredWalk?.(p.x,p.z,{priorY:p.y})??resolvePedestrianFloor(p.x,p.z,{priorY:p.y},{terrain:activeTerrain(),roadSurface});
+  const p=goldie.position,f=companionFloor(p.x,p.z,p.y);
   if(!f||/road|bridge|flyover|highway|junction|rail/i.test(f.kind||''))return false;
-  dogBuildings.sync(colliders);const near=dogBuildings.near(p.x,p.z,.7);
+  dogBuildings.sync(colliders);const near=[...dogBuildings.near(p.x,p.z,.7),...(companionObstacleQuery?.(p.x,p.z,.7)||companionTerrain?.obstaclesNear?.(p.x,p.z,.7)||[])];
   for(const b of pedestrianObstacles(s))if(b.minX<=p.x+.7&&b.maxX>=p.x-.7&&b.minZ<=p.z+.7&&b.maxZ>=p.z-.7)near.push(b);
   if(!pedestrianClear({...p,y:f.y+.025},near,.40))return false;
   if(!ch.command?.(name))return false;dogMotion.duration=0;dogMotion.speed=0;dogMotion.nextPose=-Infinity;return true
@@ -195,6 +210,6 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  function trafficNear(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<16).map(v=>({id:v.slot?.id,pose:v.pose,shape:FLEET_BODY_BOUNDS[v.v.userData.variant]||vehicleSpec(v.type),type:v.type,police:!!v.police}))}
  function impactTraffic(id,side,impact){const v=vehicles.find(v=>v.slot?.id===id);if(!v||!v.slot.active||!side)return false;v.slot.damage=applyRideDamage(v.slot.damage,side,impact);v.slot.speed=0;v.slot.pose={...v.slot.pose,velocity:0};v.slot.wait=Math.max(v.slot.wait||0,Math.min(2.2,.25+impact*.16));return true}
  function policeNear(s){return vehicles.some(v=>v.police&&v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<40)}
- return{update,nearest,renderStreams,setRenderTier(tier){renderStreams.forEach(s=>s.setTier(tier))},restoreRenderStreams(){renderStreams.forEach(s=>s.restore())},setLocalLife(value){localLife=value;lastHumanSelection=-Infinity},groups:coreGroups,beachGroups:groups,vehicles,trains,beachPets,pedestrianStats(){return{constructed:npcs.length,visible:npcs.filter(n=>n.obj.visible&&n.obj.parent.visible).length,localPeople:localLife?.stats.people||0,groups:coreGroups.size,beachGroups:groups.size-coreGroups.size}},goldie,goldieContext,greetGoldie,commandGoldie,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,sampleLayers:roadSurface.sampleLayers,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;vehicleLamps.dispose();beachPets.dispose();realPeople.dispose();localLife=null;goldie.userData.character.dispose?.();traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}fleetVisuals.dispose()}};
+ return{update,updateCompanion(s,t,{quality=lite?'low':'high',terrain,nearObstacles}={}){updateGoldie(s,t,quality,terrain,nearObstacles)},suspendCity(){for(const g of groups.values())g.visible=false;for(const v of vehicles)v.v.visible=false;for(const v of trains)v.train.visible=false;realPeople.setActive([]);lastHumanSelection=-Infinity;lastTrafficTime=null;lastFleetSelection=-Infinity;},nearest,renderStreams,setRenderTier(tier){renderStreams.forEach(s=>s.setTier(tier))},restoreRenderStreams(){renderStreams.forEach(s=>s.restore())},setLocalLife(value){localLife=value;lastHumanSelection=-Infinity},groups:coreGroups,beachGroups:groups,vehicles,trains,beachPets,pedestrianStats(){return{constructed:npcs.length,visible:npcs.filter(n=>n.obj.visible&&n.obj.parent.visible).length,localPeople:localLife?.stats.people||0,groups:coreGroups.size,beachGroups:groups.size-coreGroups.size}},goldie,goldieContext,greetGoldie,commandGoldie,roadSurface:roadSurface?{sample:roadSurface.sample,sampleKind:roadSurface.sampleKind,sampleLayers:roadSurface.sampleLayers,get count(){return roadSurface.count}}:null,movingObstacles,pedestrianObstacles,walkerObstacles,trafficNear,impactTraffic,policeNear,railPillars,metroDetail,dispose(){active=false;vehicleLamps.dispose();beachPets.dispose();realPeople.dispose();localLife=null;goldie.userData.character.dispose?.();traffic?.reset();metroDetail.dispose();const mset=new Set(Object.values(metroMats));roadG.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(!mset.has(o.material))o.material.dispose()}});for(const v of trains){v.train.traverse(o=>{if(o.isMesh)o.geometry.dispose()});v.train.removeFromParent()}mset.forEach(m=>m.dispose());metroSigns.forEach(t=>t.dispose());roadG.removeFromParent();for(const v of vehicles){clearVehicleDamage(v.v);const label=v.policeMarker?.userData.rearLabel;if(label){label.material.map?.dispose();label.material.dispose();label.geometry.dispose()}v.v.removeFromParent()}fleetVisuals.dispose()}};
 }
 export function ridePose(a,b,progress){return nearestRailRide(a,b,progress)}

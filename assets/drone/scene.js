@@ -524,9 +524,36 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  // nearby ground-level frame, not during the game's 3D import / high sweep.
  let localLife=null;
  const localWalkSurface=(x,z,opts)=>villa?.walkSurface(x,z,opts)??forestCabin.walkSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts);
+ // Regional extension stays opt-in. City construction, authored roads,
+ // buildings, residents and all of their exact terrain references remain intact.
+ let continentalProfile=null,continentalObstacleQuery=null,remoteRegion=false,remoteUpdates=0,cityUpdates=0;
+ function setContinentalProfile(profile,{nearObstacles=null}={}){
+  if(profile&&(!profile.heightAt||!profile.waterAt))throw new TypeError('Continental terrain profile must sample ground and water');
+  continentalProfile=profile||null;continentalObstacleQuery=typeof nearObstacles==='function'?nearObstacles:null;lastSelection=null;
+ }
  function update(s,elapsed,cam){
-  const ground=terrainProfile.heightAt(s.x,s.z),water=terrainProfile.waterAt(s.x,s.z,0),road=terrainProfile.roadAt(s.x,s.z,{radius:.08});
+  const extent=Math.max(Math.abs(s.x),Math.abs(s.z)),remote=!!continentalProfile&&extent>1600;
+  // City terrain's original rendered grid spans ±840m. Keep the existing
+  // sampler there; outside it, use the same profile as the streamed mesh.
+  const sampled=continentalProfile&&extent>840?continentalProfile:terrainProfile;
+  const ground=sampled.heightAt(s.x,s.z),water=sampled.waterAt(s.x,s.z,0),road=sampled.roadAt?.(s.x,s.z,{radius:.08});
   const floor=road&&road.y<s.y-.25?Math.max(ground,road.y):ground,clearance=s.y-floor,heightAboveGround=Math.max(0,clearance,(cam.position.y-floor)-2.2),stream=streamBudget(quality);
+  if(remote&&!remoteRegion){
+   // Release only expensive selection/animation work. Keep distant original
+   // city geometry mounted so the edge and return path remain seamless.
+   cityLife.suspendCity();if(localLife)localLife.root.visible=false;
+   if(oldBazaar)oldBazaar.root.visible=false;if(downtown)downtown.root.visible=false;
+   authoredFallbacks.get('food').visible=true;authoredFallbacks.get('tech').visible=true;
+   trafficContacts.update([],null,s);trafficHeadlights.update([],null,s);cityLighting?.update(s,elapsed);balloon.update(cam,elapsed,quality,time,weather);
+   localGrass.update(cam.position,elapsed,heightAboveGround);
+   lastSelection=null;
+  }
+  if(!remote&&remoteRegion){lastSelection=null;if(localLife)localLife.root.visible=true;}
+  remoteRegion=remote;
+  if(remote){
+   remoteUpdates++;cityLife.updateCompanion(s,elapsed,{quality,terrain:sampled,nearObstacles:continentalObstacleQuery});
+  }else{
+   cityUpdates++;
   cam.getWorldDirection(selectionForward);
   if(shouldRefreshSelection(lastSelection,cam.position,selectionForward,elapsed,quality)){
    lastSelection={x:cam.position.x,y:cam.position.y,z:cam.position.z,forward:selectionForward.clone(),t:elapsed};
@@ -548,23 +575,25 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   if(localLife)localLife.update(s,elapsed,{quality,heightAboveGround,availablePeople:sharedPeople});
   cityLife.update(s,elapsed,{quality,cam,heightAboveGround,time,weather,npcBudget:Math.max(0,sharedPeople-(localLife?.stats.people||0))});cityLighting?.update(s,elapsed);
   beach.update(s,elapsed,heightAboveGround,weather,time);villa?.update(s,elapsed,time);forestCabin.update(s,elapsed,time);localGrass.setWeather(weather);localGrass.update(cam.position,elapsed,heightAboveGround);
-  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle'].includes(s.rideMode)?{type:s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='bike'?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
+  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle'].includes(s.rideMode)?{type:s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='bike'?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);
+  }
+  sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;
   cityWet.clock.value=elapsed;
   // Ground-relative drone contact shadow; for elevated decks use a validated roadway
   // below the drone (never paint the contact shadow at ocean level).
   droneShadow.visible=!water&&clearance>.18&&clearance<18;droneShadow.position.set(s.x,floor+.085,s.z);droneShadow.scale.setScalar(1+Math.min(11,clearance)*.10);droneShadow.material.opacity=Math.max(.04,(quality==='low'?.42:.26)-clearance*.022);
-  const budget=tierBudget(quality),range=cam.position.y>24?42:cam.position.y>10?30:23;
+  const budget=tierBudget(quality),cameraHeight=remote?cam.position.y-floor:cam.position.y,range=cameraHeight>24?42:cameraHeight>10?30:23;
   if(budget.shadowHz>0&&(elapsed>=lastShadow+1/budget.shadowHz||elapsed<lastShadow)){
    lastShadow=elapsed;
    if(range!==shadowRange){shadowRange=range;Object.assign(key.shadow.camera,{left:-range,right:range,top:range,bottom:-range,far:135});key.shadow.camera.updateProjectionMatrix();lastShadowX=Infinity;}
    key.shadow.normalBias=shadowNormalBias(range,budget.shadowSize);
    const texel=2*range/Math.max(1,budget.shadowSize),x=Math.round(s.x/texel)*texel,z=Math.round(s.z/texel)*texel;
-   if(Math.abs(x-lastShadowX)>texel||Math.abs(z-lastShadowZ)>texel){lastShadowX=x;lastShadowZ=z;key.target.position.set(x,Math.min(Math.max(ground,0),8),z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
+   if(Math.abs(x-lastShadowX)>texel||Math.abs(z-lastShadowZ)>texel||remote&&Math.abs(key.target.position.y-ground)>texel){lastShadowX=x;lastShadowZ=z;key.target.position.set(x,remote?ground:Math.min(Math.max(ground,0),8),z);key.position.copy(key.target.position).addScaledVector(skyUniform.sun.value,58);}
    key.shadow.needsUpdate=true;
   }
-  rainField.update(cam.position,elapsed);balloon.update(cam,elapsed,quality,time,weather);
+  rainField.update(cam.position,elapsed);if(!remote)balloon.update(cam,elapsed,quality,time,weather);
  }
- return {scene,camera,drone,rotors,environment,setDayCycleBlend,update,streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,get localLife(){return localLife},cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,cameraSolids,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},restoreRenderStreams(){transport.restoreRenderStreams();cityLife.restoreRenderStreams();terrainRenderStream?.restore()},setGraphics(tier){
+ return {scene,camera,drone,rotors,environment,setDayCycleBlend,update,setContinentalProfile,get continentalUpdateStats(){return{remote:remoteRegion,cityUpdates,remoteUpdates}},streaming:{chunkMetres:CITY_CHUNK_METRES,base:baseStream.stats,authoredFallbacks,padGroups,get loadedBase(){return[...baseDistricts.keys()]}},cityLife,get localLife(){return localLife},cityDetails,beach,villa,forestCabin,forestVegetation,forestTrees,forestUnder,colliders,cameraSolids,transport,organicTerrain,localGrass,organicLaneNetwork,organicTraffic,signalCoverage,streetDetails,surveyedLamps,galleryPlans,districtMarkers,fictionalHome,homeSite,busBays,terrainProfile,distantVista,avenue,avenueRoad,roadMaterial,pavingMaterial:paving,walkSurface:(x,z,opts)=>villa?.vehicleSurface(x,z,opts)??campus?.walkSurface(x,z,opts)??cityDetails.walkSurface(x,z,opts)??avenue.walkSurface(x,z,opts),interactionPoints:[...avenue.interactionPoints,...(homeSite?[homeSite.entrance]:[]),...(campus?.entrances||[])],campus,campusSite,infill:infillInstances,infillPlacements,cityLighting,greenery:{assets:greeneryAssets,city:cityGreenery,avenue:avenue.greenery,sites:treeSites},restoreRenderStreams(){transport.restoreRenderStreams();cityLife.restoreRenderStreams();terrainRenderStream?.restore()},setGraphics(tier){
  const previousQuality=quality;quality=tierBudget(tier)===tierBudget('low')?'low':tier;const b=tierBudget(quality);
  cityWet.detail.value=skyUniform.detail.value=waterU.detail.value=b.detail;transport.setRenderTier(quality);cityLife.setRenderTier(quality);terrainRenderStream?.setTier(quality);groundPBR.setTier(quality);setPaverTier(quality);lastSelection=null;
  beach.setTier(quality);villa?.setTier(quality);forestVegetation.setTier(quality);forestCabin.setTier(quality);localGrass.setTier(quality);infillInstances.setTier?.(quality);surveyedLamps.setTier(quality);avenue.setGraphics(quality);cityGreenery.setTier(quality);cityLighting?.setTier(quality);trafficContacts.set(quality,time);trafficHeadlights.set(quality,time);
