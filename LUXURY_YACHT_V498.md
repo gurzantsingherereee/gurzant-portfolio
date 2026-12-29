@@ -1,0 +1,8 @@
+# Original moored flybridge yacht
+A source-native, original 15.7m luxury motor yacht. No external model, logo, real operator, copyrighted asset or music. This is a static moored estate visual, not a pilotable yacht; the existing playable motor launch remains distinct.
+
+- Actual measured model bounds: ±2.07m lateral, z −7.6m to +8.1m, y −0.72m to +5.082m. Origin is water level; bow faces local −Z. Declared berth envelope is conservatively 4.3m × 15.7m plus caller's clearance margin. The estate planner must survey real depth, docks and passage before placing.
+- Original station-lofted hull, panoramic smoked windows attached to exact cabin triangles, teak plank texture, open flybridge, sunpads, rear cockpit seating, polished railings, marine fenders and cleats, swim step and integrated warm nighttime emissive lights. No expensive transparent glass or per-vessel real lights.
+- 13 material batches, 9,368 triangles High/Medium vs 5,320 Low. Warm light changes by existing time-of-day without allocating new resources. Two LODs are built lazily; geometry/material/texture disposal on Exit. No additional asset downloads.
+- Standalone exports: `createLuxuryYacht({lite})` -> group, stats, setTier, setEnvironment, dispose; `LUXURY_YACHT` dimensions; `luxuryYachtBounds({x,z,yaw,waterLevel,padding})` returns conservative world collision AABB. Caller owns physical berth, collision registration, streaming/placement and docking, not this visual module.
+- `node tests/luxury-yacht-proof.mjs` verifies actual dimensions, all four rotation bounds, finite normals, LOD budgets, emissive toggling, repeated tier changes and idempotent disposal.

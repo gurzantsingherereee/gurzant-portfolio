@@ -2,7 +2,7 @@
 // It does not mount the old radial streets, and cannot publish by itself.
 import graphData from './organic-city-graph.json' with {type:'json'};
 import {coastX,coastZ,NORTH_BANK,SOUTH_BANK} from './organic-geography-v3.js';
-import {RIVER_RECT,LAKE,PALM_QUAY} from './organic-terrain.js';
+import {RIVER_RECT,LAKE_SHORE,PALM_QUAY} from './organic-terrain.js';
 export const ORGANIC_CITY=graphData;
 export const organicBounds=ORGANIC_CITY.bounds;
 export const organicRoads=ORGANIC_CITY.roads;
@@ -66,7 +66,7 @@ export function organicMinimap(doc,metroData=null){
  svg.append(poly([[b.minX,b.minZ],...Array.from({length:samples+1},(_,i)=>{const z=b.minZ+i*b.span/samples;return [Math.max(b.minX,Math.min(right,coastX(z))),z]}),[b.minX,bottom]],'#193f55'));
  svg.append(poly([[b.minX,bottom],...Array.from({length:samples+1},(_,i)=>{const x=b.minX+i*b.span/samples;return [x,Math.max(b.minZ,Math.min(bottom,coastZ(x)))]}),[right,bottom]],'#193f55'));
  svg.append(poly(NORTH_BANK.polygon,'#2692ab'),poly(SOUTH_BANK.polygon,'#2692ab'));
- svg.append(e('rect',{x:RIVER_RECT.minX,y:RIVER_RECT.minZ,width:RIVER_RECT.maxX-RIVER_RECT.minX,height:RIVER_RECT.maxZ-RIVER_RECT.minZ,fill:'#2692ab'}),e('ellipse',{cx:LAKE.x,cy:LAKE.z,rx:LAKE.rx,ry:LAKE.rz,fill:'#2692ab'}));
+ svg.append(e('rect',{x:RIVER_RECT.minX,y:RIVER_RECT.minZ,width:RIVER_RECT.maxX-RIVER_RECT.minX,height:RIVER_RECT.maxZ-RIVER_RECT.minZ,fill:'#2692ab'}),poly(LAKE_SHORE,'#2692ab'));
  // Existing authored Palm quay is dry foundation land in the same profile.
  svg.append(e('rect',{x:PALM_QUAY.minX,y:PALM_QUAY.minZ,width:PALM_QUAY.maxX-PALM_QUAY.minX,height:PALM_QUAY.maxZ-PALM_QUAY.minZ,fill:'#233f38'}));
  for(const r of organicRoads){svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:r.kind==='expressway'?'#d6b78b':r.kind==='arterial'?'#819fac':'#536d76','stroke-width':Math.max(1,r.width*.56),'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}

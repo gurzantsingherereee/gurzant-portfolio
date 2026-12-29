@@ -3,7 +3,7 @@ import {tierBudget,makeVisualReadability} from './visual-quality.js';
 
 // Emission multipliers apply only to authored emissive panes and vehicle lenses,
 // never to campaign imagery or unlit artwork.
-const LIT_PANE=/window|glass.*warm|glass.*bright|warm.*glass|lit.?pane|^headlamp$|^tail$/i;
+const LIT_PANE=/window|glass.*warm|glass.*bright|warm.*glass|lit.?pane|^street_lamp_01_glass$|^headlamp$|^tail$/i;
 export function windowIntensity(time,baseline=1){return baseline*(time==='night'?2.85:time==='day'?.24:1.05)}
 export function lightLevel(time){return time==='night'?1:time==='sunset'?.36:0}
 function windowBase(m){
@@ -14,7 +14,8 @@ export function collectWindowMaterials(root,registry=new Map()){
  root?.traverse(o=>{if(!o.isMesh)return;const add=m=>{if(registry.has(m))return;const base=windowBase(m);if(base!==null)registry.set(m,base)};if(Array.isArray(o.material))o.material.forEach(add);else add(o.material)});
  return registry;
 }
-export function updateWindowMaterials(registry,time){for(const [m,base] of registry)m.emissiveIntensity=windowIntensity(time,base)}
+const materialEmission=(m,time,base)=>m.name==='street_lamp_01_glass'?base*2.85*lightLevel(time):windowIntensity(time,base);
+export function updateWindowMaterials(registry,time){for(const [m,base] of registry)m.emissiveIntensity=materialEmission(m,time,base)}
 
 // Static surveyed lamp heads: query only neighbouring cells, then keep the
 // nearest K in a reusable tiny buffer. A street under a high rooftop isn't
@@ -78,7 +79,7 @@ export function createCityLighting(scene,positions,{lite=false}={}){
   if(!m||seen.get(m)===generation)return;
   seen.set(m,generation);readability.track(m);
   if(materials.has(m))return;
-  const base=windowBase(m);if(base!==null){materials.set(m,base);m.emissiveIntensity=windowIntensity(time,base);m.addEventListener('dispose',onPaneDisposal)}
+  const base=windowBase(m);if(base!==null){materials.set(m,base);m.emissiveIntensity=materialEmission(m,time,base);m.addEventListener('dispose',onPaneDisposal)}
  };
  function scan(elapsed){
   stats.scanLast=0;

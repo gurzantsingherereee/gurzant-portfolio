@@ -19,10 +19,10 @@ const programs=[],rain=createRainField(new T.Scene());rain.set('rain','high');
 for(const [name,kind,mapped,packed,high,instance] of [
  ['unmapped-road','road',false,false,false,false],['road-pbr','road',true,true,false,false],
  ['road-independent-ao','road',true,false,false,false],['road-hdr-shadow','road',true,true,true,false],
- ['concrete-instanced','concrete',true,false,true,true],['window-instanced','glass',false,false,true,true],['rain-lines','rain',false,false,false,false],
+ ['concrete-instanced','concrete',true,false,true,true],['paver-lod','concrete',true,false,false,false],['window-instanced','glass',false,false,true,true],['rain-lines','rain',false,false,false,false],
 ]){
  const isRain=kind==='rain',m=isRain?rain.mesh.material:new T.MeshStandardMaterial();if(mapped){m.map=new T.Texture();m.normalMap=new T.Texture();m.roughnessMap=new T.Texture();m.aoMap=packed?m.roughnessMap:new T.Texture()}
- if(!isRain)citySurface(m,kind,{value:1,detail:{value:2}});
+ if(name==='paver-lod')m.userData.cityNearNormal=true;if(!isRain)citySurface(m,kind,{value:1,detail:{value:2}});
  const lib=isRain?T.ShaderLib.basic:T.ShaderLib.standard;
  const params={precision:'highp',shaderType:m.type,shaderName:name.replaceAll('-','_'),defines:isRain?{}:{STANDARD:''},
   vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader,uniforms:{},
