@@ -35,7 +35,10 @@ export function mountainLandHeight(x,z,base){
  const farHeight=7.05+1.45*Math.sin(x*.024+z*.019)*Math.cos(z*.041-x*.009)+1.0*Math.sin(x*.067-z*.025);
  const ridges=Math.pow(hills.reduce((s,p)=>s+hill(x,z,p)**4,0),.25);
  const y=lerp(MOUNTAIN_LAKE.level+.21,farHeight+ridges,shore);
- return lerp(base,y,fade);
+ // A graded airport bench between the northern slopes and the river.
+ const edge=Math.max(110-x,x-296,-404-z,z+317,0);
+ const valley=lerp(7.12,lerp(base,y,fade),smooth(edge/32));
+ return lerp(6.87,valley,smooth(Math.max(Math.abs(x+81)-7,Math.abs(z+382)-5,0)/3));
 }
 const cat=(a,b,c,d,t)=>.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
 function road(id,a,b,controls,width=6.2){
@@ -56,6 +59,7 @@ export const MOUNTAIN_ROADS=Object.freeze([
  road('mountain-east-lakeshore','mountain-fork','mountain-cabin',[[18,-361,7.12],[25,-375,7.28],[22,-390,7.4],[18,-403,7.30]],6.0),
  road('mountain-north-lakeshore','mountain-cabin','mountain-west',[[18,-403,7.30],[18,-426,7.44],[6,-441,7.60],[-2,-462,7.80],[3,-488,8.10],[-18,-521,8.85],[-42,-540,8.90],[-95,-548,8.65],[-142,-537,8.73],[-178,-519,9.18],[-191,-483,9.51],[-198,-451,9.18],[-198,-431,8.90]],6.0),
  road('mountain-south-lakeshore','mountain-west','mountain-fork',[[-198,-431,8.90],[-196,-416,8.60],[-183,-398,8.04],[-155,-375,7.86],[-111,-372,7.22],[-73,-368,7.18],[-38,-359,7.25],[-11,-358,7.15],[18,-361,7.12]],6.0),
+ road('ridge-airport','mountain-fork','airport-terminal',[[18,-361,7.12],[40,-355,7.31],[70,-347,7.62],[108,-352,7.3],[148,-351,7.3],[211,-351,7.3],[257,-351,7.3]],7.6),
  road('mountain-cabin-drive','mountain-cabin','mountain-cabin-parking',[[18,-403,7.30],[13,-402.8,7.23],[6,-403,7.20]],4.2)
 ]);
 export const MOUNTAIN_ROAD_LENGTH=MOUNTAIN_ROADS.reduce((s,r)=>s+r.path.length,0);
@@ -92,6 +96,7 @@ export function planMountainForest(profile,{limit=740}={}){
   // Preserve a few natural shoreline view windows through the dense forest:
   // driver's west-bank bend, low south shore and cabin-side east inlet.
   if((xx>-202&&xx<-181&&zz>-444&&zz<-405)||(xx>-140&&xx<-93&&zz>-389&&zz<-365)||(xx>-28&&xx<18&&zz>-456&&zz<-434))continue;
+  if(Math.abs(xx+81)<11&&Math.abs(zz+382)<9||xx>101&&zz>-412&&zz<-310)continue;
   const scale=.65+hash(n*7+2)*.42,kind=hash(n*7+3)<.64?'pine':hash(n*7+4)<.75?'fir':'broadleaf',radius=kind==='broadleaf'?4.3*scale:3.2*scale;
   if(xx<MOUNTAIN_PLAY_BOUNDS.minX+12||zz<MOUNTAIN_PLAY_BOUNDS.minZ+8||profile.waterAt(xx,zz,radius+1)||rectDistance(xx,zz,FOREST_CABIN_SITE)<radius+3)continue;
   const road=mountainRoadHit(xx,zz);if(road&&road.edge<radius+.95)continue;

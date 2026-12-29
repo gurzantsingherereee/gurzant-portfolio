@@ -31,7 +31,7 @@ export function createFlightAudio(){
  let ctx,output,hum,humGain,engine,engineGain,motorFilter,noise,waterGain,trafficGain,trainGain,rainGain,clubGain,radioGain;
  const buses={},channelLevels={music:1,effects:1,ambience:1};
  const nodes=new Set(),sources=new Set(),voices=new Set(),counts={scheduled:0,peak:0,dropped:0,resumeAttempts:0};
- let closed=false,muted=false,volume=.3,audible=!win.document?.hidden,pendingResume=null,pendingResumes=0,radioStation='off',radioBeat=0,clubBeat=0,nextRadio=null,nextClub=null,lastBark=-Infinity,lastImpact=-Infinity,lastStep=-Infinity,lastHorn=-Infinity;
+ let closed=false,muted=false,volume=.3,audible=!win.document?.hidden,pendingResume=null,pendingResumes=0,radioStation='off',radioBeat=0,clubBeat=0,nextRadio=null,nextClub=null,lastChirp=-Infinity,lastBark=-Infinity,lastImpact=-Infinity,lastStep=-Infinity,lastHorn=-Infinity;
  let motorMode='drone',motorHz=45,motorLevel=0,clubLevel=0,musicTimer=null;
  const keep=n=>(nodes.add(n),n),permanent=s=>(sources.add(s),keep(s)),now=()=>ctx.currentTime;
  const playable=()=>!closed&&audible&&!muted&&volume>0&&ctx?.state==='running';
@@ -173,11 +173,17 @@ export function createFlightAudio(){
    // camera switching nor frame-rate changes allocate new motor sources.
    motorHz=nextHz;target(hum.frequency,nextHz,.08);target(engine.frequency,nextHz*(m?.harmonic??2),.08);target(humGain.gain,motorLevel,.10);target(engineGain.gain,motorLevel*(m?.detail??0),.10);
   },
-  ambient({water=0,traffic=0,train=0,dogs=0,club=0,rain=0}={}){
+  ambient({birds=0,water=0,traffic=0,train=0,dogs=0,club=0,rain=0}={}){
    if(closed||!audible)return;const t=now(),level=x=>clamp(x,0,1);
    target(waterGain.gain,.22*level(water),.20);target(trafficGain.gain,.32*level(traffic),.18);target(trainGain.gain,.38*level(train),.25);target(rainGain.gain,.13*level(rain),.25);clubLevel=level(club);target(clubGain.gain,.6*clubLevel,.35);
    if(clubLevel<=.06&&nextClub!==null)resetRhythm('club');
-   if(!playable())return;if(level(dogs)>.45&&t-lastBark>5.2)bark(level(dogs),true);refreshMusicTimer(true);
+   if(!playable())return;
+   if(level(birds)>.1&&t-lastChirp>5.4){
+    lastChirp=t;
+    tone(1900,3100,.105,.044*level(birds),'sine',null,t);
+    tone(2900,1840,.145,.036*level(birds),'sine',null,t+.16);
+   }
+   if(level(dogs)>.45&&t-lastBark>5.2)bark(level(dogs),true);refreshMusicTimer(true);
   },
   step,horn,
   effect(type,{speed=0,surface='building',mode=motorMode}={}){

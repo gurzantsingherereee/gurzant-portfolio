@@ -6,7 +6,7 @@ const zones=[{id:'north',z:-228},{id:'sunset',z:34},{id:'marina-south',z:119},{i
 const fitHeight=(terrain,b)=>{const hs=[b.minX,(b.minX+b.maxX)/2,b.maxX].flatMap(x=>[b.minZ,(b.minZ+b.maxZ)/2,b.maxZ].map(z=>terrain.heightAt(x,z)));return Math.max(...hs)-Math.min(...hs)<.22};
 const seed=n=>{const x=Math.sin(n*19.19+8.71)*43758.5453;return x-Math.floor(x)};
 export function planCoastalBeach(survey,terrain){
- const sites=[],palms=[],loungers=[],reserves=[],solid=[];
+ const sites=[],palms=[],loungers=[],reserves=[],solid=[],play=[];
  function place(kind,zone,i,shape,offsets,zOffsets){
   for(const dz of zOffsets)for(const d of offsets){
    const z=zone.z+dz,x=terrain.coastX(z)+d,y=terrain.heightAt(x,z);
@@ -50,6 +50,10 @@ export function planCoastalBeach(survey,terrain){
   }
   if(residents.length){const x=residents.reduce((v,p)=>v+p.x,0)/residents.length,z=residents.reduce((v,p)=>v+p.z,0)/residents.length;sites.push({id:'beach-'+zone.id,name:'West coast recreation',x,z,residents});}
  }
+ for(const zone of zones){
+  const spot=place('ball-court',zone,0,{w:2.9,d:5.8,h:2.8},[4.1,8,11.5],[24,-25,32,-31,38,-37]);
+  if(spot)play.push(spot);
+ }
  // Restore the garden buffer behind the clear 12m sand strip. Each tall palm
  // reserves its full crown on real dry land; only the trunk is solid.
  // Irregular groups preserve circulation and the sunset sightline. Stay
@@ -67,6 +71,6 @@ export function planCoastalBeach(survey,terrain){
    solid.push({...orientedPlacementBox(p.x,p.z,.40,.40,0,p.y,3.8),id:p.id});
   }
  }
- return {sites,palms,loungers,reserves,solid};
+ return {sites,palms,loungers,reserves,solid,play};
 }
 export const beachPetBudget=(tier)=>tier==='low'?1:tier==='medium'?2:3;

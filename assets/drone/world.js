@@ -99,6 +99,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const ui={dialog:q('[data-dialog]'),panel:q('.flight-panel'),hud:q('.flight-hud'),game:q('.game-hud'),gameStatus:q('[data-game-status]')};
   const controller=new AbortController(), signal=controller.signal;
   const on=(target,event,fn,options={})=>{if(!target)throw new Error('AIR UI control missing: '+event);target.addEventListener(event,fn,{...options,signal})};
+  if(runtime.atlas){for(const b of qa('[data-exit]'))b.textContent='Atlas'}
   const viewport=lockFlightViewport(overlay);
   const priorInert=[...document.body.children].filter(n=>n!==overlay).map(n=>[n,n.inert]);priorInert.forEach(([n])=>n.inert=true);
   // Existing page videos and music stay quiet under the simulator.
@@ -145,7 +146,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const outdoorMotion=createBillboardMotion({getMounts:()=>model?.cityDetails?.campaignMounts||[],status:motionStatus,present:presentMotion,onCandidate:item=>{nearbyMotion.hidden=!item;if(item){nearbyMotion.textContent='▶ '+item.name;nearbyMotion.setAttribute('aria-label','Play motion · '+item.name)}}});
 
   const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null,autoTouchRun=false;const heightPointers=new Map(),sprintPointers=new Set();
-  let walkingReturn=false,activeContext=null,cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0,roomPitch=0,interiorReturn=null;
+  let walkingReturn=false,activeContext=null,cameraMode=0,sweepElapsed=0,swept=!!runtime.atlas,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0,roomPitch=0,interiorReturn=null;
   let last=null,lastHud=0,lastAmbient=0,lastAmbientMode='',elapsed=0,cameraTransitionUntil=-Infinity,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
   const mobile=useTouchControls({coarse:matchMedia('(pointer: coarse)').matches,fine:matchMedia('(pointer: fine)').matches,touchPoints:navigator.maxTouchPoints||0});overlay.classList.toggle('air-touch',mobile);overlay.classList.toggle('air-keyboard',!mobile);
   const weak=runtime.forceLow===true||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
@@ -411,10 +412,27 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function appendPlaces(w){
     const p=document.createElement('p');p.textContent='Choose an existing destination. To see wildlife, visit the forest and descend near the trees; on foot, push the joystick to its edge to run.';w.append(p);
     const place=(label,id,fn,available=true)=>{if(!available)return;const b=document.createElement('button');b.textContent=label;b.dataset.place=id;w.append(b);on(b,'click',()=>{if(rideMode==='boat'){toast('Dock and disembark before leaving the water.');return}if(phase4Mode){toast('End the optional challenge first.');return}closeDialog();if(phase==='interior')exitInterior();fn()});};
+    for(const d of ridgeStops())place(d.name,d.id,()=>flyLocal(d));
     place('Punjab Village · farms & house','village',()=>routeFromPhone(available().find(d=>d.id==='village')));
     place('Forest Cabin · mountain wildlife','forest',guideForest,!!model?.forestCabin);
     place('Coastal Mansion · house & garden','villa',guideVilla,!!model?.villa);
     place('West Marina · motor launch','marina',boatDialog);
+  }
+  function ridgeStops(){
+    const beach=model?.beach?.plan?.sites?.find(s=>s.id==='beach-sunset')||model?.beach?.plan?.sites?.[0];
+    return [
+     ['airport','Ridge Airport',220,-351,0],['wheel','Sky Park · observation wheel',151,-351,Math.PI],
+     ['water','Splash Park · slides',201,-351,Math.PI],['lake-house','Lake house',-81,-368.5,0],
+     ...(beach?[['beach','West beach · seaside walk',beach.x,beach.z+5,0]]:[])
+    ].map(([id,name,x,z,viewYaw])=>({id,name,x,z,viewYaw,arrivalY:Math.max(4.4,model.terrainProfile.heightAt(x,z)+5.4)}))
+  }
+  function flyLocal(d){
+   if(!d||phase4Mode||rideMode==='boat'||!['flying','takingoff','landed'].includes(phase)){toast('Finish your current trip first.');return}
+   if(phase==='landed'){closePanel();freeLanding=null;landedPad=null;applyPlayer(PA.DISMISS_PANEL)}
+   setMenu(false);closeDialog();clearInput();state.walking=false;walkingReturn=false;transition=null;marineGuide=false;
+   travel={from:{...state},to:d,elapsed:0,clearance:Math.max(72,...model.colliders.map(b=>b.maxY+2.2))};
+   automatic=d;verifiedPlayer(PA.START_TRAVEL);travel.revision=player.snapshot().revision;
+   q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+d.name;q('[data-travel-skip]').hidden=false
   }
   function placesDialog(){const w=document.createElement('div');appendPlaces(w);showDialog('Explore places',w)}
   on(q('[data-places]'),'click',placesDialog);
@@ -841,7 +859,19 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(!launch){const row=document.createElement('div');row.className='air-hub-extras';const road=document.createElement('button');road.textContent='Street race';road.dataset.streetRace='';on(road,'click',openStreetRace);const arc=document.createElement('button');arc.textContent='Fictional arcade';arc.dataset.arcadeInfo='';on(arc,'click',openArcadeInfo);const wildlife=document.createElement('button');wildlife.textContent='Wildlife photo journal';wildlife.dataset.wildlifeJournal='';on(wildlife,'click',()=>openWildlifeJournal());row.append(road,arc,wildlife);content.append(row)}
     showDialog(launch?'Play your way':'AIR / Games',content);q('[data-dialog]').classList.add('air-start-dialog');
   }
-  function maybeLaunchHub(){if(!launchHubPending||phase!=='flying')return;launchHubPending=false;openGameHub(true);}
+  let initialArrival=runtime.atlas?runtime.destination:null;
+  function maybeLaunchHub(){
+    if(initialArrival&&phase==='flying'){
+     const id=initialArrival;initialArrival=null;launchHubPending=false;
+     if(id==='story')return storyDialog();
+     if(id==='villa')return guideVilla();
+     if(id==='forest')return guideForest();
+     const pad=available().find(d=>d.id===id);
+     if(pad)return routeFromPhone(pad);
+     const local=ridgeStops().find(d=>d.id===id);if(local)return flyLocal(local);
+     if(id==='walk'||id==='car')return setRide(id);
+     toast('Menu → Ride to walk or drive. Story follows Gurzant’s work.');return;
+    }if(!launchHubPending||phase!=='flying')return;launchHubPending=false;openGameHub(true);}
   function games(){openGameHub(false);}
   on(q('[data-games]'),'click',games);
   function rewardPanel(){const w=document.createElement('div'),p=document.createElement('p'),r=rewards(progress);p.textContent='AIR points: '+gameScore(progress).points+' · Race +100 once · Delivery +50 · Poster +25 · Stamp/secret +10. Zone stamps: '+progress.stamps.length+'/'+(DISTRICTS.length+1)+' · Secrets: '+progress.secrets.length+'/3';w.append(p);const list=document.createElement('ul');progress.stamps.forEach(id=>{const l=document.createElement('li');l.textContent=available().find(d=>d.id===id)?.name||id;list.append(l)});w.append(list);
@@ -910,7 +940,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
     q('[data-visited]').textContent=visited.size+'/'+(DISTRICTS.length+1);
   }
   renderMap();
-  function finishTravel(){if(!travel||travel.to.id==='marina'&&travel.elapsed<FAST_TRAVEL_SECONDS||!player.can(PA.FINISH_TRAVEL,{verified:true,expectedRevision:travel.revision}).ok)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};if(dest.id==='coastal-home'&&model?.villa){state.yaw=headingToward(state,model.villa.site);toast('Coastal Mansion reached · land on clear ground or switch to Walk.');}if(dest.id==='mountain-forest'){state.y=state.height=dest.arrivalY;toast('Forest Cabin reached · land on clear ground or switch to Walk.');}if(dest.id==='marina'){const h=model.terrainProfile.heightAt(dest.x,dest.z);state.y=state.height=Math.max(4.4,h+3.5);state.yaw=Math.PI/2;q('[data-travel-skip]').hidden=false;toast('Marina shore reached · switch to Walk and follow the middle pier.');}verifiedPlayer(PA.FINISH_TRAVEL,{expectedRevision:travel.revision});travel=null;automatic=null;firstFrame=true;zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
+  function finishTravel(){if(!travel||travel.to.id==='marina'&&travel.elapsed<FAST_TRAVEL_SECONDS||!player.can(PA.FINISH_TRAVEL,{verified:true,expectedRevision:travel.revision}).ok)return;const dest=travel.to;state={...freshFlight(),x:dest.x,z:dest.z,y:4.4,yaw:headingToward(travel.from,dest)};if(Number.isFinite(dest.viewYaw)){state.y=state.height=dest.arrivalY;state.yaw=dest.viewYaw;toast(dest.name+' · Menu → Ride to walk or drive.')}
+    if(dest.id==='coastal-home'&&model?.villa){state.yaw=headingToward(state,model.villa.site);toast('Coastal Mansion reached · land on clear ground or switch to Walk.');}if(dest.id==='mountain-forest'){state.y=state.height=dest.arrivalY;toast('Forest Cabin reached · land on clear ground or switch to Walk.');}if(dest.id==='marina'){const h=model.terrainProfile.heightAt(dest.x,dest.z);state.y=state.height=Math.max(4.4,h+3.5);state.yaw=Math.PI/2;q('[data-travel-skip]').hidden=false;toast('Marina shore reached · switch to Walk and follow the middle pier.');}verifiedPlayer(PA.FINISH_TRAVEL,{expectedRevision:travel.revision});travel=null;automatic=null;firstFrame=true;zoneSeen.add(dest.id);q('.fast-travel').hidden=true;q('[data-route]').textContent='Fly to district';setMenu(false);canvas.focus({preventScroll:true})}
   function setRoute(){if(phase4Mode){toast('End the current optional challenge first.');return;}if(rideMode==='boat'||marineGuide&&travel){toast('Return to the Marina dock before flying to another district.');return}marineGuide=false;if(phase==='landed'&&freeLanding){closePanel();freeLanding=null;applyPlayer(PA.DISMISS_PANEL);state.height=state.y}if(!['flying','takingoff','autofly'].includes(phase))return;artwork?.near(state,selected);state.walking=false;walkingReturn=false;travel={from:{...state},to:selected,elapsed:0,clearance:Math.max(22,...(model?.colliders||[]).map(b=>b.maxY+2.2))};automatic=selected;transition=null;clearInput();verifiedPlayer(PA.START_TRAVEL);travel.revision=player.snapshot().revision;q('.fast-travel').hidden=false;q('[data-travel-label]').textContent='Flying to '+selected.name;q('[data-route]').textContent='Skip / arrive';canvas.focus({preventScroll:true});return true}
   on(q('[data-travel-skip]'),'click',finishTravel);
   on(q('[data-avenue]'),'click',()=>{
@@ -945,6 +976,17 @@ export async function startDrone({entry,onExit,runtime={}}) {
     visited.add(landedPad.id);stamp(progress,landedPad.id);persist();
     renderMap();q('#flight-panel-title').textContent=landedPad.name+'.';q('[data-panel-description]').textContent=landedPad.description+(unlocked()?' · Explorer milestone!':'');
     const grid=q('.flight-projects');grid.replaceChildren();
+    const route=['village','tech','food','beauty','drinks','studio'];
+    const chapter=route.indexOf(landedPad.id);
+    if(runtime.atlas&&chapter!==-1){
+      const card=document.createElement('article');card.className='flight-contact';
+      const title=document.createElement('h3'),copy=document.createElement('p'),next=document.createElement('button');
+      title.textContent=['A start in Punjab','Bestor · the first month','The digital shelf','A story in one glance','Identity from a distance','Bringing the work to life'][chapter];
+      copy.textContent=['From a desk in Punjab to the creative city. Start the career story or follow the campaign trail.','At Bestor India, Gurzant was Employee of the Month within his first month. Look at how the hub is shown from different angles.','Look for Haldiram’s in motion and compare the pack against the food shown in the frame.','Look at the eye in Khoob, then the ingredients in Nat Habit. What draws you in first?','Compare the 28 BLACK pack with the NEWATOMS mark. Which details still read from across the street?','Watch the short films. Visit the studio to see more of the work, or head up to the viewpoint to connect.'][chapter];
+      const stop=available().find(d=>d.id===(route[chapter+1]||'contact'));
+      next.textContent='Continue to '+stop.name;
+      next.onclick=()=>routeFromPhone(stop);card.append(title,copy,next);grid.append(card)
+    }
     const activeMission=missions.find(m=>m.id===progress.mission&&m.district===landedPad.id);
     if(activeMission){const task=document.createElement('article');task.className='flight-contact';const h=document.createElement('h3');h.textContent='Mission / '+activeMission.name;const p=document.createElement('p');p.textContent=activeMission.brief+' Documented role: '+activeMission.role;task.append(h,p);grid.append(task)}
     if(landedPad.id==='village'){const n=document.createElement('article');n.className='flight-contact';n.innerHTML='<h3>Punjab Village</h3><p>An original scenic district inspired by Punjab. No additional portfolio project is claimed here.</p><a href="/about/">About Gurzant</a>';grid.append(n)}
@@ -1098,7 +1140,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
       renderFrame(model.scene,model.camera);
       if(debugEnabled&&now-lastDebug>=750){lastDebug=now;const ri=renderer.info,heap=performance.memory?.usedJSHeapSize;const stats=[governor.fps==null?'FPS measuring':governor.fps+' FPS',governor.tier.toUpperCase(),ri?.render?ri.render.calls+' draws · '+ri.render.triangles+' tris':'Render stats unavailable','XYZ '+[state.x,state.y,state.z].map(v=>Number(v).toFixed(1)).join(' / '),Number.isFinite(heap)?Math.round(heap/1048576)+' MiB JS heap (estimate)':'JS heap unavailable'];q('[data-air-debug]').textContent=stats.join(' · ')}
       syncControlHud();
-      if(now-lastAmbient>100||lastAmbientMode!=='outdoor'){lastAmbient=now;lastAmbientMode='outdoor';audio?.motor(speed,rideMode!=='walk'&&phase!=='landed'&&phase!=='loading',rideMode);if(rideMode==='walk'&&controlsActive()&&speed>.12)audio?.step?.(speed,pedestrianFloor(state.x,state.z,{priorY:state.y})?.kind||'ground');const district=nearestPad(state,[...DISTRICTS,CONTACT]);const near=Math.max(0,1-distanceToPad(state,district)/80);audio?.ambient({water:district.id==='beauty'?near:.25,traffic:near*.7,train:near*.32,dogs:near*.6,club:danceTimer?1:district.id==='drinks'?near:0,rain:q('[data-weather]').value==='rain'?1:0})}
+      if(now-lastAmbient>100||lastAmbientMode!=='outdoor'){lastAmbient=now;lastAmbientMode='outdoor';audio?.motor(speed,rideMode!=='walk'&&phase!=='landed'&&phase!=='loading',rideMode);if(rideMode==='walk'&&controlsActive()&&speed>.12)audio?.step?.(speed,pedestrianFloor(state.x,state.z,{priorY:state.y})?.kind||'ground');const district=nearestPad(state,[...DISTRICTS,CONTACT]);const near=Math.max(0,1-distanceToPad(state,district)/80);audio?.ambient({birds:state.z<-300||state.x<-186?.85:0,water:state.x<-190||Math.hypot(state.x+105,state.z+445)<90?.94:district.id==='beauty'?near:.25,traffic:near*.7,train:near*.32,dogs:near*.6,club:danceTimer?1:district.id==='drinks'?near:0,rain:q('[data-weather]').value==='rain'?1:0})}
       if(now-lastHud>(mobile?130:85)){
         lastHud=now;if(now-lastStream>500){lastStream=now;prioritizeCampusArt(artwork,state,model.campus,model.campusSite);if(model.villa?.interiorArtIds?.length&&distanceToPad(state,model.villa.site)<60)artwork?.prioritize(model.villa.interiorArtIds,{front:true});artwork?.near(state,automatic||selected)}
         q('[data-alt]').textContent=state.y.toFixed(1);q('[data-core-status]').textContent=rideMode.toUpperCase()+' · '+Math.round(speed*3.6)+' km/h · '+gameScore(progress).points+' pts';q('[data-stars]').textContent='Creative stars '+stars(progress)+'/5';const item=projects[Math.floor(elapsed/7)%projects.length];q('[data-news]').textContent='WORK IN THE CITY / '+item.name+' · '+item.role;const zone=nearestPad(state,[LAUNCH,...DISTRICTS,CONTACT]);q('[data-zone]').textContent=rideMode==='boat'?(state.waterKind==='sea'?(Math.hypot(state.x-marine.layout.boat.x,state.z-marine.layout.boat.z)<25?'West Marina':model?.villa&&Math.hypot(state.x-model.villa.berth.boat.x,state.z-model.villa.berth.boat.z)<25?'Coastal Mansion':'Coastal waters'):'Lower river / estuary'):marineGuide&&Math.hypot(state.x-marine.layout.shore.x,state.z-marine.layout.shore.z)<20?'West Marina':model?.villa&&Math.hypot(Math.max(model.villa.site.bounds.minX-state.x,0,state.x-model.villa.site.bounds.maxX),Math.max(model.villa.site.bounds.minZ-state.z,0,state.z-model.villa.site.bounds.maxZ))<8?'Coastal Mansion':state.z<-273?'Mountain Lake / Forest':inAvenueFootprint(state.x,state.z)?AVENUE.name:distanceToPad(state,zone)<80?zone.name:'Highway';

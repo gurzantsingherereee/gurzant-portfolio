@@ -1,3 +1,4 @@
+import {makeAircraft} from '../../assets/drone/skypark.js';
 import * as T from 'three';
 import {W,H,sites,rand} from './geography.js';
 export function makeWorld(canvas,geo){
@@ -150,6 +151,7 @@ export function makeWorld(canvas,geo){
   box(rotor,black,0,0,0,1.19,.024,.074);
   const guard=new T.Mesh(new T.TorusGeometry(.635,.022,6,52),metal);guard.rotation.x=Math.PI/2;guard.position.set(x,.126,z*.67);craft.add(guard)
  }
+ const airplane=makeAircraft();cockpit.add(airplane);airplane.visible=false;
  renderer.autoClear=false;
  function resize(){
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.5,Math.sqrt(1280000/(innerWidth*innerHeight))));
@@ -157,7 +159,7 @@ export function makeWorld(canvas,geo){
   camera.aspect=cam.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();cam.updateProjectionMatrix();
  }
  resize();addEventListener('resize',resize);
- return function draw(p,target,t){
+ function draw(p,target,t){
   refresh(p.x,p.z);
   let y=p.yaw,top=geo.height(p.x,p.z);
   const h=Math.max(p.alt,top+17);
@@ -169,7 +171,26 @@ export function makeWorld(canvas,geo){
   const scale=Math.min(.74,cam.aspect/.98);
   craft.scale.setScalar(scale);craft.position.set(0,(innerWidth<740?-.41:-1.12)+Math.sin(t*3)*.025,-5.8);
   craft.rotation.set(.26+p.speed*.002,-p.turn*.12,-p.turn*.27,'YXZ');
+  craft.visible=!p.plane;airplane.visible=!!p.plane;
+  if(p.plane){
+   airplane.scale.setScalar(scale*.242);airplane.position.copy(craft.position);
+   airplane.rotation.set(.25,-p.turn*.1,-p.turn*.55,'YXZ')
+  }
   for(let [i,rotor] of rotors.entries())rotor.rotation.y=t*(i%2?1:-1)*34;
   renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(cockpit,cam)
  }
+
+ draw.dispose=()=>{
+  removeEventListener('resize',resize);
+  const materials=new Set(),geometries=new Set();
+  for(const s of [scene,cockpit])s.traverse(o=>{
+   if(!o.isMesh)return;
+   if(o.isInstancedMesh)o.dispose();
+   geometries.add(o.geometry);materials.add(o.material)
+  });
+  for(const g of geometries)g.dispose();
+  for(const m of materials)m.dispose();
+  tex.dispose();windows.dispose();detail.dispose();renderer.dispose()
+ };
+ return draw;
 }

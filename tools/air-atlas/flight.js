@@ -1,7 +1,8 @@
+import {initJourney} from './journey.js';
 import {W,H,sites,surface} from './geography.js';
 import {makeWorld} from './scene.js';
 const $=s=>document.getElementById(s),clamp=(x,l,h)=>Math.max(l,Math.min(x,h)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-const geo=surface(),canvas=$('world'),world=makeWorld(canvas,geo);
+const geo=surface(),canvas=$('world');let world=makeWorld(canvas,geo),street=false;
 const keys=new Set(),seen=new Set(),p={x:sites[0].x,z:sites[0].z+58,alt:35,yaw:0,turn:0,pitch:0,speed:0};
 let target,auto=false,paused=false,t=0,stickX=0,stickY=0,timer=0,last=0,hud=-1,drag=null;
 const dist=s=>Math.hypot(s.x-p.x,s.z-p.z),angle=s=>Math.atan2(s.x-p.x,p.z-s.z);
@@ -43,7 +44,7 @@ function details(){const s=sites[+$('dest').value];$('details').textContent=s.ro
 $('dest').onchange=details;
 $('large').onclick=e=>{let b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*W,z=(e.clientY-b.top)/b.height*H;
  $('dest').value=sites.slice().sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0].i;details()};
-const modal=()=>$('help').open||$('atlas').open;
+const modal=()=>street||$('journey').open||$('landings').open||$('help').open||$('atlas').open;
 $('chart').onclick=$('radar').onclick=()=>{clear();$('dest').value=target.i;$('atlas').showModal();details()};
 $('route').onclick=()=>{select(+$('dest').value);$('atlas').close()};
 $('travel').onclick=()=>{go(+$('dest').value);$('atlas').close();if(paused)togglePause()};
@@ -80,9 +81,9 @@ addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>
 const key=(a,b)=>+(keys.has(a)||keys.has(b));
 function step(dt){
  let turn=clamp(stickX+key('d','arrowright')-key('a','arrowleft'),-1,1);
- let speed=clamp(stickY+key('w','arrowup')-key('s','arrowdown'),-1,1)*(keys.has('shift')?68:26);
+ let speed=clamp(stickY+key('w','arrowup')-key('s','arrowdown'),-1,1)*(p.plane?(keys.has('shift')?126:73):(keys.has('shift')?68:26));
  if(auto){let delta=wrap(angle(target)-p.yaw);turn=clamp(delta*2,-1,1);speed=clamp((dist(target)-2)*.85,0,68)*Math.max(0,Math.cos(delta));p.pitch+=(-p.pitch+clamp(Math.atan2(p.alt,Math.max(1,dist(target)))-.47,-.06,1.02))*(1-Math.exp(-dt*3))}
- p.turn+=(turn-p.turn)*(1-Math.exp(-dt*10));p.yaw+=p.turn*dt*1.48;
+ p.turn+=(turn-p.turn)*(1-Math.exp(-dt*10));p.yaw+=p.turn*dt*(p.plane&&!auto?.94:1.48);
  p.speed+=(speed-p.speed)*(1-Math.exp(-dt*4));
  p.alt=clamp(p.alt+dt*(key('e')-key('q'))*19,17,95);
  p.x=clamp(p.x+Math.sin(p.yaw)*dt*p.speed,0,W);p.z=clamp(p.z-Math.cos(p.yaw)*dt*p.speed,0,H);
@@ -110,5 +111,48 @@ function frame(now){
  const dt=last?Math.min(.12,(now-last)*.001):0;last=now;t+=dt;step(dt);
  if(world)world(p,target,t);else if(t-hud>.1||hud<0)drawMap(canvas);
  if(t-hud>.1||hud<0){hud=t;hudUpdate()}
+}
+
+const visitMap={0:'central',1:'villa',2:'forest',3:'tech',4:'airport',5:'beach',6:'studio',7:'village',8:'food',9:'beauty',10:'beach',11:'beach',12:'forest',13:'food',14:'forest',15:'lake-house',16:'food',17:'village',18:'village',19:'forest',20:'forest',21:'beach',22:'beach',23:'beach'};
+const ports=[
+ ['central','Central Square','Drone · free flight'],['walk','Walk','Meet the city on foot'],['car','Drive','Take the wheel'],['story','Career story','Five chapters from Punjab'],['airport','Ridge Airport','Terminal & runway'],['wheel','Sky Park','Observation wheel'],['water','Splash Park','Pool & slides'],['beach','West beach','People & pets'],['lake-house','Lake house','South shore'],['forest','Forest cabin','Reservoir & wildlife'],['villa','Coastal mansion','House & garden'],['village','Punjab Village','Farm & home'],['food','Old Bazaar','Food campaigns'],['tech','Downtown','Tech & appliances'],['beauty','Lakefront','Beauty campaigns'],['drinks','Night District','Drinks & identity'],['studio','Creative Quarter','Film & studio']
+];
+function open(d){clear();d.showModal()}
+function closeAll(){for(const d of document.querySelectorAll('#survey dialog[open]'))d.close()}
+function resume(){
+ if(!street)return;
+ street=false;$('survey').hidden=false;
+ if(!world)world=makeWorld(canvas,geo);
+ last=0;hud=-1;clear();$('msg').hidden=true;$('enter').focus({preventScroll:true})
+}
+async function launch(destination){
+ if(street||!world)return;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){closeAll();message('Reduced motion is on. Use My work to explore the campaigns.');return}
+ street=true;clear();pilot(false);p.speed=0;paused=false;$('pause').textContent='Pause';
+ closeAll();clearTimeout(timer);$('msg').hidden=false;$('msg').textContent='Descending into the Capital…';
+ try{
+  const {startDrone}=await import('../../assets/drone/world.js');
+  world.dispose();world=null;$('survey').hidden=true;
+  const stop=await startDrone({entry:$('enter'),runtime:{campusPrototype:true,atlas:true,skipStartHub:true,destination},onExit:resume});
+  if(!stop&&street&&!document.querySelector('.drone-interface'))resume()
+ }catch(e){console.warn('City load failed',e);resume();message('City load failed. Please retry or open My work.')}
+}
+initJourney({launch,open,gl:!!world});
+$('aircraft').onclick=()=>{p.plane=!p.plane;$('aircraft').textContent=p.plane?'Drone':'Plane';message(p.plane?'Plane · faster cruise':'Drone · precision flight')};
+$('enter').onclick=()=>{
+ const list=$('ports');list.replaceChildren();
+ const preferred=visitMap[target.i];
+ for(const [id,title,sub] of ports.slice().sort((a,b)=>Number(b[0]===preferred)-Number(a[0]===preferred))){
+  const b=document.createElement('button');b.textContent=title;
+  if(id===preferred)b.className='cta';
+  const hint=document.createElement('small');hint.textContent=sub;b.append(hint);
+  b.onclick=()=>launch(id);list.append(b)
+ }
+ open($('landings'))
+};
+$('groundClose').onclick=()=>$('landings').close();
+if(!world){
+ $('mode').textContent='2D atlas';$('aircraft').hidden=true;$('enter').textContent='City guide';
+ $('enter').onclick=()=>{$('entryNote').textContent='Street-level flight needs WebGL 2. The campaign trail and atlas are still available.';const b=document.createElement('button');b.textContent='Open campaign trail';b.onclick=()=>{$('landings').close();$('story').click()};$('ports').replaceChildren(b);open($('landings'))}
 }
 $('msg').hidden=true;requestAnimationFrame(frame);

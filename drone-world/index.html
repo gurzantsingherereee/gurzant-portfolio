@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gurzant / AIR — Continental survey</title>
+<style>body{margin:0;background:#142e38} #survey[hidden]{display:none!important}
+#survey{
+*{box-sizing:border-box}&{margin:0;background:#142e38;color:#fff;font:15px Arial,system-ui;user-select:none;overflow:hidden;touch-action:none}canvas{display:block}#world{position:fixed;inset:0;width:100%;height:100%}button,select{font:inherit;color:inherit;cursor:pointer;border:0;font-weight:600;background:#ffffff18;border-radius:12px;padding:12px 16px;min-height:44px}button:hover,button:focus-visible{background:#ffffff38}button:active,button[aria-pressed=true],.cta{background:#ff6938;color:#161d21}.cta:hover{background:#ff9259}button:focus-visible{outline:2px solid white}button:disabled{opacity:.45}small,.mono{font:12px ui-monospace,monospace;letter-spacing:.03em;color:#d7e5e2}h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-1px}h2{font-size:clamp(20px,3vw,30px);letter-spacing:-.045em}b{color:#ff7849}header,footer{position:fixed;left:3vw;right:3vw;display:flex;gap:10px;justify-content:space-between;align-items:start;pointer-events:none}header{top:max(16px,env(safe-area-inset-top))}footer{bottom:max(16px,env(safe-area-inset-bottom));align-items:end}.glass,dialog{color:white;background:#10232dea;box-shadow:0 6px 30px #0b222a33;border:1px solid #ffffff35;border-radius:18px;padding:16px;pointer-events:auto}.row{display:flex;align-items:center;gap:8px}.tools{padding:6px;gap:4px}.place{max-width:min(350px,33vw)}.place p{margin:6px 0 11px}.place .row{margin-top:12px}.place button{flex:1}.big{font-size:18px}.stats{display:flex;justify-content:space-between;gap:14px}.stats small{display:block;margin-bottom:4px}.brand{display:flex;align-items:center;gap:12px;padding:12px 16px}.brand svg{width:36px}.brand small{display:block;margin-top:3px}.radar{padding:7px;text-align:left}.radar canvas{width:220px;height:124px;border-radius:12px}.radar span{display:flex;justify-content:space-between;margin:8px 5px 2px}.guide{position:fixed;top:18%;left:50%;transform:translateX(-50%);padding:8px 14px;text-align:center;pointer-events:none;font:13px monospace;white-space:nowrap}#hint{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);font-size:12px;padding:9px 16px;pointer-events:none}dialog{width:min(940px,94vw);max-height:92dvh;overflow:auto;touch-action:pan-y;padding:20px;background:#10232d}dialog::backdrop{background:#031524ad;backdrop-filter:blur(6px)}dialog canvas{width:100%;border-radius:12px;cursor:crosshair;touch-action:manipulation}.between{justify-content:space-between;margin-bottom:12px}dialog p{line-height:1.55;margin:8px 0 14px;color:#d0dcde}select{background:#294149;max-width:100%;min-width:0;flex:auto}dialog .row{flex-wrap:wrap}#help{width:480px}#msg{position:fixed;left:50%;top:30%;transform:translateX(-50%);text-align:center}#touch{display:none}#pad{border-radius:50%;width:100px;height:100px;position:relative;touch-action:none}#knob{position:absolute;background:#fff3dc;left:30px;top:30px;border-radius:50%;width:38px;height:38px}#touch button{width:52px;font-size:22px;touch-action:none}#scale{margin:10px 0}#scale a{color:#fdb28d}
+@media(max-width:1030px){#hint{display:none}}
+@media(pointer:coarse),(max-width:740px){
+#touch{display:flex;position:fixed;bottom:max(12px,env(safe-area-inset-bottom));justify-content:space-between;align-items:end;left:4vw;right:4vw;pointer-events:none}#touch>div{pointer-events:auto}.brand{padding:10px;gap:5px}.brand svg{width:26px}.brand h1{font-size:17px}.brand small{font-size:10px}.tools button{font-size:13px;padding:10px;min-height:38px}.tools{padding:4px}.guide{top:23%;font-size:11px}footer{bottom:max(128px,calc(118px + env(safe-area-inset-bottom)));align-items:end}.place{padding:12px;width:100%;max-width:310px}.place p{display:none}.place h2{font-size:19px;margin-bottom:8px}.stats small{font-size:10px}.stats strong{font-size:14px}.place button{padding:9px;min-height:39px;font-size:13px}.radar{position:fixed;right:3vw;top:calc(max(16px,env(safe-area-inset-top)) + 66px);padding:4px;border-radius:10px}.radar canvas{width:114px;height:64px;border-radius:7px}.radar span{display:none}dialog{padding:12px}dialog .row button{padding:9px;font-size:13px}select{width:100%}.tools span{display:none}}
+@media(max-height:530px){.radar,.guide,#hint{display:none}.place{position:fixed;left:50%;transform:translateX(-50%);bottom:9px;padding:8px;max-width:280px}.place .row{margin-top:5px}.place h2{font-size:16px}.place p{display:none}.tools button{min-height:36px}.brand small{display:none}}
+
+#atlas canvas{max-height:50dvh;width:auto;max-width:100%;margin:auto}#atlas{overscroll-behavior:contain}
+@media(max-width:1230px){#hint{display:none}}
+@media(max-width:365px){.brand svg,.brand small{display:none}.brand h1{font-size:15px}.guide{top:158px}.place{width:92vw}.tools button{padding:8px}.radar{top:70px}}
+@media(max-height:650px){.place p{display:none}.guide{top:26%}#msg{top:36%}}
+@media(max-height:440px){.guide,.radar{display:none}.place{width:225px}.place h2{font-size:15px}.place button{min-height:36px}.stats strong{font-size:12px}}
+}
+#survey{position:fixed;inset:0;color:#fff;font:15px Arial,sans-serif;touch-action:none;user-select:none}
+#survey [hidden]{display:none!important}
+#survey .dock{display:flex;gap:6px;margin-top:10px}
+#survey .dock button{font-size:14px;flex:1;padding:9px;min-height:42px}
+#survey .dock .cta{background:#ff6938}
+#survey .place .row button{min-height:36px;padding:9px 12px;font-size:13px;background:#ffffff17;color:white}
+#survey .place .row button[aria-pressed=true]{background:#365e57}
+#survey .workStage{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+#survey .workStage .screen{display:grid;place-items:center;background:#08171e;border-radius:12px;overflow:hidden}
+#survey .screen :is(img,video){width:100%;max-height:53dvh;object-fit:contain;display:block}
+#survey .workStage h2{margin-top:10px;font-size:clamp(25px,3.6vw,42px);line-height:1.02}
+#survey .project{color:#ffbe8d;display:block;margin:16px 0;line-height:1.4;text-decoration:none}
+#survey .choices{display:flex;flex-wrap:wrap;gap:5px}
+#survey .choices button{font-size:13px;padding:8px;min-height:36px}
+#survey .city-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:15px}
+#survey .city-grid button{text-align:left;padding:16px;font-size:16px}
+#survey .city-grid small{display:block;font-size:11px;margin-top:6px;color:inherit;opacity:.85}
+#survey .city-grid button:hover{background:#ff7849;color:#101d21}
+#survey #journey,#survey #landings{max-width:min(94vw,880px)}
+#survey .homeLink{color:#ffbc91;text-decoration:none;font-size:14px}
+@media(max-width:740px){
+ #survey .workStage{grid-template-columns:1fr;gap:12px}
+ #survey .city-grid{grid-template-columns:1fr 1fr;gap:6px}
+ #survey .city-grid button{padding:11px;font-size:14px}
+ #survey .screen :is(img,video){max-height:32dvh}
+ #survey .workStage p{font-size:14px}
+ #survey .place{max-width:310px}
+ #survey .dock{margin-top:6px}
+ #survey .place .row{margin-top:6px}
+ #survey .place .row button{min-height:32px;padding:7px;font-size:12px}
+ #survey .tools{gap:2px}#survey .tools button{padding:7px;font-size:12px}
+ #survey .brand small{display:none}
+ #survey .brand{padding:8px}#survey .brand svg{width:20px}#survey .brand h1{font-size:14px}
+ #survey .guide{top:18%}
+}
+@media(max-width:400px){#survey .brand svg{display:none}#survey .brand{padding:8px 5px}#survey .brand h1{letter-spacing:-.5px;font-size:13px}}
+@media(max-height:540px){#survey .place{max-width:235px}#survey .stats{display:none}#survey .place h2{margin:0;font-size:14px}#survey .guide{display:none}#survey .dock button{min-height:34px}}
+</style></head><body><div id="survey">
+<canvas id="world"></canvas>
+<header><div class="brand glass"><svg viewBox="0 0 42 42"><path d="M32 9L27 4H14L4 14V28L14 38H26" stroke="white" stroke-width="6" fill="none"/><path fill="#ff6938" d="M18 17H39V28L26 41H17L33 24H18Z"/></svg><div><h1>Gurzant <b>/</b> AIR</h1><small id="mode">Continental survey</small></div></div>
+<div class="row tools glass"><button id="chart">Map</button><button id="aircraft">Plane</button><button id="pause">Pause</button><button id="info" aria-label="Controls">?</button></div></header>
+<div class="glass guide" id="bearing"></div><div class="glass" id="msg">Preparing terrain…</div>
+<footer><section class="glass place"><h2 id="title"></h2><p id="role"></p><div class="stats"><div><small>Distance</small><strong id="dist"></strong></div><div><small>Elevation</small><strong id="alt"></strong></div><div><small>Speed</small><strong id="spd"></strong></div></div><div class="row"><button id="auto">Autopilot</button><button id="next">Next stop ›</button></div><div class="dock"><button class="cta" id="enter">Enter city</button><button id="story">My work</button></div></section>
+<button class="glass radar" id="radar"><canvas width="440" height="248" id="mini"></canvas><span><small>2,000 km</small><small id="count"></small></span></button></footer>
+<div id="hint" class="glass">WASD to fly &nbsp; · &nbsp; Drag to steer &nbsp; · &nbsp; Q / E altitude</div>
+<div id="touch"><div id="pad" class="glass"><div id="knob"></div></div><div class="glass tools row"><button data-key="q" aria-label="Descend">−</button><button data-key="e" aria-label="Ascend">+</button></div></div>
+<dialog id="atlas"><div class="row between"><h2>Drone World <b>/</b> Atlas</h2><button id="close">Close ×</button></div><canvas id="large" width="1600" height="900"></canvas><p id="scale">2,000 × 1,125 km · North up · Tap a marker or choose a destination.</p>
+<div class="row"><select id="dest" aria-label="Choose destination"></select><button id="route">Set route</button><button id="travel" class="cta">Fast travel</button></div><p id="details"></p><div class="row"><button id="save">Export heightmap .r16</button><small>2017 × 1135 · 16-bit little endian</small></div></dialog>
+<dialog id="help"><div class="row between"><h2>Flight controls</h2><button id="dismiss">Close ×</button></div><p>Enter city opens the original street-level game. My work follows six campaign stops. Use Plane to switch aircraft in the atlas. Visit all the survey beacons. Fly within 5 km to record each stop. The heading indicator shows the direction to your target. Autopilot flies the route. Steering returns manual control.</p><p>W / S fly forward or back. A / D turn. Hold Shift for boost. Q / E change altitude. Drag to look around. M opens the map. Space pauses.</p><p>On touch screens use the stick to fly and turn. Use − and + to change altitude. Tap the mini map for fast travel.</p><p>This flight study uses accelerated travel, exaggerated relief and landmark models. The terrain and locations follow the supplied map. Population is background data, with 44.5 million unique residents in the brief.</p><button id="reset">Return to Capital</button></dialog>
+<dialog id="journey"><div class="row between"><button id="prev">‹ Back</button><button id="career">Career story</button><button id="storyClose">Close ×</button></div><div id="workStage" class="workStage"></div></dialog>
+<dialog id="landings"><div class="row between"><h2>Explore the Capital</h2><button id="groundClose">Close ×</button></div><p id="entryNote">Descend into the street-level city. Switch between walking, driving and flying from Menu → Ride. Select Atlas to return.</p><div class="city-grid" id="ports"></div><p><a href="/#fly-mode" class="homeLink">Return to portfolio</a></p></dialog>
+</div><script type="module" src="../tools/air-atlas/flight.js"></script></body></html>
