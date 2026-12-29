@@ -24,9 +24,13 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  }
  const yaw=Number.isFinite(state.yaw)?state.yaw:0;
  const origin=[state.x,state.y+(mode==='walk'?1.65:mode==='drone'?.48:1.65),state.z],player=[state.x,state.y+(mode==='walk'?.9:mode==='drone'?.15:.85),state.z];
- const near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(.68,y+near+.08):.68};
+ const walkingFollow=mode==='walk'&&!firstPerson,near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(.68,y+near+.08):.68};
  previous=finitePoint(previous)?previous:null;previousTarget=finitePoint(previousTarget)?previousTarget:null;smooth=Number.isFinite(smooth)?Math.max(0,Math.min(1,smooth)):1;
- target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+.5,state.z-Math.cos(yaw)*5];
+ target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+(walkingFollow?1.15:.5),state.z-Math.cos(yaw)*5];
+ // walkCameraPose encodes explicit pitch in target elevation. Keep deliberate
+ // look input distinct from an emergency overhead fallback at neutral pitch.
+ const manualWalkPitch=walkingFollow&&Math.abs(target[1]-(state.y+1.15))>.08;
+ const horizontal=p=>Math.hypot(p[0]-state.x,p[2]-state.z);
  let goal=finitePoint(wanted)?wanted.slice():[state.x+Math.sin(yaw)*3.2,state.y+2.7,state.z+Math.cos(yaw)*3.2];goal[1]=Math.max(goal[1],ground(goal));
  let candidates=nearbyCameraBoxes(origin,goal,boxes,4.6);if(previous)candidates=[...new Set([...candidates,...nearbyCameraBoxes(origin,previous,boxes,4.6)])];
  const free=p=>finitePoint(p)&&p[1]>=ground(p)-.001&&!candidates.some(b=>inside(p,b,near));
@@ -58,7 +62,30 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  if(safe&&previous&&smooth<1){const blended=mix(previous,safe,smooth);blended[1]=Math.max(blended[1],ground(blended));safe=safeSegment(anchor,blended)||safe}
  // Keep a usable wide view when the wall would otherwise squeeze through
  // the player's model. Test alternate overhead and forward-ish clear anchors.
- let fallback=!safe||(!firstPerson&&dist(safe,player)<(reach[mode]||2));
+ let fallback=!safe||(!firstPerson&&(dist(safe,player)<(reach[mode]||2)||(walkingFollow&&horizontal(safe)<1.15)));
+ if(fallback&&walkingFollow){
+  // The avatar can cross a doorway that does not fit the normal camera
+  // boom. Pull the camera to a same-storey shoulder/eye, never choose the
+  // overhead slot merely because its *vertical* distance clears the body.
+  const bearing=Math.atan2(goal[2]-state.z,goal[0]-state.x),offsets=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI];
+  let best=null,bestScore=-Infinity;
+  search:for(const r of [2.25,1.55,.95,.45])for(const delta of offsets)for(const h of [1.65,1.35,1.90]){
+   const a=bearing+delta,q=[state.x+Math.cos(a)*r,state.y+h,state.z+Math.sin(a)*r];q[1]=Math.max(q[1],ground(q));
+   if(q[1]>state.y+2.35)continue;
+   const p=safeSegment(anchor,q);
+   if(!p||!free(p)||p[1]>state.y+2.35)continue;
+   const range=horizontal(p),score=Math.min(2.25,range)-Math.abs(delta)*.24-Math.abs(p[1]-(state.y+1.65))*.42;
+   if(range>=.30&&score>bestScore){best=p;bestScore=score;}
+   if(delta===0&&range>=1.4&&Math.abs(p[1]-(state.y+1.65))<.16)break search;
+  }
+  // A truly narrow opening may only fit the player's own eye. In this
+  // case conceal the avatar and use its safe eye instead of showing it
+  // from the ceiling. Existing roof fallback still protects an exceptional
+  // position with no valid same-storey camera volume.
+  if(best){safe=best;fallback=false;}
+  else if(free(anchor)&&anchor[1]<=state.y+2.35){safe=anchor;fallback=false;}
+ }
+
  if(fallback){
   const alts=[[state.x+Math.sin(yaw)*3.2,state.y+3.4,state.z+Math.cos(yaw)*3.2],[state.x,state.y+3.5,state.z],
    [state.x-Math.sin(yaw)*.7,state.y+(mode==='walk'?1.7:mode==='drone'?1.35:2.4),state.z-Math.cos(yaw)*.7],anchor];
@@ -66,7 +93,7 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
   if(!safe||!free(safe))safe=free(anchor)?anchor:alts.find(free);
   if(!safe){const roof=Math.max(...boxes.filter(b=>origin[0]>=b.minX-near&&origin[0]<=b.maxX+near&&origin[2]>=b.minZ-near&&origin[2]<=b.maxZ+near).map(b=>b.maxY).filter(Number.isFinite),ground(origin));safe=[origin[0],roof+near+.25,origin[2]];fallback=true}
  }
- const hideOwn=firstPerson||dist(safe,player)<(reach[mode]||2)||fallback;
+ const hideOwn=firstPerson||dist(safe,player)<(reach[mode]||2)||(walkingFollow&&horizontal(safe)<1.4)||fallback;
  // Protect the actual smoothed direction rather than just the desired eye.
  // A shortened eye can end up facing a surface centimeters away while the
  // old target still interpolates through it, blanking most of the view.
@@ -76,13 +103,18 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
   // A third-person emergency target must retain a usable level view. The
   // previous upward-only fallback could point directly at the sky when the
   // camera shortened inside a furnished room or against a coastal fence.
-  const usable=a=>finitePoint(a)&&dist(safe,a)>=.7&&a[1]-safe[1]<=Math.max(.45,.90*Math.hypot(a[0]-safe[0],a[2]-safe[2]));
+  const usable=a=>{
+   if(!finitePoint(a)||dist(safe,a)<.7)return false;
+   if(manualWalkPitch)return true;
+   const span=Math.hypot(a[0]-safe[0],a[2]-safe[2]),dy=a[1]-safe[1];
+   return dy<=Math.max(.45,.90*span)&&(!walkingFollow||dy>=-Math.max(.28,.72*span));
+  };
   const clearView=a=>{if(!usable(a))return false;const length=dist(safe,a),end=mix(safe,a,Math.min(1,1.25/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
   if(!clearView(aim)){
    const desired=Math.hypot(target[0]-safe[0],target[2]-safe[2])>.2?Math.atan2(target[2]-safe[2],target[0]-safe[0]):Math.atan2(-Math.cos(yaw),-Math.sin(yaw));
    const horizontal=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI].map(d=>[safe[0]+Math.cos(desired+d)*4,safe[1],safe[2]+Math.sin(desired+d)*4]);
    // Prefer the desired view and a view of the visitor before looking aside.
-   const alternatives=[target,player,anchor,...horizontal],clear=alternatives.find(clearView);
+   const alternatives=walkingFollow&&hideOwn?[target,...horizontal]:[target,player,anchor,...horizontal],clear=alternatives.find(clearView);
    if(clear)aim=clear.slice();
    else{
     // Tight corners may have no completely clear 1.25 metre ray. Keep the

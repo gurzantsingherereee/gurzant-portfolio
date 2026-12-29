@@ -29,10 +29,11 @@ const change=(s,value)=>{const e=document.querySelector(s);assert(e,s);e.value=v
 let stopped=0,muted=false,renders=0,liveScene=null,lastWalk=null,motionCamera=null,liveState=null;
 try{
  const {startDrone}=await server.ssrLoadModule('/assets/drone/world.js');
+ const {createRapierCollisionAdapter}=await server.ssrLoadModule('/assets/drone/rapier-collision.js');let actualPhysicsQueries=0,physicsDisposals=0;
  const {buildScene}=await server.ssrLoadModule('/assets/drone/scene.js');
  const {DISTRICTS,CONTACT}=await server.ssrLoadModule('/assets/drone/flight.js');
  const renderer=()=>({setSize(){},setPixelRatio(){},shadowMap:{},render(){renders++},dispose(){},forceContextLoss(){}});
- const runtime={forceLow:true,createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{liveState=s;lastWalk={...s};const result=update(s,...rest);if(motionCamera){m.camera.position.copy(motionCamera);m.camera.lookAt(motionCamera.x,motionCamera.y,motionCamera.z-1)}return result};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
+ const runtime={forceLow:true,createPhysics:async()=>{const p=await createRapierCollisionAdapter(),sweep=p.sweep.bind(p),dispose=p.dispose.bind(p);return {...p,sweep(q){actualPhysicsQueries++;return sweep(q)},dispose(){physicsDisposals++;dispose()}}},createRenderer:renderer,createScene:(_r,t,l,low,opts)=>{const m=buildScene(null,t,l,low,opts),update=m.update;liveScene=m;m.update=(s,...rest)=>{liveState=s;lastWalk={...s};const result=update(s,...rest);if(motionCamera){m.camera.position.copy(motionCamera);m.camera.lookAt(motionCamera.x,motionCamera.y,motionCamera.z-1)}return result};return m},createAudio:()=>({radio(){},mute(v){muted=v},volume(){},visible(){},motor(){},ambient(){},effect(){},close(){}})};
  async function start(rt=runtime){
   let done=false,error=null,result;
   const p=startDrone({entry:document.querySelector('#entry'),onExit(){stopped++},runtime:rt}).then(v=>{done=true;result=v},e=>{done=true;error=e});
@@ -41,6 +42,8 @@ try{
   if(error)throw error;assert.equal(typeof result,'function');return result;
  }
  const exit=await start();
+ for(let n=0;n<100&&document.querySelector('.drone-interface')?.dataset.physics==='loading';n++)await pause(25);
+ assert.equal(document.querySelector('.drone-interface').dataset.physics,'rapier','actual WASM adapter initialized on game entry');
  assert(visible('.flight-hud'),'HUD mounted after launch');
  assert.equal(document.querySelectorAll('.flight-map-pad').length,7);
  steps(15);if(visible('.sweep-label'))click('[data-skip-sweep]');steps(3);
@@ -56,6 +59,7 @@ try{
  click('[data-land]');steps(20);assert(visible('[data-land]'));assert(document.querySelector('[data-land]').textContent.toLowerCase().includes('take off'));assert(!visible('.flight-panel'),'free landing is not a project-panel visit');
  assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'free landing holds the exact local position');assert(lastWalk.y<1.1,'physical ground contact');
  click('[data-land]');steps(15);assert(lastWalk.y>=2.6,'free takeoff restores flight clearance');assert(Math.hypot(lastWalk.x-freeXY.x,lastWalk.z-freeXY.z)<.001,'vertical takeoff preserves position');
+ assert(actualPhysicsQueries>0,'real flight input calls Rapier swept contact path');console.log('Rapier active: real game flight used '+actualPhysicsQueries+' narrow-phase sweeps');
  console.log('Free off-pad ground landing / exact point / no project panel / vertical takeoff passed');
  // Actual entry/UI rooftop regression, using one visible test-only building mesh
  // registered below the airborne drone inside the real assembled scene.
@@ -170,7 +174,7 @@ try{
  click('[data-dialog-close]');click('[data-room-exit]');click('[data-takeoff]');steps(12);
  console.log('Five career routes / real timeline archives / original offices / progress persistence passed; opt-in motion controls and silent gallery entry passed.');
 
- click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,1);assert(!document.querySelector('main').inert);
+ click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,1);assert(physicsDisposals>=1,'active adapter disposed on Exit');assert(!document.querySelector('main').inert);
  await start();assert(visible('.flight-hud'));click('.flight-tools [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,2);
  await start({...runtime,createRenderer:()=>{throw Error('simulated renderer failure')}});assert(visible('.flight-error'));click('.flight-error [data-exit]');assert(!document.querySelector('.drone-interface'));assert.equal(stopped,3);
  await assert.rejects(()=>start({...runtime,createAudio:()=>{throw Error('simulated early setup error')}}),/simulated early setup error/);assert(!document.querySelector('.drone-interface'));assert(!document.querySelector('main').inert);assert.equal(document.body.style.overflow,'');

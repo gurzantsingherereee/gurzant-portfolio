@@ -172,7 +172,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  }
  function nearest(s){return npcs.filter(n=>!n.ambient&&n.obj.visible&&n.obj.parent.visible&&Math.abs((s.y||0)-n.obj.position.y)<4).map(n=>({...n,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)})).sort((a,b)=>a.distance-b.distance)[0]||null}
  function movingObstacles(s){return vehicles.filter(v=>v.pose?.visible&&Math.hypot(s.x-v.pose.x,s.z-v.pose.z)<24).map(v=>{const p=v.pose,f=FLEET_BODY_BOUNDS[v.v.userData.variant]||vehicleFootprint(v.type),c=Math.abs(Math.cos(p.yaw)),q=Math.abs(Math.sin(p.yaw)),h=f.h||(v.type==='bus'?2.5:1.6);return aabb(p.x,p.y+h/2,p.z,c*f.w+q*f.l,h,q*f.w+c*f.l)})}
- function walkerObstacles(s){return npcs.filter(n=>n.obj.visible&&n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>aabb(n.d.x+n.obj.position.x,n.obj.position.y+.85,n.d.z+n.obj.position.z,.45,1.7,.4))}
+ function walkerObstacles(s){return npcs.filter(n=>n.obj.visible&&n.obj.parent.visible&&Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)<18).map(n=>({...aabb(n.d.x+n.obj.position.x,n.obj.position.y+.85,n.d.z+n.obj.position.z,.45,1.7,.4),kind:'person',id:'person-'+n.obj.uuid}))}
  function pedestrianObstacles(s){return [...movingObstacles(s),...walkerObstacles(s),...beachPets.obstacles(s)]}
  function goldieContext(s){const ch=goldie.userData.character,p={name:'Goldie',type:'companion',x:goldie.position.x,y:goldie.position.y,z:goldie.position.z};return goldie.visible&&goldiePlaced&&ch.mesh?.visible&&companionInReach(s,p)?p:null}
  function greetGoldie(){goldie.userData.character.greet?.()}

@@ -1,3 +1,4 @@
+import {walkerSweepBlocked} from './physics-gameplay.js';
 import {ORGANIC_V2,organicRuntimeFloor,activeTerrain} from './planning/organic-runtime.js';
 import {organicMinimap,organicMapPercent} from './planning/organic-plan.js';
 import {roomForWalkEntrance} from './walk-entrances.js';
@@ -151,7 +152,7 @@ export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42)
  }
  return null;
 }
-export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface){
+export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface,physics=null){
  dt=clamp(dt,0,.13);
  s.yaw=(s.yaw||0)+(input.turn||0)*dt*2.35+(input.swipeYaw||0);
  const f=forwardVector(s.yaw),r=rightVector(s.yaw),a=input.forward||0,b=input.strafe||0,n=Math.max(1,Math.hypot(a,b));
@@ -161,7 +162,7 @@ export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface){
  const tryAt=(x,z)=>{
   const surf=surface(x,z,{priorY:s.y});
   if(!surf||Math.abs(s.y-(surf.y+.025))>.43)return false;
-  const p=stepOnLowKerb({x,z,y:surf.y+.025},obstacles);if(!p||Math.abs(s.y-p.y)>.43)return false;
+  const p=stepOnLowKerb({x,z,y:surf.y+.025},obstacles);if(!p||Math.abs(s.y-p.y)>.43)return false;if(walkerSweepBlocked(physics,s,p,obstacles))return false;
   Object.assign(s,p);return true;
  };
  // Substeps keep collision stable even at a low frame rate. Slide along blocked walls.

@@ -32,6 +32,8 @@ import {framedPoster} from './poster-hunt.js';
 import {stars,missionFor,reviewMission,groundAllowed,createRides,RIDES} from './cinematic.js';
 import {normalizeWardrobe,WARDROBE_OUTFITS,WARDROBE_PAGGS} from './personal-player.js';
 import {resolveMovement,segmentHit} from './collision.js';
+import {continuousDroneMove} from './physics-gameplay.js';
+import {createImpactParticles} from './impact-particles.js';
 import {LANDING_RADIUS,resolveLandingTarget,createRoofLandingProbe,clearLandingColumn,landingApproachClear} from './free-landing.js';
 import {protectFlightCamera,protectCinematicEye,cameraRoadFloor} from './camera-safety.js';
 import {lockFlightViewport} from './mobile-viewport.js';
@@ -43,7 +45,7 @@ const HTML = `
 <div class="flight-hud" hidden>
  <div class="creative-ticker"><span data-stars>Creative stars 0/5</span><span class="ticker-work" data-news></span><span data-art-stream></span></div>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-wardrobe>Wardrobe</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><a class="flight-licence-link" href="/licenses/" target="_blank" rel="noopener noreferrer">Asset licences</a><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small><small class="flight-quality-readout" data-physics-readout>Physics loading…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-wardrobe>Wardrobe</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><a class="flight-licence-link" href="/licenses/" target="_blank" rel="noopener noreferrer">Asset licences</a><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
  <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-motion-nearby" data-motion-outdoor hidden>Play nearby motion</button>
  <button class="flight-context" data-interact hidden><small>E / TAP</small><span data-context-label></span></button>
@@ -82,7 +84,9 @@ export async function startDrone({entry,onExit,runtime={}}) {
   progress.wardrobe=normalizeWardrobe(progress.wardrobe);
   let disposed=false,renderer,model,raf=0,loading=true, phase='loading', visited=new Set(progress.stamps), muted=false, state=freshFlight(), transition=null;
   let race=null,delivery=null,gameScene=null,danceTimer=0,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,aoPass=null,outputPass=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
-  let audio=null,marine=null,marineRequest=null,marineGuide=false;
+  let audio=null,marine=null,marineRequest=null,marineGuide=false,physics=null,impactParticles=null;
+  function releasePhysics(){physics?.dispose();physics=null;impactParticles?.dispose();impactParticles=null;}
+  function startPhysics(){const show=status=>{overlay.dataset.physics=status;const label=q('[data-physics-readout]');if(label)label.textContent=status==='rapier'?'Rapier 3D physics active':status==='fallback'?'Basic collision safety · enhanced physics unavailable':'Physics loading…';};show('loading');const init=runtime.createPhysics?Promise.resolve().then(()=>runtime.createPhysics()):import('./rapier-collision.js').then(m=>m.createRapierCollisionAdapter());init.then(adapter=>{if(disposed||phase==='error'){adapter?.dispose();return;}physics=adapter;show(adapter?'rapier':'fallback');}).catch(()=>{if(!disposed)show('fallback');});}
   function restorePage(){overlay.remove();priorInert.forEach(([n,b])=>n.inert=b);viewport.restore()}
   try {
   audio=(runtime.createAudio||createFlightAudio)();audio?.radio(progress.radio||'off');q('[data-radio]').value=progress.radio||'off';
@@ -106,7 +110,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   if(runtime.forceLow===true)governor.choose('low');let lite=governor.tier==='low';q('[data-quality]').value=governor.mode;
   function exit() {
     if(disposed)return;
-    if(phase==='interior')clearInput();disposed=true;marine?.dispose();clearVenueMedia();outdoorMotion.dispose();panelMotionPlayers.forEach(p=>p.stop());clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
+    if(phase==='interior')clearInput();disposed=true;releasePhysics();marine?.dispose();clearVenueMedia();outdoorMotion.dispose();panelMotionPlayers.forEach(p=>p.stop());clearTimeout(watchdog);clearTimeout(graphicsTimer);clearTimeout(artworkTimer);artwork?.dispose();clearInterval(danceTimer);aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();persist();interior?.dispose();controller.abort();clearTimeout(photoTimer);cancelAnimationFrame(raf);audio?.close();
     qa('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
     if(model){const geometries=new Set(),materials=new Set();model.scene.traverse(o=>{
       if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);
@@ -117,7 +121,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function error(message) {
     if(disposed)return;
     clearVenueMedia();outdoorMotion.clear();interior?.stopMotion?.();panelMotionPlayers.forEach(p=>p.stop());
-    phase='error';clearTimeout(watchdog);cancelAnimationFrame(raf);audio?.close();audio=null;q('.zone-cinematic').hidden=true;q('.sweep-label').hidden=true;q('.metro-window').hidden=true;q('.interior-hud').hidden=true;q('.room-navigation').hidden=true;q('[data-dialog]').hidden=true;clearInput();
+    phase='error';releasePhysics();clearTimeout(watchdog);cancelAnimationFrame(raf);audio?.close();audio=null;q('.zone-cinematic').hidden=true;q('.sweep-label').hidden=true;q('.metro-window').hidden=true;q('.interior-hud').hidden=true;q('.room-navigation').hidden=true;q('[data-dialog]').hidden=true;clearInput();
     q('.flight-loading').hidden=true;q('.flight-hud').hidden=true;q('.flight-panel').hidden=true;syncControlHud();overlay.classList.remove('is-landed');
     q('[data-error]').textContent=message;q('.flight-error').hidden=false;q('.flight-error button').focus();
   }
@@ -215,7 +219,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-volume]'),'input',e=>{audio?.volume(Number(e.target.value));qa('video').forEach(v=>v.volume=Number(e.target.value));});
   on(q('[data-reset]'),'click',()=>{
     if(phase==='loading'||phase==='error')return;
-    outdoorMotion.clear();marine?.reset();marineGuide=false;freeLanding=null;landingPreview=null;landingDenied=null;lastLandingProbe=0;landedPad=null;swept=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;closePanel();clearInput();state=freshFlight();state.y=4.4;travel=null;q('.fast-travel').hidden=true;rideMode='drone';q('[data-travel-skip]').hidden=false;race=null;delivery=null;gameScene?.reset();q('.game-hud').hidden=true;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
+    outdoorMotion.clear();marine?.reset();marineGuide=false;freeLanding=null;landingPreview=null;landingDenied=null;lastLandingProbe=0;landedPad=null;swept=true;q('.sweep-label').hidden=true;q('.flight-hud').hidden=false;closePanel();clearInput();state=freshFlight();state.y=4.4;travel=null;q('.fast-travel').hidden=true;rideMode='drone';q('[data-travel-skip]').hidden=false;race=null;delivery=null;gameScene?.reset();impactParticles?.clear();q('.game-hud').hidden=true;automatic=null;phase='flying';transition=null;firstFrame=true;audio?.effect('takeoff');q('.flight-canvas').focus();
   });
   const canvas=q('.flight-canvas');
   on(q('[data-guide-close]'),'click',()=>q('.robot-guide').hidden=true);
@@ -299,7 +303,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-camera]'),'click',switchCamera);
   on(q('[data-map]'),'click',()=>{const el=q('.flight-map');el.hidden=!el.hidden;q('[data-map]').setAttribute('aria-pressed',String(!el.hidden))});
   function applyGraphics(tier,notify=false){
-    const settings=QUALITY_SETTINGS[tier];budget.reset(tier);lite=tier==='low';q('[data-fps]').textContent=(governor.fps?governor.fps+' FPS · ':'')+tier;
+    const settings=QUALITY_SETTINGS[tier];budget.reset(tier);lite=tier==='low';impactParticles?.setTier(tier);q('[data-fps]').textContent=(governor.fps?governor.fps+' FPS · ':'')+tier;
     if(renderer){renderer.shadowMap.enabled=!lite;model?.setGraphics?.(tier);
       if(!settings.post){clearTimeout(graphicsTimer);graphicsTimer=0;aoPass?.dispose();bloom?.dispose();outputPass?.dispose();composer?.dispose();aoPass=bloom=outputPass=composer=renderPass=null;aoAttempted=false}
       else if(aoPass)aoPass.enabled=tier==='high';
@@ -383,7 +387,9 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const buildings=createColliderQuery(),walkBuildings=createColliderQuery({projectBatch:prepareWalkObstacles}),walkProps=createColliderQuery(),emptyBounds=[];
   walkProps.sync(bazaarPropBounds);
   function staticQuery(){buildings.sync(model?.colliders||emptyBounds);return buildings}
-  function nearbyRideBoxes(s){groundIndex.sync(model?.colliders||[]);return [...groundIndex.nearby(s,15),...(model?.cityLife?.walkerObstacles?.(s)||[])];}
+  const rideHullCache=new WeakMap();
+  function surveyedRideHull(b){if(!physics)return b;if(rideHullCache.has(b))return rideHullCache.get(b);const q=prepareWalkObstacles([b])[0],out=q?.corners?.length>=3&&!q.kind?{...q,kind:'building'}:q;rideHullCache.set(b,out);return out;}
+  function nearbyRideBoxes(s){groundIndex.sync(model?.colliders||[]);return [...[...groundIndex.nearby(s,15)].map(surveyedRideHull),...(model?.cityLife?.walkerObstacles?.(s)||[])];}
   function rideRule(code){if(elapsed-lastRideNotice<2.8||elapsed-(rideNotices.get(code)??-Infinity)<6)return;lastRideNotice=elapsed;rideNotices.set(code,elapsed);
     const messages={'speed-limit':'Road speed limit applies here.', 'keep-left':'Keep left and follow traffic direction.', 'slow-kerb':'Slow to walking pace before mounting the kerb.', 'sidewalk':'Footpath: crawl speed. Give pedestrians priority.', 'surface':'Water, a cliff or a drop blocks this route.', 'step':'This kerb or step is too high.',yield:'Traffic signal: yield before the junction.'};
     if(messages[code])toast((model?.cityLife?.policeNear?.(state)?'Fictional AIR traffic patrol: ':'Road courtesy: ')+messages[code]);
@@ -767,7 +773,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         const manual=left||right||up||down;
         if(automatic && distanceToPad(state,automatic)<1.1){automatic=null;mouse={x:0,z:0};state.vx=state.vz=0;}
         const route=automatic?routeInput(state,automatic):null;
-        if(rideMode==='walk'){tickBodyAction(state,elapsed,manual||Math.hypot(touch.x,touch.z)>.08||Math.abs(swipeYaw)>.001);if(!state.bodyAction)advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor);else {state.vx=state.vz=0;}}
+        if(rideMode==='walk'){tickBodyAction(state,elapsed,manual||Math.hypot(touch.x,touch.z)>.08||Math.abs(swipeYaw)>.001);if(!state.bodyAction)advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor,physics);else {state.vx=state.vz=0;}}
         else if(rideMode==='boat'&&marine){
           const throttle=up||down?Number(up)-Number(down):-touch.z,turn=left||right?Number(left)-Number(right):-touch.x;
           const before=state.blocked;marine.advance(state,{throttle,turn:clamp(turn+swipeYaw*4,-1,1)},dt,elapsed);
@@ -778,8 +784,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
         // Positive yaw turns LEFT in the world coordinate system. The
         // physical joystick's positive screen X is RIGHT; invert it for steering,
         // never apply a sideways translation to a vehicle.
-        else advanceGroundRide(state,{forward:up||down?Number(up)-Number(down):-touch.z,strafe:0,turn:left||right?Number(left)-Number(right):-touch.x,swipeYaw,boost:keys.has('shift')},dt,{mode:rideMode,weather:q('[data-weather]').value,surfaceAt:groundRideSurface,nearestRoad:p=>closestRoad({...p,levelAware:true}),staticBoxes:nearbyRideBoxes(state),traffic:model.cityLife.trafficNear?.(state)||[],now:elapsed,onRule:rideRule,signalAllows:rideSignalAllows,onImpact:event=>{if(event.other)model.cityLife.impactTraffic?.(event.other.id,event.npcSide,event.impact);toast(event.other?'Vehicle collision · both cars visibly damaged':'Impact · bodywork damaged');}});
-        swipeYaw=0;if(rideMode==='drone'){const safe=activeTerrain()?.placeFlight(state);if(safe)Object.assign(state,safe);resolveMovement(state,old,staticQuery().movement(old,state,.49),.49);}
+        else advanceGroundRide(state,{forward:up||down?Number(up)-Number(down):-touch.z,strafe:0,turn:left||right?Number(left)-Number(right):-touch.x,swipeYaw,boost:keys.has('shift')},dt,{mode:rideMode,physics,weather:q('[data-weather]').value,surfaceAt:groundRideSurface,nearestRoad:p=>closestRoad({...p,levelAware:true}),staticBoxes:nearbyRideBoxes(state),traffic:model.cityLife.trafficNear?.(state)||[],now:elapsed,onRule:rideRule,signalAllows:rideSignalAllows,onImpact:event=>{if(event.other)model.cityLife.impactTraffic?.(event.other.id,event.npcSide,event.impact);const p=event.player,normal=event.normal||{x:-Math.sin(state.yaw+Math.PI),y:0,z:-Math.cos(state.yaw+Math.PI)};if(p)impactParticles?.emit({x:p.x-normal.x*.95,y:p.y+.65,z:p.z-normal.z*.95,normal,speed:event.impact,surface:event.other?'vehicle':'building',floorY:p.y});toast(event.other?'Vehicle collision · both cars visibly damaged':'Impact · bodywork damaged');}});
+        swipeYaw=0;if(rideMode==='drone'){const safe=activeTerrain()?.placeFlight(state);if(safe)Object.assign(state,safe);const solids=[...staticQuery().movement(old,state,.49),...(model?.cityLife?.pedestrianObstacles?.(state)||[])];continuousDroneMove(state,old,solids,physics);resolveMovement(state,old,solids,.49);}
       } else if(phase==='sweeping'){sweepElapsed+=dt;if(sweepElapsed>=5)endSweep()} else if(transition){
         if(phase==='landing'&&transition.landingTarget&&!landingStillClear(transition.landingTarget)){
           const target=transition.landingTarget;transition={elapsed:0,duration:1.1,from:{...state},to:{x:state.x,z:state.z,y:Math.max(state.y+2.6,target.takeoffY)}};phase='takingoff';freeLanding=null;landedPad=null;toast('Landing aborted · path no longer clear');
@@ -790,7 +796,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         state.vx=state.vz=0;state.roll*=.90;state.pitch*=.90;
         if(t===1){transition=null;if(phase==='landing'){if(freeLanding)finishFreeLanding();else openPanel();}else if(!swept){phase='sweeping';sweepElapsed=0;q('.flight-hud').hidden=true;q('.sweep-label').hidden=false;}else{phase='flying';state.height=state.y;}}
       }
-      if(phase==='flying'){const zd=nearestPad(state,available());if(!zoneSeen.has(zd.id)&&distanceToPad(state,zd)<61&&(!race||race.done)&&(!delivery||delivery.done)&&rideMode==='drone'&&controlsActive()&&!zoneIntro)startZoneIntro(zd);if(rideMode==='drone'&&race&&!race.done){raceStep(race,state,now,progress);if(race.done){persist();toast('Race finished: '+race.seconds.toFixed(1)+' s');audio?.effect('arrival')}}if(rideMode==='drone'&&deliveryStep(delivery,state,progress)){persist();toast('Delivered: '+delivery.item.name);audio?.effect('arrival')}const secret=secretsNear(state,progress);if(secret){persist();toast('Secret discovered: '+secret.id)}updateGameHud(now)}gameScene?.update(state,race,delivery,progress,elapsed);
+      if(phase==='flying'){const zd=nearestPad(state,available());if(!zoneSeen.has(zd.id)&&distanceToPad(state,zd)<61&&(!race||race.done)&&(!delivery||delivery.done)&&rideMode==='drone'&&controlsActive()&&!zoneIntro)startZoneIntro(zd);if(rideMode==='drone'&&race&&!race.done){raceStep(race,state,now,progress);if(race.done){persist();toast('Race finished: '+race.seconds.toFixed(1)+' s');audio?.effect('arrival')}}if(rideMode==='drone'&&deliveryStep(delivery,state,progress)){persist();toast('Delivered: '+delivery.item.name);audio?.effect('arrival')}const secret=secretsNear(state,progress);if(secret){persist();toast('Secret discovered: '+secret.id)}updateGameHud(now)}gameScene?.update(state,race,delivery,progress,elapsed);impactParticles?.update(dt);
       const speed=Math.hypot(state.vx,state.vz);
       const hovering=phase==='flying'?Math.sin(elapsed*3.4)*.075:0;
       model.drone.position.set(state.x,['landing','landed','takingoff'].includes(phase)?state.y+hovering:Math.max(.62,state.y+hovering),state.z);
@@ -865,7 +871,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
     if(disposed||phase==='error')return null;
     const laneCache=await laneCacheRequest;if(disposed||phase==='error')return null;
-    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});if(model.villa){const ns='http://www.w3.org/2000/svg',marker=document.createElementNS(ns,'circle');marker.setAttribute('cx',String(model.villa.site.x));marker.setAttribute('cy',String(model.villa.site.z));marker.setAttribute('r','4');marker.setAttribute('fill','#f2d5a5');marker.setAttribute('stroke','#45352d');const title=document.createElementNS(ns,'title');title.textContent='Coastal Mansion';marker.append(title);cityMap.svg.append(marker)}gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite,{wardrobe:progress.wardrobe,playerOptions:runtime.playerOptions||{},onWardrobeStatus:text=>{const status=q('[data-wardrobe-status]');if(status)status.textContent=text;if(text.includes('could not load'))toast(text)}});resize();progressBar.value=4;
+    model=(runtime.createScene||buildScene)(renderer,textures,logo,lite,{deferHDR:true,laneCache,campusPrototype:runtime.campusPrototype===true});if(model.villa){const ns='http://www.w3.org/2000/svg',marker=document.createElementNS(ns,'circle');marker.setAttribute('cx',String(model.villa.site.x));marker.setAttribute('cy',String(model.villa.site.z));marker.setAttribute('r','4');marker.setAttribute('fill','#f2d5a5');marker.setAttribute('stroke','#45352d');const title=document.createElementNS(ns,'title');title.textContent='Coastal Mansion';marker.append(title);cityMap.svg.append(marker)}gameScene=createGameScene(model.scene,model.drone,textures);rides=createRides(model.scene,lite,{wardrobe:progress.wardrobe,playerOptions:runtime.playerOptions||{},onWardrobeStatus:text=>{const status=q('[data-wardrobe-status]');if(status)status.textContent=text;if(text.includes('could not load'))toast(text)}});impactParticles=createImpactParticles(model.scene,{tier:governor.tier});startPhysics();resize();progressBar.value=4;
     loading=false;clearTimeout(watchdog);q('.flight-loading').hidden=true;q('.flight-hud').hidden=false;
     state.y=.67;phase='takingoff';transition={elapsed:0,duration:1.5,from:{...state},to:{x:0,z:5,y:4.4}};
     // Start streaming only after launch. Decorative HDR/bloom setup waits until flight.
@@ -879,6 +885,6 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   return disposed?null:exit;
   } catch(e) {
-    controller.abort();audio?.close();renderer?.dispose();restorePage();console.error('AIR setup failed:',e?.stack||e);throw e;
+    releasePhysics();controller.abort();audio?.close();renderer?.dispose();restorePage();console.error('AIR setup failed:',e?.stack||e);throw e;
   }
 }

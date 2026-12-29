@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {continuousDroneMove,walkerSweepBlocked} from '../assets/drone/physics-gameplay.js';
+test('high-speed drone contact clamps movement before wall and rebounds away while retaining tangential velocity',()=>{const old={x:0,y:4,z:0},s={x:5,y:4,z:1,vx:35,vy:0,vz:7,height:4};const hit=continuousDroneMove(s,old,[{}],{sweep:()=>({toi:.4,normal:{x:-1,y:0,z:0}})});assert(hit);assert(s.x<2&&s.x>1.9);assert(s.vx<0&&s.vx>-6);assert.equal(s.vz,7);});
+test('drone exit contact remains unblocked and capsule ignores support floors',()=>{const old={x:0,y:4,z:0},s={x:-1,y:4,z:1,vx:-5,vz:2};assert.equal(continuousDroneMove(s,old,[],{sweep:()=>({toi:0,normal:{x:-1,y:0,z:0}})}),null);const f={x:0,y:6,z:0},to={x:1,y:6,z:0},deck={minY:5.5,maxY:6.05},wall={minY:6.04,maxY:9};let list;assert.equal(walkerSweepBlocked({sweep:q=>(list=q.boxes,null)},f,to,[deck,wall]),false);assert.deepEqual(list,[wall]);});

@@ -24,20 +24,62 @@ export function makeGroundColliderIndex(cell=12){
  function nearby(p,r=8){const out=new Set();for(let x=Math.floor((p.x-r)/cell);x<=Math.floor((p.x+r)/cell);x++)for(let z=Math.floor((p.z-r)/cell);z<=Math.floor((p.z+r)/cell);z++)for(const b of grid.get(x+','+z)||[])out.add(b);return out}
  return{sync,nearby,get count(){return count}}
 }
-function staticCollision(p,shape,boxes){
- for(const b of boxes||[]){
-  const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2,fwd=forward(p.yaw),rt=right(p.yaw);
-  // Evaluate the actual tilted body plane at the overlapping deck section,
-  // not the vehicle centre at the bottom of a ramp. A deck below the wheels
-  // supports the ride; a separate overhead deck still blocks insufficient clearance.
-  const d={x:cx-p.x,z:cz-p.z},atY=p.y+clamp(dot(d,fwd),-shape.l/2,shape.l/2)*Math.sin(p.pitch||0)+clamp(dot(d,rt),-shape.w/2,shape.w/2)*Math.sin(p.roll||0);
-  if(b.kind==='transport-deck'&&atY>=b.maxY-(p.groundKind==='road'?.42:.18))continue;
-  if(b.kind==='transport-median'&&b.maxY-atY<=.22)continue; // low mountable raised kerb
-  if(b.maxY-atY<.075||b.minY>atY+shape.h)continue;
-  const obstacle={x:cx,z:cz,y:b.minY,yaw:b.groundYaw??0},f={w:b.groundWidth??b.maxX-b.minX,l:b.groundLength??b.maxZ-b.minZ,h:b.maxY-b.minY};
-  if(obb({...p,y:atY},obstacle,shape,f))return {...obstacle,bounds:b};
- }return null;
+function staticRideObstacle(p,shape,b){
+ const cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2,fwd=forward(p.yaw),rt=right(p.yaw);
+ // Evaluate the actual tilted body plane at the overlapping deck section,
+ // not the vehicle centre at the bottom of a ramp. A deck below the wheels
+ // supports the ride; a separate overhead deck still blocks insufficient clearance.
+ const d={x:cx-p.x,z:cz-p.z},atY=p.y+clamp(dot(d,fwd),-shape.l/2,shape.l/2)*Math.sin(p.pitch||0)+clamp(dot(d,rt),-shape.w/2,shape.w/2)*Math.sin(p.roll||0);
+ if(b.kind==='transport-deck'&&atY>=b.maxY-(p.groundKind==='road'?.42:.18))return null;
+ if(b.kind==='transport-median'&&b.maxY-atY<=.22)return null;
+ if(b.maxY-atY<.075||b.minY>atY+shape.h)return null;
+ const obstacle={x:cx,z:cz,y:b.minY,yaw:b.groundYaw??0},f={w:b.groundWidth??b.maxX-b.minX,l:b.groundLength??b.maxZ-b.minZ,h:b.maxY-b.minY};
+ return{obstacle,f,atY,bounds:b};
 }
+function staticCollision(p,shape,boxes,physics=null){
+ for(const b of boxes||[]){const q=staticRideObstacle(p,shape,b);if(!q||!obb({...p,y:q.atY},q.obstacle,shape,q.f))continue;
+  // A broad AABB corner is not a solid wall when the surveyed footprint
+  // and the actual WASM narrow phase independently agree it is empty.
+  // Only building survey corners may override the old fallback; never
+  // waive decks, medians, people, traffic, or unknown collision failures.
+  if((b.kind===undefined||b.kind==='building')&&Array.isArray(b.corners)&&b.corners.length>=3&&physics?.engine==='rapier3d'&&typeof physics.overlap==='function'){
+   try{if(physics.overlap({position:{x:p.x,y:p.y,z:p.z},shape:physicsShape(shape),boxes:[b],yaw:p.yaw})===null)continue;}catch{/* retain proven conservative fallback */}
+  }
+  return {...q.obstacle,bounds:b};
+ }
+ return null;
+}
+const physicsShape=s=>({kind:'box',width:s.w,height:s.h,depth:s.l,offsetY:s.h/2});
+function groundSweep(physics,prev,body,shape,boxes,traffic){
+ if(typeof physics?.sweep!=='function')return null;
+ const from={x:prev.x,y:prev.y-.1,z:prev.z},to={x:body.x,y:body.y,z:body.z};
+ // Exact same supporting-deck / mountable-median rejection as the
+ // wheel-plane/OBB controller. Only actual blocking solids reach the cast.
+ const blockers=(boxes||[]).filter(b=>staticRideObstacle(body,shape,b));
+ const obstacles=[];
+ for(const v of traffic){const p=v?.pose;if(!p?.visible||!v.shape||Math.hypot(p.x-body.x,p.z-body.z)>9)continue;
+  obstacles.push({id:v.id,kind:v.kind||'vehicle',position:{x:p.x,y:p.y,z:p.z},shape:physicsShape(v.shape),yaw:p.yaw||0,source:v});
+ }
+ const hit=physics.sweep({from,to,shape:physicsShape(shape),boxes:blockers,obstacles,yaw:body.yaw,fromYaw:prev.yaw||0,toYaw:body.yaw});
+ if(!hit||!Number.isFinite(hit.toi)||hit.toi<0||hit.toi>1)return null;
+ // The adapter may return its input object, its original source, or an id.
+ const raw=hit.obstacle,source=raw?.source??raw,kind=hit.kind??raw?.kind??source?.kind;
+ const other=traffic.find(v=>v===source||v===raw||v.id!==undefined&&(hit.id===v.id||raw?.id===v.id));
+ const b=source?.bounds??source?.box??source;
+ const bound=blockers.find(v=>v===b||v.id!==undefined&&(hit.id===v.id||b?.id===v.id));
+ const q=bound?staticRideObstacle(body,shape,bound):null;
+ return{...hit,kind:kind??(other?'vehicle':bound?.kind??'building'),other,wall:q?{...q.obstacle,bounds:bound}:null};
+}
+function impactNormal(hit,body,target,velocity){
+ const raw=hit?.normal,rawLength=Math.hypot(raw?.x??0,raw?.y??0,raw?.z??0);
+ // The adapter provides an outward world normal. Preserve vertical contact
+ // too: only its horizontal component can produce a ground-ride rebound.
+ if(Number.isFinite(rawLength)&&rawLength>.001)return{x:(raw.x??0)/rawLength,y:(raw.y??0)/rawLength,z:(raw.z??0)/rawLength};
+ const x=body.x-target.x,z=body.z-target.z,length=Math.hypot(x,z);
+ if(length<.001){const n=Math.hypot(velocity.x,velocity.z)||1;return{x:-velocity.x/n,y:0,z:-velocity.z/n};}
+ return{x:x/length,y:0,z:z/length};
+}
+
 const DRIVE_KINDS=new Set(['road','sidewalk','flyover','bridge','raised road','ground','quay','plaza','landing pad','junction','walk path','metro footpath','marina pier']);
 export function resolveGroundRideSurface(x,z,expectedY,{surface,terrain,bounds,authored}={}){
  if(bounds&&(x<bounds.minX||x>bounds.maxX||z<bounds.far||z>bounds.near))return null;
@@ -76,8 +118,8 @@ export function rideTraction(kind,weather='clear'){
  if(kind==='sidewalk')return {accel:.67,brake:.58,turn:.75,speed:.78};
  return {accel:.78,brake:.65,turn:.86,speed:.88};
 }
-export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear'}={}){
- const shape=groundShape(mode);dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
+export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear',physics=null}={}){
+ const shape=groundShape(mode),hasPhysics=typeof physics?.sweep==='function';dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
  const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather),limit=speedLimit(mode,road,s.groundKind,s.rideDamage)*traction.speed,throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
  if(input.boost&&limit<shape.max-.1)onRule('speed-limit');
@@ -100,12 +142,39 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
    const turned={...prev,yaw},rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break}
   Object.assign(candidate,ground);if(ground.slowKerb){speed=clamp(speed,-2,2.8);onRule('slow-kerb');}
   const body={...candidate,y:candidate.y-.1};
-  const wall=staticCollision(body,shape,staticBoxes);
+  const swept=groundSweep(physics,prev,body,shape,staticBoxes,traffic);
+  const wall=staticCollision(body,shape,staticBoxes,swept?null:physics);
   let other=null;for(const v of traffic){if(!v?.pose?.visible)continue;const p=v.pose;if(Math.hypot(p.x-body.x,p.z-body.z)>9)continue;if(obb(body,p,shape,v.shape)){other=v;break}}
-  if(wall||other){const target=other?.pose||wall,relative=other?relativeRideImpact(yaw,speed,other.pose.yaw||0,other.pose.velocity||0):Math.abs(speed);const side=damageDirection(body,target);
-   if(mode==='car'&&relative>.75&&(s.lastImpactAt===undefined||now-s.lastImpactAt>.45)){s.rideDamage=applyRideDamage(s.rideDamage,side,relative);s.lastImpactAt=now;onImpact({other,wall,side,impact:relative,player:body,npcSide:other?damageDirection(other.pose,body):null});}
-   // Stay at previous non-overlapping pose. No object tunneling/repeated impacts.
-   speed=0;hit=true;const turned={...prev,yaw};const rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break;
+  if(wall||other||swept){
+   // Preserve the adapter's earliest TOI when it identifies a real obstacle,
+   // otherwise use the proven substep OBB endpoint for a robust fallback.
+   const contactedOther=swept?swept.other??(!swept.wall?other:null):other,contactedWall=swept?swept.wall??(!swept.other?wall:null):wall;
+   const kind=swept?.kind??contactedOther?.kind??contactedWall?.bounds?.kind??(contactedOther?'vehicle':'building');
+   const person=kind==='person'||contactedOther?.kind==='person'||contactedWall?.bounds?.kind==='person';
+   const target=contactedOther?.pose||contactedWall||{x:body.x+f.x*Math.sign(speed||1),z:body.z+f.z*Math.sign(speed||1)};
+   const relative=contactedOther?relativeRideImpact(yaw,speed,contactedOther.pose.yaw||0,contactedOther.pose.velocity||0):Math.abs(speed),side=damageDirection(body,target);
+   const velocity={x:f.x*speed,z:f.z*speed},normal=impactNormal(swept,body,target,velocity);
+   if(person){onRule('yield');}else if(mode==='car'&&relative>.75&&(s.lastImpactAt===undefined||now-s.lastImpactAt>.45)){
+    s.rideDamage=applyRideDamage(s.rideDamage,side,relative);s.lastImpactAt=now;
+    const event={other:contactedOther||null,wall:contactedWall||null,side,impact:relative,player:body,npcSide:contactedOther?damageDirection(contactedOther.pose,body):null};
+    if(hasPhysics)Object.assign(event,{normal,toi:swept?.toi??1,kind,surface:contactedWall?.bounds?.kind??(contactedOther?'vehicle':kind)});
+    onImpact(event);
+   }
+   // Keep the last non-overlapping pose. Optional Rapier cast allows a small
+   // contact-limited advance on the validated wheel plane without tunneling.
+   if(swept&&swept.toi>0){
+    const distance=Math.hypot(body.x-prev.x,body.z-prev.z),t=clamp(swept.toi-(distance>.001?.035/distance:.1),0,1);
+    if(t>0){const p={...prev,x:prev.x+(body.x-prev.x)*t,z:prev.z+(body.z-prev.z)*t,yaw:(prev.yaw||0)+(yaw-(prev.yaw||0))*t},g=physicalSurface(p,shape,surfaceAt,prev,speed,mode);
+     if(!g.blocked&&!staticCollision({...p,...g,y:g.y-.1},shape,staticBoxes,physics)&&!traffic.some(v=>v.pose?.visible&&obb({...p,...g,y:g.y-.1},v.pose,shape,v.shape)))Object.assign(s,{x:p.x,z:p.z,yaw:p.yaw},g);
+    }
+   }
+   // Restitution has no steering impulse, no uncontrolled ragdoll, and a
+   // bounded speed projected back onto the existing drive direction.
+   const incoming=Math.max(0,-dot(velocity,normal)),bounce=hasPhysics&&!person&&incoming>.8&&(s.lastReboundAt===undefined||now<s.lastReboundAt||now-s.lastReboundAt>.35)?clamp(incoming*.18*Math.abs(dot(f,normal)),0,1.05):0;
+   if(bounce>.08){speed=-Math.sign(speed)*bounce;s.lastReboundAt=now;}else speed=0;
+   hit=true;
+   if(!hasPhysics){const turned={...prev,yaw};const rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);}
+   break;
   }
   Object.assign(s,candidate);if(s.groundKind==='sidewalk'){speed=clamp(speed,-2,2.8);onRule('sidewalk');}
  }
