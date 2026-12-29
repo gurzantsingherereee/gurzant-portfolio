@@ -1,0 +1,46 @@
+/* Scoped original AIR phone. Existing modal/inert/focus rules remain authoritative. */
+.drone-interface .flight-dialog:has(.air-phone-shell){width:min(480px,calc(100% - var(--air-left) - var(--air-right)));padding:clamp(13px,2.7vw,23px);max-height:calc(100% - var(--air-top) - var(--air-bottom));border-radius:18px;background:#101d24f5}
+.drone-interface .air-phone-shell{display:grid;gap:11px;font-size:13px;color:#ecf2ef}
+.drone-interface .air-phone-shell :is(p,h3,h4){margin:0}
+.drone-interface .air-phone-kicker{color:#ffa36e;letter-spacing:.14em;font-weight:800;font-size:10px}
+.drone-interface .air-phone-body{display:grid;gap:12px;min-width:0}
+.drone-interface .air-phone-home-title,.drone-interface .air-phone-app-title{font-size:22px;line-height:1.1;letter-spacing:-.025em}
+.drone-interface .air-phone-note{font-size:12px;line-height:1.45;color:#c0d0ce}
+.drone-interface .air-phone-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.drone-interface .air-phone-stats>div{border:1px solid #e1f0ed20;border-radius:9px;padding:9px 7px;background:#1a3037;min-width:0}
+.drone-interface .air-phone-stats small{display:block;color:#bfcecd;font-size:9px;line-height:1.2;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+.drone-interface .air-phone-stats b{display:block;color:#ffb480;font-size:16px;margin-top:3px;overflow-wrap:anywhere}
+.drone-interface .air-phone-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.drone-interface .air-phone-app{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;min-height:102px;margin:0!important;padding:10px 7px;text-align:left;background:#20343a;border:1px solid #e8f1ee28;border-radius:12px;overflow-wrap:anywhere}
+.drone-interface .air-phone-app svg,.drone-interface .air-phone-contact svg{width:27px;height:27px;flex-shrink:0;color:#ffa36e}
+.drone-interface .air-phone-app b{font-size:13px;line-height:1.1}
+.drone-interface .air-phone-app small{font-size:10px;letter-spacing:0;line-height:1.3;font-weight:500;color:#bdcecb}
+.drone-interface .air-phone-app:not(:disabled):is(:hover,:focus-visible){background:#28464b;border-color:#ffa36e}
+.drone-interface .air-phone-shell button:disabled{opacity:.56;cursor:not-allowed}
+.drone-interface .air-phone-footnote{font-size:10px;line-height:1.4;color:#b4c3c2}
+.drone-interface .air-phone-subhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.drone-interface .air-phone-back{min-height:44px;margin:0!important;padding:7px 11px;flex:0 0 auto;color:#ffd2ac}
+.drone-interface .air-phone-station-list{display:grid;gap:6px}
+.drone-interface .air-phone-station,.drone-interface .air-phone-action{display:flex;align-items:center;width:100%;text-align:left;min-height:44px;margin:0!important;padding:11px 12px;background:#20343a;color:#eef5f2;border:1px solid #e8f1ee30;border-radius:9px;font-size:13px;text-decoration:none;overflow-wrap:anywhere}
+.drone-interface .air-phone-station[aria-pressed=true]{background:#2b464b;border-color:#ffa36e;color:#ffd5b4}
+.drone-interface .air-phone-contact,.drone-interface .air-phone-wallet{display:grid;gap:8px;border:1px solid #e8f1ee28;border-radius:14px;padding:14px;background:#20343a}
+.drone-interface .air-phone-contact h4{font-size:18px}
+.drone-interface .air-phone-wallet small{font-size:10px;color:#ffb480}
+.drone-interface .air-phone-wallet strong{font-size:clamp(32px,9vw,47px);line-height:1;color:#ffb480;overflow-wrap:anywhere}
+.drone-interface .air-phone-wallet p{font-size:12px;line-height:1.4;color:#c1d1cf}
+.drone-interface .air-phone-live{font-size:11px;color:#ffd5b4}
+.drone-interface .air-phone-live:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:350px){.drone-interface .air-phone-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.drone-interface .air-phone-app{min-height:88px}}
+
+.drone-interface .air-phone-ledger{display:grid;gap:4px;list-style:none;padding:0;margin:0;max-height:none;overflow:visible}
+.drone-interface .air-phone-ledger li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;padding:9px;background:#20343a;border-radius:8px;margin:0;overflow-wrap:anywhere}
+.drone-interface .air-phone-ledger li b{color:#ffb480;flex-shrink:0}
+.drone-interface .air-phone-ledger-title{font-size:14px}
+.drone-interface .air-phone-danger:not(:disabled){border-color:#ff8f7b;color:#ffc2b5}
+/* The last app is a compact full-width settings row, not an orphan tile.
+   Keep the existing Close affordance reachable at short phone heights. */
+.drone-interface .flight-dialog:has(.air-phone-shell)>h2{margin:0 0 12px}
+.drone-interface .flight-dialog:has(.air-phone-shell)>[data-dialog-close]{position:sticky;bottom:0;display:block;width:100%;min-height:44px;margin:9px 0 0;background:#19343b;color:#f1f5f1;z-index:2}
+.drone-interface .air-phone-grid [data-phone-app=settings]{grid-column:1/-1;flex-direction:row;align-items:center;min-height:54px;gap:9px}
+.drone-interface .air-phone-grid [data-phone-app=settings] small{margin-left:auto}
+@media(max-width:400px){.drone-interface .air-phone-app:not([data-phone-app=settings]){min-height:94px}}

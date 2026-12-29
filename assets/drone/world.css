@@ -424,3 +424,13 @@
 .drone-interface .air-start-dialog :is(.air-hub-actions button,.air-hub-extras button,[data-dialog-close]){min-height:44px}
 @media(pointer:coarse){.drone-interface .game-hud [data-game-cancel]{min-height:44px}}
 @media(pointer:coarse) and (orientation:landscape) and (max-height:480px) and (max-width:480px){.drone-interface .game-hud{top:calc(var(--air-top) + 132px)}}
+
+/* Phase 2 core status is compact, never a second topology or artwork overlay. */
+.drone-interface .air-core-status{display:block;margin-top:3px;font:600 9px/1.2 system-ui,sans-serif;color:#d6e0e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drone-interface .air-debug{position:absolute;z-index:8;left:50%;bottom:calc(var(--air-bottom) + 5px);transform:translateX(-50%);max-width:90%;padding:5px 9px;background:#121d2cef;color:#f5fafb;border-radius:6px;font:11px/1.3 monospace;pointer-events:none;text-align:center;overflow-wrap:anywhere}
+.drone-interface .air-debug[hidden]{display:none}
+@media(max-width:430px){.drone-interface .air-core-status{font-size:8px;max-width:100%}}
+.drone-interface .air-audio-settings{display:grid;gap:12px}
+.drone-interface .air-audio-slider{display:grid;grid-template-columns:minmax(100px,1fr) minmax(82px,1fr) 34px;align-items:center;gap:8px;min-height:44px;color:#edf1f3}
+.drone-interface .air-audio-slider input{width:100%;min-width:0;accent-color:#ff864b}
+.drone-interface .air-audio-slider output{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}

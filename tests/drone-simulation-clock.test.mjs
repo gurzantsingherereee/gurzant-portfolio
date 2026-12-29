@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createSimulationClock,SIMULATION_STEP,MAX_SIMULATION_STEPS} from '../assets/drone/simulation-clock.js';
+test('fixed 60 Hz steps across 30, 60, 90, 120 and 144 Hz drawing',()=>{for(const fps of [30,60,90,120,144]){const c=createSimulationClock();let n=0;for(let i=0;i<fps*10;i++)n+=c.consume(1/fps);assert.equal(n,600,fps+' Hz');assert.ok(c.remainder<1e-7)}});
+test('large stall is bounded, fractional carry and visibility reset',()=>{const c=createSimulationClock();assert.equal(c.consume(1/120),0);assert.equal(c.consume(1/120),1);assert.ok(c.consume(500)<=MAX_SIMULATION_STEPS);assert.ok(c.remainder<SIMULATION_STEP);c.reset();assert.equal(c.remainder,0);assert.equal(c.consume(0),0);assert.equal(c.consume(NaN),0);assert.ok(SIMULATION_STEP<.05)});

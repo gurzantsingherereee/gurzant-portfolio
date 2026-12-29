@@ -1,8 +1,5 @@
 import {DISTRICTS,CONTACT,distanceToPad} from './flight.js';
-export const SAVE_KEY='gurzant-air-v2';
-const blank=()=>({stamps:[],bestRace:null,deliveries:0,posters:[],photos:0,bestDance:0,observations:{},colour:'original',trail:false,secrets:[],reviewed:[],gallery:[],mission:null,radio:'off'});
-export function readProgress(storage){try{const x=JSON.parse(storage.getItem(SAVE_KEY)||'null');return {...blank(),...(x&&typeof x==='object'?x:{}),stamps:Array.isArray(x?.stamps)?x.stamps:[],posters:Array.isArray(x?.posters)?x.posters:[],secrets:Array.isArray(x?.secrets)?x.secrets:[],reviewed:Array.isArray(x?.reviewed)?x.reviewed:[],gallery:Array.isArray(x?.gallery)?x.gallery:[]}}catch{return blank()}}
-export function saveProgress(storage,p){try{storage.setItem(SAVE_KEY,JSON.stringify(p));return true}catch{return false}}
+export {SAVE_KEY,readProgress,saveProgress} from './save-manager.js';
 export function stamp(progress,id){if(!progress.stamps.includes(id))progress.stamps.push(id);return progress.stamps.length}
 export const rewards=p=>({colours:p.stamps.length>=3,trail:p.stamps.length>=5,fireworks:p.stamps.length>=7});
 // Existing route, surveyed over the rebuilt central roofs. The maximum physical

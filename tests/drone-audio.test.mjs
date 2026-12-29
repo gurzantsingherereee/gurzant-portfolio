@@ -10,7 +10,7 @@ class Context{
  tick(t){this.currentTime=t;for(const n of this.nodes)if(n.stopAt!==undefined&&n.stopAt<=t&&n.onended)n.onended()}
 }
 const settle=async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();};
-function world({hidden=false}={}){const listeners=new Map();Context.instances.length=0;globalThis.window={AudioContext:Context,document:{hidden},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k,f){if(listeners.get(k)===f)listeners.delete(k)}};return{listeners,fire(k){listeners.get(k)?.()}}}
+function world({hidden=false}={}){const listeners=new Map(),timers=new Map();let nextTimer=0;Context.instances.length=0;globalThis.window={AudioContext:Context,document:{hidden},addEventListener(k,f){listeners.set(k,f)},removeEventListener(k,f){if(listeners.get(k)===f)listeners.delete(k)},setInterval(f,ms){const id=++nextTimer;timers.set(id,{f,ms});return id},clearInterval(id){timers.delete(id)}};return{listeners,timers,fire(k){listeners.get(k)?.()},pulse(){for(const {f} of [...timers.values()])f()}}}
 test('import creates no audio; blocked resume remains quiet, trusted later gesture invokes a fresh resume and unlocks',async()=>{
  const w=world();assert.equal(Context.instances.length,0);const audio=createFlightAudio(),c=Context.instances[0];assert.equal(c.resumeCount,1);assert.equal(audio.metrics().state,'suspended');assert.equal(audio.metrics().master,0);
  audio.radio('pulse');audio.ambient({dogs:1,club:1});audio.effect('takeoff');assert.equal(audio.metrics().activeVoices,0);
@@ -48,4 +48,31 @@ test('hidden initial mount and unsupported environments stay silent and recover 
 
 test('permanently pending browser resume cannot accumulate unbounded requests on game input',async()=>{
  const w=world(),audio=createFlightAudio(),c=Context.instances[0];for(let i=0;i<100;i++)w.fire('pointerdown');assert.equal(c.resumeCount,2);assert.equal(audio.metrics().pendingResumes,2);assert.equal(audio.metrics().master,0);await audio.close();
+});
+
+test('three separate signal paths, category zero cancels only its own voices and global mute preserves the mix',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('pointerdown');await settle();
+ const [master,music,effects,ambience]=c.nodes;
+ assert.equal(music.next,master);assert.equal(effects.next,master);assert.equal(ambience.next,master);assert.equal(master.next,c.destination);
+ audio.radio('pulse');audio.ambient({water:1,traffic:.7,train:.45,rain:1,dogs:1,club:1});audio.motor(9,true,'car');audio.effect('impact',{speed:9});audio.step(2,'sidewalk');
+ let m=audio.metrics();assert(m.voicesByChannel.music>0&&m.voicesByChannel.ambience>0&&m.voicesByChannel.effects>0);
+ assert(c.nodes.some(n=>n.next===effects&&n.frequency.events.some(e=>e[0]==='target')),'motor filter reaches effects bus');
+ const old=m.voicesByChannel;audio.channelVolume('music',0);
+ assert.equal(music.gain.value,0);assert.equal(audio.metrics().voicesByChannel.music,0);assert.equal(audio.metrics().voicesByChannel.effects,old.effects);assert.equal(audio.metrics().voicesByChannel.ambience,old.ambience);
+ audio.channelVolume('ambience',0);assert.equal(ambience.gain.value,0);assert.equal(audio.metrics().voicesByChannel.ambience,0);assert.equal(audio.metrics().voicesByChannel.effects,old.effects);
+ audio.channelVolume('effects',0);assert.equal(effects.gain.value,0);assert.equal(audio.metrics().activeVoices,0);
+ c.tick(8);audio.ambient({dogs:1,club:1,rain:1});audio.effect('impact',{speed:8});audio.step(3,'road');assert.equal(audio.metrics().activeVoices,0);
+ audio.mix({music:.4,effects:.65,ambience:.2});assert.deepEqual(audio.metrics().channels,{music:.4,effects:.65,ambience:.2});assert.equal(music.gain.value,.4);assert.equal(effects.gain.value,.65);assert.equal(ambience.gain.value,.2);
+ audio.channelVolume('bad',0);audio.channelVolume('effects',NaN);assert.equal(effects.gain.value,.65);
+ audio.mute(true);assert.equal(master.gain.value,0);assert.deepEqual(audio.metrics().channels,{music:.4,effects:.65,ambience:.2});assert.equal(w.timers.size,0);
+ audio.mute(false);assert.equal(master.gain.value,.054);assert.equal(w.timers.size,1);assert.deepEqual(audio.metrics().channels,{music:.4,effects:.65,ambience:.2});await audio.close();assert.equal(w.timers.size,0);
+});
+test('one music timer schedules original patterns without frame updates, skips stalled beats and stops on channel zero, hidden or Exit',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('pointerdown');await settle();assert.equal(w.timers.size,0);
+ audio.radio('pulse');assert.equal(w.timers.size,1);assert([...w.timers.values()].every(t=>t.ms===80));
+ const first=audio.metrics().scheduled;c.tick(.45);w.pulse();assert(audio.metrics().scheduled>first,'radio progressed without any ambient render calls');
+ audio.ambient({club:1});assert.equal(w.timers.size,1);const before=audio.metrics().scheduled;c.tick(200);w.pulse();assert(audio.metrics().scheduled-before<=6,'no catch-up burst after stalled frame');
+ audio.channelVolume('music',0);assert.equal(w.timers.size,0);assert.equal(audio.metrics().voicesByChannel.music,0);
+ audio.channelVolume('music',1);assert.equal(w.timers.size,1);audio.visible(false);assert.equal(w.timers.size,0);audio.visible(true);await settle();assert.equal(w.timers.size,1);
+ audio.radio('off');audio.ambient({});assert.equal(w.timers.size,0);audio.radio('desi');assert.equal(w.timers.size,1);await audio.close();assert.equal(w.timers.size,0);
 });

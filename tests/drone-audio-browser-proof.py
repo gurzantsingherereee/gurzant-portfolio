@@ -38,6 +38,21 @@ window.rms=()=>{const c=window.contexts.at(-1),g=window.outputs.at(-1);if(!windo
                 page.evaluate("audio.mute(true);audio.radio('pulse');audio.ambient({club:1,dogs:1});audio.effect('impact',{speed:8});");page.wait_for_timeout(160)
                 muted=page.evaluate('({rms:rms(),metrics:audio.metrics()})');assert muted['rms']<1e-4 and muted['metrics']['activeVoices']==0
                 page.evaluate("audio.mute(false);audio.motor(10,true,'bike');audio.ambient({club:1});");page.wait_for_timeout(450);restored=page.evaluate('rms()');assert restored>0.0008,restored
+                page.evaluate("audio.mix({music:0,effects:0,ambience:0});audio.radio('pulse');audio.ambient({water:1,traffic:1,train:1,rain:1,club:1,dogs:1});")
+                page.wait_for_timeout(160);zero=page.evaluate('rms()');assert zero<1e-4,zero
+                page.evaluate("audio.channelVolume('effects',1)");page.wait_for_timeout(450);effect_rms=page.evaluate('rms()');assert effect_rms>0.0008,effect_rms
+                page.evaluate("audio.channelVolume('effects',0);audio.channelVolume('ambience',1)");page.wait_for_timeout(450);ambience_rms=page.evaluate('rms()');assert ambience_rms>0.0001,ambience_rms
+                page.evaluate("audio.channelVolume('ambience',0);audio.ambient({});audio.channelVolume('music',1)");before_music=page.evaluate('audio.metrics().scheduled')
+                # Do not call ambient(), motor() or a render frame. The real
+                # native audio-clock timer must advance the existing radio.
+                music_rms=[]
+                for _ in range(7):
+                    page.wait_for_timeout(155);music_rms.append(page.evaluate('rms()'))
+                assert max(music_rms)>0.0001,music_rms
+                assert page.evaluate('audio.metrics().scheduled')>before_music
+                page.evaluate("audio.channelVolume('music',0)");page.wait_for_timeout(160);category_zero=page.evaluate('rms()')
+                assert category_zero<1e-4 and not page.evaluate('audio.metrics().musicTimerActive')
+                page.evaluate("audio.radio('off');audio.mix({music:1,effects:1,ambience:1})")
                 page.evaluate("audio.visible(false)");page.wait_for_function("audio.metrics().state==='suspended'");assert page.evaluate('audio.metrics().activeVoices')==0
                 page.evaluate("audio.visible(true)");page.wait_for_function("audio.metrics().state==='running'");page.evaluate("audio.motor(6,true,'boat')");page.wait_for_timeout(450);assert page.evaluate('rms()')>0.0008
                 page.evaluate("audio.effect('arrival');audio.close()");page.wait_for_function("contexts[0].state==='closed'");closed=page.evaluate('audio.metrics()');assert closed['persistentSources']==0 and closed['activeVoices']==0
@@ -52,6 +67,6 @@ window.rms=()=>{const c=window.contexts.at(-1),g=window.outputs.at(-1);if(!windo
                     assert before['activeVoices']==0 and before['master']==0
                     blocked_page.locator('#gesture').click();blocked_page.wait_for_function("audio.metrics().state==='running'",timeout=10000)
                 blocked_page.evaluate('audio.close()');blocked_page.wait_for_function("contexts[0].state==='closed'");blocked_browser.close()
-                reports.append({'mobilePortrait':mobile,'liveRMS':live,'muteRMS':muted['rms'],'unmuteRMS':restored,'nativeAutoplayBlocked':blocked,'exitContextsClosed':2,'errors':errors})
+                reports.append({'mobilePortrait':mobile,'liveRMS':live,'muteRMS':muted['rms'],'unmuteRMS':restored,'categoryRMS':{'allZero':zero,'effectsOnly':effect_rms,'ambienceOnly':ambience_rms,'musicOnlyPeak':max(music_rms),'musicOff':category_zero},'nativeAutoplayBlocked':blocked,'exitContextsClosed':2,'errors':errors})
     finally:server.shutdown()
     print(json.dumps({'nativeAudio':reports,'physicalDevice':'not measured'}))
