@@ -14,9 +14,23 @@ gabled, setback and chamfered shells, within the source model envelope. All
 existing GLB transforms, building/district locations, collision data and
 detail-selection budgets are unchanged. The map is loaded asynchronously
 only after Drone Mode initializes. While loading, or if the atlas cannot
-decode, tinted profile shells remain visible; the same original close-range
-GLBs continue loading independently. One shared texture/material per scene is
-released at exit, including a late-arriving load.
+decode, a tiny synchronous texture from the exact same original atlas remains
+visible; the original close-range GLBs continue independently. No tint-only
+proxy flash. One shared texture/material per scene is released at Exit,
+including a late-arriving full atlas load. The fallback is disposed as soon
+as the original full-resolution image is ready.
+
+The embedded `proxy-atlas-fallback.json` is a derivative of the unchanged
+original WebP (SHA-256 in its manifest; verified in the proof). It has the same
+14×5 tile layout and UVs; each 80px tile is resized individually to 20px with
+Pillow Lanczos, then the 200×140 result is quantized to 96 colors using
+MEDIANCUT without dithering. The manifest stores palette RGB and pixel indices
+as base64; the runtime expands them to 112,000 RGBA bytes with bottom-up row
+order matching Three's default WebP upload. Approximate GPU mip-chain memory:
+149,333 bytes. No extra texture request, artwork, model, geometry, licence or
+draw pass. The fallback inherits the original asset provenance and permission
+documented above; it is not a separate third-party asset. Original source
+model backs with no windows are not artificially changed.
 
 - Compressed file: 83,384 bytes. Decoded RGBA: 1,792,000 bytes; approximate
   GPU mip-chain allocation: 2,389,333 bytes.

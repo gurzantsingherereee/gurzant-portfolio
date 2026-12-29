@@ -7,6 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {buildBodyPoses} from './player-body-pose.js';
 import {fitHumanGait,soleOffset} from './human-gait.js';
+import {buildPlayerRunGait,RUN_SPEED,RUN_NOMINAL_SPEED,runFlightHeight} from './player-run-gait.js';
 import {buildExplorerGarments,refinePersonalHead,groomExplorerHead} from './explorer-outfit.js';
 import shoeProfiles from './humans/sole-contacts.json' with {type:'json'};
 const p=(x,y,z)=>new T.Vector3(x,y,z),standard=(c,r=.78)=>new T.MeshStandardMaterial({color:c,roughness:r});
@@ -170,10 +171,12 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
    mixer.stopAllAction();current=null;blend=null;last=null;model.position.copy(basePosition);model.quaternion.copy(baseRotation);
    for(const [o,p,q,s] of rest){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s)}model.updateMatrixWorld(true)
   }
-  function action(name){if(!actions.has(name)){const clip=animations.find(c=>c.name===name);if(!clip)throw Error('Required motion '+name+' unavailable');actions.set(name,mixer.clipAction(fitHumanGait(clip,gltf.scene)))}return actions.get(name)}
-  function ground(){
-   let offset=0,weight=0;for(const [name,a] of actions){const w=a.isScheduled()&&a.enabled?a.getEffectiveWeight():0;if(!w)continue;offset+=w*soleOffset(sole?.[name],a.time/a.getClip().duration);weight+=w}
-   model.position.y=basePosition.y-.025+(weight?offset/weight:0)
+  let runGait=null;
+  function action(name){if(!actions.has(name)){if(name==='run'){if(!runGait)runGait=buildPlayerRunGait(model);actions.set(name,mixer.clipAction(runGait.clip));return actions.get(name)}const clip=animations.find(c=>c.name===name);if(!clip)throw Error('Required motion '+name+' unavailable');actions.set(name,mixer.clipAction(fitHumanGait(clip,gltf.scene)))}return actions.get(name)}
+  function ground(contactTransition=false){
+   let offset=0,weight=0;for(const [name,a] of actions){const w=a.isScheduled()&&a.enabled?a.getEffectiveWeight():0;if(!w)continue;offset+=w*soleOffset(name==='run'?runGait?.soles:sole?.[name],a.time/a.getClip().duration);weight+=w}
+   model.position.y=basePosition.y-.025+(weight?offset/weight:0);
+   if(contactTransition&&runGait){const run=actions.get('run'),w=run?.isScheduled()&&run.enabled?run.getEffectiveWeight():0;const support=runGait.floor+(w?runFlightHeight(run.time/run.getClip().duration)*w:0);const parentY=model.parent?.getWorldPosition(p(0,0,0)).y||0,lowest=runGait.lowestShoe();if(Number.isFinite(lowest))model.position.y+=parentY+support-lowest}
   }
   function moveTo(name){
    const next=action(name);if(next===current)return;const previous=new Map();for(const a of actions.values())previous.set(a,a.isScheduled()&&a.enabled?a.getEffectiveWeight():0);
@@ -188,13 +191,15 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
   function walk(time,speed=0){
    if(['sit','crouch','jump'].includes(active))stand();
    const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);last=time;
-   moveTo(speed>.15?'walk':'idle');current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.38,1.8):1;
+   const moving=speed>.15,running=speed>=(active==='run'?RUN_SPEED-.20:RUN_SPEED);
+   moveTo(running?'run':moving?'walk':'idle');current.timeScale=running?T.MathUtils.clamp(speed/RUN_NOMINAL_SPEED,.68,1.45):moving?T.MathUtils.clamp(speed/.95,.38,1.8):1;
+   const contactTransition=!!blend&&(active==='run'||(blend.from.get(actions.get('run'))||0)>0);
    if(blend){blend.elapsed+=delta;const u=Math.min(1,blend.elapsed/.20),w=u*u*(3-2*u);for(const [a,v] of blend.from){a.setEffectiveWeight(v+(Number(a===current)-v)*w);if(u===1&&a!==current)a.stop()}if(u===1)blend=null}
-   mixer.update(delta);ground()
+   mixer.update(delta);ground(contactTransition)
   }
   function stand(){resetPose();moveTo('idle');current.time=.34;mixer.update(0);ground();active='idle';model.updateMatrixWorld(true)}
   function seat(pose){resetPose();const contact=pose(model);active='riding';return contact}
-  stand();
+  stand();runGait=buildPlayerRunGait(model);
   return {root:model,selection,walk,stand,seat,perform,get pose(){return active},dispose}
  }catch(e){dispose();throw e}
 }

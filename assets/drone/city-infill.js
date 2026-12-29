@@ -4,7 +4,7 @@ import infillUrl from './infill/infill.glb?url';
 import towerUrl from './infill/east-bank-towers.glb.bin?url';
 import EAST_BANK_TOWERS from './infill/east-bank-tower-bounds.json';
 import {INFILL_MODELS} from './infill-layout.js';
-import {createInfillProxyGeometry,createInfillProxyMaterial,INFILL_PROXY_ATLAS_BYTES,INFILL_PROXY_GPU_MIP_BYTES} from './infill-proxy.js';
+import {createInfillProxyGeometry,createInfillProxyMaterial,INFILL_PROXY_ATLAS_BYTES,INFILL_PROXY_GPU_MIP_BYTES,INFILL_PROXY_FALLBACK_BYTES,INFILL_PROXY_FALLBACK_GPU_MIP_BYTES} from './infill-proxy.js';
 import {createFacadeMaterialKit} from './facade-materials.js';
 import {CITY_CHUNK_METRES,STREAM_BUDGETS,streamBudget,altitudeDetail} from './streaming-policy.js';
 
@@ -63,7 +63,7 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  const stat={buildings:placements.length,buckets:buckets.length,instancedMeshes:0,proxyMeshes:0,totalTriangles:0,activeBuckets:0,activeBuildings:0,fullDetailBuildings:0,proxyBuildings:0,detailBudget:0,detailRadius:0,activeTriangles:0,activeDetailedTriangles:0,activeProxyTriangles:0,activeMeshes:0,matrixUpdates:0,loadedKits:[],requestedKits:[],failedKits:[]};
  Object.assign(root.userData,stat);
  const proxyStyle=createInfillProxyMaterial(),proxyMaterial=proxyStyle.material;
- stat.proxyTextureBytes=INFILL_PROXY_ATLAS_BYTES;stat.proxyMipmappedGPUBytes=INFILL_PROXY_GPU_MIP_BYTES;
+ stat.proxyTextureBytes=INFILL_PROXY_ATLAS_BYTES;stat.proxyMipmappedGPUBytes=INFILL_PROXY_GPU_MIP_BYTES;stat.proxyFallbackTextureBytes=INFILL_PROXY_FALLBACK_BYTES;stat.proxyFallbackMipmappedGPUBytes=INFILL_PROXY_FALLBACK_GPU_MIP_BYTES;
  for(const [name,{indices}] of slot){const geometry=createInfillProxyGeometry(name,CITY_INFILL_MODELS[name]),mesh=new T.InstancedMesh(geometry,proxyMaterial,indices.length);mesh.name='infill-silhouette-'+name;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.userData.proxyLOD=true;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.count=0;mesh.visible=false;root.add(mesh);proxies.push({mesh,indices,triangles:geometry.attributes.position.count/3,matrices:indices.map(i=>placementMatrices[i])});}
  stat.proxyMeshes=proxies.length;
  function apply(batch,allowed){let n=0;const ids=[];for(let i=0;i<batch.indices.length;i++){const id=batch.indices[i];if(!allowed.has(id))continue;batch.mesh.setMatrixAt(n++,batch.matrices[i]);ids.push(id)}
@@ -103,7 +103,7 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  function readyAll(){return allReady??=(Promise.all(kits.map(requestKit)).then(r=>r.every(Boolean)))}
  select(null,{},false);
  if(!deferKits)readyAll();
- return{root,proxyAtlasReady:proxyStyle.ready,get ready(){return readyAll()},stats:stat,get facadeMaterials(){return Object.fromEntries([...facadeKits].map(([name,kit])=>[name,kit.stats()]))},buckets,placementBounds:grid.placementBounds,update(camera,nextTier=tier,context={}){if(closed)return;lastCamera=camera||lastCamera;lastContext=context;if(STREAM_BUDGETS[nextTier]&&nextTier!==tier)setTier(nextTier);else select(lastCamera,lastContext)},setTier,
+ return{root,proxyAtlasReady:proxyStyle.ready,get proxyAtlasQuality(){return proxyStyle.quality},get ready(){return readyAll()},stats:stat,get facadeMaterials(){return Object.fromEntries([...facadeKits].map(([name,kit])=>[name,kit.stats()]))},buckets,placementBounds:grid.placementBounds,update(camera,nextTier=tier,context={}){if(closed)return;lastCamera=camera||lastCamera;lastContext=context;if(STREAM_BUDGETS[nextTier]&&nextTier!==tier)setTier(nextTier);else select(lastCamera,lastContext)},setTier,
   // Original geometry remains inspectable, independent of which instances are submitted.
   forEachPlacementMesh(fn){for(const b of batches)fn(b.mesh,b.indices,b.matrices)},
   dispose(){if(closed)return;closed=true;root.removeFromParent();for(const b of batches){b.mesh.removeFromParent();b.mesh.dispose()}for(const p of proxies){p.mesh.removeFromParent();p.mesh.geometry.dispose();p.mesh.dispose()}proxyStyle.dispose();for(const s of sources.values())disposeSource(s);sources.clear();for(const f of facadeKits.values())f.dispose();facadeKits.clear();batches.length=0;proxies.length=0}};

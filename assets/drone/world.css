@@ -401,3 +401,12 @@
 .drone-interface :is(a,button,summary){cursor:pointer}
 .drone-interface .flight-canvas:active{cursor:grabbing}
 .drone-interface .flight-licence-link{color:inherit;opacity:.65;font-size:11px;align-self:center;text-decoration:underline;text-underline-offset:3px}
+
+/* Input capability, not narrow viewport, decides game controls. A Windows
+   embedded browser can be <760px wide and still be keyboard-only. */
+.drone-interface.air-keyboard :is(.flight-joystick,.flight-height,.flight-body-actions){display:none!important}
+.drone-interface.air-keyboard .flight-hud .flight-controls:not(.help-hidden){display:block;pointer-events:none;max-width:min(300px,calc(100vw - 112px));position:absolute;left:0;bottom:0}
+.drone-interface.air-keyboard .room-desktop-help{display:block}
+.drone-interface.air-touch .room-desktop-help{display:none}
+.drone-interface.air-touch [data-sprint]{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(min-width:761px){.drone-interface.air-keyboard .flight-hud .flight-controls:not(.help-hidden){left:140px}}

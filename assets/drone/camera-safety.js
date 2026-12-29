@@ -16,7 +16,7 @@ export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
 export function cameraRoadFloor(terrainY,layers,playerY,margin=.45){
  let y=terrainY;for(const q of layers||[])if(Number.isFinite(q.y)&&q.y<=playerY+margin)y=Math.max(y,q.y);return y;
 }
-export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1}){
+export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1,manualLook=null,transitioning=false}){
  if(![state.x,state.y,state.z].every(Number.isFinite)){
   const eye=finitePoint(previous)?previous.slice():[0,6,12];
   const aim=finitePoint(previousTarget)&&dist(eye,previousTarget)>=.7?previousTarget.slice():[eye[0],eye[1],eye[2]-5];
@@ -29,7 +29,10 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+(walkingFollow?1.15:.5),state.z-Math.cos(yaw)*5];
  // walkCameraPose encodes explicit pitch in target elevation. Keep deliberate
  // look input distinct from an emergency overhead fallback at neutral pitch.
- const manualWalkPitch=walkingFollow&&Math.abs(target[1]-(state.y+1.15))>.08;
+ const expectedAim=state.y+(mode==='walk'?(firstPerson?1.60:1.15):mode==='drone'?(firstPerson?0:.22):mode==='boat'&&firstPerson?1.31:1);
+ // The explicit input flag (when supplied by the controller) wins. Keep
+ // compatibility with pose callers and tests that encode pitch in target/eye.
+ const intentionalPitch=manualLook??(Math.abs(target[1]-expectedAim)>.08||(['car','bike','cycle','boat'].includes(mode)&&!firstPerson&&finitePoint(wanted)&&Math.abs(wanted[1]-(state.y+2.75))>.08));
  const horizontal=p=>Math.hypot(p[0]-state.x,p[2]-state.z);
  let goal=finitePoint(wanted)?wanted.slice():[state.x+Math.sin(yaw)*3.2,state.y+2.7,state.z+Math.cos(yaw)*3.2];goal[1]=Math.max(goal[1],ground(goal));
  let candidates=nearbyCameraBoxes(origin,goal,boxes,4.6);if(previous)candidates=[...new Set([...candidates,...nearbyCameraBoxes(origin,previous,boxes,4.6)])];
@@ -62,7 +65,10 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  if(safe&&previous&&smooth<1){const blended=mix(previous,safe,smooth);blended[1]=Math.max(blended[1],ground(blended));safe=safeSegment(anchor,blended)||safe}
  // Keep a usable wide view when the wall would otherwise squeeze through
  // the player's model. Test alternate overhead and forward-ish clear anchors.
- let fallback=!safe||(!firstPerson&&(dist(safe,player)<(reach[mode]||2)||(walkingFollow&&horizontal(safe)<1.15)));
+ // During an explicit local camera transition, allow a safe close eye to
+ // ease out gradually: hideOwn below still conceals the intersecting model.
+ // An unsafe eye always takes the emergency geometry fallback.
+ let fallback=!safe||(!transitioning&&!firstPerson&&(dist(safe,player)<(reach[mode]||2)||(walkingFollow&&horizontal(safe)<1.15)));
  if(fallback&&walkingFollow){
   // The avatar can cross a doorway that does not fit the normal camera
   // boom. Pull the camera to a same-storey shoulder/eye, never choose the
@@ -99,22 +105,23 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  // old target still interpolates through it, blanking most of the view.
  let aim=previousTarget&&smooth<1?mix(previousTarget,target,smooth):target.slice();
  if(!finitePoint(aim)||dist(safe,aim)<.7){aim=[safe[0]-Math.sin(yaw)*5,safe[1],safe[2]-Math.cos(yaw)*5]}
- if(!firstPerson&&['car','bike','cycle','walk','drone'].includes(mode)){
+ if(['car','bike','cycle','walk','drone','boat'].includes(mode)){
   // A third-person emergency target must retain a usable level view. The
   // previous upward-only fallback could point directly at the sky when the
   // camera shortened inside a furnished room or against a coastal fence.
   const usable=a=>{
    if(!finitePoint(a)||dist(safe,a)<.7)return false;
-   if(manualWalkPitch)return true;
+   if(intentionalPitch)return true;
    const span=Math.hypot(a[0]-safe[0],a[2]-safe[2]),dy=a[1]-safe[1];
-   return dy<=Math.max(.45,.90*span)&&(!walkingFollow||dy>=-Math.max(.28,.72*span));
+   return dy<=Math.max(.45,.90*span)&&dy>=-Math.max(.28,.72*span);
   };
-  const clearView=a=>{if(!usable(a))return false;const length=dist(safe,a),end=mix(safe,a,Math.min(1,1.25/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
+  const clearView=a=>{if(!usable(a))return false;const length=dist(safe,a),probe=firstPerson&&intentionalPitch?.18:1.25,end=mix(safe,a,Math.min(1,probe/length));const visible=safeSegment(safe,end);return visible&&dist(visible,end)<.08};
   if(!clearView(aim)){
    const desired=Math.hypot(target[0]-safe[0],target[2]-safe[2])>.2?Math.atan2(target[2]-safe[2],target[0]-safe[0]):Math.atan2(-Math.cos(yaw),-Math.sin(yaw));
    const horizontal=[0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2,3*Math.PI/4,-3*Math.PI/4,Math.PI].map(d=>[safe[0]+Math.cos(desired+d)*4,safe[1],safe[2]+Math.sin(desired+d)*4]);
    // Prefer the desired view and a view of the visitor before looking aside.
-   const alternatives=walkingFollow&&hideOwn?[target,...horizontal]:[target,player,anchor,...horizontal],clear=alternatives.find(clearView);
+   const direction=finitePoint(wanted)?target.map((v,i)=>safe[i]+v-wanted[i]):target;
+   const alternatives=firstPerson?[direction,...horizontal]:walkingFollow&&hideOwn?[target,...horizontal]:[target,player,anchor,...horizontal],clear=alternatives.find(clearView);
    if(clear)aim=clear.slice();
    else{
     // Tight corners may have no completely clear 1.25 metre ray. Keep the

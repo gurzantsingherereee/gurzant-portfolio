@@ -35,7 +35,7 @@ try{
  for(let i=0;i<80&&!done;i++){await sleep(0);if(q('[data-skip-launch]')&&!q('[data-skip-launch]').disabled)q('[data-skip-launch]').click();step()}
  await launched;if(initError)throw initError;assert.equal(typeof stop,'function');steps(22);if(visible('.sweep-label'))click('[data-skip-sweep]');if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);
  const joy=q('.flight-joystick'),canvas=q('.flight-canvas'),up=q('[data-up]'),down=q('[data-down]');
- for(const el of [joy,canvas,up,down]){
+ for(const el of [joy,canvas,up,down,q('[data-sprint]')]){
   el.setPointerCapture=id=>captured.set(id,el);
   el.hasPointerCapture=id=>captured.get(id)===el;
   el.releasePointerCapture=id=>{if(captured.get(id)===el){captured.delete(id);pointer(el,'lostpointercapture',id,0,0)}};
@@ -70,7 +70,7 @@ try{
  joystick('pointermove',1,0,-1);steps(3);assert(Math.abs(lastState.groundSpeed)<.03);assert.equal(q('.flight-stick').style.transform,'translate(-50%,-50%)');
  // Stop, dismount beside each physical personal ride, retain its scene mesh
  // at exactly the original transform, and enter the same parked ride by tap.
- function parkAndEnter(mode,keyboard=false){const before={...lastState};const key=k=>{for(const type of ['keydown','keyup'])canvas.dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}))};if(keyboard)key('f');else click('[data-walk]');steps(4);assert.equal(lastState.rideMode,'walk');assert.equal(lastState.parkedRide.rideMode,mode);assert(Math.hypot(lastState.parkedRide.x-before.x,lastState.parkedRide.z-before.z)<.01);assert(Math.hypot(lastState.x-before.x,lastState.z-before.z)>.5);
+ function parkAndEnter(mode,keyboard=false){const before={...lastState};const key=k=>{for(const type of ['keydown','keyup'])canvas.dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}))};if(keyboard)key('e');else{assert.equal(q('[data-interact]').dataset.kind,'exit-ride');click('[data-interact]')}steps(4);assert.equal(lastState.rideMode,'walk');assert.equal(lastState.parkedRide.rideMode,mode);assert(Math.hypot(lastState.parkedRide.x-before.x,lastState.parkedRide.z-before.z)<.01);assert(Math.hypot(lastState.x-before.x,lastState.z-before.z)>.5);
  const mesh=scene.scene.getObjectByName('player-'+mode);assert(mesh?.visible);assert(Math.hypot(mesh.position.x-before.x,mesh.position.z-before.z)<.01);
  assert.equal(q('[data-interact]').dataset.kind,'own-ride');if(keyboard)key('e');else click('[data-interact]');steps(4);assert.equal(lastState.rideMode,mode);assert(!lastState.parkedRide);assert(Math.hypot(lastState.x-before.x,lastState.z-before.z)<.01);
  }
@@ -78,6 +78,7 @@ try{
  // Walking and all other ride kinds have their own labels and no altitude buttons.
  switchMode('bike');parkAndEnter('bike');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));switchMode('cycle');parkAndEnter('cycle');assert.equal(q('.flight-joystick-label').textContent,'Ride');assert(!visible('.flight-height'));
  switchMode('walk');assert.equal(q('.flight-joystick-label').textContent,'Walk');assert(!visible('.flight-height'));const beforeWalk={...lastState};joystick('pointerdown',1,0,-.6);steps(8);joystick('pointerup',1,0,0);assert(Math.hypot(lastState.x-beforeWalk.x,lastState.z-beforeWalk.z)>.1,'walk touch really moves');
+ const sprint=q('[data-sprint]');assert(visible('[data-sprint]'));pointer(sprint,'pointerdown',8,780,340);assert.equal(sprint.getAttribute('aria-pressed'),'true');joystick('pointerdown',1,0,-.6);steps(3);pointer(sprint,'pointercancel',8,780,340);assert.equal(sprint.getAttribute('aria-pressed'),'false');joystick('pointerup',1,0,0);
  // Orientation changes cancel current gestures and retain mode-specific controls.
  joystick('pointerdown',1,0,-.6);Object.assign(vv,{width:393,height:722,offsetLeft:0,offsetTop:18});win.dispatchEvent(new win.Event('orientationchange'));assert.equal(captured.size,0);assert.equal(q('.flight-stick').style.transform,'translate(-50%,-50%)');
  switchMode('drone');assert.equal(q('.flight-joystick-label').textContent,'Fly');assert(visible('.flight-height'));assert(!visible('.flight-error'));click('[data-menu]');click('[data-phone]');assert(!visible('.flight-height')&&!visible('.flight-joystick'));click('[data-dialog-close]');assert(visible('.flight-height')&&visible('.flight-joystick'));

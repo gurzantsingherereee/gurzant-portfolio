@@ -32,12 +32,13 @@ import {framedPoster} from './poster-hunt.js';
 import {stars,missionFor,reviewMission,groundAllowed,createRides,RIDES} from './cinematic.js';
 import {normalizeWardrobe,WARDROBE_OUTFITS,WARDROBE_PAGGS} from './personal-player.js';
 import {resolveMovement,segmentHit} from './collision.js';
-import {continuousDroneMove} from './physics-gameplay.js';
+import {continuousDroneMove,groundRideCameraPose} from './physics-gameplay.js';
 import {createImpactParticles} from './impact-particles.js';
 import {LANDING_RADIUS,resolveLandingTarget,createRoofLandingProbe,clearLandingColumn,landingApproachClear} from './free-landing.js';
 import {protectFlightCamera,protectCinematicEye,cameraRoadFloor} from './camera-safety.js';
 import {lockFlightViewport} from './mobile-viewport.js';
 import {QualityGovernor,QUALITY_SETTINGS,RenderBudget,FramePacer} from './graphics-quality.js';
+import {useTouchControls} from './input-profile.js';
 import './world.css';
 
 const HTML = `
@@ -45,14 +46,14 @@ const HTML = `
 <div class="flight-hud" hidden>
  <div class="creative-ticker"><span data-stars>Creative stars 0/5</span><span class="ticker-work" data-news></span><span data-art-stream></span></div>
  <div class="flight-top"><div class="flight-brand"><img src="${wordmark}" alt="Gurzant Singh"><small>AIR / Coastal city</small></div>
- <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small><small class="flight-quality-readout" data-physics-readout>Physics loading…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-wardrobe>Wardrobe</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><a class="flight-licence-link" href="/licenses/" target="_blank" rel="noopener noreferrer">Asset licences</a><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
+ <div class="flight-quick"><button data-story-status hidden aria-label="Active career story"></button><button data-menu aria-expanded="false">Menu</button><button data-exit>Exit</button></div><div class="flight-tools"><label class="flight-select">Time <select data-time aria-label="Time of day"><option value="sunset">Sunset</option><option value="day">Day</option><option value="night">Night</option></select></label><label class="flight-select">Weather <select data-weather aria-label="Weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="fog">Fog</option></select></label><button data-mute aria-pressed="false">Mute</button><input data-volume aria-label="Drone sound volume" type="range" min="0" max="1" step=".05" value=".3"><button data-camera title="Press C">Follow</button><button data-camera-recenter title="Press R">Recenter view</button><label class="flight-select">Graphics <select data-quality><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select><small class="flight-quality-readout" data-fps>Measuring performance…</small><small class="flight-quality-readout" data-physics-readout>Physics loading…</small></label><button data-map aria-pressed="true">Map</button><button data-photo>Photo</button><button data-talk>Talk</button><button data-metro>Metro</button><button data-games>Games</button><button data-story>Story</button><button data-rewards>Rewards</button><button data-phone>Phone</button><button data-ride>Ride</button><button data-walk>Walk</button><button data-wardrobe>Wardrobe</button><button data-avenue>Palm Avenue</button><label class="flight-select">Radio <select data-radio aria-label="City radio"><option value="off">Off</option><option value="pulse">Studio Pulse</option><option value="coast">Coastal Chill</option><option value="desi">Own Rhythm</option></select></label><a class="flight-licence-link" href="/licenses/" target="_blank" rel="noopener noreferrer">Asset licences</a><button data-reset>Reset</button><button data-exit>Exit</button></div></div>
  <div class="flight-readout"><div><span>Zone</span><b data-zone>Launch pad</b></div><div><span>Height</span><b data-alt>5.0</b></div><div><span data-dest>Distance to Food</span><b data-dist>31</b></div></div>
  <button class="flight-motion-nearby" data-motion-outdoor hidden>Play nearby motion</button>
  <button class="flight-context" data-interact hidden><small>E / TAP</small><span data-context-label></span></button>
  <button class="flight-land" data-land hidden aria-label="Land (Space)" title="Land (Space)">Land<small data-landing-name aria-hidden="true"></small></button>
  <div class="flight-bottom">
   <div class="flight-map" aria-label="Mini map"><div class="flight-map-head"><span>Districts</span><b data-visited>0/5</b></div><div class="flight-map-plot"><span class="flight-marker" aria-label="Your position and heading"></span></div><select data-district aria-label="Select district"></select><button data-route>Fly to district</button></div>
-  <div class="flight-joystick" role="group" aria-label="Drone movement joystick" aria-describedby="flight-touch-hint" hidden><div class="flight-stick" aria-hidden="true"></div><span class="flight-joystick-label" aria-hidden="true">Fly</span><span class="flight-touch-hint" id="flight-touch-hint">Drag to fly · swipe right side to turn</span></div><div class="flight-body-actions" role="group" aria-label="On foot actions" hidden><button data-player-action="sit" aria-pressed="false" title="Z · Sit / stand">Sit</button><button data-player-action="crouch" aria-pressed="false" title="X · Crouch in place / stand">Crouch</button><button data-player-action="jump" title="J · Jump in place">Jump</button></div><div class="flight-height" role="group" aria-label="Drone altitude" hidden><button data-up aria-label="Increase height">Rise</button><button data-down aria-label="Decrease height">Lower</button></div>
+  <div class="flight-joystick" role="group" aria-label="Drone movement joystick" aria-describedby="flight-touch-hint" hidden><div class="flight-stick" aria-hidden="true"></div><span class="flight-joystick-label" aria-hidden="true">Fly</span><span class="flight-touch-hint" id="flight-touch-hint">Drag to fly · swipe right side to turn</span></div><div class="flight-body-actions" role="group" aria-label="On foot actions" hidden><button data-player-action="sit" aria-pressed="false" title="Z · Sit / stand">Sit</button><button data-player-action="crouch" aria-pressed="false" title="X · Crouch in place / stand">Crouch</button><button data-player-action="jump" title="J · Jump in place">Jump</button><button data-sprint aria-pressed="false" aria-label="Hold to sprint">Run</button></div><div class="flight-height" role="group" aria-label="Drone altitude" hidden><button data-up aria-label="Increase height">Rise</button><button data-down aria-label="Decrease height">Lower</button></div>
   <div class="flight-controls"><b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W / S</kbd> or up/down · forward/back</div><div><kbd>A / D</kbd> or left/right · rotate 360°</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Hold left mouse and drag · look around</div><div>Phone: left joystick moves, right swipe turns</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div></div>
  </div>
 </div>
@@ -101,10 +102,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   const outdoorMotion=createBillboardMotion({getMounts:()=>model?.cityDetails?.campaignMounts||[],status:motionStatus,present:presentMotion,onCandidate:item=>{nearbyMotion.hidden=!item;if(item){nearbyMotion.textContent='▶ '+item.name;nearbyMotion.setAttribute('aria-label','Play motion · '+item.name)}}});
 
-  const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null;const heightPointers=new Map();
+  const keys=new Set();let mouse={x:0,z:0}, touch={x:0,z:0}, heightButton=0, joystickId=null;const heightPointers=new Map(),sprintPointers=new Set();
   let walkingReturn=false,activeContext=null,cameraMode=0,sweepElapsed=0,swept=false,photoTimer=0,interior=null,interiorId=null,ride=null,roomAngle=0,roomPitch=0,interiorReturn=null;
-  let last=null,lastHud=0,lastAmbient=0,elapsed=0,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
-  const mobile=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints||0)>0;
+  let last=null,lastHud=0,lastAmbient=0,elapsed=0,cameraTransitionUntil=-Infinity,cameraPosition=new T.Vector3(),cameraTarget=new T.Vector3(), firstFrame=true,lookYaw=0,lookPitch=0,lookDrag=null,lookEdge=0,swipeYaw=0;
+  const mobile=useTouchControls({coarse:matchMedia('(pointer: coarse)').matches,fine:matchMedia('(pointer: fine)').matches,touchPoints:navigator.maxTouchPoints||0});overlay.classList.toggle('air-touch',mobile);overlay.classList.toggle('air-keyboard',!mobile);
   const weak=runtime.forceLow===true||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4;
   const governor=new QualityGovernor({mobile,weak}),budget=new RenderBudget({mobile,weak}),pacer=new FramePacer();
   if(runtime.forceLow===true)governor.choose('low');let lite=governor.tier==='low';q('[data-quality]').value=governor.mode;
@@ -145,9 +146,9 @@ export async function startDrone({entry,onExit,runtime={}}) {
       const stick=q('.flight-joystick'),roomNav=q('.room-navigation'),home=indoor?roomNav:q('.flight-bottom');
       if(stick.parentNode!==home){if(indoor)home.append(stick);else home.insertBefore(stick,q('.flight-height'))}
       roomNav.hidden=!indoor||!active;
-      stick.hidden=!active;
-      q('.flight-height').hidden=!active||mode!=='drone';
-      q('.flight-body-actions').hidden=!active||mode!=='walk';
+      stick.hidden=!active||!mobile;
+      q('.flight-height').hidden=!active||!mobile||mode!=='drone';
+      q('.flight-body-actions').hidden=!active||!mobile||mode!=='walk';
     }
     if(controlMode===mode)return;
     controlMode=mode;overlay.dataset.rideMode=rideMode;overlay.classList.toggle('air-walking',rideMode==='walk');overlay.classList.toggle('air-interior',indoor);
@@ -157,7 +158,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
     q('.flight-touch-hint').textContent=indoor?'Drag to walk · swipe right to look':ground?'↑ Accelerate · ↓ Brake / reverse · ← / → Steer':rideMode==='walk'?'Drag to walk · swipe right side to turn':'Drag to fly · swipe right side to turn';
     q('[data-walk]').textContent=rideMode==='boat'?'Dock / disembark':rideMode==='walk'?'Return to drone':'Walk';
     const help=q('.flight-controls');
-    help.innerHTML=rideMode==='boat'?'<b>Motor launch</b><div><kbd>W / S</kbd> or up/down · throttle and reverse</div><div><kbd>A / D</kbd> or left/right · rudder</div><div>Phone: joystick for throttle and steering</div><div>Follow the coastal map route. Only the lower river is open; low bridges block passage.</div><div><kbd>F</kbd> or tap · disembark at Marina · <kbd>Esc</kbd> · Exit</div>':ground?'<b>'+label+' the city</b><div><kbd>W / S</kbd> or up/down · throttle / brake / reverse</div><div><kbd>A / D</kbd> or left/right · steer</div><div>Phone: joystick up/down for speed, side to steer</div><div>Swipe right side to turn · hold mouse and drag to look</div><div><kbd>F</kbd> · stop and step out · <kbd>Esc</kbd> · exit</div>':rideMode==='walk'?'<b>Explore on foot</b><div><kbd>W / S</kbd> or up/down · move</div><div><kbd>A / D</kbd> or left/right · turn</div><div><kbd>Shift</kbd> · sprint · <kbd>E</kbd> · interact / enter parked ride</div><div><kbd>Z</kbd> · sit/stand · <kbd>X</kbd> · crouch/stand · <kbd>J</kbd> · jump in place</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>F</kbd> · return to drone · <kbd>Esc</kbd> · exit</div>':'<b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W / S</kbd> or up/down · forward/back</div><div><kbd>A / D</kbd> or left/right · rotate 360°</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Hold left mouse and drag · look around</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div>';
+    help.innerHTML=rideMode==='boat'?'<b>Motor launch</b><div><kbd>W / S</kbd> or up/down · throttle and reverse</div><div><kbd>A / D</kbd> or left/right · rudder</div><div>Phone: joystick for throttle and steering</div><div>Follow the coastal map route. Only the lower river is open; low bridges block passage.</div><div><kbd>F</kbd> or tap · disembark at Marina · <kbd>Esc</kbd> · Exit</div>':ground?'<b>'+label+' the city</b><div><kbd>W / S</kbd> or up/down · throttle / brake / reverse</div><div><kbd>A / D</kbd> or left/right · steer</div><div>Phone: joystick up/down for speed, side to steer</div><div>Swipe right side to turn · hold mouse and drag to look</div><div><kbd>E / F</kbd> · stop and step out · <kbd>Esc</kbd> · exit</div>':rideMode==='walk'?'<b>Explore on foot</b><div><kbd>W / S</kbd> or up/down · move</div><div><kbd>A / D</kbd> or left/right · turn</div><div><kbd>Shift</kbd> · sprint · <kbd>E</kbd> · interact / enter parked ride</div><div><kbd>Z</kbd> · sit/stand · <kbd>X</kbd> · crouch/stand · <kbd>J</kbd> · jump in place</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>F</kbd> · return to drone · <kbd>Esc</kbd> · exit</div>':'<b>Explore the creative city</b><div>Choose a district on the map to set a route.</div><div><kbd>W / S</kbd> or up/down · forward/back</div><div><kbd>A / D</kbd> or left/right · rotate 360°</div><div><kbd>Q / E</kbd> or wheel · height</div><div><kbd>Shift</kbd> · boost · <kbd>C</kbd> · camera</div><div>Hold left mouse and drag · look around</div><div>Phone: joystick moves · swipe right side to turn</div><div><kbd>Space</kbd> · land / take off · <kbd>Esc</kbd> · exit</div>';
+    if(!mobile)for(const line of help.querySelectorAll('div')){if(line.textContent.startsWith('Phone:'))line.remove();else if(line.textContent.startsWith('Swipe right side'))line.textContent='Hold left mouse and drag · look around';}
     q('.flight-canvas').setAttribute('aria-label',indoor?'First-person room · WASD move, drag to look':mode==='boat'?'Marine navigation area':ground?'City driving area':rideMode==='walk'?'City walking area':'Drone flight area');
   }
   on(document,'keydown',e=>{
@@ -177,16 +179,17 @@ export async function startDrone({entry,onExit,runtime={}}) {
     const k=e.key.toLowerCase();
     if(phase==='interior'){
       if(!roomControlsActive())return;
-      if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(k)){e.preventDefault();keys.add(k);return}
+      if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','shift'].includes(k)){e.preventDefault();keys.add(k);return}
       if(k==='e'&&!e.repeat){e.preventDefault();interactVenue();return}
       if(k==='p'&&!e.repeat){e.preventDefault();phone()}
       return;
     }
     if(rideMode==='walk'&&controlsActive()&&!e.repeat&&['z','x','j'].includes(k)){e.preventDefault();commandBody(({z:'sit',x:'crouch',j:'jump'})[k]);return}
-    if(k==='e'&&!e.repeat&&(rideMode==='walk'||rideMode==='boat')&&phase==='flying'){e.preventDefault();interact();return;}
+    if(k==='e'&&!e.repeat&&rideMode!=='drone'&&phase==='flying'){e.preventDefault();interact();return;}
     if(k==='f'&&!e.repeat&&phase==='flying'){e.preventDefault();setRide(rideMode==='walk'?'drone':'walk');return;}
     if(k==='p'&&!e.repeat){e.preventDefault();phone();return;}
     if(k==='c'&&!e.repeat){e.preventDefault();switchCamera();return;}
+    if(k==='r'&&!e.repeat&&phase==='flying'){e.preventDefault();recenterCamera();return;}
     if(k==='shift'){keys.add(k);return;}
     if(k===' '&&!e.repeat){
       if(e.target.closest('button')&&e.target!==q('[data-land]'))return;
@@ -199,7 +202,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
   });
   on(document,'keyup',e=>keys.delete(e.key.toLowerCase()));
   const releaseCapture=(el,id)=>{if(id!==null&&id!==undefined&&el?.hasPointerCapture?.(id))try{el.releasePointerCapture(id)}catch{}};
-  const clearInput=()=>{const oldJoystick=joystickId,oldLook=lookDrag?.id,oldHeight=[...heightPointers];keys.clear();mouse={x:0,z:0};touch={x:0,z:0};heightButton=0;heightPointers.clear();joystickId=null;lookDrag=null;lookEdge=0;swipeYaw=0;lookYaw=wrapAngle(lookYaw);if(rideMode!=='drone'&&rideMode!=='walk'){state.groundSpeed=0;state.vx=state.vz=0}q('.flight-stick').style.transform='translate(-50%,-50%)';releaseCapture(q('.flight-joystick'),oldJoystick);releaseCapture(q('.flight-canvas'),oldLook);for(const [id,{button}] of oldHeight)releaseCapture(button,id)};
+  const clearInput=()=>{const oldJoystick=joystickId,oldLook=lookDrag?.id,oldHeight=[...heightPointers],oldSprint=[...sprintPointers];keys.clear();mouse={x:0,z:0};touch={x:0,z:0};heightButton=0;heightPointers.clear();sprintPointers.clear();q('[data-sprint]').setAttribute('aria-pressed','false');joystickId=null;lookDrag=null;lookEdge=0;swipeYaw=0;lookYaw=wrapAngle(lookYaw);if(rideMode!=='drone'&&rideMode!=='walk'){state.groundSpeed=0;state.vx=state.vz=0}q('.flight-stick').style.transform='translate(-50%,-50%)';releaseCapture(q('.flight-joystick'),oldJoystick);releaseCapture(q('.flight-canvas'),oldLook);for(const [id,{button}] of oldHeight)releaseCapture(button,id);for(const id of oldSprint)releaseCapture(q('[data-sprint]'),id)};
+  const sprintButton=q('[data-sprint]');
+  on(sprintButton,'pointerdown',e=>{if(!mobile||rideMode!=='walk'||!controlsActive())return;e.preventDefault();sprintPointers.add(e.pointerId);sprintButton.setPointerCapture?.(e.pointerId);sprintButton.setAttribute('aria-pressed','true');});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])on(sprintButton,event,e=>{sprintPointers.delete(e.pointerId);sprintButton.setAttribute('aria-pressed',String(sprintPointers.size>0));});
   on(window,'blur',clearInput);
   on(window,'pagehide',exit);
   on(document,'visibilitychange',()=>{
@@ -299,7 +305,10 @@ export async function startDrone({entry,onExit,runtime={}}) {
 
   on(q('[data-room-reset]'),'click',()=>{if(phase!=='interior'||!interior)return;closeMotion();clearInput();roomAngle=roomPitch=0;interior.enterWalk?.();syncControlHud();canvas.focus({preventScroll:true})});
 
-  function switchCamera(){cameraMode=nextCamera(cameraMode);q('[data-camera]').textContent=CAMERA_MODES[cameraMode];firstFrame=true;canvas.focus({preventScroll:true})}
+  function resetLook(snap=false){lookYaw=0;lookPitch=0;lookEdge=0;if(snap){firstFrame=true;cameraTransitionUntil=-Infinity;}else cameraTransitionUntil=elapsed+.5;}
+  function switchCamera(){cameraMode=nextCamera(cameraMode);q('[data-camera]').textContent=CAMERA_MODES[cameraMode];resetLook();canvas.focus({preventScroll:true})}
+  function recenterCamera(){cameraMode=0;q('[data-camera]').textContent=CAMERA_MODES[0];clearInput();resetLook(true);setMenu(false);canvas.focus({preventScroll:true})}
+  on(q('[data-camera-recenter]'),'click',recenterCamera);
   on(q('[data-camera]'),'click',switchCamera);
   on(q('[data-map]'),'click',()=>{const el=q('.flight-map');el.hidden=!el.hidden;q('[data-map]').setAttribute('aria-pressed',String(!el.hidden))});
   function applyGraphics(tier,notify=false){
@@ -428,18 +437,19 @@ export async function startDrone({entry,onExit,runtime={}}) {
      if(!enterParked&&!groundSpawn&&!grounded&&road&&road.distance<=65)groundSpawn=spawnRide(road);
     }
     if((mode==='walk'&&!spawn)||(mode!=='drone'&&mode!=='walk'&&!groundSpawn)){toast('No clear dry space for this ride. Move toward open ground or a street first.');return}
-    clearBodyAction(state);const previousHeight=state.y;if(phase==='landed')closePanel();freeLanding=null;landedPad=null;landingPreview=null;landingDenied=null;lastLandingProbe=0;transition=null;closeDialog();clearInput();phase='flying';automatic=null;rideMode=mode;state.walking=mode==='walk';walkingReturn=false;state.vx=state.vz=0;
+    clearBodyAction(state);const previousHeight=state.y,previousX=state.x,previousZ=state.z;if(phase==='landed')closePanel();freeLanding=null;landedPad=null;landingPreview=null;landingDenied=null;lastLandingProbe=0;transition=null;closeDialog();clearInput();phase='flying';automatic=null;rideMode=mode;state.walking=mode==='walk';walkingReturn=false;state.vx=state.vz=0;
     if(park)state.parkedRide=park.car;
     if(spawn){state.x=spawn.x;state.z=spawn.z;state.y=spawn.y}
     else if(groundSpawn){const damage=enterParked?state.parkedRide.rideDamage:null;Object.assign(state,groundSpawn);state.rideDamage=damage;delete state.parkedRide}
     else state.y=Math.max(4.4,previousHeight+2.6);
-    state.height=mode==='drone'?Math.max(4.4,state.y):4.4;state.rideMode=mode;state.groundSpeed=0;firstFrame=true;
+    state.height=mode==='drone'?Math.max(4.4,state.y):4.4;state.rideMode=mode;state.groundSpeed=0;firstFrame=firstFrame||Math.hypot(state.x-previousX,state.z-previousZ)>9||Math.abs(state.y-previousHeight)>8;cameraTransitionUntil=firstFrame?-Infinity:elapsed+.5;
     setMenu(false);syncControlHud();toast(mode==='drone'?'Drone flight resumed':mode==='walk'?(mobile?'On foot · drag to walk · tap to interact':'On foot · WASD to move · E to interact · F to fly'):(mobile?'Vehicle ready · ↑ accelerate · ↓ brake / reverse · ← / → steer':mode+' mode · steering active'));canvas.focus({preventScroll:true})
   }
   const contextPetScreen=new T.Vector3();
   function detectContext(){
    if(!controlsActive())return null;
    if(rideMode==='boat')return marine.dockForBoat(state)?{kind:'boat',label:'Dock / disembark',value:null}:null;
+   if(['car','bike','cycle'].includes(rideMode))return mobile?{kind:'exit-ride',label:'Exit vehicle',value:null}:null;
    if(rideMode!=='walk')return null;
    if(canEnterParked())return{kind:'own-ride',label:'Enter my '+state.parkedRide.rideMode,value:state.parkedRide};
    if(marine?.dockForWalker(state))return{kind:'boat',label:'Board motor launch',distance:0,value:null};
@@ -466,6 +476,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   function interact(){
    if(!controlsActive())return;if(rideMode==='boat'){exitBoat();return}
+   if(['car','bike','cycle'].includes(rideMode)){setRide('walk');return;}
    if(rideMode!=='walk')return;
    const c=detectContext();if(!c){toast('Walk closer to a person, storefront, vehicle, station or district beacon.');return}
    if(c.kind==='boat'){boardBoat();return}
@@ -763,7 +774,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
       if(phase==='interior'&&interior){
         outdoorMotion.clear();interior.update(elapsed);
         const live=roomControlsActive(),turn=Number(keys.has('arrowright'))-Number(keys.has('arrowleft')),ahead=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown')),side=Number(keys.has('d'))-Number(keys.has('a'));
-        const f=live?(ahead||-touch.z):0,r=live?(side||touch.x):0,scale=2.7*dt/Math.max(1,Math.hypot(f,r));
+        const f=live?(ahead||-touch.z):0,r=live?(side||touch.x):0,scale=(keys.has('shift')?4.5:2.7)*dt/Math.max(1,Math.hypot(f,r));
         if(live)roomAngle=wrapAngle(roomAngle+turn*1.9*dt);
         interior.walkView?.(roomAngle,f*scale,r*scale,roomPitch);refreshVenueContext(now);renderFrame(interior.scene,interior.camera);audio?.motor(0,false);audio?.ambient({club:interiorId==='disco'?1:0});raf=requestAnimationFrame(frame);return}
       if(phase==='metro'&&ride){outdoorMotion.clear();ride.elapsed+=dt;const p=ridePose(ride.from,ride.to,ride.elapsed/ride.duration);state.x=p.position[0];state.z=p.position[2];state.y=p.position[1];model.camera.position.fromArray(p.position);model.camera.lookAt(...p.target);model.drone.visible=false;model.update(state,elapsed,model.camera);renderFrame(model.scene,model.camera);audio?.motor(0,false);audio?.ambient({train:1});q('[data-train-status]').textContent=(p.underground?'Underground':p.station?'Station':'Elevated line')+' / '+ride.to.name;overlay.classList.toggle('metro-tunnel',p.underground);if(ride.elapsed>=ride.duration){overlay.classList.remove('metro-tunnel');arrive()}raf=requestAnimationFrame(frame);return}
@@ -773,7 +784,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         const manual=left||right||up||down;
         if(automatic && distanceToPad(state,automatic)<1.1){automatic=null;mouse={x:0,z:0};state.vx=state.vz=0;}
         const route=automatic?routeInput(state,automatic):null;
-        if(rideMode==='walk'){tickBodyAction(state,elapsed,manual||Math.hypot(touch.x,touch.z)>.08||Math.abs(swipeYaw)>.001);if(!state.bodyAction)advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor,physics);else {state.vx=state.vz=0;}}
+        if(rideMode==='walk'){tickBodyAction(state,elapsed,manual||Math.hypot(touch.x,touch.z)>.08||Math.abs(swipeYaw)>.001);if(!state.bodyAction)advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:keys.has('shift')||sprintPointers.size>0},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor,physics);else {state.vx=state.vz=0;}}
         else if(rideMode==='boat'&&marine){
           const throttle=up||down?Number(up)-Number(down):-touch.z,turn=left||right?Number(left)-Number(right):-touch.x;
           const before=state.blocked;marine.advance(state,{throttle,turn:clamp(turn+swipeYaw*4,-1,1)},dt,elapsed);
@@ -804,8 +815,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
       const spin=phase==='landed'?2:phase==='landing'?9:34+speed*2.3;
       model.rotors.forEach((r,i)=>r.rotation.y+=dt*spin*(i%2?-1:1));
       if(lookDrag&&!lookDrag.touch)lookYaw+=lookEdge*dt*1.5;else if(!lookDrag){lookYaw*=Math.exp(-5*dt);lookPitch*=Math.exp(-5*dt)}
-      const pose=rideMode==='boat'&&cameraMode===2?{position:[state.x-Math.sin(state.yaw)*.1,state.y+1.31,state.z-Math.cos(state.yaw)*.1],target:[state.x-Math.sin(state.yaw+lookYaw)*12,state.y+1.31+Math.sin(lookPitch)*4,state.z-Math.cos(state.yaw+lookYaw)*12]}:phase==='sweeping'?sweepPose(state,sweepElapsed):rideMode==='walk'?walkCameraPose(state,cameraMode,lookYaw,lookPitch):rideMode!=='drone'?{position:[state.x+Math.sin((state.yaw||0)+lookYaw)*(6.8+speed*.08),state.y+2.75+Math.sin(lookPitch)*2.8,state.z+Math.cos((state.yaw||0)+lookYaw)*(6.8+speed*.08)],target:[state.x-Math.sin((state.yaw||0)+lookYaw)*7,state.y+1,state.z-Math.cos((state.yaw||0)+lookYaw)*7]}:cameraPose(state,cameraMode,lookYaw,lookPitch);
-      const smooth=firstFrame?1:1-Math.exp(-4*dt),follow=phase!=='sweeping';
+      const pose=phase==='sweeping'?sweepPose(state,sweepElapsed):rideMode==='walk'?walkCameraPose(state,cameraMode,lookYaw,lookPitch):rideMode!=='drone'?groundRideCameraPose(state,rideMode,cameraMode,lookYaw,lookPitch,speed):cameraPose(state,cameraMode,lookYaw,lookPitch);
+      const smooth=firstFrame?1:1-Math.exp(-5.5*dt),follow=phase!=='sweeping';
       const previousEye=firstFrame?null:cameraPosition.toArray();
       const groundCamera=['car','bike','cycle','walk'].includes(rideMode),roadLayers=model.cityLife.roadSurface?.sampleLayers;
       // The drone can also hover over a raised highway, under a bridge, or
@@ -819,11 +830,11 @@ export async function startDrone({entry,onExit,runtime={}}) {
        // walkable surfaces, not necessarily members of the road index.
        if(authoredWalk){const opts={priorY:state.y},q=marine?.walkSurface(x,z,opts)??model.villa?.walkSurface(x,z,opts)??model.forestCabin?.walkSurface(x,z,opts);if(q&&Number.isFinite(q.y)&&q.y<=state.y+.43)y=Math.max(y,q.y)}
        gradeMemo.set(k,y);return y}:cameraFloor;
-      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,mode:rideMode,firstPerson:cameraMode===2,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
+      const protectedPose=follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,mode:rideMode,firstPerson:cameraMode===2,manualLook:Math.abs(lookPitch)>.02,transitioning:!firstFrame&&elapsed<cameraTransitionUntil,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
       if(protectedPose){cameraPosition.fromArray(protectedPose.position);cameraTarget.fromArray(protectedPose.target)}
       else{cameraPosition.lerp(new T.Vector3(...pose.position),smooth);cameraPosition.fromArray(protectCinematicEye(cameraPosition.toArray(),staticQuery().near(cameraPosition.x,cameraPosition.z,.4),cameraFloor));cameraTarget.lerp(new T.Vector3(...pose.target),smooth)}
       model.drone.visible=rideMode==='drone'&&(phase==='sweeping'||(!protectedPose?.hideOwn&&cameraMode!==2));firstFrame=false;
-      model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);const portrait=lastViewportH>lastViewportW,baseFov=rideMode==='drone'?(portrait?64:52):(portrait?66:55),wantedFov=baseFov+Math.min(11,speed*.30);
+      model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);const portrait=lastViewportH>lastViewportW,baseFov=rideMode==='drone'?(portrait?64:52):rideMode==='walk'?(portrait?66:58):rideMode==='car'?(portrait?64:54):(portrait?66:56),fovGain=rideMode==='walk'?Math.min(4,speed*.5):rideMode==='car'?Math.min(13,speed*.45):Math.min(11,speed*.30),wantedFov=baseFov+fovGain;
       const nextFov=model.camera.fov+(wantedFov-model.camera.fov)*(1-Math.exp(-3*dt));if(Math.abs(nextFov-model.camera.fov)>.05){model.camera.fov=nextFov;model.camera.updateProjectionMatrix()}
       state.walking=rideMode==='walk';state.rideMode=rideMode;model.setStars(stars(progress));model.update(state,elapsed,model.camera);marine?.update(state,rideMode,elapsed,dt,model.camera,governor.tier,cameraMode===2||!!protectedPose?.hideOwn);rides?.update(state,rideMode,elapsed,cameraMode===2||!!protectedPose?.hideOwn,marine?.driverSlot);outdoorMotion.update(model.camera.position,controlsActive()&&!document.hidden,now);
       renderFrame(model.scene,model.camera);

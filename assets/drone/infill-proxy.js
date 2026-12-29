@@ -4,6 +4,7 @@
 import * as T from 'three';
 import atlasUrl from './infill/proxy-atlas.webp?url';
 import ATLAS from './infill/proxy-atlas.json';
+import FALLBACK from './infill/proxy-atlas-fallback.json';
 const TINT={
  InfillTownhouse:'#d1ba98',InfillHaveli:'#c8b090',InfillGallery:'#ae806d',InfillScreenOffice:'#b4b3a2',InfillTerrace:'#c6957e',InfillDecoCafe:'#769b91',InfillHeritage:'#c5ab85',InfillStudio:'#aa785e',InfillOffice:'#b4b6b0',InfillBalcony:'#bd8c78',
  EastBankResidential:'#c8bba4',EastBankOffice:'#84a4ab',EastBankTerraced:'#b6b2a2',EastBankCrown:'#86a4aa'
@@ -80,18 +81,37 @@ export function createInfillProxyGeometry(name,model){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(norm,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeBoundingBox();g.computeBoundingSphere();return g;
 }
-// One texture shared by all far instances, deferred until after game entry;
-// old tinted proxy geometry remains visible if the image/network fails.
-// No server requests/tests need browser decoding.
+// Emergency/first-frame texture is a 20px-per-face, 96-color downsample of
+// the exact original GLB projection atlas, not independent architecture art.
+// Tile-local Lanczos sampling preserves the source's padding; no new fetch,
+// image decode, canvas, shader branch, or additional draw is needed.
+export const INFILL_PROXY_FALLBACK_BYTES=FALLBACK.width*FALLBACK.height*4;
+export const INFILL_PROXY_FALLBACK_GPU_MIP_BYTES=Math.round(INFILL_PROXY_FALLBACK_BYTES*4/3);
+function configureProxy(t){
+ t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;
+}
+export function createInfillProxyFallback(){
+ const idx=atob(FALLBACK.indices),palette=atob(FALLBACK.palette),rgba=new Uint8Array(INFILL_PROXY_FALLBACK_BYTES);
+ // Copy file rows bottom-up, matching Three's default TextureLoader flipY
+ // without relying on UNPACK_FLIP_Y behavior for typed-array uploads.
+ for(let y=0;y<FALLBACK.height;y++)for(let x=0;x<FALLBACK.width;x++){
+  const j=idx.charCodeAt((FALLBACK.height-1-y)*FALLBACK.width+x)*3,k=(y*FALLBACK.width+x)*4;
+  rgba[k]=palette.charCodeAt(j);rgba[k+1]=palette.charCodeAt(j+1);rgba[k+2]=palette.charCodeAt(j+2);rgba[k+3]=255;
+ }
+ const t=new T.DataTexture(rgba,FALLBACK.width,FALLBACK.height,T.RGBAFormat,T.UnsignedByteType);t.name='Original proxy atlas immediate low-resolution copy';return configureProxy(t);
+}
+// Each scene has one texture shared by all its proxy instances. The initial
+// low-resolution map is guaranteed synchronous; failed WebP fetches retain
+// the same source-colour windows. The full texture upgrades in place.
 export function createInfillProxyMaterial({loadTexture=null}={}){
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:T.FrontSide});
- let closed=false,texture=null,ready=Promise.resolve(false);
+ let fallback=createInfillProxyFallback(),closed=false,texture=null,ready=Promise.resolve(false);
+ const material=new T.MeshStandardMaterial({map:fallback,vertexColors:false,roughness:.88,metalness:0,side:T.FrontSide});
  if(loadTexture||typeof Image!=='undefined'&&typeof document!=='undefined'){
   ready=Promise.resolve().then(()=>loadTexture?loadTexture():new T.TextureLoader().loadAsync(atlasUrl)).then(t=>{
    if(closed){t.dispose();return false;}
-   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
-   texture=t;material.map=t;material.vertexColors=false;material.needsUpdate=true;return true;
+   if(!t?.isTexture||!t.image?.width||!t.image?.height){t?.dispose?.();return false;}
+   texture=configureProxy(t);material.map=t;material.needsUpdate=true;fallback?.dispose();fallback=null;return true;
   }).catch(()=>false);
  }
- return{material,ready,get loaded(){return !!texture;},dispose(){closed=true;texture?.dispose();material.dispose()}};
+ return{material,ready,get loaded(){return !!texture;},get quality(){return texture?'full':'embedded';},dispose(){if(closed)return;closed=true;texture?.dispose();fallback?.dispose();fallback=null;material.dispose()}};
 }

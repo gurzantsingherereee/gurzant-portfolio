@@ -102,9 +102,9 @@ export function makePerson(variant='ambient',clothingOverride=null){
  const mesh=r.finish(),g=new T.Group();g.name='Resident '+variant;g.add(mesh);
  // Reset neutral limb stance, then animate only near the visitor.
  function animate(time,speed=0,phase=0){
-   const w=Math.min(.68,Math.max(0,speed)*.26),s=Math.sin(time*5.3+phase),breath=Math.sin(time*1.7+phase);
-   spine.position.y=.91+Math.abs(s)*w*.023+breath*.003;head.rotation.y=Math.sin(time*.6+phase)*.09;
-   legs.forEach((l,i)=>{const dir=i?1:-1;l.rotation.x=dir*s*w;knees[i].rotation.x=Math.max(0,-dir*s)*w*.72;arms[i].rotation.x=-dir*s*w*.75+breath*.02;arms[i].rotation.z=dir*.10;elbows[i].rotation.x=-.07-Math.max(0,dir*s)*w*.22;});
+   const sprint=variant==='player'&&speed>=2.15,w=Math.min(sprint?.98:.68,Math.max(0,speed)*.26),s=Math.sin(time*(sprint?10.8:5.3)+phase),breath=Math.sin(time*1.7+phase);
+   spine.position.y=.91+Math.abs(s)*w*(sprint?.035:.023)+breath*.003;head.rotation.y=Math.sin(time*.6+phase)*.09;
+   legs.forEach((l,i)=>{const dir=i?1:-1;l.rotation.x=dir*s*w;knees[i].rotation.x=Math.max(0,-dir*s)*w*(sprint?1.08:.72);arms[i].rotation.x=-dir*s*w*.75+breath*.02;arms[i].rotation.z=dir*.10;elbows[i].rotation.x=sprint?-1.05-Math.max(0,dir*s)*.25:-.07-Math.max(0,dir*s)*w*.22;});
  }
  g.userData.character={mesh,animate,variant};animate(0);return g;
 }

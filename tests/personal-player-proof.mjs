@@ -36,6 +36,10 @@ try{
   let meshes=0,triangles=0;rig.traverse(o=>{if(o.isMesh){meshes++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;assert.equal(o.castShadow,!lite)}});
   const grounds=[];for(let i=0;i<60;i++){update('walk',{...state,vx:1.2});if(i>10)grounds.push(new T.Box3().setFromObject(rig,true).min.y)}
   assert(Math.min(...grounds)>-.008&&Math.max(...grounds)<.018,JSON.stringify([Math.min(...grounds),Math.max(...grounds)]));
+  // Both game update paths (24 Hz Low and 30 Hz High) must select real running
+  // from actual ground velocity, then return to idle, not a sped-up walk.
+  for(let i=0;i<35;i++)update('walk',{...state,vx:4.5});assert.equal(walk.userData.character.realPose,'run');
+  assert.equal(avatar(scene),rig);for(let i=0;i<20;i++)update('walk');assert.equal(walk.userData.character.realPose,'idle');
   assert(meshes<=8&&triangles<37000);assert.equal(walk.position.x,state.x);assert.equal(walk.position.z,state.z);
   console.log('walk ground pass',Math.min(...grounds),Math.max(...grounds));const bikeState={...state,y:.10,pitch:.08,roll:-.15,groundSpeed:4.5};
   update('bike',bikeState);assert(avatar(scene)===rig,'same live player, no duplicate skin');const seat=rig.parent.userData.character;assert.equal(seat.realPose,'riding');
