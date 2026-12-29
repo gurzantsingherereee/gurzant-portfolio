@@ -177,6 +177,98 @@ def facade(name,num,wall,shutter,awning):
 facade('House_2',1,'brick','teal-wood','fabric-red') # ground + 1 upper
 facade('House_3',2,'ochre','blue-shutter','fabric-green')
 facade('House_4',3,'sage','red-wood','fabric-yellow')
+# Original street-level venue facades. All dimensions fit the existing 9.09 x
+# 8.556 x 7.86m House_2 envelope, retaining its door and sign coordinates.
+def venue(name,style):
+ m=B(name)
+ f=3.25; h=5.75
+ wall,trim,win={'studio':('aged-plaster','black-iron','glass'),'disco':('shade','steel','glass'),'cafe':('cream','teal-wood','warm-window'),'dhaba':('ochre','red-wood','warm-window'),'rooftop':('sage','sandstone','glass')}[style]
+ m.box(wall,0,h/2,0,8.48,h,6.45)
+ m.box('aged-plaster',0,.18,0,8.72,.36,6.65)
+ # Original recessed entry at -2.02, and fixed sign.
+ m.box('shade',-2.02,1.31,f+.055,2.00,2.42,.09)
+ m.box(win,-2.02,1.31,f+.11,1.77,2.20,.04)
+ for x in [-3.06,-.98]:m.box(trim,x,1.31,f+.13,.11,2.43,.15)
+ m.box(trim,-2.02,2.50,f+.13,2.15,.12,.15)
+ m.box('steel',-1.46,1.21,f+.19,.07,.4,.10)
+ m.box(trim,0,2.89,3.45,7.40,.54,.14)
+ def pane(x,y,w,h,depth=.18):
+  m.box('shade',x,y,f+.03,w+.10,h+.1,.08)
+  m.box(win,x,y,f+.09,w-.12,h-.12,.05)
+  for sx in [-1,1]:m.box(trim,x+sx*w/2,y,f+depth,.085,h+.1,.12)
+  for yy in [-1,1]:m.box(trim,x,y+yy*h/2,f+depth,w+.1,.09,.12)
+  m.box(trim,x,y,f+depth,.075,h,.10)
+ # Bespoke street shop fenestration & canopy, not reskinned balconies.
+ if style=='studio':
+  for x in [.57,2.45]:pane(x,1.42,1.66,2.40)
+  m.box('black-iron',0,3.28,f+.43,8.12,.17,.84)
+  for x in [-2.65,0,2.65]:
+   pane(x,4.57,2.15,1.95)
+   for sy in [4.10,4.83]:m.box('black-iron',x,sy,f+.21,2.15,.065,.13)
+  # pronounced asymmetrical sawtooth roof studio with north-light strip
+  for x in [-2.10,2.10]:
+   m.slope('steel',x-2.04,x+2.04,5.80,7.57,-2.80,1.60,.14)
+   m.box('glass',x,6.69,1.61,4.01,1.66,.15)
+   for xx in [x-1.6,x-.8,x,x+.8,x+1.6]:m.box('black-iron',xx,6.69,1.71,.10,1.66,.13)
+ elif style=='disco':
+  pane(.35,1.27,1.22,2.10);pane(2.44,1.27,1.95,2.10)
+  m.box('black-iron',0,3.32,f+.51,8.44,.32,.99)
+  for x in [-3.84,-2.4,-.96,.48,1.92,3.36]:
+   m.box('steel',x,4.65,f+.37,.18,2.01,.57)
+   m.box('fabric-blue',x+.23,4.65,f+.66,.14,2.01,.10)
+  m.box('shade',0,5.88,0,8.68,.36,6.6)
+  m.box('steel',-.75,6.47,-.70,5.5,.86,4.4)
+  m.box('black-iron',-.75,7.06,-.70,5.98,.32,4.75)
+ elif style=='dhaba':
+  pane(1.65,1.42,3.1,2.16)
+  for x in [-2.35,0,2.35]:
+   pane(x,4.53,1.50,1.56)
+   m.arch('sandstone',x,5.13,.84,.16,f+.02,f+.35,12)
+   m.box('red-wood',x,3.63,f+.22,1.62,.13,.45)
+  for i in range(12):
+   x=-3.75+i*.625;m.slope('fabric-red' if i%2==0 else 'fabric-cream',x,x+.625,2.61,2.17,3.51,5.04,.06)
+  m.box('sandstone',0,5.91,0,8.8,.32,6.65)
+  for x in [-3.85,-2.35,0,2.35,3.85]:m.box('cream',x,6.3,3.10,.38,.68,.35)
+  for x in [-2.9,0,2.9]:m.arch('cream',x,6.12,.72,.18,3.04,3.29,10)
+  m.box('ochre',-.9,6.51,-.95,4.7,1.15,3.5)
+  m.box('cream',-.9,7.17,-.95,4.9,.16,3.7)
+ else:
+  pane(1.50,1.42,3.15,2.3)
+  m.box('teal-wood',0,3.31,f+.45,8.24,.20,.90)
+  for x in [-2.75,0,2.75]:
+   pane(x,4.52,1.84,1.76)
+   if style=='cafe':
+    for dx in [-1,1]:m.box('teal-wood',x+dx*1.15,4.55,f+.19,.39,1.86,.13)
+    m.box('sandstone',x,3.55,f+.35,2.02,.16,.63)
+   else:
+    m.box('sandstone',x,3.54,f+.48,2.17,.17,1.02)
+    m.box('glass',x,4.04,f+.91,2.09,.78,.055)
+    m.box('steel',x,4.46,f+.94,2.20,.09,.09)
+  m.box('cream',0,5.88,0,8.77,.25,6.69)
+  for x in [-4.09,4.09]:m.box(trim,x,6.19,0,.19,.56,6.57)
+  for z in [-3.12,3.12]:m.box(trim,0,6.19,z,8.35,.56,.19)
+  # Terrace roof/pergola and rooftop plants: open massing, unlike parapet boxes.
+  for x in [-1.75,1.75]:
+   for z in [-1.8,.8]:m.box(trim,x,6.66,z,.14,1.36,.14)
+  for x in [-1.5,-.75,0,.75,1.5]:m.box('dark-wood',x,7.39,-.5,.12,.14,3.0)
+  for z in [-1.9,-.5,.9]:m.box(trim,0,7.39,z,3.88,.16,.17)
+  for x in [-3.2,3.2]:
+   m.box('planter',x,6.08,2.24,.77,.34,.57)
+   m.sphere('leaves-dark',x,6.44,2.24,.40,.38,.33,n=7,rows=4)
+ # Four-sided architecture, distinct shallow reveals and rear roof services.
+ for sx in [-1,1]:
+  for z in [-1.95,.40,2.20]:
+   m.box('shade',sx*4.25,4.56,z,.08,1.50,1.05)
+   m.box(win,sx*4.31,4.56,z,.045,1.34,.89)
+   m.box(trim,sx*4.35,4.56,z,.09,1.40,.060)
+   m.box('sandstone',sx*4.34,3.76,z,.29,.13,1.15)
+ for x in [-2.6,0,2.6]:
+  m.box('shade',x,4.55,-3.26,1.48,1.50,.07)
+  m.box(win,x,4.55,-3.31,1.32,1.34,.04)
+  m.box(trim,x,4.55,-3.35,.075,1.44,.06)
+ return m
+for n,s in [('House_Studio','studio'),('House_Disco','disco'),('House_Cafe','cafe'),('House_Dhaba','dhaba'),('House_Rooftop','rooftop')]:venue(n,s)
+
 # Stalls, carts, parked vehicles, street foliage and lamp.
 def canopy(m,x0,x1,z0,z1,y,cols=('fabric-red','fabric-cream')):
  for i in range(8):a=x0+(x1-x0)*i/8;b=x0+(x1-x0)*(i+1)/8;co=cols[i%2];m.slope(co,a,b,y,y-.23,z0,z1,.055);m.box(co,(a+b)/2,y-.30,z1,(b-a)*.92,.16,.05)
@@ -338,4 +430,4 @@ def export(file,model_list):
  total=12+8+len(j)+8+len(buf)
  file.write_bytes(struct.pack('<4sII',b'glTF',2,total)+struct.pack('<I4s',len(j),b'JSON')+j+struct.pack('<I4s',len(buf),b'BIN\x00')+buf)
  print(f'{file.name}: {len(nodes)} models, {sum(len(p[2])//3 for m in model_list for p in m.parts.values()):,} triangles, {file.stat().st_size:,} bytes')
-export(ROOT/'architecture.glb',models[:3]);export(ROOT/'street-props.glb',models[3:])
+export(ROOT/'architecture.glb',models[:8]);export(ROOT/'street-props.glb',models[8:])

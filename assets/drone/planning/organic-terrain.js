@@ -219,8 +219,11 @@ function colorAt(profile,x,z,y){
  const road=profile._roadIndex.hits(x,z).some(q=>q.edge<3.2&&q.y<1);
  if(road)return new THREE.Color('#a5a28b');
  const green=smooth01((y-.2)/12),n=.5+.5*Math.sin(x*.33+z*.05)*Math.sin(z*.27-x*.023);
- const c=new THREE.Color('#a4ae85').lerp(new THREE.Color('#64784e'),green*.86);
- c.multiplyScalar(.93+.12*n);return c;
+ // Several naturally blended land tones, not a solid green sheet. Preserve the
+ // authored coast, quay and road shoulders handled above. Low retains this same ground colour.
+ const patch=.5+.5*Math.sin(x*.105+z*.08)*Math.cos(z*.17-x*.033),
+  c=new THREE.Color('#a6a977').lerp(new THREE.Color('#7e925a'),patch*.82).lerp(new THREE.Color('#64784e'),green*.78);
+ c.multiplyScalar(.89+.18*n);return c;
 }
 function horizontalPolygon(points,y){
  const shape=new THREE.Shape();for(let i=0;i<points.length;i++){const [x,z]=points[i];if(i)shape.lineTo(x,-z);else shape.moveTo(x,-z);}

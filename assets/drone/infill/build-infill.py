@@ -265,7 +265,7 @@ base(m,W,D);m.box('brick',0,4.82,-.16,W-.22,9.12,D-.30)
 # Raised entry, industrial lobby, independent reception windows with metal and glass.
 for x in [-4.25,-1.45,1.45,4.25]:store(m,x,.42,F+.06,2.40,2.60,'iron',None,x==1.45)
 m.box('concrete',0,3.18,F+.1,W+.48,.22,.75)
-sign(m,'sign-studio',-2.75,3.45,F+.26,5.15,.60,'स्टूडियो','CREATIVE STUDIO','#343f3d','#f3e5ce')
+sign(m,'sign-studio',-2.75,3.45,F+.26,5.15,.60,'दुकान','WORKSHOP','#343f3d','#f3e5ce')
 for k in range(2):
  y=3.40+k*h
  front_floor(m,W,F-.09,y,h,4,'brick','dark-stone','glass-smoke','studio',2.12)
@@ -344,6 +344,96 @@ for x in [-4.8,4.8]:
 # Distinct ground-level planters, sconce housings and generic city texture accents.
 for m in models:
  pass
+# Distinct secondary profiles, fitted to the surveyed parent model envelope.
+# This leaves every existing lot, street clearance, and collider invariant.
+def secondary(name,source,style):
+ orig=next(x for x in models if x.name==source)
+ m=B(name)
+ w=10;d=8;F=d/2; h=3.05
+ wall,frame,stone,glass={
+ 'townhouse':('plaster-pale','wood-dark','sandstone','glass-smoke'),
+ 'haveli':('plaster-cream','shutter-warm','sandstone','glass-warm'),
+ 'gallery':('plaster-pale','iron','dark-stone','glass-blue'),
+ 'screen':('plaster-sand','brass','dark-stone','glass-smoke'),
+ 'terrace':('plaster-coral','iron','limestone','glass-blue')}[style]
+ floors=3 if style in ('haveli','screen','terrace') else 2
+ base(m,w,d)
+ m.box(wall,0,1.65,0,w,2.75,d)
+ for x in [-3.1,0,3.1]:store(m,x,.30,F+.06,2.60,2.45,frame,'awning-blue' if style=='townhouse' else None,x==0)
+ for f in range(floors):
+  y=3.15+f*h;top=y+h
+  if style=='terrace':
+   # Stepped terraces: actual recessed upper levels and asymmetric garden balconies.
+   ww=w*(1-.13*f);dd=d*(1-.10*f);ff=dd/2-.16*f
+   m.box(wall,-.16*f,y+h/2,-.16*f,ww,h,dd)
+   for x in [-.31*ww,0,.31*ww]:
+    glazing(m,x-.16*f,y+1.60,ff+.20,ww*.25,2.05,frame,glass,2,1,True,stone)
+   balcony(m,-.14*f,y+.18,ff+.14,ww*.77,.80,stone,frame,False)
+   for x in [-.30*ww,.30*ww]:planter(m,x,y+.29,ff+.68,.55,.27)
+   side_floor(m,ww,dd,y,h,wall,stone,2,glass)
+  else:
+   m.box(wall,0,y+h/2,0,w,h,d)
+   if style=='haveli':
+    for x in [-3.1,0,3.1]:
+     glazing(m,x,y+1.40,F+.12,1.75,1.85,frame,glass,2,1,True,stone)
+     m.arch(stone,x,y+2.15,.97,.18,F-.04,F+.31,12)
+     if x==0:
+      balcony(m,x,y+.09,F+.13,2.42,.78,stone,frame)
+      for dx in [-1,1]:m.box(stone,x+dx*1.10,y+1.39,F+.72,.15,2.15,.14)
+      m.box(stone,x,y+2.56,F+.50,2.68,.18,1.02)
+   elif style=='townhouse':
+    for x in [-2.9,0,2.9]:
+     glazing(m,x,y+1.50,F+.12,1.65,1.96,frame,glass,2,2,True,stone)
+     for sx in [-1,1]:m.box('shutter',x+sx*1.04,y+1.53,F+.19,.31,2.0,.11)
+    m.box(stone,0,top-.07,F+.18,w+.12,.18,.42)
+   elif style=='gallery':
+    # Large industrial-to-modern gallery glazing in a shifted mullion rhythm.
+    for x in [-2.48,2.48]:
+     glazing(m,x,y+1.48,F+.12,4.25,2.35,frame,glass,4,2,False,stone)
+    m.box(stone,0,top-.12,F+.22,w,.22,.54)
+    m.box('metal',0,y+h/2,F+.30,.24,h,.37)
+   elif style=='screen':
+    glazing(m,0,y+1.53,F+.14,8.7,2.61,'iron',glass,5,2,False,stone)
+    for x in [-4.22,-3.03,-1.82,-.60,.60,1.82,3.03,4.22]:
+     m.box('brass',x,y+1.52,F+.43,.14,2.87,.58)
+    m.box(stone,0,top-.08,F+.26,w+.19,.20,.55)
+   side_floor(m,w,d,y,h,wall,stone,3,glass,style=='screen')
+  # Rear glazing, not a featureless wall.
+  for xx in [-2.95,0,2.95]:
+   m.box('black',xx,y+1.52,-d/2-.03,1.38,1.60,.07)
+   m.box(glass,xx,y+1.52,-d/2-.08,1.24,1.44,.04)
+   m.box(frame,xx,y+1.52,-d/2-.12,.06,1.45,.08)
+ top=3.15+floors*h
+ if style=='townhouse':
+  # Two pitched roof portions, recognizable from above.
+  for x in [-2.42,2.42]:
+   m.slope('tile',x-2.40,x+2.40,top+.12,top+1.46,-d/2,0,.15)
+   m.slope('tile',x-2.40,x+2.40,top+1.46,top+.12,0,d/2,.15)
+   m.prism(wall,[(x-2.40,top),(x+2.40,top),(x+2.40,top+1.46),(x-2.40,top+1.46)],-.08,.08)
+ elif style=='gallery':
+  # Asymmetrical raised skylight, no conventional apartment terrace.
+  m.box('tile-black',0,top+.10,0,w+.12,.20,d+.12)
+  m.slope('metal',-3.8,3.8,top+1.30,top+.30,-2.5,1.9,.13)
+  m.box('glass-blue',0,top+.68,1.94,7.6,.69,.10)
+ elif style=='screen':
+  m.box(stone,0,top+.12,0,w+.20,.24,d+.20)
+  m.box('plaster-pale',-1.25,top+.75,-.5,5.3,1.28,4.5)
+  for x in [-3.65,-2.05,-.45,1.15]:m.box('brass',x,top+1.56,1.65,.10,1.15,.13)
+  m.box('metal',-1.25,top+2.16,0,5.32,.15,4.25)
+ else:rooftop(m,w*(.73 if style=='terrace' else 1),d*(.78 if style=='terrace' else 1),top,stone,style=='terrace')
+ # Author locally, then normalize all vertices and inverse-transpose normals to
+ # match the current model envelope exactly. This changes no planning dimension.
+ def bounds(obj):
+  return [[min(min(p[0][i::3]) for p in obj.parts.values()) for i in range(3)],[max(max(p[0][i::3]) for p in obj.parts.values()) for i in range(3)]]
+ a,b=bounds(m);lo,hi=bounds(orig)
+ scale=[(hi[i]-lo[i])/(b[i]-a[i]) for i in range(3)]
+ for pos,norm,_,cache in m.parts.values():
+  for j in range(0,len(pos),3):
+   for k in range(3):pos[j+k]=round(lo[k]+(pos[j+k]-a[k])*scale[k],5)
+   nn=[norm[j+k]/scale[k] for k in range(3)];l=sqrt(sum(x*x for x in nn))
+   norm[j:j+3]=[round(x/l,6) for x in nn]
+for names in [('InfillTownhouse','InfillDecoCafe','townhouse'),('InfillHaveli','InfillHeritage','haveli'),('InfillGallery','InfillStudio','gallery'),('InfillScreenOffice','InfillOffice','screen'),('InfillTerrace','InfillBalcony','terrace')]:secondary(*names)
+
 # Original neutral PBR maps for stucco, brick and architectural timber/stone.
 def texture(kind):
  rng=random.Random({'stucco':987,'brick':723,'wood':314,'stone':477}[kind]);N=96;H=[]

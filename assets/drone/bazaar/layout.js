@@ -34,7 +34,68 @@ for(const side of [-1,1]){
  }
 }
 props.push({model:'Rickshaw',x:-5.88,y:0,z:33,yaw:.11,scale:1},{model:'Rickshaw',x:5.92,y:0,z:-31,yaw:Math.PI-.21,scale:1});
-export const OLD_BAZAAR_LAYOUT=Object.freeze({houses,props,signs,streetWidth:12.4,width:100,length:120});
+
+// Actual extents measured from the checked-in street-props GLB. A pole/canopy is
+// not a solid full-height box at head level; retain separate pedestrian extents.
+export const BAZAAR_PROP_EXTENTS=Object.freeze({
+ MarketStall:[[-1.56,.05,-.82],[1.56,2.85,.965]],TeaCart:[[-1.17,.001,-.61],[1.565,2.34,.725]],
+ Crates:[[-.765,.005,-.45],[.785,1.073,.353]],Sacks:[[-.601,0,-.487],[.61,.785,.507]],
+ ScooterRed:[[-.555,.01,-1.07],[.555,1.617,1.06]],ScooterBlue:[[-.555,.01,-1.07],[.555,1.617,1.06]],
+ Rickshaw:[[-.856,.01,-1.37],[.856,2.19,1.44]],StreetLamp:[[-.20,0,-.28],[.947,4.763,.28]],
+ Tree:[[-1.797,0,-1.783],[1.893,4.81,1.783]]
+});
+const WALK_EXTENTS={StreetLamp:[[-.20,0,-.20],[.20,4.763,.20]],Tree:[[-.94,0,-.94],[.94,4.81,.94]]};
+export function bazaarPropEnvelope(p,walk=false){
+ const [a,b]=walk&&WALK_EXTENTS[p.model]||BAZAAR_PROP_EXTENTS[p.model],s=p.scale||1,c=Math.cos(p.yaw||0),n=Math.sin(p.yaw||0);
+ const pts=[[a[0],a[2]],[b[0],a[2]],[b[0],b[2]],[a[0],b[2]]].map(([x,z])=>({x:p.x+s*(x*c+z*n),z:p.z+s*(-x*n+z*c)}));
+ return {minX:Math.min(...pts.map(v=>v.x)),maxX:Math.max(...pts.map(v=>v.x)),minY:p.y+a[1]*s,maxY:p.y+b[1]*s,minZ:Math.min(...pts.map(v=>v.z)),maxZ:Math.max(...pts.map(v=>v.z)),corners:pts};
+}
+const overlap=(a,b,g=.10)=>a.minX<b.maxX+g&&a.maxX>b.minX-g&&a.minZ<b.maxZ+g&&a.maxZ>b.minZ-g;
+export const BAZAAR_WALK_BAND=Object.freeze({inner:6.29,outer:7.24,center:6.77});
+export const BAZAAR_PARK_BAND=Object.freeze({inner:4.40,outer:6.225});
+// Dense street, but preserve the real 12.45m road's two moving lanes, the
+// continuous 0.95m clear sidewalk strip, and both 2.3m zebra approaches.
+function arrangeBazaarProps(input){
+ const result=[],bounds=[],rank=p=>p.model==='Tree'?0:p.model==='Rickshaw'?1:p.model.startsWith('Scooter')?2:p.model==='MarketStall'?3:p.model==='TeaCart'?4:p.model==='StreetLamp'?5:6;
+ const sorted=input.map((p,i)=>({...p,order:i})).sort((a,b)=>rank(a)-rank(b)||a.order-b.order);
+ for(const src of sorted){
+  const side=Math.sign(src.x),p={...src};let inner,outer;
+  if(src.model==='Tree'){
+   // Existing back-courtyard trees remain there; move the four front planters
+   // behind the building row instead of leaving a 1.8m planter in a 2.12m walk.
+   if(Math.abs(src.x)<10){p.x=side*18.9;p.scale=.69;p.y=-.02}
+   else {p.y=Math.abs(Math.abs(p.x)-21.5)<=1.6?.012:-.02;}
+  }else if(src.model==='Rickshaw'||src.model.startsWith('Scooter')){
+   p.x=side*(src.model==='Rickshaw'?5.30:5.54);p.y=-.006;p.yaw=src.yaw>Math.PI/2?Math.PI:0;p.parking=true;
+   ({inner,outer}=BAZAAR_PARK_BAND);
+  }else{
+   p.x=side*({MarketStall:7.94,TeaCart:7.94,StreetLamp:8.13,Crates:7.98,Sacks:7.98}[src.model]||7.98);
+   p.scale=({MarketStall:.70,TeaCart:.78,StreetLamp:1,Crates:.82,Sacks:.82}[src.model]||src.scale);
+   if(p.model==='StreetLamp')p.yaw=side>0?Math.PI:0;
+   p.y=.129-BAZAAR_PROP_EXTENTS[p.model][0][1]*p.scale;
+   inner=BAZAAR_WALK_BAND.outer;outer=8.60;
+  }
+  const shifts=[0];for(let k=1;k<=15;k++)shifts.push(k*.45,-k*.45);
+  let picked=null;
+  for(const shift of shifts){
+   const q={...p,z:src.z+shift},b=bazaarPropEnvelope(q,true),full=bazaarPropEnvelope(q);
+   const near=Math.min(Math.abs(b.minX),Math.abs(b.maxX)),far=Math.max(Math.abs(b.minX),Math.abs(b.maxX));
+   if(b.minZ<-55.5||b.maxZ>55.5)continue;
+   if(inner!=null&&(near<inner-.005||far>outer+.005))continue;
+   if(Math.abs(q.x)<10&&[-42,42].some(z=>b.minZ<z+2.0&&b.maxZ>z-2.0))continue;
+   if(bounds.some(v=>overlap(v.b,b,.12)||overlap(v.full,full,.04)))continue;
+   // Courtyard planters must not intersect the actual frontage or back-row
+   // building bodies. Existing trees occupy the 21m-side alley clearance.
+   if(src.model==='Tree'&&Math.abs(src.x)<10&&(near<16.5||far>20.05))continue;
+   picked={q,b,full};break;
+  }
+  if(!picked)throw Error('No clear Old Bazaar furnishing slot: '+src.model+' '+src.order);
+  result.push(picked.q);bounds.push(picked);
+ }
+ return result.sort((a,b)=>a.order-b.order).map(({order,...p})=>p);
+}
+
+export const OLD_BAZAAR_LAYOUT=Object.freeze({houses,props:arrangeBazaarProps(props),signs,streetWidth:12.4,width:100,length:120});
 export const OLD_BAZAAR_COLLIDERS=Object.freeze([...houses.map(h=>{
  const s=h.scale||1,roof={House_2:7.86,House_3:10.51,House_4:13.16}[h.model]*s;
  // The awning projects 1.83m inward; keep a conservative whole-building envelope, centre lane remains unobstructed.

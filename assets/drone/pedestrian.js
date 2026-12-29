@@ -6,7 +6,7 @@ import {METRO_LOOP,METRO_STATIONS,METRO_SURFACE,metroWalkSurface} from './metro-
 // Coordinates match the existing authored geometry. No procedural street geometry is added.
 import {DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,LIMITS,forwardVector,rightVector,clamp} from './flight.js';
 import {roadRoutes,downtownHighway,ROAD_WIDTH,railRoutes,nearestPathPoint,junctionApproach,JUNCTION_RADIUS,districtStreetRoutes,localStreetFloor,stationPedestrianLinks,distanceToMetroAccess,HIGHWAY_DECK,HIGHWAY_WIDTH,HIGHWAY_MEDIAN} from './traffic-paths.js';
-import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS} from './bazaar/layout.js';
+import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS,bazaarPropEnvelope} from './bazaar/layout.js';
 import {AVENUE} from './avenue/layout.js';
 const tech=DISTRICTS.find(d=>d.id==='tech'),food=DISTRICTS.find(d=>d.id==='food'),beauty=DISTRICTS.find(d=>d.id==='beauty');
 import architecture from './planning/organic-architecture-data.json' with {type:'json'};
@@ -40,7 +40,7 @@ export function distanceToPath(x,z,points){
 export function walkSurface(x,z,{priorY=null}={}){
  if(x<LIMITS.minX+R||x>LIMITS.maxX-R||z<LIMITS.far+R||z>LIMITS.near-R)return null;
  const metro=metroWalkSurface(x,z,{priorY});if(metro)return metro;
- if(ORGANIC_V2){if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};return organicRuntimeFloor(x,z,{priorY});}
+ if(ORGANIC_V2){if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.4))return {y:.145,kind:'landing pad'};return organicRuntimeFloor(x,z,{priorY});}
  // Actual Downtown flyover is at Y=6.50. At ground level the same XY is UNDER the deck, not atop it.
  const high=distanceToPath(x,z,downtownHighway.points),local=localStreetFloor(x,z,priorY);
  if(local&&local.y>.25&&priorY!==null&&Math.abs(local.y-priorY)<Math.abs(HIGHWAY_DECK-priorY))return local;
@@ -52,7 +52,7 @@ export function walkSurface(x,z,{priorY=null}={}){
  if(((x-(beauty.x-27))/20.2)**2+((z-(beauty.z+21))/14.2)**2<1)return null;
  if(local&&local.y>.25)return local;
  if(distanceToMetroAccess({x,z})<.92&&(priorY===null||priorY<.5))return {y:.12,kind:'metro footpath'};
- if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.3))return {y:.145,kind:'landing pad'};
+ if(pads.some(p=>Math.hypot(x-p.x,z-p.z)<4.4))return {y:.145,kind:'landing pad'};
  // Same apron elevation and curved ribbons as scene.js. Do not invent sidewalks in trimmed junctions.
  if(pads.some(p=>p.id!=='food'&&p.id!=='tech'&&Math.hypot(x-p.x,z-p.z)<JUNCTION_RADIUS))return{y:.070,kind:'junction'};
  let sidewalk=false;for(const p of roadPaths){
@@ -218,9 +218,8 @@ export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:de
 export const bazaarContexts=OLD_BAZAAR_LAYOUT.signs.map(s=>({name:s.secondary,zone:food.id,x:food.x+s.x-Math.sign(s.x)*1.8,z:food.z+s.z,y:.13}))
  .concat(OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','TeaCart','Rickshaw','ScooterRed','ScooterBlue'].includes(p.model)).map(p=>({name:{MarketStall:'Market stall',TeaCart:'Chai cart',Rickshaw:'Rickshaw',ScooterRed:'Scooter',ScooterBlue:'Scooter'}[p.model],zone:food.id,x:food.x+p.x,z:food.z+p.z,y:p.y})));
 export const bazaarPropBounds=OLD_BAZAAR_LAYOUT.props.filter(p=>['MarketStall','TeaCart','Rickshaw','ScooterRed','ScooterBlue','Tree','StreetLamp','Crates','Sacks'].includes(p.model)).map(p=>{
- const dims={MarketStall:[1.7,2.1,1.3],TeaCart:[1.45,1.75,.95],Rickshaw:[1.4,1.5,2.6],ScooterRed:[.75,1.3,1.8],ScooterBlue:[.75,1.3,1.8],Tree:[.35,3.3,.35],StreetLamp:[.28,3,.28],Crates:[.65,.5,.65],Sacks:[.65,.5,.65]}[p.model],scale=p.scale||1;
- const c=Math.abs(Math.cos(p.yaw||0)),q=Math.abs(Math.sin(p.yaw||0)),w=(dims[0]*c+dims[2]*q)*scale,d=(dims[0]*q+dims[2]*c)*scale;
- return {minX:food.x+p.x-w/2,maxX:food.x+p.x+w/2,minY:p.y||0,maxY:(p.y||0)+dims[1]*scale,minZ:food.z+p.z-d/2,maxZ:food.z+p.z+d/2}
+ const b=bazaarPropEnvelope(p,true);
+ return {...b,minX:b.minX+food.x,maxX:b.maxX+food.x,minZ:b.minZ+food.z,maxZ:b.maxZ+food.z,corners:b.corners.map(c=>({x:c.x+food.x,z:c.z+food.z}))}
 });
 export const stationContexts=METRO_STATIONS.flatMap(s=>[{name:s.name,zone:s.zone,...s.access},{name:s.name,zone:s.zone,x:s.x+s.dz*s.side*4.7,z:s.z-s.dx*s.side*4.7,y:METRO_SURFACE+.21}]);
 export const MAP_MARGIN=22,MAP_SPAN=LIMITS.x*2+MAP_MARGIN*2;

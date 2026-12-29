@@ -52,7 +52,7 @@ export function selectInfillLOD(grid,placements,camera,tier='low',{player=null,h
 // Every vertex stays inside the source model's measured local bounds and receives
 // the exact placement yaw + per-axis scale. They never become new colliders.
 const MODEL_TINT={
- InfillDecoCafe:'#c4a483',InfillHeritage:'#b7a08c',InfillStudio:'#9ba5a3',InfillOffice:'#829b9f',InfillBalcony:'#d0ba99',
+ InfillTownhouse:'#e5dbcb',InfillHaveli:'#d5bc92',InfillGallery:'#9ba8a9',InfillScreenOffice:'#a29e84',InfillTerrace:'#c6957e',InfillDecoCafe:'#c4a483',InfillHeritage:'#b7a08c',InfillStudio:'#9ba5a3',InfillOffice:'#829b9f',InfillBalcony:'#d0ba99',
  EastBankResidential:'#97a6a4',EastBankOffice:'#6e9d9b',EastBankTerraced:'#acb0a2',EastBankCrown:'#8faaa6'
 };
 function proxyGeometry(name){

@@ -1,6 +1,6 @@
 // Original Indian street architecture: real GLB envelopes and continuous corridor clearance.
 import {samplePath} from '../traffic-paths.js';
-import {INFILL_MODELS} from '../infill-layout.js';
+import {INFILL_MODELS,variedInfillModel} from '../infill-layout.js';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const box=(x,z,w,d)=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
 const overlap=(a,b,p=0)=>a.minX<b.maxX+p&&a.maxX>b.minX-p&&a.minZ<b.maxZ+p&&a.maxZ>b.minZ-p;
@@ -20,7 +20,7 @@ export function makeArchitectureCorridors(routes,margin=1.8){
 }
 export function corridorConflict(b,corridors){for(const c of corridors)if(overlap(b,c.bounds,.001)&&segmentBox(c.a,c.b,b)<c.half-1e-6)return c.id;return null;}
 const nearest=(p,anchors)=>anchors.reduce((a,b)=>Math.hypot(p.x-a.x,p.z-a.z)<=Math.hypot(p.x-b.x,p.z-b.z)?a:b);
-function actualGLB(model,x,z,yaw,scale){const {min,max}=INFILL_MODELS[model],c=Math.cos(yaw),s=Math.sin(yaw),mx=(min[0]+max[0])/2,mz=(min[2]+max[2])/2,px=x-scale*(c*mx+s*mz),pz=z-scale*(-s*mx+c*mz);const corners=[[min[0],min[2]],[max[0],min[2]],[max[0],max[2]],[min[0],max[2]]].map(([u,v])=>({x:px+scale*(u*c+v*s),z:pz+scale*(-u*s+v*c)}));return{model,x:px,z:pz,yaw,scale,h:(max[1]-min[1])*scale,corners,bounds:bounds(corners)}}
+function actualGLB(model,x,z,yaw,scale){const {min,max}=INFILL_MODELS[model],c=Math.cos(yaw),s=Math.sin(yaw),mx=(min[0]+max[0])/2,mz=(min[2]+max[2])/2,px=x-scale*(c*mx+s*mz),pz=z-scale*(-s*mx+c*mz);const corners=[[min[0],min[2]],[max[0],min[2]],[max[0],max[2]],[min[0],max[2]]].map(([u,v])=>({x:px+scale*(u*c+v*s),z:pz+scale*(-u*s+v*c)}));return{model:variedInfillModel(model,x,z),x:px,z:pz,yaw,scale,h:(max[1]-min[1])*scale,corners,bounds:bounds(corners)}}
 export function planOrganicArchitecture({roads,anchors,rail=[],pedestrian=[],fixed=[],protectedArea=()=>false,terrainHeight=()=>0,worldBounds={minX:-232,maxX:232,minZ:-252,maxZ:232},limit=700}){
  const corridors=makeArchitectureCorridors([...roads,...rail,...pedestrian]),lots=[],occupied=[],rejected={road:0,fixed:0,parcel:0,land:0,slope:0};const rank={arterial:0,collector:1,local:2};
  const ordered=roads.filter(r=>r.kind in rank&&!r.grade&&r.path.length>8).sort((a,b)=>rank[a.kind]-rank[b.kind]||a.id.localeCompare(b.id));

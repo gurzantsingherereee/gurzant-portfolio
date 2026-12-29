@@ -7,7 +7,8 @@ import {createBazaarFrontage} from './old-bazaar.js';
 import {aabb} from './collision.js';
 import {activeTerrain} from './planning/organic-runtime.js';
 import {streamBudget,createDistrictStream,horizontalDistance} from './streaming-policy.js';
-import {ORGANIC_CITY} from './planning/organic-plan.js';
+import {ORGANIC_CITY,planNearest} from './planning/organic-plan.js';
+import {BAZAAR_PROP_EXTENTS,bazaarPropEnvelope} from './bazaar/layout.js';
 import architecture from './planning/organic-architecture-data.json' with {type:'json'};
 // Coordinates below are surveyed against the physical organic lanes, metro, fixed parcels and retained lake.
 // These are existing landmarks, not new districts or gameplay.
@@ -31,6 +32,10 @@ export const CAMPAIGN_SOURCE_PIXELS=Object.freeze({
  bestor:[800,800],mutantishere:[1700,956],'28-black':[970,600],newatoms:[1536,1024],
  'haldirams-motion':[640,640],'gan-charger':[1200,1200],studies:[1600,656]
 });
+// Night District hero artwork must face the actual south street, not the old cans
+// hidden behind the front row (reported screenshot on v3-local-023-025). Existing
+// plot IDs and the road graph are retained; the art is mounted on the street wall.
+const NIGHT_STREET_CAMPAIGNS=Object.freeze({'28-black':{x:-142.8,z:5.4,road:'v3-local-023-025'},newatoms:{x:-135,z:5.4,road:'v3-local-023-025'}});
 const distanceXZ=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const isWorldPoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z);
 const projectAspect=p=>{const raw=CAMPAIGN_SOURCE_PIXELS[p.id]||p.imageSize;return raw?.[0]>0&&raw?.[1]>0?raw[0]/raw[1]:null;};
@@ -78,12 +83,16 @@ export function createCampaignFacadePlanner({graph,lots,fixed=[],colliders=[]}){
  const anchors=new Map((graph.anchors||[]).map(z=>[z.id,z]));
  const reservations=[...fixed,...colliders],byZone=new Map();
  for(const lot of lots){
-  if(!lot?.id||(lot.row??0)!==0||lot.kind==='backlot'||lot.id.startsWith('backlot-'))continue;
+  // A specific surveyed semi-detached gap parcel in the screenshot is numbered
+  // row 1 but owns a genuine open street frontage alongside row 0. All other
+  // back-row parcels remain excluded, and it must pass the same visibility test.
+  const nightFrontGap=graph===ORGANIC_CITY&&lot?.zone==='drinks'&&lot.road==='v3-local-023-025'&&lot.kind==='semi-detached-courtyard';
+  if(!lot?.id||((lot.row??0)!==0&&!nightFrontGap)||lot.kind==='backlot'||lot.id.startsWith('backlot-'))continue;
   const b=lot.building||lot,zoneId=lot.zone??lot.district??b.district,road=roads.get(lot.road??lot.roadId);
   const corners=b.corners||lot.corners||b.footprint||lot.footprint;
   if(!zoneId||!road||!Array.isArray(corners)||corners.length<3||!corners.every(isWorldPoint))continue;
   const middle={x:corners.reduce((s,p)=>s+p.x,0)/corners.length,z:corners.reduce((s,p)=>s+p.z,0)/corners.length};
-  const street=roadEye(road,isWorldPoint(lot.frontage)?lot.frontage:middle),base=b.y??lot.baseY,h=b.h??lot.height;
+  const street=roadEye(road,!nightFrontGap&&isWorldPoint(lot.frontage)?lot.frontage:middle),base=b.y??lot.baseY,h=b.h??lot.height;
   if(!street||!Number.isFinite(base)||!Number.isFinite(h)||h<4||Math.abs(street.y-base)>1.6)continue;
   const f=bestFacadeEdge(corners,street);if(!f||f.facing<=.64||f.d>=30||f.d<2.1)continue;
   const candidate={lot:lot.id,zone:zoneId,road:road.id,model:b.model,hostPose:{x:b.x??middle.x,y:base,z:b.z??middle.z},along:street.along,
@@ -106,11 +115,13 @@ export function createCampaignFacadePlanner({graph,lots,fixed=[],colliders=[]}){
    ...c,score:(isWorldPoint(anchor)?distanceXZ(c,anchor):0)+c.d*.6-c.edgeWidth*.55
   })).sort((a,b)=>a.score-b.score||a.lot.localeCompare(b.lot));
   for(const item of items){
+   const hero=graph===ORGANIC_CITY&&id==='drinks'?NIGHT_STREET_CAMPAIGNS[item.id]:null;
+   if(hero)candidates.sort((a,b)=>{const score=c=>distanceXZ(c,hero)+(c.road!==hero.road?40:0)+(c.nz<.65?40:0)-c.edgeWidth*.15;return score(a)-score(b)||a.lot.localeCompare(b.lot)});
    const a=projectAspect(item);if(!a){missing.push({id:item.id,reason:'verified native dimensions missing'});continue}
    const viable=c=>{const w=Math.min(c.maxW,c.maxH*a),h=w/a;return w>=1.85&&h>=1.20;};
    // Prefer separated street-fronts; even a compact block may use distinct,
    // unobstructed hosts rather than silently dropping a real campaign.
-   let which=-1;for(const sep of [8,4,0]){which=candidates.findIndex(c=>viable(c)&&used.every(prev=>distanceXZ(prev,c)>sep));if(which>=0)break;}
+   let which=-1;for(const sep of hero?[5,3,0]:[8,4,0]){which=candidates.findIndex(c=>viable(c)&&used.every(prev=>distanceXZ(prev,c)>sep));if(which>=0)break;}
    if(which<0){missing.push({id:item.id,reason:'no measured unobstructed frontage in district'});continue}
    const choice=candidates.splice(which,1)[0];used.push({...choice,item});
   }
@@ -143,10 +154,10 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
  };
  function billboard(p,item,x,y,z,w=12,h=8){colliders.push(aabb(p.position.x+x,y,p.position.z+z,w+.5,h+.5,.55));const tex=textures.get(item?.id);box(p,x,y,z,w+.5,h+.5,.45,'#263c3e');if(tex){const ratio=(tex.image.width||1)/(tex.image.height||1),aw=Math.min(w,h*ratio);mesh(new T.PlaneGeometry(aw,aw/ratio),new T.MeshBasicMaterial({map:tex}),p,x,y,z+.26).userData.campaignPoster=item.id}else sign(p,item?.name||'Artwork placeholder',x,y,z+.24,w,h,'#373247','#fff');box(p,x,y-h/2-.9,z,.4,1.8,.4,'#526c6b')}
  function shop(p,x,z,name,c,i=0){
-  const placements=placementRegistry.get(p)||[];const model=['House_2','House_3','House_4'][i%3];placements.push({model,x,y:0,z,yaw:0,scale:1});placementRegistry.set(p,placements);
+  const placements=placementRegistry.get(p)||[];const model=({'CREATIVE STUDIO':'House_Studio','DISCO / AIR':'House_Disco','CHAI CAFE':'House_Cafe','PUNJABI DHABA':'House_Dhaba','ROOFTOP CAFE':'House_Rooftop'})[name]||['House_2','House_3','House_4'][i%3];placements.push({model,x,y:0,z,yaw:0,scale:1});placementRegistry.set(p,placements);
   // House_2/3/4 actual GLB wall signboard front is +3.52m at y=2.89 (awning extends
   // to +5.13 below it). Mount the name just outside the signboard, not inside the wall.
-  const h={House_2:7.86,House_3:10.51,House_4:13.16}[model],wx=p.position.x+x,wz=p.position.z+z;
+  const h=({House_3:10.51,House_4:13.16}[model]??7.86),wx=p.position.x+x,wz=p.position.z+z;
   colliders.push({minX:wx-4.545,maxX:wx+4.545,minZ:wz-3.425,maxZ:wz+5.131,minY:0,maxY:h});
   // A cheap far/while-decoding silhouette remains at the real surveyed house
   // footprint; the actual authored GLB takes over nearby.
@@ -161,18 +172,43 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   const entry={name,zone:p.name.replace('streamed-',''),x:wx-2.02,z:wz+5.46,y:ground(wx-2.02,wz+5.46),type:room?'door':'shop',...(room?{room,door:{x:wx-2.02,y:0,z:wz+3.42}}:{}),...(name==='CREATIVE STUDIO'?{id:'creative-studio-front',interactionId:'studio-screening-demo',nx:0,nz:1}:{})};interactionPoints.push(entry);
  }
  // Freestanding city objects may never be placed across a vehicle lane or metro corridor.
- function roadsidePlacement(p,x,z,w,d,y0=0,y1=3){
+ function roadsidePlacement(p,x,z,w,d,y0=0,y1=3,accept=()=>true){
   const radius=Math.hypot(w,d)/2,offsets=[[0,0]];
   for(const r of [2,4,6,8,10,13,16,20])for(let i=0;i<12;i++){const a=i*Math.PI/6;offsets.push([Math.cos(a)*r,Math.sin(a)*r])}
   for(const [dx,dz] of offsets){const q={x:p.position.x+x+dx,z:p.position.z+z+dz};if(Math.abs(x+dx)>45||Math.abs(z+dz)>45)continue;
    if(distanceToRoadNetwork(q)<8+radius||distanceToRailNetwork(q)<5+radius||distanceToMetroAccess(q)<1.6+radius)continue;
    if(colliders.some(b=>q.x+w/2+.3>b.minX&&q.x-w/2-.3<b.maxX&&q.z+d/2+.3>b.minZ&&q.z-d/2-.3<b.maxZ&&b.minY<y1&&b.maxY>y0))continue;
-   return{x:x+dx,z:z+dz};}
+   if(!accept(q))continue;return{x:x+dx,z:z+dz};}
   return null;
  }
  function streetBillboard(p,item,x,y,z,w,h){const q=roadsidePlacement(p,x,z,w+.5,.6,y-h/2,y+h/2+.3);if(q)billboard(p,item,q.x,y,q.z,w,h);}
- function streetProp(p,model,x,z,yaw=0){const sizes={Rickshaw:[1.45,1.65,2.6],ScooterRed:[.8,1.25,1.9],TeaCart:[1.7,1.8,1.05],MarketStall:[1.9,2.25,1.4]},d=sizes[model];if(d){const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),q=roadsidePlacement(p,x,z,d[0]*c+d[2]*s,d[2]*c+d[0]*s,0,d[1]);if(!q)return;x=q.x;z=q.z;const placements=placementRegistry.get(p)||[];placements.push({model,x,y:.04,z,yaw,scale:1});placementRegistry.set(p,placements);colliders.push(aabb(p.position.x+x,d[1]/2+.04,p.position.z+z,d[0]*c+d[2]*s,d[1],d[2]*c+d[0]*s));interactionPoints.push({name:{Rickshaw:'Rickshaw',ScooterRed:'Scooter',TeaCart:'Chai cart',MarketStall:'Market stall'}[model]||model,zone:p.name.replace('streamed-',''),x:p.position.x+x,z:p.position.z+z,y:0})}}
- function lights(p,a,b){for(let i=0;i<12;i++){const t=i/11,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t);ball(p,x,6.2-Math.sin(Math.PI*t)*.7,z,.115,mat(i%3?'#ffd796':'#ff9d66',true),8)}}
+ // Use real original asset extents, not the old undersized prop proxies. Place
+ // after fixed district landmarks and keep actual dry ground, walking corridors,
+ // greenery, and campaign sightlines clear. All existing context text is retained.
+ const solidOverlap=(a,b,m=.12)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m&&(b.minY??-Infinity)<a.maxY&&(b.maxY??Infinity)>a.minY;
+ function streetProp(p,model,x,z,yaw=0){
+  const ext=BAZAAR_PROP_EXTENTS[model];if(!ext)return;
+  const measured=bazaarPropEnvelope({x:0,z:0,y:0,model,yaw,scale:1}),w=2*Math.max(-measured.minX,measured.maxX),d=2*Math.max(-measured.minZ,measured.maxZ),h=measured.maxY;
+  const terrain=activeTerrain(),links=artworkLayout.graph?.pedestrianLinks||[],avoid=artworkLayout.propReserves||[];
+  const fit=g=>{
+   const y=ground(g.x,g.z)-ext[0][1],box=bazaarPropEnvelope({...g,y,model,yaw,scale:1});
+   const pts=[g,...box.corners],levels=pts.map(q=>ground(q.x,q.z));
+   if(levels.some(v=>!Number.isFinite(v))||Math.max(...levels)-Math.min(...levels)>.12||pts.some(q=>terrain?.waterAt(q.x,q.z,.35)))return false;
+   if(colliders.some(o=>solidOverlap(box,o))||avoid.some(o=>solidOverlap(box,o)))return false;
+   if(links.some(l=>pts.some(q=>planNearest(q,l)?.distance<(l.width||1.5)/2+.38)))return false;
+   // Campaign view from real surveyed street eye to its façade, unchanged.
+   for(const c of campaignMounts){if(c.zone!==p.name.replace('streamed-',''))continue;const eye=c.eye;if(!eye)continue;const target={x:c.x,z:c.z},steps=Math.max(1,Math.ceil(Math.hypot(target.x-eye.x,target.z-eye.z)/.35));
+    for(let i=0;i<=steps;i++){const t=i/steps,xx=eye.x+(target.x-eye.x)*t,zz=eye.z+(target.z-eye.z)*t;if(xx>box.minX-.25&&xx<box.maxX+.25&&zz>box.minZ-.25&&zz<box.maxZ+.25)return false}
+   }
+   return true;
+  };
+  const q=roadsidePlacement(p,x,z,w,d,-3,h+3,fit);if(!q)return;
+  x=q.x;z=q.z;const wx=p.position.x+x,wz=p.position.z+z,y=ground(wx,wz)-ext[0][1],bounds=bazaarPropEnvelope({model,x:wx,y,z:wz,yaw,scale:1});
+  const placements=placementRegistry.get(p)||[];placements.push({model,x,y,z,yaw,scale:1});placementRegistry.set(p,placements);
+  const id='detail-prop-'+p.name+'-'+model;colliders.push({...bounds,id,kind:'district-furniture'});
+  interactionPoints.push({name:{Rickshaw:'Rickshaw',ScooterRed:'Scooter',TeaCart:'Chai cart',MarketStall:'Market stall'}[model]||model,zone:p.name.replace('streamed-',''),x:wx,z:wz,y:ground(wx,wz),id,model,yaw});
+ }
+ function lights(p,a,b,height=6.2){for(let i=0;i<12;i++){const t=i/11,x=T.MathUtils.lerp(a[0],b[0],t),z=T.MathUtils.lerp(a[1],b[1],t);ball(p,x,height-Math.sin(Math.PI*t)*.7,z,.115,mat(i%3?'#ffd796':'#ff9d66',true),8)}}
  function campaignFacade(p,f){const item=f.item,tex=textures.get(item.id);if(!tex){campaignGaps.push({id:item.id,reason:'real artwork texture unavailable'});return;}const a=projectAspect(item),w=Math.min(f.maxW,f.maxH*a),h=w/a,holder=new T.Group();holder.name='Campaign facade '+item.id;holder.position.set(f.x-p.position.x,f.y,f.z-p.position.z);holder.rotation.y=Math.atan2(f.nx,f.nz);p.add(holder);
   // Thin frame flush with the measured front façade, not a freestanding blank rectangular billboard.
   box(holder,0,0,0,w+.19,h+.19,.16,'#5f5140');box(holder,0,h/2+.12,.06,w+.28,.08,.24,'#ab8d63');
@@ -222,7 +258,9 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
    }}
    if(location){generic.push(location);genericSites.push({x:d.x+location.x,z:d.z+location.z});shop(p,location.x,location.z,['CHAAT','STREET ART','CHAI','CRAFT','BAZAAR','KIRANA','STUDIO','DESI'][i%8],palette[i%6],i)}
   }
-  lights(p,[-23,-25],[23,-25]);lights(p,[-23,25],[23,25]);streetProp(p,'Rickshaw',-16,12);streetProp(p,'ScooterRed',17,15);streetProp(p,'TeaCart',-18,10,.3);streetProp(p,'MarketStall',18,8,-.3);
+  // The real Night street hero boards now occupy this frontage. Keep its
+  // decorative string lights above the artworks, never crossing the source image.
+  lights(p,[-23,-25],[23,-25],d.id==='drinks'?8.9:6.2);lights(p,[-23,25],[23,25]);
   const items=districtProjects[d.id]||[];
   if(d.id==='food'){
    shop(p,-26,-8,'MITHAI', '#bc5434');shop(p,26,-8,'POPCORN','#e3b15c');
@@ -232,7 +270,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   }
   if(d.id==='beauty'){cyl(p,0,10,-39,3.3,3.7,20,'#24252d',24);cyl(p,0,20.5,-39,3.2,3.2,1.2,'#d7ab54',24);billboard(p,items[0],0,12,-35.6,5,8);sign(p,'KAJAL',0,23,-35,5,1.3);for(const [i,[wx,wz]] of ORGANIC_LANDMARKS.lakeIslands.entries()){const x=wx-d.x,z=wz-d.z;cyl(p,x,-.12,z,3.45,3.85,.78,'#826b54',28);cyl(p,x,.31,z,3.38,3.48,.16,'#b79a72',28);cyl(p,x,.78,z,1.48,1.60,.76,'#52655c',22);cyl(p,x,2.8,z,.89,1.12,3.3,i?'#867c66':'#51646a',22);cyl(p,x,4.55,z,.96,.96,.3,'#c3a86c',24);colliders.push({...aabb(wx,2.3,wz,2.55,4.85,2.55),id:'lake-product-island-'+i});}for(const [wx,wz] of ORGANIC_LANDMARKS.lakeBoats)boat(p,wx-d.x,wz-d.z)}
   if(d.id==='tech'){for(let i=0;i<3;i++){box(p,-16+i*12,9,-39,7,18,6,i%2?'#819aaf':'#bac2be');box(p,-16+i*12,9,-35.88,.24,15,.13,'#303b45');billboard(p,items[i],-16+i*12,12,-35.7,6,8)}cyl(p,29,6,-23,.35,.45,12,'#b48d53');cyl(p,29,12.4,-23,1.4,5,2.5,'#f1cc7e',24);ball(p,29,11.2,-23,1.1,mat('#ffe293',true));tower(p,-37,-11,6,20,6,'#c7ad8e');sign(p,'CLOCK / AIR',-37,17,-7.85,5,1.6);box(p,36,4,18,5,8,3,'#263137');for(let y of [2,5.5]){const o=cyl(p,36,y,19.55,1.4,1.4,.2,'#728694',24);o.rotation.x=Math.PI/2}}
-  if(d.id==='drinks'){shop(p,32,7,'DISCO / AIR','#643e73');shop(p,-22,0,'CHAI CAFE','#a86642');for(let i=0;i<2;i++){cyl(p,-9+i*18,9,-39,4,4.4,18,i?'#452d5c':'#282335',24);cyl(p,-9+i*18,18.2,-39,4,4,.45,'#bec6c8',24);billboard(p,items[i],-9+i*18,10,-34.6,6.5,9)}const pole=box(p,0,3,16,10,6,.5,'#242536');mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:logo,transparent:true}),p,0,4,16.3);lights(p,[-34,12],[34,12]);sign(p,'NEON PLAZA',0,7,16.5,8,1.3)}
+  if(d.id==='drinks'){shop(p,32,7,'DISCO / AIR','#643e73');shop(p,-22,0,'CHAI CAFE','#a86642');for(let i=0;i<2;i++){cyl(p,-9+i*18,9,-39,4,4.4,18,i?'#452d5c':'#282335',24);cyl(p,-9+i*18,18.2,-39,4,4,.45,'#bec6c8',24);/* Original energy-can landmarks are retained. Campaign imagery now appears on the surveyed south street frontage, not behind the intervening buildings. */}const pole=box(p,0,3,16,10,6,.5,'#242536');mesh(new T.PlaneGeometry(4,4),new T.MeshBasicMaterial({map:logo,transparent:true}),p,0,4,16.3);lights(p,[-34,12],[34,12]);sign(p,'NEON PLAZA',0,7,16.5,8,1.3)}
   if(d.id==='studio'){shop(p,5,-40,'CREATIVE STUDIO','#566f6c');for(let i=0;i<4;i++){const tx=i===3?ORGANIC_LANDMARKS.studioLab.x-d.x:i===1?-1:-32+i*21,tz=i===3?ORGANIC_LANDMARKS.studioLab.z-d.z:i===1?23:18;tower(p,tx,tz,7,7+i*2,8,palette[i]);sign(p,['MOTION','3D','DESIGN','LAB'][i],tx,8+i*2,tz+4.1,6,1.3)}}
   if(d.id==='village'){
    farm(p);shop(p,ORGANIC_LANDMARKS.dhaba.x-d.x,ORGANIC_LANDMARKS.dhaba.z-d.z,'PUNJABI DHABA','#b86b37');for(const [wx,wz] of ORGANIC_LANDMARKS.charpoys){const x=wx-d.x,z=wz-d.z,y=ground(wx,wz);box(p,x,y+.56,z,2.65,.12,1.40,'#be9769');for(const side of [-1,1])for(const end of [-1,1])box(p,x+side*1.18,y+.29,z+end*.58,.12,.54,.12,'#694b31');for(let k=-3;k<=3;k++)box(p,x+k*.31,y+.635,z,.065,.018,1.31,'#ccac7a');}
@@ -251,6 +289,7 @@ export function createCityDetails(scene,textures,logo,lite,colliders=[],artworkL
   if(d.id==='village'||d.id==='contact'){for(let i=0;i<12;i++){const o=ball(p,-26+(i%6)*10,7+Math.floor(i/6)*2,-18+(i%3)*3,.31,mat('#ffc77d',true));lanterns.push({o,y:o.position.y,i})}}
   if(d.id==='contact'){box(p,23,1,-21,12,2,8,'#4c454f');sign(p,'OPEN AIR STAGE',23,4,-16.8,9,1.5);for(let j=0;j<3;j++){const o=ball(p,22+j*2,3,-20,.3,'#d5a97c');moving.push({g:o,baseX:o.position.x,baseZ:o.position.z,kite:true})}
     for(let j=0;j<3;j++){const g=new T.Group();g.position.set(-18+j*17,24+j*3,-31);p.add(g);for(let k=0;k<42;k++){const phi=k*2.399963,the=Math.acos(1-2*(k+.5)/42),r=2;ball(g,Math.cos(phi)*Math.sin(the)*r,Math.cos(the)*r,Math.sin(phi)*Math.sin(the)*r,.07,mat(j%2?'#ff905c':'#ffe09f',true),6)}fireworks.push({g,j})}}
+  streetProp(p,'Rickshaw',-16,12);streetProp(p,'ScooterRed',17,15);streetProp(p,'TeaCart',-18,10,.3);streetProp(p,'MarketStall',18,8,-.3);
   const props=placementRegistry.get(p);if(props?.length){const inst=createBazaarFrontage(p,props,lite);inst.owner=p;inst.zone=d;inst.loaded=false;frontages.push(inst);inst.ready.then(()=>{inst.loaded=true;if(inst.root.visible&&p.userData.shopProxies)p.userData.shopProxies.visible=false}).catch(e=>{inst.root.visible=false;console.warn('District frontage load',e?.message)})}batchChunk(p);return p;
  }
  function environment(time,weather){night=time==='night';wet=weather==='rain';}

@@ -10,3 +10,6 @@ This first road-level section uses the original Downtown-to-Creative Quarter con
 - [Poly Haven CC0 license](https://polyhaven.com/en/license).
 
 No unverified Google satellite map or unlicensed uploaded bus asset was used. Bus-stop boarding and villa interiors are not part of this first slice. Existing district/story rooms and portfolio content remain unchanged.
+
+### Surveyed lamp distance geometry (V4.9.4)
+`street-lamp-lod.glb` is a CC0 derivative of the existing Poly Haven Street Lamp 01 asset above. The original 9,945-triangle source is unchanged; the 1,092-triangle far silhouette was generated offline with Blender's 11% mesh decimation and exported with source UVs and material names, without images/textures. Runtime shares the original named PBR materials and surveyed placements. Regenerate from project root with `blender -b --python tools/build-surveyed-lamp-lod.py`.

@@ -122,7 +122,20 @@ try{
      sight={eye:xyz(origin),distance:rounded(dist),facing:rounded(dot),alongOffset:ds,laneOffset:lateral,clearInteriorQuarters:clearQuarters};break outer;
     }
     if(!sight)console.error('OCCLUDED',tier,c.id,c.lot,c.road,xyz(world),last);
-    results.push({id:c.id,zone:c.zone,host:c.lot,road:c.road,displayMetres:[rounded(width),rounded(height)],target:xyz(world),hostClearance:rounded(-clearance.front),denseHostRays:detailed.reduce((n,v)=>n+v.total,0),backingDepths:backDistance,cantileverReach:rounded(c.mountDepth+.096),sight});
+    // The exact reported Night street must show both actual designs on the near
+    // side of the foreground buildings, not exclusively from the old landing pad.
+    // Sample complete source image rectangles at a common street, low flight and
+    // mid-height follow-camera view through the real integrated scene.
+    let nightApproaches=null;
+    if(c.zone==='drinks'){
+     assert.equal(c.road,'v3-local-023-025');assert(c.nz>.9&&c.z<7,c.id+' remains on the wrong (rear) frontage');
+     assert(c.id==='28-black'?c.x<-139:c.x>-139,c.id+' unexpected left/right street composition');
+     const full=panelTriangles(face,roots,{maxZ:16,minZ:-1,marginX:14,marginY:10,filter:o=>o!==face&&o.parent!==face.parent&&!o.material?.transparent&&!o.userData.campaignPoster});
+     const approachWorld=[[c.eye.x,c.eye.y,c.eye.z],[-139,6.0,13.2],[-139,9.1,13.2]].map(a=>new T.Vector3(...a));
+     nightApproaches=gridVisibility(full,approachWorld.map(v=>full.local(v)),{samples:11});
+     for(const view of nightApproaches)assert(view.blocked/view.total<.06,c.id+' blocked creative in reported approach: '+JSON.stringify(view));
+    }
+    results.push({id:c.id,zone:c.zone,host:c.lot,road:c.road,displayMetres:[rounded(width),rounded(height)],target:xyz(world),hostClearance:rounded(-clearance.front),denseHostRays:detailed.reduce((n,v)=>n+v.total,0),backingDepths:backDistance,cantileverReach:rounded(c.mountDepth+.096),sight,nightApproaches});
     assert(backDistance.every(d=>d!==null&&d<=c.mountDepth+.096+.01),c.id+' cantilever fails to reach its actual assigned host: '+backDistance+' vs '+c.mountDepth);
    }
    const failures=results.filter(c=>!c.sight).map(c=>c.id);report.tiers.push({tier,existingImages:real.length,mounts:results.length,unobstructedStaticStreetSightlines:results.length-failures.length,results});
@@ -131,5 +144,5 @@ try{
  }
  const save=args.find(a=>a.startsWith('--evidence='))?.slice(11);
  if(save){await fs.mkdir(path.dirname(path.resolve(save)),{recursive:true});await fs.writeFile(save,JSON.stringify(report,null,2)+'\n');console.log('Evidence written:',save);}
- console.log('PASS: original content and source dimensions, portable frontage survey, integrated geometry, native host bearing and five-ray static street sightlines.');
+ console.log('PASS: original content and source dimensions, portable frontage survey, integrated geometry, native host bearing, static street sightlines and dense Night street/low-flight/mid-flight rectangles.');
 }finally{await server.close();await fs.rm(cache,{recursive:true,force:true});}

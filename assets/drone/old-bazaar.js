@@ -5,7 +5,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import architectureUrl from './bazaar/architecture.glb?url';
 import propsUrl from './bazaar/street-props.glb?url';
-import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS} from './bazaar/layout.js';
+import {OLD_BAZAAR_LAYOUT,OLD_BAZAAR_COLLIDERS,bazaarPropEnvelope,BAZAAR_PARK_BAND} from './bazaar/layout.js';
 import {districtProjects} from './projects.js';
 import {buildStreetCampaign,BAZAAR_CAMPAIGN_MOUNTS} from './campaign-board.js';
 import {streamBudget} from './streaming-policy.js';
@@ -118,11 +118,27 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  box(0,-.25,0,100,.46,120,ground);
  mesh(new T.PlaneGeometry(12.45,117),asphalt,0,.004,0,0,-Math.PI/2).userData.trafficRoadSurface=true;
  for(const side of [-1,1]){
-  box(side*7.35,.064,0,2.12,.13,116,sidewalkMat).userData.trafficSidewalkSurface=true;
+  // The authored zebra needs an actual lowered approach, not a raised kerb in
+  // front of the paint. Replace exactly 3m at each crossing with a continuous
+  // ramp/landing matching the neighbouring 2.12m pavement and road edge.
+  const cuts=[-42,42],cutHalf=1.50;
+  let from=-58;for(const z of [...cuts,59.5]){
+   const to=z-cutHalf;if(to>from+.01)box(side*7.35,.064,(from+to)/2,2.12,.13,to-from,sidewalkMat).userData.trafficSidewalkSurface=true;
+   from=z+cutHalf;
+  }
+  for(const center of cuts){
+   const pos=[],uv=[],ix=[],xs=[6.225,6.65,7.12,8.41],zs=[-1.5,-1.15,1.15,1.5];
+   for(const z of zs)for(const x of xs){const flat=z===zs[0]||z===zs.at(-1),h=flat?.129:.005+(.129-.005)*Math.min(1,(x-6.225)/(.895));pos.push(side*x,h,center+z);uv.push(side*x/2,(center+z)/2)}
+   for(let j=0;j<zs.length-1;j++)for(let k=0;k<xs.length-1;k++){const a=j*xs.length+k,b=a+1,c=a+xs.length,d=c+1;ix.push(...(side>0?[a,c,b,b,c,d]:[a,b,c,b,d,c]))}
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();mesh(g,sidewalkMat,0,0,0).userData.trafficSidewalkSurface=true;
+  }
   const g=new T.BoxGeometry(.20,.19,1.5);ownGeo.add(g);
   for(let k=0;k<2;k++){
-   const curbs=new T.InstancedMesh(g,k===0?curbLight:curbDark,38);
-   for(let i=0;i<38;i++)curbs.setMatrixAt(i,new T.Matrix4().makeTranslation(side*6.27,.075,-57+(i*2+k)*1.50));
+   const spans=[];for(let i=0;i<38;i++){const mid=-57+(i*2+k)*1.50,a=mid-.75,b=mid+.75;
+    let segments=[[a,b]];for(const c of cuts)segments=segments.flatMap(([u,v])=>c+cutHalf<=u||c-cutHalf>=v?[[u,v]]:[[u,Math.max(u,c-cutHalf)],[Math.min(v,c+cutHalf),v]].filter(([x,y])=>y-x>.001));spans.push(...segments);
+   }
+   const curbs=new T.InstancedMesh(g,k===0?curbLight:curbDark,spans.length);
+   spans.forEach(([a,b],i)=>curbs.setMatrixAt(i,new T.Matrix4().makeScale(1,1,(b-a)/1.50).setPosition(side*6.27,.075,(a+b)/2)));
    curbs.instanceMatrix.needsUpdate=true;curbs.computeBoundingSphere();curbs.receiveShadow=true;root.add(curbs);
   }
   // Side alleys, drain grilles and street tiles visibly connect the courtyard façades.
@@ -132,7 +148,15 @@ export function createOldBazaar(scene,textures,lite=false,district={x:0,z:0}){
  }
  // Thin faded road seam and pedestrian crossing, not obstructing the landing pad.
  for(let j=0;j<15;j++){const z=-54+j*7.7;if(Math.abs(z)>8)box(0,.016,z,.072,.005,2.3,paintMat)}
- for(const z of [-42,42])for(let i=-3;i<=3;i++)box(i*1.52,.015,z,.88,.006,2.3,paintMat);
+ for(const z of [-42,42])for(let i=-5;i<=5;i++)box(i*1.12,.015,z,.65,.006,2.3,paintMat);
+ // Compact curbside parking is separate from the marked zebra and travel lane.
+ // Three fading strokes per bay share one draw call, no new model/texture.
+ const parked=OLD_BAZAAR_LAYOUT.props.filter(p=>p.parking),parkGeo=new T.BoxGeometry(1,.004,1);ownGeo.add(parkGeo);
+ const parkMarks=new T.InstancedMesh(parkGeo,paintMat,parked.length*3),parkMatrix=new T.Matrix4();let pm=0;
+ for(const p of parked){const b=bazaarPropEnvelope(p),side=Math.sign(p.x),x=side*BAZAAR_PARK_BAND.inner,z0=b.minZ-.12,z1=b.maxZ+.12;
+  parkMarks.setMatrixAt(pm++,parkMatrix.makeScale(.045,1,z1-z0).setPosition(x,.013,(z0+z1)/2));
+  for(const z of [z0,z1])parkMarks.setMatrixAt(pm++,parkMatrix.makeScale(.52,1,.045).setPosition(x+side*.26,.013,z));
+ }parkMarks.name='Old Bazaar curb parking markings';parkMarks.instanceMatrix.needsUpdate=true;parkMarks.computeBoundingSphere();root.add(parkMarks);
  // Weather-driven irregular puddles with restrained Fresnel shine. No expensive cube reflection pass.
  const puddles=[],water=material('#938b7b',{roughness:.14,metalness:.48,transparent:true,opacity:.24,depthWrite:false});
  for(let i=0;i<(lite?8:18);i++){
