@@ -7,10 +7,12 @@ export const RIDE_ROSTER=Object.freeze({
  car:Object.freeze({label:'Sports car',asset:'Existing licensed McLaren P1 GTR',drive:'Four-wheel road vehicle',license:'CC BY 4.0 (see CAR_CREDIT)'}),
  bike:Object.freeze({label:'Personal motorcycle',asset:'Original reference-inspired Ronin',drive:'Two-wheel motorcycle',license:'Original portfolio geometry'}),
  cycle:Object.freeze({label:'City bicycle',asset:'Existing original bicycle',drive:'Pedal bicycle',license:'Original portfolio geometry'}),
+ jeep:Object.freeze({label:'Off-road 4×4',asset:'Original off-road utility SUV',drive:'Four-wheel all-terrain utility',license:'Original portfolio geometry'}),
+ dirtbike:Object.freeze({label:'Trail motorcycle',asset:'Original off-road dirt bike',drive:'Two-wheel trail motorcycle',license:'Original portfolio geometry'}),
  boat:Object.freeze({label:'Motor launch',asset:'Existing small launch',drive:'Water-only hull and rudder',license:'See existing boat asset credits'})
 });
 export function rideVisualLean(state,mode,parked=false){
- return !parked&&(mode==='bike'||mode==='cycle')?clamp(Number(state?.rideLean)||0,-MAX_LEAN,MAX_LEAN):0;
+ return !parked&&(['bike','cycle','dirtbike'].includes(mode))?clamp(Number(state?.rideLean)||0,-MAX_LEAN,MAX_LEAN):0;
 }
 // Only sports model exposes front wheel pivots separated from suspension.
 // On the motorcycle the front forks and brake assembly are fixed; don't

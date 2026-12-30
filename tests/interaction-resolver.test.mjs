@@ -47,7 +47,7 @@ test('drone E is held height-up, space exact landing; landing display does not r
  const ready={...s,landingPreview:{kind:'roof',x:3,y:15,z:2}};assert.equal(lead(ready,'land-tap',{expectedKey:'land'}).action.type,'landing.try-exact');
 });
 test('vehicle and boat E owner matches desktop/mobile, boat exit request still validated off dock',()=>{
- for(const mode of ['car','bike','cycle']){
+ for(const mode of ['car','bike','cycle','jeep','dirtbike']){
   const s=S({rideMode:mode});assert.equal(lead(s).prompt,null);assert.equal(lead(s,'key-e').action.type,'ride.exit');assert.equal(lead(s,'key-space').action,null);assert.equal(lead(s,'key-e',{repeat:true}).action,null);
   const m={...s,mobile:true};assert.equal(lead(m).prompt.label,'Exit vehicle');assert.equal(lead(m,'context-tap').action.type,'ride.exit');
  }

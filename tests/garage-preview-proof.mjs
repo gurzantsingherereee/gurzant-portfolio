@@ -8,7 +8,7 @@ import {prepareCarCockpit} from '../assets/drone/vehicle-assets.js';
 import {garageCatalog,createGaragePreview} from '../assets/drone/garage-preview.js';
 installGLTFTestTransport();
 const scene=new T.Scene(),rides=createRides(scene,true,{playerOptions:{enabled:false}}),catalog=garageCatalog();
-assert.deepEqual(catalog.map(v=>v.mode),['car','bike','cycle']);assert(catalog.every(v=>v.previewOnly&&v.finish==='original'));
+assert.deepEqual(catalog.map(v=>v.mode),['car','bike','jeep','dirtbike','cycle']);assert(catalog.every(v=>v.previewOnly&&v.finish==='original'));
 assert(!createGaragePreview(scene,'truck').ok);assert(!createGaragePreview(scene,'bike',{finish:'custom-red'}).ok);assert(!createGaragePreview(new T.Scene(),'car').ok);
 const summaries=[];
 function check(mode,status){
@@ -19,7 +19,7 @@ function check(mode,status){
  q.dispose();assert.equal(disposed,previews);assert.equal(q.root.children.length,0);
  summaries.push({mode,status,triangles:q.triangles,meshes:q.meshCount,swatches:q.selection.swatches});
 }
-check('car','temporary-original-fallback');check('bike','existing-original');check('cycle','existing-original');
+check('car','temporary-original-fallback');check('bike','existing-original');check('cycle','existing-original');assert.equal(scene.getObjectByName('player-jeep'),undefined);assert.equal(scene.getObjectByName('player-dirtbike'),undefined);rides.prepareRide('jeep','low');rides.prepareRide('dirtbike','low');check('jeep','existing-original');check('dirtbike','existing-original');
 // Use the exact already licensed sports GLB and original cockpit mount. No
 // network fetch during preview, original materials/texture identities retained.
 const car=scene.getObjectByName('player-car'),bytes=await fs.readFile(new URL('../assets/drone/vehicles/mclaren.glb',import.meta.url)),g=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),''),wrapper=new T.Group();

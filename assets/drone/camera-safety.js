@@ -24,7 +24,7 @@ export function cameraSegmentHit(a,b,box,pad=.4){
  }
  return lo;
 }
-const reach={drone:2.05,car:3.05,bike:2.2,cycle:2.2,walk:1.4};
+const reach={drone:2.05,car:3.05,jeep:3.2,dirtbike:2.2,bike:2.2,cycle:2.2,walk:1.4};
 export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
  const lo=origin.map((x,i)=>Math.min(x,wanted[i])-pad),hi=origin.map((x,i)=>Math.max(x,wanted[i])+pad);
  return all.filter(b=>b.minX<=hi[0]&&b.maxX>=lo[0]&&b.minY<=hi[1]&&b.maxY>=lo[1]&&b.minZ<=hi[2]&&b.maxZ>=lo[2]);
@@ -125,7 +125,7 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  // old target still interpolates through it, blanking most of the view.
  let aim=previousTarget&&smooth<1?mix(previousTarget,target,smooth):target.slice();
  if(!finitePoint(aim)||dist(safe,aim)<.7){aim=[safe[0]-Math.sin(yaw)*5,safe[1],safe[2]-Math.cos(yaw)*5]}
- if(['car','bike','cycle','walk','drone','boat'].includes(mode)){
+ if(['car','bike','cycle','jeep','dirtbike','walk','drone','boat'].includes(mode)){
   // A third-person emergency target must retain a usable level view. The
   // previous upward-only fallback could point directly at the sky when the
   // camera shortened inside a furnished room or against a coastal fence.

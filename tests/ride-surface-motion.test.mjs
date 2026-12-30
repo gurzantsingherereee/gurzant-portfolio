@@ -16,7 +16,7 @@ test('real wheel contact material changes limits/braking, distinct ground rides 
  const run=(v,input,weather='clear',n=90)=>{for(let i=0;i<n;i++)advanceGroundRide(v.s,input,1/60,{mode:v.mode,surfaceAt:v.surfaceAt,weather,nearestRoad:()=>({lane:{road:{kind:'expressway'}}}),now:i/60});return v.s;};
  const a=run(make('asphalt'),{forward:1}),g=run(make('grass'),{forward:1}),r=run(make('gravel'),{forward:1}),w=run(make('grass'),{forward:1},'rain');assert(a.groundSpeed>r.groundSpeed&&r.groundSpeed>g.groundSpeed&&g.groundSpeed>w.groundSpeed);
  assert(rideTraction('ground','rain','grass').brake<rideTraction('ground','clear','grass').brake);
- const bike=make('asphalt','bike'),s=run(bike,{forward:1,turn:1});assert(s.rideLean>0&&s.rideLean<=Math.PI/22.5);assert.equal(s.roll,0);assert.equal(rideVisualLean(s,'bike',true),0);run(bike,{forward:0,turn:0});assert(Math.abs(s.rideLean)<.001);assert.deepEqual(Object.keys(RIDE_ROSTER),['car','bike','cycle','boat']);
+ const bike=make('asphalt','bike'),s=run(bike,{forward:1,turn:1});assert(s.rideLean>0&&s.rideLean<=Math.PI/22.5);assert.equal(s.roll,0);assert.equal(rideVisualLean(s,'bike',true),0);run(bike,{forward:0,turn:0});assert(Math.abs(s.rideLean)<.001);assert.deepEqual(Object.keys(RIDE_ROSTER),['car','bike','cycle','jeep','dirtbike','boat']);
 });
 test('actual named sports pivots steer only front; roll not changing centres; reverse unwinds; park neutral',()=>{
  const front=new T.Group(),rear=new T.Group(),bike=new T.Group(),cycle=new T.Mesh(new T.CylinderGeometry(.42,.42,.18));front.name='front_L';rear.name='rear_L';front.position.set(.75,.33,1.25);rear.position.set(.75,.33,-1.4);cycle.rotation.z=Math.PI/2;bike.userData.radius=.3;

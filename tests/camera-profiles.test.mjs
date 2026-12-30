@@ -3,9 +3,9 @@ import {CAMERA_PROFILES,cameraFov,cameraBoom,cameraSmoothing} from '../assets/dr
 import {cameraPose} from '../assets/drone/flight.js';import {walkCameraPose} from '../assets/drone/pedestrian.js';import {groundRideCameraPose} from '../assets/drone/physics-gameplay.js';
 import {protectFlightCamera,cameraSegmentHit} from '../assets/drone/camera-safety.js';
 const pose=(s,mode,index,yaw=0,pitch=0,speed=0)=>mode==='drone'?cameraPose(s,index,yaw,pitch):mode==='walk'?walkCameraPose(s,index,yaw,pitch):groundRideCameraPose(s,mode,index,yaw,pitch,speed);
-const modes=['walk','car','bike','cycle','boat','drone'];
+const modes=['walk','car','bike','cycle','jeep','dirtbike','boat','drone'];
 test('mode-specific profile data and actual neutral camera poses agree through complete rotations',()=>{
- const expected={walk:[3.5,1.7],car:[6,2.2],bike:[4.5,1.8],cycle:[4.1,1.9],boat:[6.5,2.5],drone:[7,3],interior:[2,1.6]};
+ const expected={walk:[3.5,1.7],car:[6,2.2],jeep:[6.8,2.8],dirtbike:[4.9,2.15],bike:[4.5,1.8],cycle:[4.1,1.9],boat:[6.5,2.5],drone:[7,3],interior:[2,1.6]};
  for(const [mode,p] of Object.entries(CAMERA_PROFILES)){assert.deepEqual(p.follow,expected[mode]);assert(p.follow[0]>p.close[0]&&p.close[0]>p.eye[0]);}
  for(const mode of modes)for(const index of [0,1,2])for(let i=0;i<=144;i++){
   const s={x:10,y:8,z:-11,yaw:i*Math.PI/36},p=pose(s,mode,index),{distance,height}=cameraBoom(mode,index);
@@ -39,7 +39,7 @@ test('switch both directions through each view, including boosted ground rides, 
 });
 test('neutral ride close camera no longer misclassifies profile height as intentional pitch',()=>{
  const s={x:.4,y:0,z:0,yaw:0},wall={minX:-6,maxX:0,minY:0,maxY:10,minZ:-6,maxZ:6};
- for(const mode of ['car','bike','cycle','boat'])for(const i of [0,1,2]){
+ for(const mode of ['car','bike','cycle','jeep','dirtbike','boat'])for(const i of [0,1,2]){
   const p=pose(s,mode,i),safe=protectFlightCamera({state:s,wanted:p.position,target:p.target,mode,firstPerson:i===2,floorAt:()=>0,boxes:[wall]});
   const d=safe.target.map((v,k)=>v-safe.position[k]),length=Math.hypot(...d);
   assert(Math.abs(d[1]/length)<.85);assert.equal(cameraSegmentHit(safe.position,safe.position.map((v,k)=>v+d[k]/length*.18),wall,.01),null);

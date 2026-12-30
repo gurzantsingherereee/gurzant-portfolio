@@ -106,3 +106,8 @@ in MISSING_ASSETS.md.
 ## North Quarter capital expansion
 - Reuses nine original project GLB building types from the existing AIR infill and East Bank kits. Existing projected facade atlas, model-specific proxy meshes and original embedded PBR artwork remain unchanged; see assets/drone/infill/MODELS-AND-LICENSES.md and assets/drone/infill/EAST-BANK-TOWERS-LICENSE.md.
 - Street geometry, curb fascias, drainage bands, foundations and the 22 broadleaf/36 shrub park use the original project road material and procedural botanical geometry. No outside download or new licensing dependency. Existing user artwork is unchanged.
+
+## Faster rides and winter terrain
+- Two new original civilian vehicles, original expedition-style 4×4 and lightweight trail motorcycle, authored as measured procedural meshes. Exact source provenance and budgets are in assets/drone/vehicles/OFFROAD-ORIGIN.md; no third-party Jeep, motorcycle CAD, brand logo, scans, or external images. Existing TVS-inspired roadster and McLaren retained.
+- Licensed McLaren opaque batching uses unmodified source mesh positions/indices/normals and exact linear source colors/PBR values per rigid body or wheel pivot. No copied or external texture; the small internal lookup preserves original material values. Original CC BY 4.0 attribution remains per vehicles/MCLAREN-ATTRIBUTION.md.
+- North Quarter ramps, original street lamps, crossings, grass clumps and winter snow material/particles are authored original geometry/shader/texture data. No new downloaded assets, songs or recordings. Existing portfolio and original user materials untouched.

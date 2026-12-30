@@ -30,9 +30,9 @@ export function shadowNormalBias(range,size){
 }
 export function tierBudget(t){return VISUAL_TIERS[t]||VISUAL_TIERS.low}
 export function moodFor(time,weather,tier){
- const p=MOODS[time]||MOODS.sunset,storm=weather==='rain'?1:weather==='fog'?.65:0;
- return{...p,storm,direct:p.power*(1-storm*.65),ambient:Math.max(.83,p.ambient*(1-storm*.12)),fogColor:weather==='fog'?(time==='night'?'#586579':'#b3bfc6'):weather==='rain'?(time==='night'?'#435466':'#939ea9'):p.fog,
-  fogDensity:weather==='fog'?.010:weather==='rain'?.0052:time==='night'?.0041:time==='day'?.00165:.00195,
+ const p=MOODS[time]||MOODS.sunset,storm=weather==='rain'?1:weather==='fog'?.65:weather==='snow'?.53:0;
+ return{...p,...(weather==='snow'?{sky:time==='night'?'#243b53':'#8a9fb4',horizon:time==='night'?'#46546c':'#bac8d4'}:{}),storm,direct:p.power*(1-storm*.65),ambient:Math.max(.83,p.ambient*(1-storm*.12)),fogColor:weather==='snow'?(time==='night'?'#516477':'#d4e1e9'):weather==='fog'?(time==='night'?'#586579':'#b3bfc6'):weather==='rain'?(time==='night'?'#435466':'#939ea9'):p.fog,
+  fogDensity:weather==='snow'?.0048:weather==='fog'?.010:weather==='rain'?.0052:time==='night'?.0041:time==='day'?.00165:.00195,
   reflection:p.env*(1-storm*.23),tier:tierBudget(tier)};
 }
 export function supportsReflection(renderer){

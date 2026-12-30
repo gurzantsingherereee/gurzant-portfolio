@@ -139,7 +139,7 @@ export function pedestrianClear(p,obstacles=[],r=R){
 }
 export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42){
  const accept=(x,z)=>{
-  const onGround=s.walking||['car','bike','cycle','walk'].includes(s.rideMode);const flat=surface(x,z,{priorY:onGround?s.y:null,spawnFromY:onGround?null:s.y});if(!flat)return null;
+  const onGround=s.walking||['car','bike','cycle','jeep','dirtbike','walk'].includes(s.rideMode);const flat=surface(x,z,{priorY:onGround?s.y:null,spawnFromY:onGround?null:s.y});if(!flat)return null;
   const p={x,z,y:flat.y+.025,kind:flat.kind};return stepOnLowKerb(p,obstacles);
  };
  // Preserve position when stepping off above solid ground; otherwise find nearby dry, unoccupied pavement.

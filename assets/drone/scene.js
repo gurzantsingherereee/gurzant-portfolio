@@ -586,7 +586,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   if(localLife)localLife.update(s,elapsed,{quality,heightAboveGround,availablePeople:sharedPeople});
   cityLife.update(s,elapsed,{quality,cam,heightAboveGround,time,weather,npcBudget:Math.max(0,sharedPeople-(localLife?.stats.people||0))});cityLighting?.update(s,elapsed);
   beach.update(s,elapsed,heightAboveGround,weather,time);villa?.update(s,elapsed,time);forestCabin.update(s,elapsed,time);localGrass.setWeather(weather);localGrass.update(cam.position,elapsed,heightAboveGround);
-  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle'].includes(s.rideMode)?{type:s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='bike'?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);
+  trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle','jeep','dirtbike'].includes(s.rideMode)?{type:s.rideMode==='jeep'?'car':s.rideMode==='dirtbike'?'bike':s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='jeep'?1.96:['bike','dirtbike'].includes(s.rideMode)?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);
   }
   sky.position.copy(cam.position);skyUniform.clock.value=elapsed;waterU.time.value=elapsed;atmosphere.update(cam,elapsed);
   cityWet.clock.value=elapsed;

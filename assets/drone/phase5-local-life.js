@@ -129,7 +129,7 @@ export function createPhase5LocalLife(scene,{terrain,roadSurface=null,authoredSu
  function trimDeer(cap){let count=animalAssets.stats().rigs;for(const pool of Object.values(deerPool))while(pool.length&&count>cap){pool.pop().dispose();count--;}}
  function setSelected(list,active){const ids=new Set(active.map(a=>a.id));for(const a of list){if(!ids.has(a.id))hide(a);else if(!enable(a))ids.delete(a.id);}return list.filter(a=>ids.has(a.id)&&a.active);}
  function moveDeer(a,p,t,dt){
-  const d=dist(a,p),height=Math.abs((p.y??a.y)-a.y),alert=d<13&&height<7&&(p.walking||p.rideMode==='car'||p.rideMode==='bike'||p.rideMode==='cycle'||height<3.5);
+  const d=dist(a,p),height=Math.abs((p.y??a.y)-a.y),alert=d<13&&height<7&&(p.walking||['car','bike','cycle','jeep','dirtbike'].includes(p.rideMode)||height<3.5);
   if(alert&&d<7.5){a.mode='flee';a.changedAt=t;a.target=null}else if(a.mode==='flee'&&t-a.changedAt>2.75&&d>9)a.mode='alert';else if(a.mode==='alert'&&d>15){a.mode='wander';a.target=null;}
   if(a.mode==='idle'&&!alert)a.mode='wander';if(a.mode==='idle'&&alert)a.mode='alert';
   const occupied=activeDeer.filter(o=>o!==a).map(o=>aabb(o.x,o.y+.65,o.z,.85,1.35,1.2));

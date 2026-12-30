@@ -9,7 +9,7 @@ const MOTOR=Object.freeze({horn:true,signals:true,hornLabel:'Horn'});
 const CYCLE=Object.freeze({horn:true,signals:false,hornLabel:'Bell'});
 const BOAT=Object.freeze({horn:true,signals:false,hornLabel:'Horn'});
 export function vehicleCapabilities(mode){
- if(mode==='car'||mode==='bike')return MOTOR;
+ if(['car','bike','jeep','dirtbike'].includes(mode))return MOTOR;
  if(mode==='cycle')return CYCLE;
  if(mode==='boat')return BOAT;
  return NONE;

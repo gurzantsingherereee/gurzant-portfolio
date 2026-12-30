@@ -4,7 +4,7 @@ import {HORN_COOLDOWN_SECONDS} from '../assets/drone/audio.js';
 const intent=(mode,key,extras={})=>resolveVehicleIntent({mode,active:true,key,...extras});
 test('non-conflicting key edges and touch use identical active ride actions',()=>{
  assert.deepEqual(VEHICLE_KEYS,{horn:'B',left:'[',right:']',hazard:'V'});
- for(const mode of ['car','bike']){
+ for(const mode of ['car','bike','jeep','dirtbike']){
   for(const [a,k] of Object.entries(VEHICLE_KEYS)){assert.deepEqual(intent(mode,k),{consume:true,action:a});assert.deepEqual(resolveVehicleIntent({mode,active:true,touchAction:a}),{consume:true,action:a});}
   assert.deepEqual(intent(mode,'b',{repeat:true}),{consume:true,action:null});
  }

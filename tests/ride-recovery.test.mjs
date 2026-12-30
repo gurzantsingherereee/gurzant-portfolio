@@ -7,7 +7,7 @@ const floor=()=>({y:0,kind:'road'}),base=(rideMode='car')=>({rideMode,x:0,y:.1,z
 const actual=async f=>{const p=await createRapierCollisionAdapter();try{await f(p)}finally{p.dispose()}};
 const box=(x0,x1,z0,z1,y0=0,y1=3,kind='building')=>({minX:x0,maxX:x1,minZ:z0,maxZ:z1,minY:y0,maxY:y1,kind});
 test('real Rapier small local release for all three approved rides; no state or damage mutation',()=>actual(p=>{
- for(const mode of ['car','bike','cycle']){
+ for(const mode of ['car','bike','cycle','jeep','dirtbike']){
   const s=base(mode),before=structuredClone(s),q=planRideRecovery(s,ctx(p));assert(q.ok,mode+':'+q.reason);assert.equal(q.reason,'local-release');assert(q.distance>0&&q.distance<=RIDE_RECOVERY_MAX_DISTANCE);assert.deepEqual(s,before);assert.deepEqual(q.pose.rideDamage,s.rideDamage);assert.notEqual(q.pose.rideDamage,s.rideDamage);assert.equal(q.pose.rideMode,mode);
   for(let i=1;i<q.path.length;i++)assert(Math.hypot(q.path[i].x-q.path[i-1].x,q.path[i].z-q.path[i-1].z)<.161);
   Object.assign(s,q.pose);assert.equal(s.mission,'old-mission');assert.deepEqual(s.rideDamage,before.rideDamage);

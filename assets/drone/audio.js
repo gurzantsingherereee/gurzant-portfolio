@@ -12,6 +12,8 @@ const MOTORS=Object.freeze({
  drone:{base:45,slope:4.5,level:.7,wave:'triangle',harmonic:2.04,detail:.11,filter:1100},
  car:{base:28,slope:7.6,level:.45,wave:'triangle',harmonic:2.01,detail:.27,filter:650},
  bike:{base:44,slope:10,level:.51,wave:'sawtooth',harmonic:2.01,detail:.16,filter:520},
+ jeep:{base:24,slope:6.2,level:.46,wave:'triangle',harmonic:2.01,detail:.30,filter:570},
+ dirtbike:{base:55,slope:10.4,level:.48,wave:'sawtooth',harmonic:2.04,detail:.12,filter:570},
  boat:{base:32,slope:5.2,level:.42,wave:'triangle',harmonic:2.02,detail:.19,filter:420}
 });
 const MAX_VOICES=20,LOOKAHEAD=.15,MUSIC_TICK_MS=80;
@@ -22,6 +24,8 @@ const HORNS=Object.freeze({
  car:{duration:.24,partials:[[392,.245,'triangle'],[466,.17,'sawtooth']]},
  bike:{duration:.17,partials:[[510,.25,'sawtooth'],[765,.075,'triangle']]},
  cycle:{duration:.18,partials:[[1180,.19,'sine'],[1690,.10,'sine']]},
+ jeep:{duration:.26,partials:[[329,.24,'triangle'],[415,.15,'sawtooth']]},
+ dirtbike:{duration:.18,partials:[[540,.23,'sawtooth'],[810,.07,'triangle']]},
  boat:{duration:.32,partials:[[144,.23,'sawtooth'],[288,.105,'triangle']]}
 });
 export const AUDIO_CHANNELS=Object.freeze(['music','effects','ambience']);

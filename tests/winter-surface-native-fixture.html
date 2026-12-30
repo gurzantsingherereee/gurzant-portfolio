@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>AIR winter material native render proof</title><script type="module">
+import * as T from 'three';
+import {citySurface} from '../assets/drone/surface-shaders.js';
+import {createGroundPBR} from '../assets/drone/ground-materials.js';
+import {originalPaverPBR,projectWorldUV} from '../assets/drone/road-materials.js';
+import {createWinterSurface} from '../assets/drone/winter-surface.js';
+import {withFloatingOrigin} from '../assets/drone/world-origin.js';
+const W=400,H=300,errors=[];const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(W,H);renderer.setPixelRatio(1);renderer.debug.onShaderError=(...a)=>errors.push(a.map(x=>String(x)));document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#a2b0bd');scene.add(new T.HemisphereLight('#f2f7ff','#514f48',1.8));const sun=new T.DirectionalLight('#f3f6ff',1.7);sun.position.set(5,11,4);scene.add(sun,sun.target);
+const X=900000,Z=-400000,root=new T.Group(),camera=new T.PerspectiveCamera(54,W/H,.1,130);root.position.set(X,0,Z);scene.add(root);camera.position.set(X+4,6,Z+11);camera.lookAt(X,0,Z-5);
+const base=new T.MeshStandardMaterial({color:'#698040',roughness:.9});const groundPBR=createGroundPBR({tier:'medium'});groundPBR.bind(base);citySurface(base,'terrain',{value:0});const asphalt=new T.MeshStandardMaterial({color:'#494b4e',roughness:.91});citySurface(asphalt,'road',{value:0});const paver=new T.MeshStandardMaterial({color:0xffffff,roughness:.9}),pbr=originalPaverPBR();paver.map=pbr.map;paver.normalMap=pbr.normal;paver.aoMap=paver.roughnessMap=pbr.arm;citySurface(paver,'concrete',{value:0});
+function surface(w,h,mat,x,y,z,name,flag){const g=new T.PlaneGeometry(w,h);g.rotateX(-Math.PI/2);projectWorldUV(g);const m=new T.Mesh(g,mat);m.position.set(x,y,z);m.name=name;if(flag)m.userData[flag]=true;root.add(m);return m}
+surface(45,45,base,0,0,0,'Continental terrain (sampled physical floor)');surface(7,34,asphalt,1,.03,0,'Road','trafficRoadSurface');surface(2.5,34,paver,-3.85,.1,0,'Raised sidewalk','trafficSidewalkSurface');
+const white=new T.MeshBasicMaterial({color:'#e8e2d9'});for(let z=-14;z<13;z+=4)surface(.16,2,white,1,.042,z,'Lane markings');
+const facade=new T.MeshStandardMaterial({color:'#8d5e48',roughness:.8}),house=new T.Mesh(new T.BoxGeometry(5,5,7),facade);house.position.set(-8,2.5,-5);house.name='Existing façade';root.add(house);
+const winter=createWinterSurface(scene,{roots:[root],tier:'medium'});function capture(){withFloatingOrigin(scene,camera,()=>renderer.render(scene,camera));const gl=renderer.getContext(),a=new Uint8Array(W*H*4);gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,a);return {pixels:a,draws:renderer.info.render.calls,error:gl.getError()}}
+const clear=capture();winter.setWeather('snow');winter.update(camera.position,8);const snow=capture(),winterStats={...winter.stats};winter.setWeather('clear');const restored=capture();let changed=0,unchangedAfter=0,raised=0;for(let i=0;i<clear.pixels.length;i+=4){if(clear.pixels[i]!==snow.pixels[i]||clear.pixels[i+1]!==snow.pixels[i+1]||clear.pixels[i+2]!==snow.pixels[i+2])changed++;if(clear.pixels[i]===restored.pixels[i]&&clear.pixels[i+1]===restored.pixels[i+1]&&clear.pixels[i+2]===restored.pixels[i+2])unchangedAfter++;if(snow.pixels[i]+snow.pixels[i+1]+snow.pixels[i+2]-clear.pixels[i]-clear.pixels[i+1]-clear.pixels[i+2]>45)raised++;}
+winter.setWeather('snow');winter.update(camera.position,8);capture();window.proof={changed,raised,unchangedAfter,pixels:W*H,drawsBefore:clear.draws,drawsSnow:snow.draws,glErrors:[clear.error,snow.error,restored.error],errors,winterStats};console.log(JSON.stringify(window.proof));
+</script>

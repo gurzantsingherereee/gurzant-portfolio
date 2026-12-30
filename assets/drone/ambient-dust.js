@@ -5,7 +5,7 @@ import * as T from 'three';
 export const DUST_CAP=Object.freeze({low:0,medium:24,high:40});
 const MAX=40,TAU=Math.PI*2,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const finite=Number.isFinite;
-const isGroundRide=mode=>mode==='car'||mode==='bike'||mode==='cycle';
+const isGroundRide=mode=>['car','bike','cycle','jeep','dirtbike'].includes(mode);
 const sand=new T.Color('#b8a48a'),earth=new T.Color('#9d927f'),asphalt=new T.Color('#a8a8a0');
 const colorFor=kind=>kind==='sand'?sand:kind==='asphalt'||kind==='road'?asphalt:earth;
 export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={}){
@@ -72,7 +72,7 @@ export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={})
   if(active>=DUST_CAP[quality])return false;const p=pool.find(v=>!v.live);if(!p)return false;
   const drone=mode==='drone',yaw=player.yaw||0,angle=random()*TAU,dirX=Math.cos(angle),dirZ=Math.sin(angle),radius=.26+random()*(drone?1.25:.42);
   // Model convention: forward = (-sin(yaw), -cos(yaw)); tyre trail is aft.
-  const trailing=drone?0:(mode==='car'?1.45:.68),side=drone?0:(random()>.5?1:-1)*(mode==='car'?.62:.09);
+  const trailing=drone?0:(['car','jeep'].includes(mode)?1.45:.68),side=drone?0:(random()>.5?1:-1)*(['car','jeep'].includes(mode)?.62:.09);
   const x=player.x+(drone?0:Math.sin(yaw)*trailing+Math.cos(yaw)*side)+dirX*radius,
    z=player.z+(drone?0:Math.cos(yaw)*trailing-Math.sin(yaw)*side)+dirZ*radius;
   const floor=dryFloor(profile,x,z,player.y);if(floor===null||Math.abs(floor-player.y)>6.5)return false;
@@ -93,7 +93,7 @@ export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={})
   const jumped=lastX!==null&&Math.hypot(player.x-lastX,player.z-lastZ)>32;
   if(jumped||dt>.45||lastElapsed!==null&&(elapsed<lastElapsed||elapsed-lastElapsed>.55))clear();
   lastX=player.x;lastZ=player.z;lastElapsed=elapsed;
-  if(!DUST_CAP[quality]||weather==='rain'){clear();return}
+  if(!DUST_CAP[quality]||['rain','snow'].includes(weather)){clear();return}
   dt=Math.min(.10,dt);const profile=terrainAt();
   // Hide and remove old dust instantly when entering wet terrain.
   const floor=dryFloor(profile,player.x,player.z,player.y);

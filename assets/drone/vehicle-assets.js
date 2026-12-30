@@ -3,17 +3,28 @@ import {CAR_DRIVER} from './seated-driver.js';
 import {FLEET_VARIANTS,trafficVariant,makeFleetProxyGeometry} from './fleet-visuals.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {fetchGLB} from './asset-transport.js';
-export const CAR_CREDIT={name:'McLaren P1 GTR 2015',author:'LC Design ⓥⓘⓟ',source:'https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',changes:'Converted from the supplied USDZ, simplified geometry, resized textures, adjusted scale/orientation and wheel pivots. Added an original cockpit and adapted cloned glazing for the personalized driver. No sponsorship implied.'};
+import {createSportsSurfaceBatches,mergeSharedCockpitMaterials} from './sports-surface-batches.js';
+import {clearVehicleDamage} from './vehicle-damage.js';
+export const CAR_CREDIT={name:'McLaren P1 GTR 2015',author:'LC Design ⓥⓘⓟ',source:'https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',changes:'Converted from the supplied USDZ, simplified geometry, resized textures, adjusted scale/orientation and wheel pivots. Added an original cockpit and adapted cloned glazing for the personalized driver. Runtime opaque PBR batching preserves original geometry and source materials. No sponsorship implied.'};
 let sportsPromise=null;
 export function loadSportsModel(){
  if(!sportsPromise)sportsPromise=import("./vehicles/mclaren.glb?url").then(m=>fetch(m.default)).then(r=>{if(!r.ok)throw Error('Sports car model unavailable');return r.arrayBuffer()}).then(b=>new GLTFLoader().parseAsync(b,'')).then(g=>g.scene).catch(e=>{sportsPromise=null;throw e});
  return sportsPromise;
 }
-export async function mountSportsCar(parent,lite){
- const source=await loadSportsModel(),wrapper=new T.Group(),mesh=source.clone(true);mesh.rotation.y=Math.PI;wrapper.add(mesh);wrapper.name='licensed-mclaren';
+export async function mountSportsCar(parent,lite,{load=loadSportsModel,quality=lite?'low':'high'}={}){
+ const source=await load(),wrapper=new T.Group(),mesh=source.clone(true);mesh.rotation.y=Math.PI;wrapper.add(mesh);wrapper.name='licensed-mclaren';
  const wheels=[];for(const name of ['front_L','front_R','rear_L','rear_R']){const wheel=mesh.getObjectByName(name);if(wheel)wheels.push(wheel)}
- mesh.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}});
- parent.add(wrapper);return{root:wrapper,wheels,disposeDriverCabin:prepareCarCockpit(wrapper)};
+ parent.add(wrapper);const releaseCabin=prepareCarCockpit(wrapper);let batches=null,tier=null,disposed=false;
+ function setQuality(value){
+  value=['low','medium','high'].includes(value)?value:lite?'low':'high';if(disposed||tier===value)return false;
+  const useBatches=value!=='high',shadows=value!=='low';
+  if(tier!==null&&(tier==='high')!==(value==='high'))clearVehicleDamage(parent);
+  if(useBatches&&!batches)batches=createSportsSurfaceBatches(mesh);
+  mesh.traverse(o=>{if(o.isMesh){o.castShadow=shadows;o.receiveShadow=shadows}});
+  batches?.setEnabled(useBatches,shadows);tier=value;return true;
+ }
+ setQuality(quality);
+ return{root:wrapper,wheels,setQuality,get surfaceBatchStats(){return batches?.stats??null},disposeDriverCabin(){if(disposed)return;disposed=true;clearVehicleDamage(parent);batches?.dispose();releaseCabin()}};
 }
 // Source glazing is opaque; adapt only this clone, retaining source paint
 // and wheel meshes. Original seat and controls are measured in car-local metres.
@@ -33,6 +44,7 @@ export function prepareCarCockpit(wrapper){
  }
  box(1.3,.09,.27,leather,0,.58,-.76);add(new T.TorusGeometry(radius,.018,8,24),leather,...wheel);
  box(radius*1.65,.035,.026,metal,...wheel);box(.045,.16,.028,metal,wheel[0],wheel[1]-.04,wheel[2]);box(.055,.06,.22,metal,wheel[0],wheel[1],wheel[2]-.12);
+ mergeSharedCockpitMaterials(cabin);
  return()=>{cabin.traverse(o=>{if(o.isMesh)o.geometry.dispose()});cabin.removeFromParent();for(const m of [...glass,...materials])m.dispose()};
 }
 // Shared immutable source is fetched only when a *visible*, near vehicle needs it.

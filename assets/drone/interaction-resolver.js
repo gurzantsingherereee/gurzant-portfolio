@@ -3,7 +3,7 @@
 // duplicate floors, entry checks, world mutations, UI state or input devices.
 import {nearContext} from './pedestrian.js';
 import {roomForWalkEntrance} from './walk-entrances.js';
-const DRIVE_MODES=new Set(['car','bike','cycle']);
+const DRIVE_MODES=new Set(['car','bike','cycle','jeep','dirtbike']);
 const validMode=s=>s.phase==='interior'?'room':s.rideMode;
 const no=(owner='none',reason='inactive')=>({owner,prompt:null,action:null,consume:false,reason});
 const result=(owner,prompt=null,action=null,consume=false,reason=null)=>({owner,prompt,action,consume,reason});

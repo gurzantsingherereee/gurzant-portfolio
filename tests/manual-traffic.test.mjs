@@ -6,7 +6,7 @@ const road=(x,z,y)=>({y:0,kind:'road'}),route=s=>({distance:0,yaw:0,lane:{road:{
 const base=()=>({x:0,z:0,y:.1,yaw:0,vx:0,vz:0,groundSpeed:0,groundKind:'road'});
 const run=(s,input,opts={},ticks=30)=>{for(let i=0;i<ticks;i++)advanceGroundRide(s,input,1/30,{surfaceAt:road,nearestRoad:route,now:i/30,...opts});return s};
 test('ground throttle smooth acceleration/brake, capped speeds, reverse, no teleport steering',()=>{
- const s=base(),notices=[];run(s,{forward:1,boost:true},{onRule:c=>notices.push(c)},90);assert(s.z<0);assert(s.groundSpeed<=5.5&&s.groundSpeed>0);assert(notices.includes('speed-limit'));const before=s.z;run(s,{forward:0},{},60);assert(s.z<before&&Math.abs(s.groundSpeed)<.1);run(s,{forward:-1},{},60);assert(s.groundSpeed<0&&s.groundSpeed>=-3.5);assert.equal(s.y,.1);
+ const s=base(),notices=[];run(s,{forward:1,boost:true},{onRule:c=>notices.push(c)},90);assert(s.z<0);assert(s.groundSpeed<=8.5&&s.groundSpeed>7.2,'boost reaches the new bounded local-road cap');assert(notices.includes('speed-limit'));const before=s.z;run(s,{forward:0},{},60);assert(s.z<before&&Math.abs(s.groundSpeed)<.1);run(s,{forward:-1},{},60);assert(s.groundSpeed<0&&s.groundSpeed>=-3.5);assert.equal(s.y,.1);
 });
 test('same-level actual kerb road/sidewalk sampler, slow crawl, no water or decks, no high step',()=>{
  const scene=new T.Scene(),put=(x,y,z,w,l,kind)=>{const o=new T.Mesh(new T.PlaneGeometry(w,l));o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.userData[kind]=true;scene.add(o)};

@@ -5,7 +5,7 @@ import {Vector2} from 'three';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const BOOST_BLUR_MAX=.012;
-const modeSpeed=Object.freeze({drone:[13,35],car:[7,18],bike:[6,15],cycle:[5,10],boat:[5,13]});
+const modeSpeed=Object.freeze({drone:[13,35],car:[7,18],jeep:[7,18],dirtbike:[6,15],bike:[6,15],cycle:[5,10],boat:[5,13]});
 export function boostBlurTarget({enabled=false,boost=false,speed=0,mode='drone',quality='low',reducedMotion=false,interior=false}={}){
  if(!enabled||!boost||quality!=='high'||reducedMotion||interior||!Number.isFinite(speed)||!modeSpeed[mode])return 0;
  const [min,max]=modeSpeed[mode],u=clamp((Math.abs(speed)-min)/(max-min),0,1);

@@ -5,6 +5,8 @@ import * as T from 'three';
 const CATALOG=Object.freeze([
  {mode:'car',name:'Sports car',description:'Existing licensed sports-car model (source vehicle livery).',sourceFinish:'Original source finish',swatches:[{name:'Source purple accent',color:'#9500da'},{name:'Source dark trim',color:'#000000'}]},
  {mode:'bike',name:'Personal roadster',description:'Existing original photo-based motorcycle; not official manufacturer CAD.',sourceFinish:'Original grey / silver / red',swatches:[{name:'Grey tank',color:'#808b95'},{name:'Silver panel',color:'#d4d9dc'},{name:'Red accent',color:'#c52726'}]},
+ {mode:'jeep',name:'Off-road 4×4',description:'Original civilian all-terrain utility SUV with distinct wheel and driver rig.',sourceFinish:'Original trail finish',swatches:[{name:'Utility body',color:'#819080'},{name:'Dark trim',color:'#273137'}]},
+ {mode:'dirtbike',name:'Dirt bike',description:'Original lightweight trail motorcycle with independent front fork and wheels.',sourceFinish:'Original trail finish',swatches:[{name:'Trail livery',color:'#e76b22'},{name:'Dark trim',color:'#151a1e'}]},
  {mode:'cycle',name:'Bicycle',description:'Existing original orange bicycle.',sourceFinish:'Original orange frame',swatches:[{name:'Orange frame',color:'#ff752f'},{name:'Dark seat',color:'#181f24'}]}
 ].map(v=>Object.freeze({...v,swatches:Object.freeze(v.swatches.map(Object.freeze)),previewOnly:true,finish:'original'})));
 export function garageCatalog(){return CATALOG.map(v=>({...v,swatches:v.swatches.map(s=>({...s}))}));}

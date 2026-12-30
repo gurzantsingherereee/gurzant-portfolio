@@ -49,8 +49,8 @@ export function vehicleLightState(memory={},input={},elapsed=0){
  if(active&&!memory.active)memory.signalAt=elapsed;
  const flash=active&&((elapsed-(memory.signalAt??elapsed))%1+1)%1<.52;
  memory.active=active;memory.speed=speed;memory.time=elapsed;
- const driving=!input.parked,head=driving?(input.time==='night'?1:input.time==='sunset'||input.weather==='rain'?.65:.16):0;
- return {head,tail:driving?(input.time==='night'||input.time==='sunset'||input.weather==='rain'?.38:.07):0,brake:driving&&(memory.brakeUntil??-1)>=elapsed?1:0,left:flash&&(input.hazard||direction==='left')?1:0,right:flash&&(input.hazard||direction==='right')?1:0};
+ const driving=!input.parked,head=driving?(input.time==='night'?1:input.time==='sunset'||['rain','snow'].includes(input.weather)?.65:.16):0;
+ return {head,tail:driving?(input.time==='night'||input.time==='sunset'||['rain','snow'].includes(input.weather)?.38:.07):0,brake:driving&&(memory.brakeUntil??-1)>=elapsed?1:0,left:flash&&(input.hazard||direction==='left')?1:0,right:flash&&(input.hazard||direction==='right')?1:0};
 }
 export function trafficIndicator(slot,network){
  const turn=network?.turnMap?.get(slot?.pending)||network?.turnMap?.get(slot?.arc);

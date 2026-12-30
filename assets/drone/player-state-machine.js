@@ -4,7 +4,7 @@
 // this controller does not teleport, spawn, board, parse assets or move cars.
 import {AIR_EVENT} from './air-event-bus.js';
 export const PLAYER_PHASES=Object.freeze(['loading','takingoff','sweeping','flying','landing','landed','autofly','metro','interior','arrested','error','exited']);
-export const PLAYER_RIDE_MODES=Object.freeze(['drone','walk','car','bike','cycle','boat']);
+export const PLAYER_RIDE_MODES=Object.freeze(['drone','walk','car','bike','cycle','jeep','dirtbike','boat']);
 export const PLAYER_MODES=Object.freeze([...PLAYER_RIDE_MODES,'interior','metro','arrested']);
 export const PLAYER_ACTION=Object.freeze({
  START_TAKEOFF:'start-takeoff',FINISH_TAKEOFF:'finish-takeoff',FINISH_SWEEP:'finish-sweep',
