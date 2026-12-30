@@ -22,7 +22,7 @@ const role=p=>roleModels[p.kind]?p.kind:roleModels[p.role]?p.role:'residential';
 // solar-shaded offices. Explicit roles from the road plan are never changed;
 // a stable row-based cadence avoids a random string of duplicate elevations.
 export function prepareCedarArchitecturePlots(plots=[]){
- const sorted=[...plots].filter(p=>finite(p)&&p.kind!=='civic'&&p.kind!=='park'&&p.kind!=='station'&&p.role!=='civic'&&p.role!=='park'&&p.role!=='station').sort((a,b)=>a.z-b.z||a.x-b.x||String(a.id).localeCompare(String(b.id)));
+ const sorted=[...plots].filter(p=>finite(p)&&p.kind!=='civic'&&p.kind!=='park'&&p.kind!=='station'&&p.role!=='civic'&&p.role!=='park'&&p.role!=='station').sort((a,b)=>Number(!!a.rear)-Number(!!b.rear)||a.z-b.z||a.x-b.x||String(a.id).localeCompare(String(b.id)));
  const byRole=new Map(),result=new Map();
  // A single taller commercial landmark gives the satellite skyline identity,
  // not a row of identical 40m skyscrapers. Select an actual approved office
@@ -38,7 +38,7 @@ export function prepareCedarArchitecturePlots(plots=[]){
   const fitX=2*Math.min(p.x-p.bounds.minX,p.bounds.maxX-p.x)-1.25,fitZ=2*Math.min(p.z-p.bounds.minZ,p.bounds.maxZ-p.z)-1.25;
   // Uniform metre scale (never distort doors/windows or stretch facade UVs).
   const character=p.neighborhood==='cedar-south-grove'&&kind==='residential'?.94:p.neighborhood==='cedar-main-street'&&kind==='retail'?1.04:1;
-  const preferred=scaleByModel[model]*character*(.94+.12*hash(p.id+'cedar-uniform-scale')),scale=Math.min(preferred,fitX/w,fitZ/d);
+  const preferred=scaleByModel[model]*character*(p.rear?.94:1)*(.94+.12*hash(p.id+'cedar-uniform-scale')),scale=Math.min(preferred,fitX/w,fitZ/d);
   result.set(p.id,{...p,kind,architectureDistrict:'cedar-junction',architectureModel:model,architectureScale:scale,civicLandscapeOwned:true});
  }
  // Preserve exact source order and IDs for lane, residency and collision

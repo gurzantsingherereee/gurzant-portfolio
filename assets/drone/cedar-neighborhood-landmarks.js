@@ -5,7 +5,7 @@
 // remain untouched.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {CEDAR_SOUTH_LANDMARKS} from './cedar-junction.js';
+import {CEDAR_SOUTH_LANDMARKS,CEDAR_REAR_BLOCKS} from './cedar-junction.js';
 import {originalPaverPBR} from './road-materials.js';
 import {createForestVegetation} from './forest-vegetation.js';
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
@@ -71,6 +71,13 @@ export function planCedarNeighborhoodLandmarks(cedar,architecture,frontages=null
    const id='cedar-south-verge-tree-'+streetTrees.length,scale=.45;streetTrees.push({id,x,y,z,kind:'broadleaf',scale,yaw:streetTrees.length*2.399});streetSolids.push({id,kind:'cedar-neighborhood-street-tree',minX:x-.20,maxX:x+.20,minZ:z-.20,maxZ:z+.20,minY:y-.03,maxY:y+3.7});
   }
  }
+ // Shaded mews courtyards sit on the north side of their real through-walk.
+ // Prove each trunk and crown clear of both existing and added plot envelopes.
+ for(const b of CEDAR_REAR_BLOCKS)for(const fraction of [.30,.70]){
+  const x=b.x0+(b.x1-b.x0)*fraction,z=b.walkZ-4.8,y=profile.heightAt(x,z);
+  if(!Number.isFinite(y)||cedarLandmarkReserved(x,z,2)||cedar.localSample(x,z)||cedar.localRoadNear(x,z,1)||profile.waterAt(x,z,1.6)||colliders.some(c=>pointDist(x,z,c)<1.7)||frontages?.ramps?.some(c=>pointDist(x,z,c.bounds)<1.2)||frontages?.lamps?.some(c=>Math.hypot(x-c.x,z-c.z)<1.1)||streetTrees.some(c=>Math.hypot(x-c.x,z-c.z)<4.5))continue;
+  const id=b.id+'-tree-'+fraction;streetTrees.push({id,x,y,z,kind:'broadleaf',scale:.40,yaw:streetTrees.length*2.399,rear:true});streetSolids.push({id,kind:'cedar-neighborhood-street-tree',minX:x-.2,maxX:x+.2,minZ:z-.2,maxZ:z+.2,minY:y-.03,maxY:y+3.4});
+ }
  return {plans,streetTrees,streetSolids,solids:[...plans.flatMap(p=>p.solids),...streetSolids]};
 }
 function patchGeometry(tris){const p=[],uv=[];for(const t of tris)for(const q of t){p.push(q.x,q.y,q.z);uv.push(q.x*.5,q.z*.5)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
@@ -106,7 +113,7 @@ export function createCedarNeighborhoodLandmarks(parent,{cedar,architecture,fron
   const vegetation=createForestVegetation(group,s.trees,{tier:quality});
   return{group,vegetation,setTier(t){quality=t;paving.normalMap=t==='high'?pbr.normal:null;paving.roughnessMap=paving.aoMap=t==='low'?null:pbr.arm;paving.needsUpdate=true;for(const o of group.children)if(o.isMesh)o.castShadow=t==='high'&&o!==mesh;vegetation.setTier(t);},update(p){vegetation.update(p,quality,{height:Math.max(0,(p.y??cedar.profile.heightAt(p.x,p.z)+1.5)-cedar.profile.heightAt(p.x,p.z))});},dispose(){vegetation.dispose();group.removeFromParent();geos.forEach(g=>g.dispose());for(const m of mats){m.userData.ownedMap?.dispose();m.dispose()}for(const t of [pbr.map,pbr.normal,pbr.arm])t.dispose();}};
  }
- const stats={sites:plan.plans.length,active:0,stalls:plan.plans.flatMap(p=>p.props).filter(p=>p.type==='stall').length,trees:plan.plans.flatMap(p=>p.trees).length,streetTrees:plan.streetTrees.length,streetActive:0,draws:0,triangles:0};
+ const stats={sites:plan.plans.length,active:0,stalls:plan.plans.flatMap(p=>p.props).filter(p=>p.type==='stall').length,trees:plan.plans.flatMap(p=>p.trees).length,streetTrees:plan.streetTrees.length,rearTrees:plan.streetTrees.filter(t=>t.rear).length,streetActive:0,draws:0,triangles:0};
  function update(p){if(closed)return;const h=Math.max(0,(p.y??cedar.profile.heightAt(p.x,p.z)+2)-cedar.profile.heightAt(p.x,p.z)),aerial=h>30,viewRadius=aerial?(quality==='low'?270:430):155;for(const s of plan.plans){const d=Math.hypot(p.x-s.x,p.z-s.z),a=active.get(s.id);if(d<viewRadius+(a?35:0)){const layer=a||mount(s);if(!a)active.set(s.id,layer);layer.update(p)}else if(a){a.dispose();active.delete(s.id)}}stats.active=active.size;const nearTrees=plan.streetTrees.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(aerial?viewRadius:125)+(streetLayer?28:0));if(nearTrees){if(!streetLayer)streetLayer=createForestVegetation(root,plan.streetTrees,{tier:quality});streetLayer.update(p,quality,{height:h});stats.streetActive=streetLayer.stats.active;}else if(streetLayer){streetLayer.dispose();streetLayer=null;stats.streetActive=0;}let draws=0,triangles=0;root.traverse(o=>{if(o.isMesh&&o.visible){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)}});stats.draws=draws;stats.triangles=triangles;}
  return{root,plan,stats,update,prepare:update,setTier(t){quality=t;for(const a of active.values())a.setTier(t);streetLayer?.setTier(t)},sample(x,z){if(closed)return null;let best=null;for(const s of plan.plans){if(!active.has(s.id))continue;const q=s.sample(x,z);if(q&&(!best||q.y>best.y))best=q;}return best;},nearObstacles(x,z,r=12){if(closed)return[];const q={minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r};return [...plan.plans.filter(p=>active.has(p.id)).flatMap(p=>p.solids.filter(b=>overlap(b,q))),...(streetLayer?plan.streetSolids.filter(b=>overlap(b,q)):[])]},dispose(){closed=true;streetLayer?.dispose();streetLayer=null;for(const a of active.values())a.dispose();active.clear();root.removeFromParent();}};
 }

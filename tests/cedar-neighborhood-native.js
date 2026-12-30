@@ -34,6 +34,7 @@ camera.position.set(780,origin.y+2,-998);camera.lookAt(650,origin.y+5,-1000);cam
 const hdr=await loadDowntownHDR(renderer).catch(()=>null);if(hdr){scene.environment=hdr.target.texture;scene.environmentIntensity=.61;}
 window.sampleCedarNeighborhood=(view='street',tier='high')=>{
  const ground=(x,z)=>profile.heightAt(x,z),specs={
+ mews:{x:840,z:-1206,y:ground(840,-1206)+2.25,t:[908,16,-1206],h:2.25},
  main:{x:748,z:-1000,y:ground(748,-1000)+2.45,t:[910,14,-1000],h:2.45},
  market:{x:780,z:-989,y:ground(780,-989)+2.0,t:[780,11,-941],h:2.0},
  park:{x:680,z:-1059,y:ground(680,-1059)+2.1,t:[680,12,-1022],h:2.1},

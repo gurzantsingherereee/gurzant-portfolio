@@ -1,6 +1,7 @@
 // Review-only organic city terrain and water. Shared world meters, no normal-site mounting.
 // Pure profile functions are used by renderer, walk/drive/flight collision and placement audits.
 import * as THREE from 'three';
+import {createColliderQuery} from '../spatial-colliders.js';
 import {createMountainReservoirFinish,createDeferredMountainReservoirFinish} from '../mountain-reservoir-visual.js';
 import {MOUNTAIN_PLAY_BOUNDS,MOUNTAIN_LAKE,LAKE_RESERVOIR_SHORE,FOREST_CABIN_SITE,MOUNTAIN_ROADS,reservoirSigned,mountainLandHeight,mountainRoadHit} from './mountain-geography.js';
 import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec} from './organic-geography-v3.js';
@@ -144,7 +145,7 @@ function naturalLand(x,z){
  * The optional frozen plot bounds (min/max X/Z, y) are retained grade; no water mask is silently moved.
  * Ground road/rail graph revisions can be re-audited before committing a river extension.
  */
-export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],quay=true,allowInlet=true,forceInlet=false}={}){
+export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],quay=true,allowInlet=true,forceInlet=false,indexedFlatten=true}={}){
  if(!plan||!Array.isArray(plan.roads))throw new Error('organic terrain requires actual plan.roads');
  // The exact immutable urban graph still fingerprints the cached NPC lanes.
  // New rural roads are physical walk/drive surfaces, not added AI lanes.
@@ -156,6 +157,11 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
  const leftmost=Math.min(...index.all.flatMap(s=>[s.a.x-s.maxW/2,s.b.x-s.maxW/2]),plan.bounds?.minX??-232);
  const coastOrigin=-263;
  const flatten=[...defaults,...protectedBounds,...plots.map(l=>l.bounds||l)].filter(b=>[b.minX,b.maxX,b.minZ,b.maxZ].every(Number.isFinite));
+ // These retained model plots are immutable survey inputs. The exact old
+ // ordered sequential blend is preserved; we only reject pads more than
+ // 5m from the query before calculating the existing signed distance.
+ const flattenIndex=indexedFlatten?createColliderQuery({cell:16}):null;flattenIndex?.sync(flatten);
+ const flattenNear=(x,z)=>flattenIndex?flattenIndex.near(x,z,5):flatten;
  const inlet=allowInlet; // V3 means full connected river, not V2 short optional inlet
  const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&(polygonBoxConflict(NORTH_BANK.polygon,b)||polygonBoxConflict(SOUTH_BANK.polygon,b));}).map(l=>l.id||'unnamed plot');
  function riverSigned(x,z){
@@ -186,7 +192,7 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   if(quay&&insideRect(x,z,PALM_QUAY))return PALM_QUAY.top;
   // Fit known authored model grounds and actual new footprints; pads remain where existing site expects them.
   let highPad=Infinity;
-  for(const b of flatten){const d=Math.max(0,rectSigned(x,z,b));if(d<5){const top=b.y??BASE;h=lerp(h,top,1-smooth01(d/5));if(top>.35)highPad=Math.min(highPad,d);}}
+  for(const b of flattenNear(x,z)){const d=Math.max(0,rectSigned(x,z,b));if(d<5){const top=b.y??BASE;h=lerp(h,top,1-smooth01(d/5));if(top>.35)highPad=Math.min(highPad,d);}}
   for(const p of plan.anchors||[]){const d=Math.hypot(x-p.x,z-p.z);if(d<24)h=lerp(h,BASE,1-smooth01((d-7)/17));}
   if(mountain){
    // Flatten exact cabin site for the separate walkable cabin, fading onto

@@ -2,6 +2,7 @@
 // existing eight-station line. Physical walking approaches connect to the
 // existing regional streets; every train runs to the real terminus platform.
 import * as T from 'three';
+import {createColliderQuery} from './spatial-colliders.js';
 const Z=-1260,MIN=108,MAX=332,STOPS=[120,320],LANE=3,LENGTH=15,WIDTH=2.3,HEIGHT=2.6,PLAT=1.74,DWELL=7,TRAVEL=22,CYCLE=2*(DWELL+TRAVEL),DT=1.1;
 const DEFAULT_CONFIG=Object.freeze({Z,MIN,MAX,STOPS,TRAVEL,CYCLE});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,mod=(x,n)=>((x%n)+n)%n;
@@ -18,7 +19,11 @@ function poly(points,width,kind){
  return {points,sections,triangles,kind,width};
 }
 function linePoints(control){const rows=[{...control[0],d:0}];for(let i=1;i<control.length;i++){const a=control[i-1],b=control[i],len=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(len/DT);for(let j=1;j<=n;j++){const t=j/n;rows.push({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),d:rows.at(-1).d+len/n});}}return rows}
-function stationWalk(profile,roadSample,solidBounds,control,railY,id){
+// Immutable construction survey, not runtime collision policy. The broad
+// phase only selects exact original solid bounds; all original narrow tests
+// retain their inclusive margins, order and rejection semantics.
+function makeSolidSurvey(bounds,indexed){const query=indexed&&bounds.length>=256?createColliderQuery({cell:16}):null;query?.sync(bounds);return{point(x,z,pad){return (query?query.near(x,z,pad+1e-7):bounds).some(b=>inRect(x,z,b,pad));},overlaps(b){return (query?query.rect(b.minX,b.minZ,b.maxX,b.maxZ):bounds).some(q=>overlap(b,q));}};}
+function stationWalk(profile,roadSample,solids,control,railY,id){
  const points=linePoints(control),first=points[0],last=points.at(-1),total=last.d,start=roadSample(first.x,first.z)?.y;
  if(!Number.isFinite(start))return null;
  const end=railY+.91,maxGrade=.19; // deliberate stepped/accessible sloped viewpoint path, not road or track
@@ -28,7 +33,7 @@ function stationWalk(profile,roadSample,solidBounds,control,railY,id){
   let top=-Infinity;
   for(const dx of [-1.25,0,1.25])for(const dz of [-1.25,0,1.25]){
    const x=p.x+dx,z=p.z+dz; if(profile.waterAt(x,z,.2))return null;
-   if(solidBounds.some(b=>inRect(x,z,b,.15)))return null;
+   if(solids.point(x,z,.15))return null;
    top=Math.max(top,profile.heightAt(x,z)+.12);
   }
   // Exact street tie: do not raise a walkway over drivable lanes; leave the
@@ -44,12 +49,12 @@ function stationWalk(profile,roadSample,solidBounds,control,railY,id){
 }
 /** Sample footprint and approaches using real terrain/road/plot bounds. Refuse
  * whole service instead of silently omitting an inaccessible terminus. */
-export function planRegionalShuttle({profile,roadSample,solidBounds=[]}){
+export function planRegionalShuttle({profile,roadSample,solidBounds=[],indexedSolids=true}){
  if(!profile?.heightAt||!profile?.waterAt||typeof roadSample!=='function')throw TypeError('Real terrain and road sampler required');
  const bounds={minX:98,maxX:342,minZ:Z-5.4,maxZ:Z+5.4};
  let top=-Infinity,probes=0;
- const solids=solidBounds.filter(b=>overlap(bounds,b));
- if(solids.length)return null;
+ const solids=makeSolidSurvey(solidBounds,indexedSolids);
+ if(solids.overlaps(bounds))return null;
  for(let x=bounds.minX;x<=bounds.maxX;x+=1.5)for(let z=bounds.minZ;z<=bounds.maxZ;z+=1.3){
   if(profile.waterAt(x,z,.4)||roadSample(x,z))return null;
   const h=profile.heightAt(x,z);if(!Number.isFinite(h))return null;
@@ -61,7 +66,7 @@ export function planRegionalShuttle({profile,roadSample,solidBounds=[]}){
  [{x:110,z:-1218.2},{x:110,z:-1246},{x:100,z:-1253},{x:100,z:Z},{x:102,z:Z}],
  [{x:336,z:-1195.2},{x:336,z:-1242},{x:340,z:-1253},{x:340,z:Z},{x:338,z:Z}]
  ];
- const approaches=controls.map((c,i)=>stationWalk(profile,roadSample,solidBounds,c,railY,i));
+ const approaches=controls.map((c,i)=>stationWalk(profile,roadSample,solids,c,railY,i));
  if(approaches.some(a=>!a))return null;
  const stations=STOPS.map((x,i)=>({id:i?'rail-east-gardens':'rail-north-quarter',zone:i?'east-gardens':'north-quarter',name:i?'East Gardens rail station':'North Quarter rail station',x,z:Z,y:railY+.91,index:i,minX:i?300:99.5,maxX:i?340.5:140,minZ:Z-PLAT,maxZ:Z+PLAT,arrival:{x,y:railY+.935,z:Z,yaw:i?Math.PI/2:-Math.PI/2,walking:true,rideMode:'walk'},access:approaches[i].start}));
  return {railY,length:MAX-MIN,serviceLength:STOPS[1]-STOPS[0],bounds,stations,approaches,probes,minTerrainClearance:railY-top-.42};
@@ -217,10 +222,10 @@ export function createRegionalShuttle(scene,opts){
 // connects the east platform end to this new western terminus; both services
 // keep separate tracks, doors and vehicles (no shared switches or teleport).
 export const CEDAR_RAIL=Object.freeze({Z:-1280,MIN:358,MAX:792,STOPS:[370,780],TRAVEL:43,CYCLE:2*(DWELL+43)});
-export function planSatelliteRail({profile,roadSample,solidBounds=[],existingShuttle}){
+export function planSatelliteRail({profile,roadSample,solidBounds=[],existingShuttle,indexedSolids=true}){
  if(!existingShuttle?.stations?.some(s=>s.id==='rail-east-gardens')||!profile?.heightAt||!profile?.waterAt||typeof roadSample!=='function')return null;
  const {Z,MIN,MAX,STOPS}=CEDAR_RAIL,bounds={minX:MIN-10,maxX:MAX+10,minZ:Z-5.4,maxZ:Z+5.4};
- if(solidBounds.some(b=>overlap(bounds,b)))return null;
+ const solids=makeSolidSurvey(solidBounds,indexedSolids);if(solids.overlaps(bounds))return null;
  let top=-Infinity,probes=0;
  for(let x=bounds.minX;x<=bounds.maxX;x+=1.5)for(let z=bounds.minZ;z<=bounds.maxZ;z+=1.3){
   if(profile.waterAt(x,z,.4)||roadSample(x,z))return null;
@@ -230,9 +235,9 @@ export function planSatelliteRail({profile,roadSample,solidBounds=[],existingShu
  const railY=Math.ceil((top+.84)*20)/20,old=existingShuttle.stations.find(s=>s.id==='rail-east-gardens');
  const start={x:old.maxX-.05,z:old.z};
  const transferControl=[start,{x:350.4,z:old.z},{x:350.4,z:Z},{x:352,z:Z}];
- const transfer=stationWalk(profile,(x,z)=>Math.hypot(x-start.x,z-start.z)<.01?existingShuttle.walkSurface(x,z):null,solidBounds,transferControl,railY,'cedar-transfer');
+ const transfer=stationWalk(profile,(x,z)=>Math.hypot(x-start.x,z-start.z)<.01?existingShuttle.walkSurface(x,z):null,solids,transferControl,railY,'cedar-transfer');
  const streetControl=[{x:780,z:-1244.6},{x:780,z:-1253},{x:799,z:-1259},{x:799,z:Z},{x:798,z:Z}];
- const street=stationWalk(profile,roadSample,solidBounds,streetControl,railY,'cedar-street');
+ const street=stationWalk(profile,roadSample,solids,streetControl,railY,'cedar-street');
  if(!transfer||!street)return null;
  // Refuse if a non-platform road is crossed by either new elevated walk.
  for(const a of [transfer,street])for(const p of a.points)if(p.d>3&&roadSample(p.x,p.z))return null;
@@ -279,10 +284,10 @@ function roundTransferControls(points){
  out.push(points.at(-1));return out;
 }
 
-function surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mountain,north,Z,MIN,MAX}){
+function surveyInterchange({profile,roadSample,solids,existingShuttle,mountain,north,Z,MIN,MAX}){
  const STOPS=[MIN+12,MAX-12],TRAVEL=Math.ceil((STOPS[1]-STOPS[0])/9),config={Z,MIN,MAX,STOPS,TRAVEL,CYCLE:2*(DWELL+TRAVEL)};
  const bounds={minX:MIN-10,maxX:MAX+10,minZ:Z-5.4,maxZ:Z+5.4};
- if(solidBounds.some(b=>overlap(bounds,b)))return null;
+ if(solids.overlaps(bounds))return null;
  let groundMax=-Infinity,roadMax=-Infinity,probes=0,roadProbes=0,minClearance=Infinity;
  // The entire slab is above actual road pavement wherever the routes cross.
  // Existing rail reservations are rejected altogether, no same-level rail crossing.
@@ -297,7 +302,7 @@ function surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mount
   // Include the real .95m pier, a construction margin and the lowest
   // incoming alignment; never place a support in any road/sidewalk.
   for(const dx of [-1.25,0,1.25])for(const dz of [-1.25,0,1.25]){
-   const px=x+dx,pz=Z+dz;if(roadSample(px,pz)||profile.waterAt(px,pz,.35)||existingShuttle.reserve(px,pz,.15)||solidBounds.some(b=>inRect(px,pz,b,.1)))return false;
+   const px=x+dx,pz=Z+dz;if(roadSample(px,pz)||profile.waterAt(px,pz,.35)||existingShuttle.reserve(px,pz,.15)||solids.point(px,pz,.1))return false;
   }
   return railY-profile.heightAt(x,Z)<13;
  };
@@ -318,8 +323,8 @@ function surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mount
  const westControl=[mountainStart,{x:MIN-20,z:mountainStart.z},{x:MIN-20,z:Z},{x:MIN-5.2,z:Z}];
  const eastControl=[northStart,{x:MAX+5.1,z:northStart.z},{x:MAX+5.1,z:Z}];
  const tie=(x,z)=>existingShuttle.walkSurface(x,z);
- const west=stationWalk(profile,tie,solidBounds,roundTransferControls(westControl),railY,'mountain-transfer-walk');
- const east=stationWalk(profile,tie,solidBounds,roundTransferControls(eastControl),railY,'north-quarter-transfer-walk');
+ const west=stationWalk(profile,tie,solids,roundTransferControls(westControl),railY,'mountain-transfer-walk');
+ const east=stationWalk(profile,tie,solids,roundTransferControls(eastControl),railY,'north-quarter-transfer-walk');
  if(!west||!east)return null;
  // Footpaths themselves do not cross paved lanes. Their connections to
  // existing platforms are intentional; elsewhere the routes are distinct.
@@ -332,15 +337,16 @@ function surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mount
  const maxSupport=Math.max(...pierXs.map(x=>railY-profile.heightAt(x,Z)));
  return{name:'AIR Mountain Overlook – North Quarter physical interchange railway',config,railY,length:MAX-MIN,serviceLength:STOPS[1]-STOPS[0],bounds,stations,approaches:[west,east],probes,roadProbes,minClearance,minTerrainClearance:railY-groundMax-.42,piers:pierXs.length,pierXs,bridgeSpans,maxSupport,transfer:true};
 }
-export function planRegionalInterchange({profile,roadSample,solidBounds=[],existingShuttle}){
+export function planRegionalInterchange({profile,roadSample,solidBounds=[],existingShuttle,indexedSolids=true}){
  if(!existingShuttle||!profile?.heightAt||!profile?.waterAt||typeof roadSample!=='function')return null;
  const mountain=existingShuttle.stations.find(s=>s.id==='rail-mountain-overlook'),north=existingShuttle.stations.find(s=>s.id==='rail-north-quarter');if(!mountain||!north)return null;
  // Start with the proven surveyed alignment; future altered terrain/roads
  // still fall back through nearby candidates, instead of rebuilding every
  // acceptable route during each game entry.
+ const solids=makeSolidSurvey(solidBounds,indexedSolids);
  for(const Z of [-1290,-1285,-1280,-1295,-1300,-1278,-1275])for(const MAX of [82,86,88]){
   const MIN=Math.round(mountain.x)+9;
-  const plan=surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mountain,north,Z,MIN,MAX});
+  const plan=surveyInterchange({profile,roadSample,solids,existingShuttle,mountain,north,Z,MIN,MAX});
   if(plan)return plan;
  }
  return null;

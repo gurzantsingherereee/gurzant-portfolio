@@ -23,8 +23,9 @@ try{
  const {prepareCedarArchitecturePlots,createCedarFrontages}=await server.ssrLoadModule('/assets/drone/cedar-architecture.js');
  const {planCapitalArchitecture,createCapitalArchitecture,CAPITAL_ARCH_TRIANGLES,CAPITAL_ARCH_BUDGETS}=await server.ssrLoadModule('/assets/drone/capital-architecture.js');
  const enrich=prepareCedarArchitecturePlots(cedar.plots),combinedPlots=[...network.plots,...enrich],old=planCapitalArchitecture(network.plots,network.profile),logical=planCapitalArchitecture(combinedPlots,cedar.profile);
+ const originalCedar=planCapitalArchitecture([...network.plots,...prepareCedarArchitecturePlots(cedar.plots.filter(p=>!p.rear))],cedar.profile);for(const p of originalCedar.placements){assert.deepEqual(logical.placements.find(v=>v.id===p.id),p,"preserve original Cedar and Capital architecture");}
  const idx=logical.placements.flatMap((p,i)=>p.architectureDistrict==='cedar-junction'?[i]:[]),newBuildings=idx.map(i=>logical.placements[i]),roles=newBuildings.reduce((a,p)=>(a[p.kind]=(a[p.kind]||0)+1,a),{});
- assert(idx.length===66&&idx.length===enrich.length,JSON.stringify(logical.skipped));assert(new Set(newBuildings.map(p=>p.model)).size>=12);assert(roles.retail>=7&&roles.residential>=10&&roles.office>=4);assert.equal(newBuildings.filter(p=>p.model==='EastBankCrown').length,1);
+ assert(idx.length===91&&idx.length===enrich.length,JSON.stringify(logical.skipped));assert(new Set(newBuildings.map(p=>p.model)).size>=12);assert(roles.retail>=7&&roles.residential>=10&&roles.office>=4);assert.equal(newBuildings.filter(p=>p.model==='EastBankCrown').length,1);
  const outside=(a,b,m=0)=>a.minX>=b.maxX+m||a.maxX<=b.minX-m||a.minZ>=b.maxZ+m||a.maxZ<=b.minZ-m;
  // Original model selection and source placement dimensions are unchanged
  // even if the road planner must locally regrade its approach foundations.
