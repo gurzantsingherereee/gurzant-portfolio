@@ -1,0 +1,13 @@
+import * as T from 'three';import {createOrganicTerrain,createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';import {createContinentalProfile} from '../assets/drone/planning/continental-terrain.js';import {createContinentalHighway} from '../assets/drone/continental-highway.js';import {createCapitalNetwork} from '../assets/drone/capital-network.js';import {createCedarJunction} from '../assets/drone/cedar-junction.js';import {createArcadeExpressway} from '../assets/drone/arcade-expressway.js';import {planCountryCorridor} from '../assets/drone/country-corridor.js';import {planEastReachConnector} from '../assets/drone/east-reach-corridor.js';
+const scene=new T.Scene(),b=createOrganicTerrainProfile(ORGANIC_CITY),original=createOrganicTerrain(scene,ORGANIC_CITY,{profile:b,lite:true}),hw=createContinentalHighway(scene,{terrain:createContinentalProfile(b,{capitalGround:original.ground,capitalGrid:original.stats.grid}),groundMesh:original.ground}),net=createCapitalNetwork(scene,{highway:hw}),cedar=createCedarJunction(scene,{base:net}),apex=createArcadeExpressway(scene,{base:cedar.profile,connector:hw}),base=apex?.profile||cedar.profile,country=planCountryCorridor(base,cedar),east=planEastReachConnector(country.profile,country);console.log('Road lengths',country.length,east?.length);
+for(const [name,route] of [['sandstone',country],['eastReach',east]])for(const off of [35,50,70,-35,-50,-70]){
+ let wet=0,n=0,road=0,grade=0,worstSupport=0,firstWet=null,prev=null,rows=[];
+ for(let i=0;i<route.sections.length;i+=3){const s=route.sections[i],x=s.x+s.dz*off,z=s.z-s.dx*off;let h=-Infinity,wetHere=false;
+  for(const o of [-5.6,0,5.6]){const px=x+s.dz*o,pz=z-s.dx*o;h=Math.max(h,route.profile.heightAt(px,pz));if(route.profile.waterAt(px,pz,.5))wetHere=true;if(route.profile.roadAt?.(px,pz))road++}
+  if(wetHere){wet++;if(!firstWet)firstWet={x,z,d:s.d};}
+  if(prev)grade=Math.max(grade,Math.abs(h-prev.y)/(s.d-prev.d));prev={y:h,d:s.d};rows.push({...prev});n++;
+ }
+ for(let i=1;i<rows.length;i++)rows[i].y=Math.max(rows[i].y,rows[i-1].y-.045*(rows[i].d-rows[i-1].d));for(let i=rows.length-2;i>=0;i--)rows[i].y=Math.max(rows[i].y,rows[i+1].y-.045*(rows[i+1].d-rows[i].d));for(let i=0;i<rows.length;i++){const s=route.sections[i*3],x=s.x+s.dz*off,z=s.z-s.dx*off;worstSupport=Math.max(worstSupport,rows[i].y+.86-route.profile.heightAt(x,z))}
+ console.log(name,off,{wet,n,road,grade,worstSupport,firstWet});
+}
+console.log('First road sections',country.sections.filter((p,i)=>p.d<2200&&i%15===0).map(p=>({d:p.d,x:p.x,z:p.z,y:p.y,dx:p.dx,dz:p.dz,side50:country.profile.heightAt(p.x+p.dz*50,p.z-p.dx*50)})));

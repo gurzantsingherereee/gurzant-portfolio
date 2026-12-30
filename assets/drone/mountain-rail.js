@@ -81,11 +81,11 @@ export function planMountainRail({profile,roadSample,roadSections,solidBounds=[]
 export function mountainTrainState(plan,clock,lane){
  const u=mod(clock+lane*plan.period/2,plan.period),leg=u>=DWELL+plan.travel?1:0,v=u-leg*(DWELL+plan.travel),k=clamp((v-DWELL)/plan.travel,0,1),f=k*k*(3-2*k),direction=leg?-1:1;
  const d=mix(plan.stations[leg].d,plan.stations[1-leg].d,f),p=sampleRows(plan.rows,d),q=sidePoint(p,lane?LANE:-LANE),door=v<DWELL?clamp(Math.min(v,DWELL-v)/.6,0,1):0;
- return {...p,...q,station:v<DWELL?leg:null,dwell:v<DWELL,door,direction,lane,yaw:Math.atan2(-p.dz,p.dx),clock,velocity:6*k*(1-k)*plan.serviceLength/plan.travel};
+ return {...p,...q,bodyLength:LENGTH,tangent:[p.dx*direction,p.grade*direction,p.dz*direction],station:v<DWELL?leg:null,dwell:v<DWELL,door,direction,lane,yaw:Math.atan2(-p.dz,p.dx),clock,velocity:6*k*(1-k)*plan.serviceLength/plan.travel};
 }
 export function mountainJourney(plan,spot,destination,clock){
  const a=plan.stations.find(s=>s.id===spot?.station?.id),b=plan.stations.find(s=>s.id===destination);if(!a||!b||a===b||!Number.isFinite(clock))return null;
- let best=null;for(let lane=0;lane<2;lane++){const base=a.index*(DWELL+plan.travel)-lane*plan.period/2,n=Math.floor((clock-base)/plan.period);let start=base+n*plan.period;if(clock>=start+DWELL-.65)start+=plan.period;const boardAt=Math.max(clock,start+.65),departAt=start+DWELL,stopAt=departAt+plan.travel,arriveAt=stopAt+.65,j={line:'regional-shuttle',serviceId:'mountain-rail',from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt};if(!best||j.boardAt<best.boardAt)best=j;}
+ let best=null;for(let lane=0;lane<2;lane++){const base=a.index*(DWELL+plan.travel)-lane*plan.period/2,n=Math.floor((clock-base)/plan.period);let start=base+n*plan.period;if(clock>=start+DWELL-.65)start+=plan.period;const boardAt=Math.max(clock,start+.65),departAt=start+DWELL,stopAt=departAt+plan.travel,arriveAt=stopAt+.65,j={line:'regional-shuttle',serviceId:plan.serviceId||'mountain-rail',from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt};if(!best||j.boardAt<best.boardAt)best=j;}
  return best;
 }
 export function mountainJourneyPose(plan,j,clock){
@@ -93,9 +93,12 @@ export function mountainJourneyPose(plan,j,clock){
  return {stage,train,position,target,fov:60,station:stage==='arrived'?j.to.name:train.dwell?j.from.name:null,underground:false,arrival:stage==='arrived'?j.to.arrival:null};
 }
 export function createMountainRail(scene,opts){
- const plan=planMountainRail(opts);if(!plan)return null;const {rows,stations,approaches}=plan;
- const root=new T.Group();root.name='AIR Mountain Foothills scenic railway · surveyed open guideway';scene.add(root);
+ const plan=opts.plan||planMountainRail(opts);if(!plan)return null;const {rows,stations,approaches}=plan;
+ const root=new T.Group();root.name=plan.rootName||'AIR Mountain Foothills scenic railway · surveyed open guideway';scene.add(root);
  const mats=[],geos=[],textures=[],solids=[],surfaces=[];
+ const chunkMetres=plan.chunkMetres||0,railChunks=[];
+ if(chunkMetres>0){let a=[rows[0]];for(let i=1;i<rows.length;i++){a.push(rows[i]);if(rows[i].d-a[0].d>=chunkMetres||i===rows.length-1){railChunks.push(a);a=[rows[i]]}}}else railChunks.push(rows);
+ const bounds={minX:Math.min(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),maxX:Math.max(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),minZ:Math.min(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z))),maxZ:Math.max(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z)))};
  const mat=(color,roughness=.85,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});mats.push(m);return m};
  const concrete=mat(0x8c8d80),stone=mat(0x66675d),ballast=mat(0x888477),rail=mat(0x909a9e,.32,.72),sleeper=mat(0x51504a),paving=mat(0xc2bba9),yellow=mat(0xe0c253),blue=mat(0x214d7c,.45,.25),body=mat(0xb5bbb0,.38,.20),dark=mat(0x2d3336),glass=mat(0x4a788c,.26,.35),lamp=mat(0xf1e6be);
  // Original neutral pebble microtexture, tileable, no new texture fetch.
@@ -104,32 +107,32 @@ export function createMountainRail(scene,opts){
  const ballastTex=new T.DataTexture(data,N,N,T.RGBAFormat);ballastTex.colorSpace=T.SRGBColorSpace;ballastTex.wrapS=ballastTex.wrapT=T.RepeatWrapping;ballastTex.magFilter=T.LinearFilter;ballastTex.minFilter=T.LinearMipmapLinearFilter;ballastTex.generateMipmaps=true;ballastTex.needsUpdate=true;ballast.map=ballastTex;textures.push(ballastTex);
  const unit=new T.BoxGeometry(1,1,1);geos.push(unit);function mesh(parent,x,y,z,w,h,d,m,name){const o=new T.Mesh(unit,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;parent.add(o);return o}
  function meshTris(tris,m,name){const g=geom(tris);geos.push(g);const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;root.add(o);return o}
- function batch(items,m,name){if(!items.length)return;const o=new T.InstancedMesh(unit,m,items.length),d=new T.Object3D();items.forEach((p,i)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.w,p.h,p.depth);d.rotation.set(0,p.yaw||0,0);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.name=name;root.add(o)}
+ function batch(items,m,name,split=true){if(!items.length)return;if(chunkMetres>0&&split&&items.length>20){const groups=new Map();for(const p of items){const k=Math.floor(p.x/chunkMetres)+','+Math.floor(p.z/chunkMetres),a=groups.get(k)||[];a.push(p);groups.set(k,a)}for(const a of groups.values())batch(a,m,name,false);return;}const o=new T.InstancedMesh(unit,m,items.length),d=new T.Object3D();items.forEach((p,i)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.w,p.h,p.depth);d.rotation.set(0,p.yaw||0,0);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.name=name;root.add(o)}
  function spanBox(a,b,half,low,high,kind){const corners=[sidePoint(a,-half),sidePoint(a,half),sidePoint(b,-half),sidePoint(b,half)];return {minX:Math.min(...corners.map(p=>p.x)),maxX:Math.max(...corners.map(p=>p.x)),minZ:Math.min(...corners.map(p=>p.z)),maxZ:Math.max(...corners.map(p=>p.z)),minY:Math.min(a.y,b.y)+low,maxY:Math.max(a.y,b.y)+high,kind}}
  function fascia(rows,off,top,depth){const t=[];for(let i=1;i<rows.length;i++){const a=sidePoint(rows[i-1],off,top),b=sidePoint(rows[i],off,top),c={...a,y:a.y-depth},d={...b,y:b.y-depth};t.push([a,c,b],[b,c,d])}return t}
- meshTris(strip(rows,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
- for(const side of [-1,1])meshTris(fascia(rows,side*5.45,-.07,.57),stone,'Grounded stone guideway fascia');
+ for(const part of railChunks){meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
+ for(const side of [-1,1])meshTris(fascia(part,side*5.45,-.07,.57),stone,'Grounded stone guideway fascia');}
  for(let i=1;i<rows.length;i+=3){const a=rows[i-1],b=rows[Math.min(rows.length-1,i+2)];solids.push(spanBox(a,b,5.45,-.64,-.07,'Mountain rail bed'))}
  for(const lane of [-LANE,LANE]){
-  meshTris(strip(rows,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
+  for(const part of railChunks)meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
   const ties=[];for(let d=.25;d<plan.length;d+=.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers');
   for(const gauge of [-.72,.72]){
-   const off=lane+gauge;meshTris(strip(rows,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
-   for(const side of [-1,1])meshTris(fascia(rows,off+side*.055,.232,.115),rail,'Running rail web');
+   const off=lane+gauge;for(const part of railChunks){meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
+   for(const side of [-1,1])meshTris(fascia(part,off+side*.055,.232,.115),rail,'Running rail web');}
   }
-  for(const end of [rows[0],rows.at(-1)]){const q=sidePoint(end,lane),b=mesh(root,q.x,q.y+.65,q.z,.46,1.10,2.30,rail,'Terminal buffer stop');b.rotation.y=Math.atan2(-end.dz,end.dx);solids.push(box(q.x,q.y+.65,q.z,2.30,1.10,.46,'Rail buffer stop'))}
+  for(const end of [rows[0],rows.at(-1)]){const q=sidePoint(end,lane),b=mesh(root,q.x,q.y+.65,q.z,.46,1.10,2.30,rail,'Terminal buffer stop');b.rotation.y=Math.atan2(-end.dz,end.dx);solids.push(box(q.x,q.y+.65,q.z,Math.abs(end.dx)*.46+Math.abs(end.dz)*2.30,1.10,Math.abs(end.dz)*.46+Math.abs(end.dx)*2.30,'Rail buffer stop'))}
  }
- const piers=[];for(let d=4;d<plan.length;d+=7.5){const p=sampleRows(rows,d),ground=opts.profile.heightAt(p.x,p.z)-.16,h=p.y-.64-ground;if(h>.08){piers.push({x:p.x,y:ground+h/2,z:p.z,w:1.4,h,depth:1.45});solids.push(box(p.x,ground+h/2,p.z,1.4,h,1.45,'Surveyed masonry rail pier'))}}
+ const piers=[],pierWidth=plan.pierWidth||1.4,pierDepth=plan.pierWidth||1.45,pierDs=plan.pierDs||Array.from({length:Math.ceil(plan.length/7.5)},(_,i)=>4+i*7.5).filter(d=>d<plan.length);for(const d of pierDs){const p=sampleRows(rows,d),ground=opts.profile.heightAt(p.x,p.z)-.16,h=p.y-.64-ground;if(h>.08){piers.push({x:p.x,y:ground+h/2,z:p.z,w:pierWidth,h,depth:pierDepth});solids.push(box(p.x,ground+h/2,p.z,pierWidth,h,pierDepth,'Surveyed masonry rail pier'))}}
  batch(piers,stone,'Actual ground-supported mountain railway piers');
  function platformRows(i){const sub=i?rows.filter(p=>p.d>=plan.length-28):rows.filter(p=>p.d<=28),p=i?rows.at(-1):rows[0],extra={...p,x:p.x+p.dx*(i?3.7:-3.7),z:p.z+p.dz*(i?3.7:-3.7)};return i?[...sub,extra]:[extra,...sub]}
  for(const s of stations){const pr=platformRows(s.index),tri=strip(pr,-PLAT,PLAT,.91);meshTris(tri,paving,'Mountain station physical island');surfaces.push({triangles:tri,kind:'regional rail platform'});for(const side of [-1,1]){meshTris(fascia(pr,side*PLAT,.91,.48),stone,'Physical platform fascia');meshTris(strip(pr,side*(PLAT-.18)-.055,side*(PLAT-.18)+.055,.925),yellow,'Platform tactile warning edge')}
   const c={...s,y:s.platformY};for(const along of [-9,9]){
    const p={...c,x:c.x+c.dx*along,z:c.z+c.dz*along},q=sidePoint(p,-1.34,1.55);mesh(root,q.x,q.y,q.z,.18,3.1,.18,rail,'Station canopy column');solids.push(box(q.x,q.y,q.z,.20,3.1,.20,'Station canopy column'));
   }
-  const roof=mesh(root,c.x,c.y+3.15,c.z,24,.18,3.55,blue,'Blue mountain station canopy');roof.rotation.y=Math.atan2(-s.dz,s.dx);solids.push(box(c.x,c.y+3.15,c.z,3.55,.18,24,'Station canopy roof'));
+  const roof=mesh(root,c.x,c.y+3.15,c.z,24,.18,3.55,blue,'Blue mountain station canopy');roof.rotation.y=Math.atan2(-s.dz,s.dx);solids.push(box(c.x,c.y+3.15,c.z,Math.abs(s.dx)*24+Math.abs(s.dz)*3.55,.18,Math.abs(s.dz)*24+Math.abs(s.dx)*3.55,'Station canopy roof'));
   const sign=mesh(root,c.x,c.y+2.78,c.z,7,.48,.14,blue,s.name);sign.rotation.y=Math.atan2(-s.dz,s.dx);
   // Clear physical station signs where browser Canvas is available.
-  try{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=100;const ctx=canvas.getContext('2d');ctx.fillStyle='#194364';ctx.fillRect(0,0,512,100);ctx.fillStyle='#fff6de';ctx.textAlign='center';ctx.font='bold 30px sans-serif';ctx.fillText(s.index?'MOUNTAIN OVERLOOK':'MOUNTAIN FOOTHILLS',256,48,496);ctx.font='17px sans-serif';ctx.fillText('AIR SCENIC RAIL · OPEN GUIDEWAY',256,77,496);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;textures.push(t);const m=new T.MeshBasicMaterial({map:t,side:T.DoubleSide});mats.push(m);const g=new T.PlaneGeometry(7,.68);geos.push(g);const o=new T.Mesh(g,m);o.position.set(c.x,c.y+2.78,c.z);o.rotation.y=Math.atan2(-s.dz,s.dx);root.add(o)}catch{}
+  try{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=100;const ctx=canvas.getContext('2d');ctx.fillStyle='#194364';ctx.fillRect(0,0,512,100);ctx.fillStyle='#fff6de';ctx.textAlign='center';ctx.font='bold 30px sans-serif';ctx.fillText(plan.serviceId?s.name.replace(/ rail station$/i,'').toUpperCase():(s.index?'MOUNTAIN OVERLOOK':'MOUNTAIN FOOTHILLS'),256,48,496);ctx.font='17px sans-serif';ctx.fillText(plan.serviceId?'AIR REGIONAL RAIL · OPEN GUIDEWAY':'AIR SCENIC RAIL · OPEN GUIDEWAY',256,77,496);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;textures.push(t);const m=new T.MeshBasicMaterial({map:t,side:T.DoubleSide});mats.push(m);const g=new T.PlaneGeometry(7,.68);geos.push(g);const o=new T.Mesh(g,m);o.position.set(c.x,c.y+2.78,c.z);o.rotation.y=Math.atan2(-s.dz,s.dx);root.add(o)}catch{}
  }
  for(const a of approaches){meshTris(a.triangles,paving,'Physical mountain station approach');surfaces.push(a);
   for(const side of [-1,1])meshTris(fascia(a.points,side*1.10,0,.25),stone,'Ramp stone edge');
@@ -155,7 +158,7 @@ export function createMountainRail(scene,opts){
   for(const [m,list] of groups){if(list.length<2)continue;const o=new T.InstancedMesh(unit,m,list.length);list.forEach((p,i)=>{p.updateMatrix();o.setMatrixAt(i,p.matrix);g.remove(p)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o)}
  }
  const u=new T.Vector3(0,1,0),f=new T.Vector3(),up=new T.Vector3(),r=new T.Vector3(),mx=new T.Matrix4();let clock=0,closed=false;
- function update(t,state){if(Number.isFinite(t))clock=t;root.visible=!state||distance(state,rows[Math.floor(rows.length/2)])<900;if(!root.visible)return;for(let i=0;i<2;i++){const train=mountainTrainState(plan,clock,i),g=trains[i];g.position.set(train.x,train.y,train.z);f.set(train.dx,train.grade,train.dz).normalize();r.crossVectors(f,u).normalize();up.crossVectors(r,f).normalize();mx.makeBasis(f,up,r);g.quaternion.setFromRotationMatrix(mx);
+ function update(t,state){if(Number.isFinite(t))clock=t;root.visible=!state||hitBox(state.x,state.z,bounds,900);if(!root.visible)return;for(let i=0;i<2;i++){const train=mountainTrainState(plan,clock,i),g=trains[i];g.position.set(train.x,train.y,train.z);f.set(train.dx,train.grade,train.dz).normalize();r.crossVectors(f,u).normalize();up.crossVectors(r,f).normalize();mx.makeBasis(f,up,r);g.quaternion.setFromRotationMatrix(mx);
    const b=doorBatches[i];if(b.last!==train.door){b.last=train.door;b.doors.forEach((d,j)=>{const px=d.home+d.d*.60*(d.open?train.door:0),o=b.dummy;o.position.set(px,1.60,d.side*(WIDTH/2+.02));o.scale.set(.595,1.40,.05);o.updateMatrix();b.leaves.setMatrixAt(j,o.matrix);o.position.set(px,1.88,d.side*(WIDTH/2+.05));o.scale.set(.43,.52,.035);o.updateMatrix();b.windows.setMatrixAt(j,o.matrix)});for(const o of [b.leaves,b.windows]){o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere()}}
   }}
  // Fixed local walkable triangle buckets: queries elsewhere in the country cost
@@ -169,7 +172,14 @@ export function createMountainRail(scene,opts){
  function stationNear(state){if(!finite(state)||state.rideMode!=='walk'||state.walking===false)return null;const s=stations.find(s=>Math.abs(state.y-s.platformY)<.42&&Math.abs((state.x-s.x)*s.dx+(state.z-s.z)*s.dz)<7&&Math.abs((state.x-s.x)*s.dz-(state.z-s.z)*s.dx)<PLAT-.25);return s?{station:s,kind:'platform'}:null}
  const cells=new Map();for(const [list,w] of [[rows,7.4],...approaches.map(a=>[a.points,2.9])])for(const p of list){const k=Math.floor(p.x/20)+','+Math.floor(p.z/20),a=cells.get(k)||[];a.push({x:p.x,z:p.z,w});cells.set(k,a)}
  function reserve(x,z,m=0){const n=Math.ceil((m+8)/20),i=Math.floor(x/20),j=Math.floor(z/20);for(let a=i-n;a<=i+n;a++)for(let b=j-n;b<=j+n;b++)if((cells.get(a+','+b)||[]).some(p=>Math.hypot(x-p.x,z-p.z)<p.w+m))return true;return false}
- function nearObstacles(x,z,m=8){const out=solids.filter(b=>hitBox(x,z,b,m));for(let i=0;i<2;i++){const p=mountainTrainState(plan,clock,i),w=Math.abs(p.dx)*(LENGTH+.10)+Math.abs(p.dz)*(WIDTH+.10),d=Math.abs(p.dz)*(LENGTH+.10)+Math.abs(p.dx)*(WIDTH+.10),b=box(p.x,p.y+HEIGHT/2,p.z,w,HEIGHT+Math.abs(p.grade)*LENGTH,d,'Mountain passenger train');if(hitBox(x,z,b,m))out.push(b)}return out}
+ const solidCells=new Map(),solidCell=20;for(const b of solids)for(let i=Math.floor(b.minX/solidCell);i<=Math.floor(b.maxX/solidCell);i++)for(let j=Math.floor(b.minZ/solidCell);j<=Math.floor(b.maxZ/solidCell);j++){const k=i+','+j,a=solidCells.get(k)||[];a.push(b);solidCells.set(k,a)}
+ function nearObstacles(x,z,m=8){if(!hitBox(x,z,bounds,m+10))return [];const set=new Set();for(let i=Math.floor((x-m)/solidCell);i<=Math.floor((x+m)/solidCell);i++)for(let j=Math.floor((z-m)/solidCell);j<=Math.floor((z+m)/solidCell);j++)for(const b of solidCells.get(i+','+j)||[])if(hitBox(x,z,b,m))set.add(b);const out=[...set];for(let i=0;i<2;i++){const p=mountainTrainState(plan,clock,i);
+  // Narrow longitudinal slices stay conservative around the TRUE angled
+  // carriage, instead of one broad rotated AABB that blocks an island
+  // platform along its entire width at non-cardinal station bearings.
+  const slices=plan.serviceId?10:1,span=(LENGTH+.10)/slices,w=Math.abs(p.dx)*span+Math.abs(p.dz)*(WIDTH+.10),d=Math.abs(p.dz)*span+Math.abs(p.dx)*(WIDTH+.10);
+  for(let k=0;k<slices;k++){const along=(k+.5-slices/2)*span,b=box(p.x+p.dx*along,p.y+p.grade*along+HEIGHT/2,p.z+p.dz*along,w,HEIGHT+Math.abs(p.grade)*span,d,'Mountain passenger train');if(hitBox(x,z,b,m))out.push(b)}
+ }return out}
  update(0);
- return {root,plan,stations,mapPaths:[rows],destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(q=>q.id===spot?.station?.id)),stationNear,planJourney:(spot,dest,t)=>mountainJourney(plan,spot,dest,t),journeyPose:(j,t)=>mountainJourneyPose(plan,j,t),walkSurface,nearObstacles,reserve,update,dispose(){if(closed)return;closed=true;root.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())},stats:{stations:2,guidewayTracks:2,trainCount:2,length:plan.length,serviceLength:plan.serviceLength,walkMetres:approaches.reduce((n,a)=>n+a.length,0),maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,scenery:plan.scenery,probes:plan.probes,underground:false}};
+ return {root,plan,stations,mapPaths:[rows],destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(q=>q.id===spot?.station?.id)),stationNear,planJourney:(spot,dest,t)=>mountainJourney(plan,spot,dest,t),journeyPose:(j,t)=>mountainJourneyPose(plan,j,t),walkSurface,nearObstacles,reserve,update,dispose(){if(closed)return;closed=true;root.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())},stats:{stations:2,guidewayTracks:2,trainCount:2,length:plan.length,serviceLength:plan.serviceLength,walkMetres:approaches.reduce((n,a)=>n+a.length,0),maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,scenery:plan.scenery,probes:plan.probes,underground:false,railChunks:railChunks.length,sourceDraws:(()=>{let n=0;root.traverse(o=>{if(o.isMesh)n++});return n})()}};
 }
