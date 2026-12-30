@@ -68,7 +68,7 @@ try{
   assert(Math.abs(diff(targetHeading,h))<3.5,'heading '+h+' target '+targetHeading);
  }
  const village=rendererStats.scene.getObjectByName('AIR actual Sylvan Riverside');assert(village&&village.children.length>0);let detailed=false;for(let i=0;i<120&&!detailed;i++){await sleep(30);step(130);village.traverse(o=>{if(o.isInstancedMesh&&o.name.includes('House_'))detailed=true});}assert(detailed,'original detailed exterior meshes loaded');
- turn(90);click('[data-menu]');click('[data-ride]');click('[data-ride-id=car]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'car');const before=state();down('w');for(let i=0;i<65&&state().x<-23079;i++)step(130);up('w');for(let i=0;i<22;i++)step(130);const driven=state();assert(driven.x>before.x+25&&driven.x<-23042&&Math.abs(driven.z+8090)<3.7,JSON.stringify({before,driven}));
+ turn(90);click('[data-menu]');click('[data-ride]');click('[data-ride-id=car]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'car');const before=state();down('w');for(let i=0;i<65&&state().x<-23072;i++)step(130);up('w');for(let i=0;i<22;i++)step(130);const driven=state();assert(driven.x>before.x+25&&driven.x<-23042&&Math.abs(driven.z+8090)<3.7,JSON.stringify({before,driven}));
  click('[data-menu]');click('[data-walk]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'walk');const walkStart=state();
  // Actual shop frontage on southern side at x=-23073, z=-8073.
  for(let tries=0;tries<22;tries++){const p=state(),dx=-23073-p.x;if(Math.abs(dx)<1.2)break;turn(dx>0?90:270);down('w');for(let j=0;j<Math.min(16,Math.max(1,Math.round(Math.abs(dx)/.36)));j++)step(130);up('w');for(let j=0;j<7;j++)step(130);}
