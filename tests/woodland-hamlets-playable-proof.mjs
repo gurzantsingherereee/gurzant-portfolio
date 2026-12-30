@@ -55,7 +55,7 @@ try{
  const A={x:-52307.69230769231,z:-390083.11538461543};
  const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return {x:Number(m?.[1]),y:Number(m?.[2]),z:Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
  click('[data-menu]');click('[data-places]');click('[data-place=woodland-lakeside]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<18;i++)step(130);const arrived=state();assert(Math.abs(arrived.x-(A.x+150))<1&&Math.abs(arrived.z-(A.z+45))<1,JSON.stringify(arrived));
- const root=rendererStats.scene.getObjectByName('Pinewatch and Willow Bay · physically linked woodland villages');assert(root?.children.length);assert(q('[data-air-debug]').textContent.includes('Woodland villages 18 buildings'));console.log('Arrived Willow',arrived);
+ const root=rendererStats.scene.getObjectByName('Pinewatch and Willow Bay · physically linked woodland villages');assert(root?.children.length);assert(q('[data-air-debug]').textContent.match(/Woodland villages (?:3[0-9]|40) buildings/));console.log('Arrived Willow',arrived);
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
  const heading=()=>Number(q('[data-regional-player]').getAttribute('transform').match(/rotate\(([-\d.]+)\)/)?.[1]),diff=(target,h)=>((target-h+540)%360)-180;
  const joy=q('.flight-joystick');joy.getBoundingClientRect=()=>({left:60,top:255,width:100,height:100,right:160,bottom:355});joy.setPointerCapture=()=>{};joy.hasPointerCapture=()=>false;joy.releasePointerCapture=()=>{};

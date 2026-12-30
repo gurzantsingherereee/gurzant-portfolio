@@ -4,7 +4,13 @@
 import * as T from 'three';
 const EPS=1e-7,CELL=12,LEVEL=.29;
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
-const bounds=p=>({minX:Math.min(...p.map(v=>v.x)),maxX:Math.max(...p.map(v=>v.x)),minZ:Math.min(...p.map(v=>v.z)),maxZ:Math.max(...p.map(v=>v.z)),minY:Math.min(...p.map(v=>v.y)),maxY:Math.max(...p.map(v=>v.y))});
+// Each polygon is immutable after clipping. Compute its six bounds in one
+// pass rather than allocating six temporary mapped coordinate arrays.
+function bounds(p){
+ let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity,minY=Infinity,maxY=-Infinity;
+ for(const {x,y,z} of p){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);minY=Math.min(minY,y);maxY=Math.max(maxY,y);}
+ return {minX,maxX,minZ,maxZ,minY,maxY};
+}
 const area=p=>Math.abs(p.reduce((n,a,i)=>{const b=p[(i+1)%p.length];return n+a.x*b.z-a.z*b.x},0))*.5;
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
 const relevant=(a,b)=>a.minX<b.maxX-EPS&&a.maxX>b.minX+EPS&&a.minZ<b.maxZ-EPS&&a.maxZ>b.minZ+EPS&&a.minY<b.maxY+LEVEL&&a.maxY>b.minY-LEVEL;
@@ -17,24 +23,22 @@ function split(poly,a,b,sign){
  }
  return {inside,outside};
 }
-function overlap(poly,clip){
- const sign=Math.sign(cross(...clip));let p=poly;
- for(let i=0;i<3&&p.length>=3;i++)p=split(p,clip[i],clip[(i+1)%3],sign).inside;
- return p;
-}
 function elevation(tri,x,z){
  const [a,b,c]=tri,den=cross(a,b,c),u=((x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x))/den,v=((b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x))/den;
  return a.y+u*(b.y-a.y)+v*(c.y-a.y);
 }
 function difference(poly,clip,source){
  // Avoid fragmenting polygons at shared edges, and preserve grade separation.
- const shared=overlap(poly,clip);if(shared.length<3||area(shared)<1e-6)return [poly];
+ // Compute the identical half-plane split sequence once; if there is a
+ // genuine same-grade overlap, its outside fragments are already available.
+ const sign=Math.sign(cross(...clip)),outside=[];let shared=poly;
+ for(let i=0;i<3&&shared.length>=3;i++){
+  const q=split(shared,clip[i],clip[(i+1)%3],sign);outside.push(q.outside);shared=q.inside;
+ }
+ if(shared.length<3||area(shared)<1e-6)return [poly];
  const x=shared.reduce((n,v)=>n+v.x,0)/shared.length,z=shared.reduce((n,v)=>n+v.z,0)/shared.length;
  if(Math.abs(elevation(source,x,z)-elevation(clip,x,z))>LEVEL)return [poly];
- const sign=Math.sign(cross(...clip)),out=[];let p=poly;
- for(let i=0;i<3&&p.length>=3;i++){
-  const q=split(p,clip[i],clip[(i+1)%3],sign);if(q.outside.length>=3&&area(q.outside)>1e-6)out.push(q.outside);p=q.inside;
- }
+ const out=outside.filter(p=>p.length>=3&&area(p)>1e-6);
  return out;
 }
 function eachTop(g,fn){
@@ -59,8 +63,8 @@ export function clipGroundPaving(g,indexes,depth=.12){
  const key=p=>[p.x,p.y,p.z].map(v=>Math.round(v*1e4)).join(',');
  const edge=(a,b)=>{const ka=key(a),kb=key(b);if(ka===kb)return;const k=ka<kb?ka+'|'+kb:kb+'|'+ka,prior=edges.get(k);if(prior)prior.count++;else edges.set(k,{a,b,count:1})};
  eachTop(g,source=>{
-  const b=bounds(source);let polys=[source];
-  for(const index of indexes){for(const row of index.query(b)){if(!polys.length)break;const next=[];for(const p of polys){if(!relevant(bounds(p),row.b)){next.push(p);continue}const parts=difference(p,row.tri,source);if(parts.length!==1||parts[0]!==p)clipped++;next.push(...parts);}polys=next;}if(!polys.length)break;}
+  const b=bounds(source),cached=new Map([[source,b]]);let polys=[source];
+  for(const index of indexes){for(const row of index.query(b)){if(!polys.length)break;const next=[];for(const p of polys){let pb=cached.get(p);if(!pb){pb=bounds(p);cached.set(p,pb)}if(!relevant(pb,row.b)){next.push(p);continue}const parts=difference(p,row.tri,source);if(parts.length!==1||parts[0]!==p)clipped++;next.push(...parts);}polys=next;}if(!polys.length)break;}
   for(let poly of polys){if(area(poly)<1e-6)continue;for(let i=1;i<poly.length-1;i++){
    const a=poly[0],b=poly[i],c=poly[i+1],s=cross(a,b,c);if(Math.abs(s)<EPS)continue;
    if(s<0)tri(a,b,c);else tri(a,c,b);top++;
