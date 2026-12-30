@@ -90,3 +90,7 @@ test('original horn uses effects only, mode-specific stable concurrent tones, co
  audio.mute(false);assert.equal(audio.horn('cycle'),true);audio.visible(false);assert.equal(audio.metrics().activeVoices,0);c.tick(3.5);assert.equal(audio.horn('car'),false);
  audio.visible(true);await settle();assert.equal(audio.horn('car'),true);await audio.close();assert.equal(audio.metrics().activeVoices,0);assert.equal(audio.horn('boat'),false);assert(c.nodes.every(n=>n.disconnects>0));assert.equal(w.timers.size,0);
 });
+test('optional dance clock pauses existing music without changing selection, uses original effect click, mute respected, no timer leak',async()=>{
+ const w=world(),audio=createFlightAudio(),c=Context.instances[0];c.allow=true;w.fire('keydown');await settle();audio.radio('pulse');audio.ambient({club:1});assert.equal(w.timers.size,1);assert(audio.metrics().voicesByChannel.music>0);
+ audio.danceMode(true);assert.equal(audio.metrics().radioStation,'pulse');assert.equal(audio.metrics().voicesByChannel.music,0);assert.equal(w.timers.size,0);audio.ambient({club:0});audio.effect('dance-beat');assert.equal(audio.metrics().voicesByChannel.effects,1);assert.equal(audio.metrics().voicesByChannel.music,0);audio.mute(true);audio.effect('dance-beat');assert.equal(audio.metrics().activeVoices,0);audio.mute(false);assert.equal(w.timers.size,0);audio.danceMode(false);audio.ambient({club:1});assert.equal(w.timers.size,1);assert.equal(audio.metrics().radioStation,'pulse');await audio.close();assert.equal(w.timers.size,0);
+});

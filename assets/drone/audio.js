@@ -36,7 +36,7 @@ export function createFlightAudio(){
  const buses={},channelLevels={music:1,effects:1,ambience:1};
  const nodes=new Set(),sources=new Set(),voices=new Set(),counts={scheduled:0,peak:0,dropped:0,resumeAttempts:0};
  let closed=false,muted=false,volume=.3,audible=!win.document?.hidden,pendingResume=null,pendingResumes=0,radioStation='off',radioBeat=0,clubBeat=0,nextRadio=null,nextClub=null,lastBark=-Infinity,lastImpact=-Infinity,lastStep=-Infinity,lastHorn=-Infinity;
- let motorMode='drone',motorHz=45,motorLevel=0,clubLevel=0,musicTimer=null;
+ let motorMode='drone',motorHz=45,motorLevel=0,clubLevel=0,musicTimer=null,danceOnly=false;
  const keep=n=>(nodes.add(n),n),permanent=s=>(sources.add(s),keep(s)),now=()=>ctx.currentTime;
  const playable=()=>!closed&&audible&&!muted&&volume>0&&ctx?.state==='running';
  const playableBus=channel=>playable()&&channelLevels[channel]>0;
@@ -62,7 +62,7 @@ export function createFlightAudio(){
  function stopMusicTimer(){if(musicTimer!==null){win.clearInterval?.(musicTimer);musicTimer=null;}}
  function musicTick(){if(playableBus('music'))rhythm(now(),clubLevel);else stopMusicTimer();}
  function refreshMusicTimer(immediate=false){
-  if(!playableBus('music')||(!RADIO[radioStation]&&clubLevel<=.06)){stopMusicTimer();return;}
+  if(danceOnly||!playableBus('music')||(!RADIO[radioStation]&&clubLevel<=.06)){stopMusicTimer();return;}
   if(immediate)musicTick();
   // Audio clock scheduling is independent of a slow render/dialog frame;
   // one bounded timer is active only while a selected source can be heard.
@@ -184,9 +184,11 @@ export function createFlightAudio(){
    if(!playable())return;if(level(dogs)>.45&&t-lastBark>5.2)bark(level(dogs),true);refreshMusicTimer(true);
   },
   step,horn,
+  danceMode(enabled){if(closed)return;danceOnly=!!enabled;resetRhythm('radio');resetRhythm('club');refreshMusicTimer(!danceOnly);},
   effect(type,{speed=0,surface='building',mode=motorMode}={}){
    if(type==='horn')return horn(mode);
    if(!playableBus('effects'))return;
+   if(type==='dance-beat'){burst(1800,.045,.17,'highpass','dance-cue');return;}
    if(type==='dog-bark'){if(now()-lastBark>.28)bark();return;}
    if(type==='impact'){
     const t=now();if(t-lastImpact<.14)return;lastImpact=t;

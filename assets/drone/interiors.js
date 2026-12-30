@@ -6,6 +6,7 @@ import {OFFICE_INTERIORS} from './career-story.js';
 import {furnishInterior} from './interior-furnishings.js';
 import {buildHospitality,HOSPITALITY_THEMES} from './hospitality-interiors.js';
 import {makePerson} from './npc-characters.js';
+import {createLicensedDanceCast,danceFloorContext} from './dance-session.js';
 import {createVenueHost} from './venue-host.js';
 import {buildCareerOffice} from './career-interiors.js';
 import {fitMedia,mediaAspect,createVideoSurface} from './campaign-media.js';
@@ -21,9 +22,9 @@ export const INTERIORS=[
  {id:'cafe',name:'Creative café',description:'Chai counter, rooftop fairy lights and journal menu.'},
  ...OFFICE_INTERIORS
 ];
-export function buildInterior(type,textures,logo,{interactionId=null}={}){
+export function buildInterior(type,textures,logo,{interactionId=null,humanUpgraderFactory}={}){
  const scene=new T.Scene();scene.background=new T.Color('#2b2929');const camera=new T.PerspectiveCamera(52,1,.1,60);camera.position.set(0,3.2,10);camera.lookAt(0,1.6,-3);
- const own=[],rotating=[],dancers=[],floorLights=[],motionItems=[];let roomMotion=null,motionIndex=0,roomCleanup=null;const roomMaterials=new Map();const mat=c=>{if(!roomMaterials.has(c))roomMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.8}));return roomMaterials.get(c)};
+ const own=[],rotating=[],dancers=[],roomPeople=[],floorLights=[],motionItems=[];let roomMotion=null,motionIndex=0,roomCleanup=null;const roomMaterials=new Map();const mat=c=>{if(!roomMaterials.has(c))roomMaterials.set(c,new T.MeshStandardMaterial({color:c,roughness:.8}));return roomMaterials.get(c)};
  function mesh(g,m,x,y,z){const o=new T.Mesh(g,typeof m==='string'?mat(m):m);o.position.set(x,y,z);scene.add(o);return o}
  const box=(x,y,z,w,h,d,c)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z);
  const cyl=(x,y,z,r,h,c)=>mesh(new T.CylinderGeometry(r,r,h,24),c,x,y,z);
@@ -60,7 +61,7 @@ export function buildInterior(type,textures,logo,{interactionId=null}={}){
   // A room has its own material instance; its disposal cannot invalidate the
   // shared outdoor resident material. Existing articulated geometry, no fetch.
   const ch=o.userData.character;ch.mesh.geometry=ch.mesh.geometry.clone();ch.mesh.material=ch.mesh.material.clone();ch.mesh.castShadow=false;
-  if(dance)dancers.push(o);return o;
+  if(dance)dancers.push(o);if(type==='disco')roomPeople.push(o);return o;
  }
  if(type.startsWith('office-')){buildCareerOffice({type,scene,screen,label,box,cyl,mesh,textures,own,kit,workScreen})
  }else if(type==='house'){
@@ -169,6 +170,7 @@ export function buildInterior(type,textures,logo,{interactionId=null}={}){
  const danceMats=[...new Set(floorLights.map(o=>o.material))];let nextDanceUpdate=-Infinity;
  function walkable(x,z){if(x<-7.35||x>7.35||z<-9.30||z>6.15)return false;return !blockers.some(b=>x>b.min.x-.24&&x<b.max.x+.24&&z>b.min.z-.24&&z<b.max.z+.24)}
  const venue=createVenueHost({room:type,interactionId,scene,camera,walkable,addBlocker:b=>blockers.push(b)});
+ const danceCast=type==='disco'?createLicensedDanceCast(roomPeople,dancers,{upgraderFactory:humanUpgraderFactory}):null;
  function enterWalk(){let spawn=[0,5.75];outer:for(const z of [5.75,5,4.5,3.5,2.5])for(const x of [0,-1.5,1.5,-3,3,-5,5])if(walkable(x,z)){spawn=[x,z];break outer}camera.position.set(spawn[0],1.65,spawn[1]);camera.lookAt(spawn[0],1.65,spawn[1]-4);}
  function walkView(yaw,amount=0,strafe=0,pitch=0){
   const dx=Math.sin(yaw),dz=-Math.cos(yaw),mx=dx*amount+Math.cos(yaw)*strafe,mz=dz*amount+Math.sin(yaw)*strafe;
@@ -178,5 +180,5 @@ export function buildInterior(type,textures,logo,{interactionId=null}={}){
   for(let i=0;i<steps;i++){const x=camera.position.x+mx/steps,z=camera.position.z+mz/steps;if(walkable(x,z)){camera.position.x=x;camera.position.z=z}else{if(walkable(x,camera.position.z))camera.position.x=x;if(walkable(camera.position.x,z))camera.position.z=z;}}
   camera.lookAt(camera.position.x+dx*4,1.65+Math.tan(pitch)*4,camera.position.z+dz*4);
  }
- return {scene,camera,enterWalk,walkView,walkable,venueContext:()=>venue?.context()||null,venueStats:()=>venue?.stats()||{residents:0,activeRig:0,cachedSources:0},greetVenue:()=>venue?.greet(),rooms:type==='house'?KOTHI_ROOMS:[],greetGoldie(){roomCleanup?.greet?.()},commandGoldie(name){return roomCleanup?.command?.(name)||false},motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false,present){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status,present});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t){venue?.update(t);roomCleanup?.update?.(t);for(const o of rotating)o.rotation.y=t*.6;if(t>=nextDanceUpdate||t<nextDanceUpdate-.3){nextDanceUpdate=t+.10;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*.9+i)*.36;d.userData.character.animate(t*.8,.42,i*1.6)})};for(const [i,m] of danceMats.entries())m.emissiveIntensity=.24+.10*(1+Math.sin(t*.64+i*.65))},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;venue?.dispose();roomCleanup?.dispose();const materials=new Set();scene.traverse(o=>{if(o.isMesh){if(type!=='house'&&o.isSkinnedMesh)o.skeleton.dispose();o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
+ return {scene,camera,enterWalk,walkView,walkable,venueContext:()=>type==='disco'?danceFloorContext(camera):venue?.context()||null,danceContext:()=>type==='disco'?danceFloorContext(camera):null,danceStats:()=>danceCast?.stats()||null,venueStats:()=>venue?.stats()||{residents:0,activeRig:0,cachedSources:0},greetVenue:()=>venue?.greet(),rooms:type==='house'?KOTHI_ROOMS:[],greetGoldie(){roomCleanup?.greet?.()},commandGoldie(name){return roomCleanup?.command?.(name)||false},motionCount:motionItems.length,get motionPlaying(){return !!roomMotion},playMotion(status,next=false,present){if(!motionItems.length)return false;if(roomMotion){roomMotion.dispose();roomMotion=null;if(!next)return false;motionIndex=(motionIndex+1)%motionItems.length}roomMotion=createVideoSurface({...motionItems[motionIndex],status,present});return true},stopMotion(){roomMotion?.dispose();roomMotion=null},update(t,{danceState=null,reducedMotion=false}={}){venue?.update(t);roomCleanup?.update?.(t);for(const o of rotating)if(!(type==='disco'&&reducedMotion))o.rotation.y=t*.6;if(danceCast)danceCast.update(t,danceState,reducedMotion);else if(t>=nextDanceUpdate||t<nextDanceUpdate-.3){nextDanceUpdate=t+.10;dancers.forEach((d,i)=>{d.rotation.y=Math.sin(t*.9+i)*.36;d.userData.character.animate(t*.8,.42,i*1.6)})};for(const [i,m] of danceMats.entries())m.emissiveIntensity=reducedMotion?.28:.24+.06*(1+Math.sin(t*.64+i*.65))},resize(w,h){camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()},dispose(){roomMotion?.dispose();roomMotion=null;danceCast?.dispose();venue?.dispose();roomCleanup?.dispose();const materials=new Set();scene.traverse(o=>{if(o.isMesh){if(type!=='house'&&o.isSkinnedMesh)o.skeleton.dispose();o.geometry.dispose();for(const m of [].concat(o.material))materials.add(m)}});materials.forEach(m=>m.dispose());own.forEach(t=>t.dispose())}}
 }

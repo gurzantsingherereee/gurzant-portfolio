@@ -130,6 +130,20 @@ function subtractSpans(spans,cuts){
 }
 function surfaceHeight(terrain,x,z){const h=terrain?.heightAt?.(x,z);if(Number.isFinite(h))return h;return waterAt(terrain,x,z)?-2.85:-.10}
 function waterAt(terrain,x,z){const q=terrain?.waterAt?.(x,z);if(terrain?.waterAt)return !!q;return terrain?.isWaterAt?.(x,z)??terrain?.isWater?.(x,z)??(x>132.5&&x<161.5&&z>-134&&z<-46||((x+140)/20)**2+((z+69)/14)**2<1)}
+// Junction polygons are clipped only after all road bounds have been
+// registered. A one-time X/Z point index eliminates full-city scans without
+// changing the original strict 3D inclusion test or .02m vertical margin.
+export function createJunctionBlockerQuery(boxes,cell=16){
+ const cells=new Map(),large=[];
+ for(const b of boxes){
+  if(![b.minX,b.maxX,b.minZ,b.maxZ].every(Number.isFinite)){large.push(b);continue;}
+  const x0=Math.floor(b.minX/cell),x1=Math.floor(b.maxX/cell),z0=Math.floor(b.minZ/cell),z1=Math.floor(b.maxZ/cell);
+  if((x1-x0+1)*(z1-z0+1)>256){large.push(b);continue;}
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const k=x+','+z;let bucket=cells.get(k);if(!bucket){bucket=[];cells.set(k,bucket)}bucket.push(b)}
+ }
+ const inside=(q,o)=>q.x>o.minX&&q.x<o.maxX&&q.z>o.minZ&&q.z<o.maxZ&&q.y>o.minY-.02&&q.y<o.maxY+.02;
+ return q=>{const bucket=cells.get(Math.floor(q.x/cell)+','+Math.floor(q.z/cell));if(bucket)for(const o of bucket)if(inside(q,o))return true;for(const o of large)if(inside(q,o))return true;return false};
+}
 function collides(b,others){return others.some(c=>b.minX<c.maxX&&b.maxX>c.minX&&b.minY<c.maxY&&b.maxY>c.minY&&b.minZ<c.maxZ&&b.maxZ>c.minZ)}
 // Keep signatures explicit; graph JSON and terrain/metro modules remain the sole authoritative route data.
 export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false,railPaths=null,terrain=null,busBays=[]}={}){
@@ -391,12 +405,13 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  // kerb and sidewalk envelopes against the same exact asphalt triangles.
  // Only dry, ordinary same-grade junctions. Preserve existing access ramps,
  // retained authored pavements, bus bays and the surveyed road network.
+ const junctionBlocked=createJunctionBlockerQuery(colliders);
  function corner(ring,m,masks,depth,j,statsKey){
   const g=clipGroundPaving(ring,masks,depth);if(!g)return;
   const p=g.attributes.position;let area=0,witness=null,maxFace=0;
   for(let i=0;i<p.count;i+=3){const a={x:p.getX(i),z:p.getZ(i),y:p.getY(i)},b={x:p.getX(i+1),z:p.getZ(i+1),y:p.getY(i+1)},c={x:p.getX(i+2),z:p.getZ(i+2),y:p.getY(i+2)},up=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z);if(up<1e-7)continue;
    const probes=[a,b,c,{x:(a.x+b.x+c.x)/3,z:(a.z+b.z+c.z)/3,y:(a.y+b.y+c.y)/3},{x:(a.x+b.x)/2,z:(a.z+b.z)/2,y:(a.y+b.y)/2},{x:(a.x+c.x)/2,z:(a.z+c.z)/2,y:(a.y+c.y)/2},{x:(b.x+c.x)/2,z:(b.z+c.z)/2,y:(b.y+c.y)/2}];
-   if(probes.some(q=>waterAt(terrain,q.x,q.z)||surfaceHeight(terrain,q.x,q.z)>q.y+.035||colliders.some(o=>q.x>o.minX&&q.x<o.maxX&&q.z>o.minZ&&q.z<o.maxZ&&q.y>o.minY-.02&&q.y<o.maxY+.02))){g.dispose();return}
+   if(probes.some(q=>waterAt(terrain,q.x,q.z)||surfaceHeight(terrain,q.x,q.z)>q.y+.035||junctionBlocked(q))){g.dispose();return}
    area+=up*.5;if(up>maxFace){maxFace=up;witness=probes[3]}
   }
   // Ignore microscopic subpixel tessellation remnants; leave no separate

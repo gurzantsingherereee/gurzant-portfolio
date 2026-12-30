@@ -5,6 +5,32 @@ const crossDist=(x,z,a,b)=>{
  return Math.hypot(x-a.x-t*dx,z-a.z-t*dz);
 };
 const boxDist=(x,z,b)=>Math.hypot(Math.max(0,b.minX-x,x-b.maxX),Math.max(0,b.minZ-z,z-b.maxZ));
+// Expanded AABB buckets are a conservative broad phase for the unchanged
+// Euclidean point/box distance. Largest planted canopy radius is 7.85×.47,
+// with .35m clearance. Include a floating-point guard at exact cell/box edges.
+const BLOCKER_CELL=24,MAX_BLOCKER_REACH=4.040001;
+export function createLandscapeBlockerIndex(blockers){
+ const cells=new Map(),fallback=[];
+ for(let i=0;i<blockers.length;i++){
+  if(!(i in blockers))continue;const b=blockers[i];if(!b||typeof b!=='object'){fallback.push(i);continue;}const {minX,maxX,minZ,maxZ}=b;
+  // Unusual/non-finite/inverted or enormous boxes retain original semantics
+  // without populating unbounded cells. Their indices merge in source order.
+  if(![minX,maxX,minZ,maxZ].every(Number.isFinite)||minX>maxX||minZ>maxZ){fallback.push(i);continue;}
+  const x0=Math.floor((minX-MAX_BLOCKER_REACH)/BLOCKER_CELL),x1=Math.floor((maxX+MAX_BLOCKER_REACH)/BLOCKER_CELL),z0=Math.floor((minZ-MAX_BLOCKER_REACH)/BLOCKER_CELL),z1=Math.floor((maxZ+MAX_BLOCKER_REACH)/BLOCKER_CELL);
+  if((x1-x0+1)*(z1-z0+1)>256||![x0,x1,z0,z1].every(Number.isSafeInteger)){fallback.push(i);continue;}
+  for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const k=x+':'+z;let ids=cells.get(k);if(!ids){ids=[];cells.set(k,ids);}ids.push(i);}
+ }
+ return (x,z,radius)=>{
+  const reach=radius+.35;
+  if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(reach)||reach>MAX_BLOCKER_REACH)return blockers.some(b=>boxDist(x,z,b)<reach);
+  const ids=cells.get(Math.floor(x/BLOCKER_CELL)+':'+Math.floor(z/BLOCKER_CELL));
+  if(!ids)return fallback.some(i=>boxDist(x,z,blockers[i])<reach);
+  if(!fallback.length)return ids.some(i=>boxDist(x,z,blockers[i])<reach);
+  // Preserve source traversal order even if a broad/non-finite box uses the
+  // fallback list. No approximate test replaces the original narrow phase.
+  let a=0,b=0;while(a<ids.length||b<fallback.length){const i=b>=fallback.length||a<ids.length&&ids[a]<fallback[b]?ids[a++]:fallback[b++];if(boxDist(x,z,blockers[i])<reach)return true;}return false;
+ };
+}
 const seeded=n=>{const s=Math.sin(n*12.9898+78.233)*43758.5453123;return s-Math.floor(s)};
 function indexSegments(paths,extraWidth=0){
  const cells=new Map(),size=20,cell=(x,z)=>Math.floor(x/size)+':'+Math.floor(z/size);
@@ -20,13 +46,13 @@ function indexSegments(paths,extraWidth=0){
 }
 export function planOrganicLandscape({graph,terrain,blockers=[],railPaths=[],accessPaths=[],courtyards=[],parkPlots=[],limit=1250}){
  const bounds=graph.bounds,roads=indexSegments([...(graph.roads||[]),...(graph.pedestrianLinks||[])]),rails=indexSegments(railPaths,4.9),access=indexSegments(accessPaths,.9);
- const cityCentres=graph.anchors||[],sites=[],grid=new Map(),cell=8;
+ const cityCentres=graph.anchors||[],sites=[],grid=new Map(),cell=8,blocked=createLandscapeBlockerIndex(blockers);
  const add=(x,z,salt,forced=false)=>{
   // Actual geometry kit radius bound includes every possible yaw.
   const palm=seeded(salt+91)<.24,scale=palm?.42+seeded(salt+12)*.12:.37+seeded(salt+12)*.10,radius=(palm?5.45:7.85)*scale;
   if(x<bounds.minX+radius||x>bounds.maxX-radius||z<bounds.minZ+radius||z>bounds.maxZ-radius)return;
   if(cityCentres.some(p=>Math.hypot(x-p.x,z-p.z)<(p.id==='launch'?27:p.id==='village'?30:p.id==='contact'?27:22)))return;
-  if(blockers.some(b=>boxDist(x,z,b)<radius+.35))return;
+  if(blocked(x,z,radius))return;
   if(!roads(x,z,radius+.20)||!rails(x,z,radius+.30)||!access(x,z,radius+.25))return;
   const y=terrain.heightAt(x,z);
   if(terrain.waterAt(x,z,radius+.3)||!Number.isFinite(y))return;

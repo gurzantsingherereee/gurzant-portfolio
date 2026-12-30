@@ -460,3 +460,23 @@
 .metro-frame [data-train-status]{flex:1 0 100%;font-variant-numeric:tabular-nums}
 .metro-window.station-wait .metro-frame{bottom:max(16px,env(safe-area-inset-bottom,0px))}
 @media(max-width:760px){.metro-frame{width:max-content;bottom:0}.metro-frame button{min-height:38px}}
+/* Physical disco step session. Keep the 3D stage in view and reserve two
+   accessible touch targets, with no flashing or rapidly moving UI. */
+.drone-interface .air-dance-hud{position:absolute;z-index:6;left:50%;bottom:calc(var(--air-bottom) + 12px);transform:translateX(-50%);width:min(390px,calc(100% - var(--air-left) - var(--air-right) - 16px));max-height:calc(100% - var(--air-top) - var(--air-bottom) - 75px);overflow:auto;display:grid;gap:6px;padding:12px 14px;background:#191c29ed;border:1px solid #b9a1d6;border-radius:12px;color:#f8eadf;text-align:center;box-shadow:0 8px 32px #0005;touch-action:manipulation}
+.drone-interface .air-dance-hud[hidden],.drone-interface .air-dance-hud [hidden]{display:none!important}
+.drone-interface .air-dance-head{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}
+.drone-interface .air-dance-hud [data-dance-cue]{font-size:clamp(19px,4vw,25px);font-weight:750;letter-spacing:.04em}
+.drone-interface .air-dance-hud [data-dance-beat-label]{min-height:1.1em;color:#daccf2;letter-spacing:.06em;font-weight:700}
+.drone-interface .air-dance-hud[data-window="perfect"] [data-dance-beat-label],.drone-interface .air-dance-hud[data-window="good"] [data-dance-beat-label]{color:#ffdfa7}
+.drone-interface .air-dance-hud progress{width:100%;height:5px;accent-color:#d4b7ed}
+.drone-interface .air-dance-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.drone-interface .air-dance-hud button{min-height:44px;padding:7px 10px;border:1px solid #a28fbe;border-radius:8px;background:#45395c;color:#fff;font-weight:650}
+.drone-interface .air-dance-buttons button{min-height:52px;display:flex;gap:7px;justify-content:center;align-items:center}
+.drone-interface .air-dance-hud button:disabled{opacity:.55}
+.drone-interface .air-dance-hud button:focus-visible{outline:2px solid #ffdfa7;outline-offset:2px}
+.drone-interface .air-dance-hud kbd{font-size:11px;color:#ddcbe9;border:none;background:none}
+.drone-interface.air-touch .air-dance-hud kbd{display:none}
+.drone-interface.air-dancing .room-navigation{display:none!important}
+.drone-interface.air-dancing .interior-hud button:not([data-room-mute]):not([data-room-exit]),.drone-interface.air-dancing .interior-hud a{display:none!important}
+@media(max-height:420px){.drone-interface .air-dance-hud{width:min(340px,calc(100% - var(--air-left) - var(--air-right) - 12px));gap:3px;padding:7px 9px;max-height:calc(100% - var(--air-top) - var(--air-bottom) - 48px)}.drone-interface .air-dance-buttons button{min-height:44px}.drone-interface .air-dance-head button{min-height:35px}}
+@media(prefers-reduced-motion:reduce){.drone-interface .air-dance-hud *{transition:none!important;animation:none!important}}

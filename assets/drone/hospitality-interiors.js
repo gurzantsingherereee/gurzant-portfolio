@@ -102,7 +102,7 @@ export function buildHospitality({type,scene,kit,box,mesh,label,wallWork,workScr
   box(0,.90,-6.63,3.61,.045,.020,violet);
   for(const x of [-.91,.91]){box(x,1.438,-7.40,1.20,.064,.77,stage);kit.cylinder(x,1.50,-7.40,.29,.29,.022,metal,18)}
   for(let j=0;j<5;j++)kit.cylinder(-.30+j*.15,1.486,-6.90,.027,.027,.03,cream,8);
-  addRoomPerson('performer',0,-8.22,false,.22).rotation.y=Math.PI;
+  addRoomPerson('post',0,-8.22,false,.22).rotation.y=Math.PI;
   const mb=mesh(new T.IcosahedronGeometry(.43,1),mat('#c8c8da',.27,.55),0,3.45,-2.4);rotating.push(mb);
   kit.link([0,3.86,-2.4],[0,4.20,-2.4],.014,metal);
   const floor=box(0,.027,-2.32,7.45,.045,7.20,stage);floor.name='Recessed dance floor';
@@ -110,9 +110,12 @@ export function buildHospitality({type,scene,kit,box,mesh,label,wallWork,workScr
   const mats=['#5b4976','#365a71'].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.25,roughness:.58}));
   for(let i=0;i<4;i++)for(let j=0;j<3;j++)floorLights.push(box(-2.73+i*1.82,.054,-4.68+j*2.36,1.76,.016,2.30,mats[(i+j)%2]));
   for(const x of [-3.56,3.56])box(x,.057,-2.34,.038,.014,7.10,blue);
+  // Original physically mounted step-floor cue, not a screen-space sticker.
+  const cue=label('STEP SESSION  /  WALK ONTO FLOOR',0,.084,.96,3.45,.28);cue.rotation.x=-Math.PI/2;cue.userData.visualOverlayOnly=true;
+  for(const x of [-.73,.73]){for(const z of [-.30,.52])box(x,.073,z,1.08,.018,.032,rose);for(const sx of [-1,1])box(x+sx*.524,.073,.11,.032,.018,.82,rose);}
   // Two low-cost articulated dancers; DJ remains separate. Animation budget
   // throttled to ten updates/sec by room dispatcher.
-  for(let j=0;j<2;j++)addRoomPerson(j?'curator':'performer',-1.75+j*3.5,-1.58-j*1.3,true,.085);
+  for(let j=0;j<2;j++)addRoomPerson(j?'photographer':'performer',-1.75+j*3.5,-1.58-j*1.3,true,.085);
   for(const side of [-1,1]){
    for(const z of [-2.0,2.8]){sofa(side*6.24,z,3.0,-side*Math.PI/2);table(side*5.08,z,.43,.45)}
    // Cloth acoustic panels with one continuous ceiling wash, no strobe.
