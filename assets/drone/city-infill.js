@@ -58,7 +58,7 @@ async function loadTowerAsset(){
  const data=await fetchGLB(towerUrl);
  return new GLTFLoader().parseAsync(data,'');
 }
-export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,cellSize=INFILL_BUCKET_METRES,deferKits=false}={}){
+export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null}={}){
  const root=new T.Group();root.name='original-citywide-infill';scene.add(root);
  let closed=false,tier=lite?'low':'high',lastCamera=null,lastContext={},lastSelection=null;
  const facadeKits=new Map(),sources=new Map(),loading=new Map(),failed=new Set(),batches=[],proxies=[],slot=new Map(),grid=buildInfillBuckets(placements,cellSize),{buckets,placementMatrices}=grid;
@@ -75,7 +75,7 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  }
  function select(camera=lastCamera,context=lastContext,allowRequests=true){
   if(closed)return;
-  const selection=selectInfillLOD(grid,placements,camera,tier,context),visible=new Set(selection.visible),detail=new Set(selection.detail.filter(i=>sources.has(kitFor(placements[i])))),proxy=new Set(selection.visible.filter(i=>!detail.has(i)));
+  const baseSelection=selectInfillLOD(grid,placements,camera,tier,context),selection=selectionPolicy?.(baseSelection,{grid,placements,camera,tier,context})??baseSelection,visible=new Set(selection.visible),detail=new Set(selection.detail.filter(i=>sources.has(kitFor(placements[i])))),proxy=new Set(selection.visible.filter(i=>!detail.has(i)));
   stat.detailBudget=selection.cap;stat.detailRadius=selection.radius;root.userData.detailBudget=selection.cap;root.userData.detailRadius=selection.radius;
   const key=selection.visible.join(',')+';'+[...detail].join(',')+';'+tier;
   if(key!==lastSelection){lastSelection=key;let dtri=0,ptri=0,draws=0;

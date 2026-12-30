@@ -190,7 +190,7 @@ function treeSites(tile,profile){
   // are subsets and cannot relocate trunks when walking approaches them.
   if(lod>1&&(gix%lod!==0||giz%lod!==0))continue;
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
-  if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
+  if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
   const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='coast'||s.height>1000)continue;
   const density=s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
   const v=hash(gix,giz,68),kind=s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
@@ -226,7 +226,7 @@ function createRegionalForest(root){
   }
   if(!aerial&&['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)){
    const r=25,step=4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
-    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)||hash(ix,iz,52)>.82)continue;
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)||hash(ix,iz,52)>.82)continue;
     selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }

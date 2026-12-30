@@ -102,3 +102,7 @@ in MISSING_ASSETS.md.
 ## Phase 5B surface and architecture polish
 - Infill proxy atlas re-baked from the existing original GLBs and their authored base-colour images/UVs. No outside assets or new claims. 1200×840 WebP 134,902 bytes; original embedded fallback remains 200×140. See updated `assets/drone/infill/PROXY-ATLAS.md`.
 - Mansion exterior/planting, furnishings, hospitality and workspace finish modules: original procedural geometry/maps and architectural design; existing original user's artwork and existing legal notice assets unchanged. No new imported model/recording. Existing public CC0/MIT/CC BY notices preserved.
+
+## North Quarter capital expansion
+- Reuses nine original project GLB building types from the existing AIR infill and East Bank kits. Existing projected facade atlas, model-specific proxy meshes and original embedded PBR artwork remain unchanged; see assets/drone/infill/MODELS-AND-LICENSES.md and assets/drone/infill/EAST-BANK-TOWERS-LICENSE.md.
+- Street geometry, curb fascias, drainage bands, foundations and the 22 broadleaf/36 shrub park use the original project road material and procedural botanical geometry. No outside download or new licensing dependency. Existing user artwork is unchanged.

@@ -179,35 +179,39 @@ export const CONTINENT_LAKES=Object.freeze(lakePlate.map(([id,name,p,rx,rz])=>{
   const [x,z]=toWorld(p);return Object.freeze({id,name,x,z,rx,rz});
 }));
 
-const squaredDistance=(x,z,ax,az,bx,bz)=>{
-  const dx=bx-ax,dz=bz-az;
-  const d=dx*dx+dz*dz;
-  const t=d?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/d)):0;
-  const tx=x-ax-dx*t,tz=z-az-dz*t;
-  return tx*tx+tz*tz;
-};
-const coastEdges=CONTINENT_COAST.map((a,i)=>[a,CONTINENT_COAST[(i+1)%CONTINENT_COAST.length]]);
+const segment=(a,b)=>{const [ax,az]=a,[bx,bz]=b;const dx=bx-ax,dz=bz-az;return {a,b,ax,az,bx,bz,dx,dz,d:dx*dx+dz*dz,minX:Math.min(ax,bx),maxX:Math.max(ax,bx),minZ:Math.min(az,bz),maxZ:Math.max(az,bz)};};
+const coastEdges=CONTINENT_COAST.map((a,i)=>segment(a,CONTINENT_COAST[(i+1)%CONTINENT_COAST.length]));
+function boxDistanceSq(x,z,e){const dx=Math.max(e.minX-x,0,x-e.maxX),dz=Math.max(e.minZ-z,0,z-e.maxZ);return dx*dx+dz*dz;}
+function segmentDistanceSq(x,z,e){const {ax,az,dx,dz,d}=e;const t=d?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/d)):0;const tx=x-ax-dx*t,tz=z-az-dz*t;return tx*tx+tz*tz;}
 const riverEdges=CONTINENT_RIVERS.flatMap(r=>{
   const n=r.points.length-1;
-  return r.points.slice(1).map((b,i)=>({a:r.points[i],b,width:r.widthStart+(r.widthEnd-r.widthStart)*(i+.5)/n,id:r.id,name:r.name}));
+  return r.points.slice(1).map((b,i)=>({...segment(r.points[i],b),width:r.widthStart+(r.widthEnd-r.widthStart)*(i+.5)/n,id:r.id,name:r.name}));
 });
+// Segment AABB distance is a lower bound; compare with a conservative floating-point margin. Keep original edge order for exact tie behavior.
 const coastInfo=(x,z)=>{
   let inside=false,minSq=Infinity;
-  for(const [[ax,az],[bx,bz]] of coastEdges){
+  for(const e of coastEdges){
+    const {ax,az,bx,bz}=e;
     if(((az>z)!==(bz>z))&&(x<(bx-ax)*(z-az)/(bz-az)+ax))inside=!inside;
-    minSq=Math.min(minSq,squaredDistance(x,z,ax,az,bx,bz));
+    if(boxDistanceSq(x,z,e)<=minSq+Math.max(1,minSq)*1e-12)minSq=Math.min(minSq,segmentDistanceSq(x,z,e));
   }
   const distance=Math.sqrt(minSq);
   return {inside,distance:inside?distance:-distance};
 };
 const riverInfo=(x,z)=>{
-  let center=Infinity,shore=Infinity,width=0,id=null,name=null;
-  for(const {a:[ax,az],b:[bx,bz],width:w,id:riverId,name:riverName} of riverEdges){
-    const sq=squaredDistance(x,z,ax,az,bx,bz),d=Math.sqrt(sq),edge=d-w*.5;
-    center=Math.min(center,d);
-    if(edge<shore){shore=edge;width=w;id=riverId;name=riverName;}
+  let centerSq=Infinity,shore=Infinity,width=0,id=null,name=null;
+  for(const e of riverEdges){
+    const bound=boxDistanceSq(x,z,e),shoreLimit=shore+e.width*.5;
+    const reach=Math.max(centerSq,shoreLimit<0?0:shoreLimit*shoreLimit);
+    if(bound>reach+Math.max(1,reach)*1e-12)continue;
+    const sq=segmentDistanceSq(x,z,e);
+    centerSq=Math.min(centerSq,sq);
+    if(shoreLimit>=0&&sq<=shoreLimit*shoreLimit+Math.max(1,shoreLimit*shoreLimit)*1e-12){
+      const edge=Math.sqrt(sq)-e.width*.5;
+      if(edge<shore){shore=edge;width=e.width;id=e.id;name=e.name;}
+    }
   }
-  return {center,shore,width,id,name};
+  return {center:Math.sqrt(centerSq),shore,width,id,name};
 };
 // Ellipse-based basin distance approximation, continuous including centre.
 const lakeInfo=(x,z)=>{

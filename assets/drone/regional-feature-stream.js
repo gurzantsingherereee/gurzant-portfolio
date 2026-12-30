@@ -27,10 +27,10 @@ function clearFootprint(profile,b,{treeQuery,tileLoaded,allowUnloaded=false,occu
  const x=mid(b.minX,b.maxX),z=mid(b.minZ,b.maxZ),r=Math.hypot((b.maxX-b.minX)/2,(b.maxZ-b.minZ)/2);
  if(Math.max(Math.abs(x),Math.abs(z))<CAP_EDGE+r+3)return false;
  if(occupied.some(q=>overlaps(q,b,margin)))return false;
- if(profile.waterAt(x,z,r+margin)||profile.continentalRoadNear?.(x,z,r+margin)||profile.roadAt?.(x,z,{radius:r+margin}))return false;
+ if(profile.capitalDevelopmentNear?.(x,z,r+margin)||profile.waterAt(x,z,r+margin)||profile.continentalRoadNear?.(x,z,r+margin)||profile.roadAt?.(x,z,{radius:r+margin}))return false;
  for(const [px,pz] of samples(b)){
   if(!allowUnloaded&&(!tileLoaded||!tileLoaded(px,pz)))return false;
-  if(!Number.isFinite(profile.heightAt(px,pz))||profile.waterAt(px,pz,margin)||
+  if(!Number.isFinite(profile.heightAt(px,pz))||profile.capitalDevelopmentNear?.(px,pz,margin)||profile.waterAt(px,pz,margin)||
      profile.continentalRoadNear?.(px,pz,margin)||profile.roadAt?.(px,pz,{radius:margin}))return false;
  }
  if(treeQuery?.(x,z,r+3)?.some(q=>overlaps(q,b,margin)))return false;
@@ -74,7 +74,7 @@ export function planRegionalFeatures(p,profile,{tier='low',nearObstacles=null,ha
  const i0=Math.floor(p.x/CELL),j0=Math.floor(p.z/CELL),r=Math.ceil(b.radius/CELL);
  for(let i=i0-r;i<=i0+r;i++)for(let j=j0-r;j<=j0+r;j++){
   const x=i*CELL+CELL*(.29+.42*hash(i,j,13)),z=j*CELL+CELL*(.29+.42*hash(i,j,29)),d=Math.hypot(x-p.x,z-p.z);
-  if(d>b.radius||Math.max(Math.abs(x),Math.abs(z))<CAP_EDGE+16)continue;
+  if(d>b.radius||Math.max(Math.abs(x),Math.abs(z))<CAP_EDGE+16||profile.capitalDevelopmentNear?.(x,z,12))continue;
   const biome=getBiome(profile,x,z);
   if(!['farmland','grassland'].includes(biome))continue;
   candidates.push({i,j,x,z,d,biome,id:i+':'+j});

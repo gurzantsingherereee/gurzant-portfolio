@@ -18,7 +18,7 @@ export function regionalGrassSites(p,{profile,nearby=[],radius=12,count=620}={})
   if(d>r2||inOldGround(x,z)||hash(i,j,21)>.78)continue;candidates.push({i,j,x,z,d});
  }
  candidates.sort((a,b)=>a.d-b.d||a.i-b.i||a.j-b.j);const out=[];
- for(const c of candidates){if(nearby.some(b=>c.x>b.minX-.15&&c.x<b.maxX+.15&&c.z>b.minZ-.15&&c.z<b.maxZ+.15)||profile.continentalRoadNear?.(c.x,c.z,.42)||profile.waterAt(c.x,c.z,.32))continue;
+ for(const c of candidates){if(nearby.some(b=>c.x>b.minX-.15&&c.x<b.maxX+.15&&c.z>b.minZ-.15&&c.z<b.maxZ+.15)||profile.capitalDevelopmentNear?.(c.x,c.z,.42)&&!profile.capitalGrassAllowed?.(c.x,c.z)||profile.continentalRoadNear?.(c.x,c.z,.42)||profile.waterAt(c.x,c.z,.32))continue;
   const y=profile.heightAt(c.x,c.z);if(!Number.isFinite(y))continue;
   const slope=Math.max(Math.abs(profile.heightAt(c.x+.35,c.z)-y),Math.abs(profile.heightAt(c.x,c.z+.35)-y));if(slope>.30)continue;
   const h=.55+hash(c.i,c.j,41)*.85,scale=.68+hash(c.i,c.j,83)*.55,angle=hash(c.i,c.j,97)*Math.PI*2,tint=.82+hash(c.i,c.j,173)*.18;
