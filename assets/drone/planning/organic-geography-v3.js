@@ -1,7 +1,7 @@
 // Original V3 geography in playable world coordinates (meters). Pure; graph and renderer share these exact constraints.
 export const WEST_COAST=[[-330,-230],[-280,-258],[-265,-263],[-200,-258],[-135,-247],[-75,-253],[-8,-263],[52,-255],[85,-244],[125,-233],[175,-213],[220,-193],[280,-163],[330,-140],[550,-90],[900,-50]];
 export const SOUTH_COAST=[[-400,420],[-200,370],[-100,350],[35,330],[100,315],[160,286],[205,257],[245,235],[285,216],[325,202],[380,190],[500,180],[900,160]];
-export const NORTH_CHANNEL=[[147,-134,14.5],[148,-151,14.5],[154,-169,14],[171,-191,15],[193,-210,16],[225,-238,18],[251,-262,19],[285,-290,21],[320,-325,24],[430,-420,30]];
+const OLD_NORTH_CHANNEL=[[147,-134,14.5],[148,-151,14.5],[154,-169,14],[171,-191,15],[193,-210,16],[225,-238,18],[251,-262,19],[285,-290,21],[320,-325,24],[430,-420,30]];
 export const SOUTH_CHANNEL=[[147,-46,14.5],[155,-43,9],[170,-37,9],[190,-28,10],[203,-7,11],[213,26,12],[225,65,13],[246,105,14],[258,148,15],[271,188,16],[293,235,19],[325,275,24]];
 export const MARINA={minX:-271,maxX:-229,minZ:67,maxZ:96,entrance:[-272,81],piers:[[{x:-246,z:70},{x:-268,z:70}],[{x:-240,z:82},{x:-261,z:82}],[{x:-234,z:94},{x:-266,z:94}]]};
 export const GREENBELT={minX:76,maxX:223,minZ:140,maxZ:236};
@@ -25,7 +25,20 @@ export function sampleChannel(points){
  }
  result.push(points.at(-1));return result;
 }
-export const NORTH_SAMPLES=sampleChannel(NORTH_CHANNEL),SOUTH_SAMPLES=sampleChannel(SOUTH_CHANNEL);
+// Extend the real lower reach without changing any authored city-side samples.
+export const NORTH_REACH=[[430,-420,30],[460,-441,27],[490,-463,21],[505,-485,18],[518,-507,14],[528,-518,18],[540,-529,14],[550,-537,6],[553,-540,1]];
+export const NORTH_CHANNEL=[...OLD_NORTH_CHANNEL,...NORTH_REACH.slice(1)];
+const oldSamples=sampleChannel(OLD_NORTH_CHANNEL);
+const addedSamples=sampleChannel([OLD_NORTH_CHANNEL.at(-2),...NORTH_REACH]);
+const joint=addedSamples.findIndex(p=>p[0]===430&&p[1]===-420);
+if(joint<0)throw new Error('North river extension lost its surveyed joint');
+export const NORTH_SAMPLES=[...oldSamples,...addedSamples.slice(joint+1)],SOUTH_SAMPLES=sampleChannel(SOUTH_CHANNEL);
+export const NORTH_SEAM_INDEX=146;
+export const NORTH_REACH_BOUNDS=Object.freeze({minX:345,maxX:591,minZ:-581,maxZ:-328});
+const seam=NORTH_SAMPLES[NORTH_SEAM_INDEX],sa=NORTH_SAMPLES[NORTH_SEAM_INDEX-1],sb=NORTH_SAMPLES[NORTH_SEAM_INDEX+1];
+const sl=Math.hypot(sb[0]-sa[0],sb[1]-sa[1]),sx=(sb[0]-sa[0])/sl,sz=(sb[1]-sa[1])/sl;
+export const northReachSide=(x,z)=>(x-seam[0])*sx+(z-seam[1])*sz;
+export const inNorthReach=(x,z,pad=0)=>{const b=NORTH_REACH_BOUNDS;return x>=b.minX-pad&&x<=b.maxX+pad&&z>=b.minZ-pad&&z<=b.maxZ+pad&&northReachSide(x,z)>=-pad;};
 export function channelBanks(samples){
  const left=[],right=[];
  for(let i=0;i<samples.length;i++){

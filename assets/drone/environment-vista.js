@@ -1,7 +1,7 @@
 // Original cinematic vista art: bounded panorama, exact coast spline and
 // geometry beyond the playable city. No copied game assets or additional draw passes.
 import * as T from 'three';
-import {coastX,coastZ} from './planning/organic-geography-v3.js';
+import {coastX,coastZ,NORTH_REACH_BOUNDS} from './planning/organic-geography-v3.js';
 import {MOUNTAIN_PLAY_BOUNDS} from './planning/mountain-geography.js';
 const cumulusUrl=new URL('./environment/cumulus.webp',import.meta.url).href;
 const mobileCumulusUrl=new URL('./environment/cumulus-mobile.webp',import.meta.url).href;
@@ -43,7 +43,14 @@ export function vistaElevation(profile,x,z){
  const distanceFromCity=Math.max(x-350,farNorth-z);
  if(distanceFromCity<=0||profile.waterAt(x,z))return 0;
  const dry=Math.min(profile.seaSigned(x,z),profile.riverSigned(x,z));if(dry<3)return 0;
- const fade=smooth(distanceFromCity/50)*smooth((dry-3)/24);
+ // The previous image-only mountains surrounded the old cutoff; they
+ // lack collision and would occlude the newly playable river banks.
+ // Retire their height only in the actual exploration corridor and blend
+ // back to the original distant ridge outside. Real terrain is untouched.
+ const rb=NORTH_REACH_BOUNDS;
+ const reachDistance=Math.hypot(Math.max(rb.minX-55-x,0,x-rb.maxX-59),Math.max(rb.minZ-54-z,0,z-rb.maxZ-53));
+ const reachFade=profile.inlet?smooth(reachDistance/85):1;
+ const fade=smooth(distanceFromCity/50)*smooth((dry-3)/24)*reachFade;
  const extended=profile.mountain?ridges.map(v=>v[0]<350&&v[1]<-305?[v[0],v[1]-200,v[2],v[3],v[4]]:v):ridges;
  const broad=Math.pow(extended.reduce((acc,v)=>acc+Math.pow(bump(x,z,...v),5),0),.2);
  const gully=(.84+.09*Math.sin(x*.057+z*.027)+.07*Math.cos(z*.061-x*.031));

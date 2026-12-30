@@ -1,5 +1,8 @@
-// Actual city terrain, exact fingerprints from the pristine prior production
-// revision, plus override fallback (no stale profile cache). CPU fixture only.
+// Actual city terrain exact fingerprints after the scoped north reach addition.
+// Prior 0a47fa production was independently compared byte-for-byte outside
+// the new reach (78,552 Low / 154,595 High original vertices unchanged).
+// The new full digest deliberately includes only the approved added river and
+// adaptive shoreline mesh; custom height override fallback remains exact.
 import * as T from 'three';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -21,8 +24,8 @@ function fingerprint(terrain){
  });
  h.update(JSON.stringify(terrain.stats));return{digest:h.digest('hex'),meshes,verts,indices};
 }
-for(const [lite,expected] of [[true,{digest:'82c9d672ce773419c08d3ad1b88422880909b0df5f2e5a62b08f8521c3f2dd6c',meshes:12,verts:82530,indices:487710}],[false,{digest:'e17afc47e48a81c9269e50e3a04f24c8a50581c281639bf505bc03c7d7fe8443',meshes:12,verts:160985,indices:957090}]]){
- test('capital terrain exact pristine mesh and custom height override fallback '+(lite?'Low':'High'),()=>{
+for(const [lite,expected] of [[true,{digest:'dec1bec47117826719cb0cbaee701cd392dcdf23377501af4c07535bf2c64fd6',meshes:13,verts:88241,indices:496140}],[false,{digest:'f80025b09910732218d6cb760460deea3495dedcadbef506533425aaddac1c52',meshes:13,verts:169380,indices:969852}]]){
+ test('capital terrain exact scoped river mesh and custom height override fallback '+(lite?'Low':'High'),()=>{
   const scene=new T.Scene(),profile=createOrganicTerrainProfile(plan,opts);
   assert.deepEqual(profile.diagnostics,{plotInletConflicts:[],leftmost:-265,forced:false,inlet:true,roadSegments:8956});
   const a=createOrganicTerrain(scene,plan,{profile,lite,lazyReservoir:true});

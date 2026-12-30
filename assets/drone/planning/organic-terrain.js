@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import {createColliderQuery} from '../spatial-colliders.js';
 import {createMountainReservoirFinish,createDeferredMountainReservoirFinish} from '../mountain-reservoir-visual.js';
 import {MOUNTAIN_PLAY_BOUNDS,MOUNTAIN_LAKE,LAKE_RESERVOIR_SHORE,FOREST_CABIN_SITE,MOUNTAIN_ROADS,reservoirSigned,mountainLandHeight,mountainRoadHit} from './mountain-geography.js';
-import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec} from './organic-geography-v3.js';
+import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec,NORTH_SEAM_INDEX,northReachSide,inNorthReach} from './organic-geography-v3.js';
+import {grassMeshHeight} from '../grass-detail.js';
+import {createNorthRenderedWater} from './north-rendered-water.js';
+const northRenderedProfiles=new WeakMap();
 export const WATER_LEVELS=Object.freeze({sea:-.35,river:-.04,lake:.055});
 export const RIVER_RECT=Object.freeze({minX:132.5,maxX:161.5,minZ:-134,maxZ:-46});
 // A surveyed natural basin in the available Lakefront road block. 36 sampled
@@ -199,7 +202,14 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   if(atRiver(x,z,m)<=radius+1e-8)return{kind:'river',level:riverLevel(z)};
   return null;
  }
- function waterAt(x,z,radius=0){return waterAtSample(x,z,radius,null);}
+ function waterAt(x,z,radius=0){
+  const w=waterAtSample(x,z,radius,null),r=northRenderedProfiles.get(profile);
+  if(!r||!inlet||!inNorthReach(x,z,Math.max(0,radius)))return w;
+  if(w&&w.kind!=='river')return w;
+  if(r.wetAt(x,z,Math.max(0,radius)))return {kind:'river',level:riverLevel(z)};
+  if(northReachSide(x,z)<=Math.max(0,radius)+.0001&&w?.kind==='river')return w;
+  return null;
+ }
  function dryHeight(x,z,m){
   let h=naturalLand(x,z);
   if(mountain&&z<-273)h=mountainLandHeight(x,z,h);
@@ -269,11 +279,18 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   // The shared ocean mesh lies underneath all land. Any nominal dry terrain
   // lower than its surface would reveal fake inland ponds. Keep dry terrain
   // above the actual sea plane, without changing the signed water mask.
+  if(inlet&&inNorthReach(x,z,14)){
+   const rd=polyDistance(x,z,NORTH_BANK.polygon,northBounds);
+   if(rd>=0&&rd<14){
+    const wetBank=riverLevel(z)+.12,along=smooth01((northReachSide(x,z)+14)/14);
+    h=lerp(h,lerp(wetBank,h,smooth01(rd/14)),along);
+   }
+  }
   return Math.max(h,WATER_LEVELS.sea+.035);
  }
  function heightAtSample(x,z,m){
   if(quay&&insideRect(x,z,PALM_QUAY))return PALM_QUAY.top;
-  const w=m?m.water:waterAt(x,z);if(!w)return dryHeight(x,z,m);
+  const w=m?m.water:waterAtSample(x,z,0,null);if(!w)return dryHeight(x,z,m);
   if(w.kind==='sea'){const d=-atSea(x,z,m),channel=-atRiver(x,z,m);return WATER_LEVELS.sea-.09-Math.max(5*smooth01(d/40),2.2*smooth01(channel/6));}
   if(w.region==='mountain-reservoir'){const d=-atReservoir(x,z,m);return w.level-.14-7.20*smooth01(d/15);}
   let d=w.kind==='lake'?-atLake(x,z,m):-atRiver(x,z,m);
@@ -282,7 +299,11 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   if(w.kind==='river'&&Math.abs(z-RIVER_RECT.maxZ)<2&&x>PALM_QUAY.maxX&&x<=RIVER_RECT.maxX)d=Math.max(d,(1-smooth01(Math.abs(z-RIVER_RECT.maxZ)/2))*Math.min(x-PALM_QUAY.maxX,RIVER_RECT.maxX-x));
   return w.level-.09-2.20*smooth01(d/6);
  }
- function heightAt(x,z){return heightAtSample(x,z,null);}
+ function heightAt(x,z){
+  const r=northRenderedProfiles.get(profile);
+  if(r&&inlet&&inNorthReach(x,z)){const y=r.heightAt(x,z);if(Number.isFinite(y))return y;}
+  return heightAtSample(x,z,null);
+ }
  function roadAt(x,z,{priorY=null,radius=.34,allowWalk=true}={}){
   const water=waterAt(x,z,radius),hits=index.hits(x,z).filter(h=>h.edge<=-.08&&(!allowWalk?h.r.kind!=='walk':true));
   const allowed=hits.filter(h=>!water||(h.graded&&h.y>=water.level+.19));
@@ -453,7 +474,7 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
  const nativeSampler=meshSamplers.get(profile),meshSample=nativeSampler?.compatible()?nativeSampler.sample:null;
  const addGroundVertex=(x,z)=>{const sample=meshSample?meshSample(x,z):null,y=sample?sample.y:profile.heightAt(x,z),c=sample?sample.c:colorAt(profile,x,z,y),i=pos.length/3;pos.push(x,y,z);uv.push((x+max)/40,(z+max)/40);color.push(c.r,c.g,c.b);return i;};
  for(const z of zs)for(const x of xs)addGroundVertex(x,z);
- const cell=(i,j)=>j*nx+i;
+ const cell=(i,j)=>j*nx+i,northBounds=boundsFor(NORTH_BANK.polygon);
  for(let iz=0;iz<nz-1;iz++)for(let ix=0;ix<nx-1;ix++){
   const x=(xs[ix]+xs[ix+1])/2,z=(zs[iz]+zs[iz+1])/2,r=Math.hypot(xs[ix+1]-xs[ix],zs[iz+1]-zs[iz])/2;
   const oldNear=Math.abs(x-LAKE.x)<35&&Math.abs(z-LAKE.z)<32&&Math.abs(lakeSigned(x,z))<=r+1.5;
@@ -461,7 +482,8 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
     (z<-360&&Math.abs(reservoirSigned(x,z))<=r+2.2)||
     (mountainRoadHit(x,z)?.edge??Infinity)<=r+1.1||
     Math.max(0,rectSigned(x,z,FOREST_CABIN_SITE))<=r+1);
-  if(oldNear||ruralNear)refine.add(cell(ix,iz));
+  const northNear=profile.inlet&&inNorthReach(x,z,r+12)&&Math.abs(polyDistance(x,z,NORTH_BANK.polygon,northBounds))<=r+10;
+  if(oldNear||ruralNear||northNear)refine.add(cell(ix,iz));
  }
  const midway=new Map(),edgeMid=(a,b)=>{
   const key=a<b?a+':'+b:b+':'+a;if(midway.has(key))return midway.get(key);
@@ -537,7 +559,18 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
   mesh.computeBoundingSphere();root.add(mesh);
  }
  if(includeRetainedRiverSurface)add(horizontalPolygon([[RIVER_RECT.minX,RIVER_RECT.minZ],[RIVER_RECT.maxX,RIVER_RECT.minZ],[RIVER_RECT.maxX,RIVER_RECT.maxZ],[RIVER_RECT.minX,RIVER_RECT.maxZ]],WATER_LEVELS.river),'Retained Downtown river surface');
- if(profile.inlet){add(channelGeometry(NORTH_BANK),'North winding river extension');add(channelGeometry(SOUTH_BANK),'South winding river estuary');}
+ let northWaterLease=null;
+ if(profile.inlet){
+  const oldBank={left:NORTH_BANK.left.slice(0,NORTH_SEAM_INDEX+1),right:NORTH_BANK.right.slice(0,NORTH_SEAM_INDEX+1)};
+  add(channelGeometry(oldBank),'North winding river extension');
+  const reach=createNorthRenderedWater(ground);
+  add(reach.geometry,'Upper Capital river continuous terrain-clipped reach');
+  if(meshSample){
+   northWaterLease={...reach,heightAt:(x,z)=>grassMeshHeight(ground,[nx,nz],x,z)};
+   northRenderedProfiles.set(profile,northWaterLease);
+  }
+  add(channelGeometry(SOUTH_BANK),'South winding river estuary');
+ }
  if(profile.quay){
   // Retaining structure extends beneath waterbed and is physically connected to original southern bank.
   const q=PALM_QUAY,depth=3.2,box=new THREE.BoxGeometry(q.maxX-q.minX,depth,q.maxZ-q.minZ);owned.add(box);
@@ -552,5 +585,5 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(land-sea,.28,2.1),pierMat);
   owned.add(mesh.geometry);mesh.position.set((land+sea)/2,WATER_LEVELS.sea+.29,z);mesh.name='Marina pontoon / connected shore pier';root.add(mesh);marinaPiers++;
  }
- return{root,ground,profile,reservoirFinish,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?2:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){reservoirFinish?.dispose();root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
+ return{root,ground,profile,reservoirFinish,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?3:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){if(northWaterLease&&northRenderedProfiles.get(profile)===northWaterLease)northRenderedProfiles.delete(profile);reservoirFinish?.dispose();root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
 }
