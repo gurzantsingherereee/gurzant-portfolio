@@ -3,6 +3,7 @@
 // a genuine walk/road transfer connects independently boarded services.
 import {createMountainRail} from './mountain-rail.js';
 import {proposeCountryRailSegment} from './sandstone-rail.js';
+import {sampleCountryRailRows as at} from './east-rail-corridor.js';
 export const EAST_REACH_RAIL_SERVICE='sandstone-east-reach-rail';
 const SERVICE={id:EAST_REACH_RAIL_SERVICE,rootName:'AIR Sandstone to East Reach dual railway · physical streamed route',
  startId:'rail-sandstone-east-interchange',startName:'Sandstone East interchange rail station',
@@ -23,6 +24,8 @@ export function planEastReachRail({profile,roadSample,eastReach,existingShuttle,
 }
 export function createEastReachRail(scene,opts){
  const plan=planEastReachRail(opts);if(!plan)return null;const line=createMountainRail(scene,{...opts,plan});
- line.root.userData.railSurvey={stations:plan.stations,approaches:plan.approaches.map(a=>a.points),length:plan.length,serviceLength:plan.serviceLength,travel:plan.travel,roadDistanceRemaining:plan.roadDistanceRemaining,complete:plan.complete,surveyMs:plan.surveyMs,attempts:plan.attempts,maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,minRadius:1/plan.maxCurvature,probes:plan.probes};
+ const exit=plan.approaches[1].start,tie=opts.eastReach.nearest(exit.x,exit.z,10),gatewayWalk=[];
+ if(plan.complete&&tie){for(let d=tie.d;d<opts.eastReach.length;d+=2)gatewayWalk.push(at(opts.eastReach.sections,d));gatewayWalk.push(opts.eastReach.sections.at(-1))}
+ line.root.userData.railSurvey={gatewayWalk,stations:plan.stations,approaches:plan.approaches.map(a=>a.points),length:plan.length,serviceLength:plan.serviceLength,travel:plan.travel,roadDistanceRemaining:plan.roadDistanceRemaining,complete:plan.complete,surveyMs:plan.surveyMs,attempts:plan.attempts,maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,minRadius:1/plan.maxCurvature,probes:plan.probes};
  return line;
 }

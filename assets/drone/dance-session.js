@@ -8,6 +8,7 @@ const PERFECT=120,GOOD=200;
 const pattern=Object.freeze(['left','right','left','left','right','left','right','right']);
 export const danceDirection=i=>pattern[((i%pattern.length)+pattern.length)%pattern.length];
 export const FOLK_DANCE_PATTERN=Object.freeze(['left','left','right','right','left','right','right','left']);
+export const HARVEST_DANCE_PATTERN=Object.freeze(['left','right','right','left','left','right','left','right']);
 export function createDanceRound(start,{steps=pattern}={}){
  const directionAt=i=>steps[i%steps.length];
  if(!Number.isFinite(start))throw TypeError('dance clock required');const first=start+DANCE_COUNT_IN*DANCE_BEAT_MS,end=first+(DANCE_STEPS-1)*DANCE_BEAT_MS+GOOD+1,judged=new Map();let points=0,combo=0,bestCombo=0,last='Get ready',now=start,done=false;

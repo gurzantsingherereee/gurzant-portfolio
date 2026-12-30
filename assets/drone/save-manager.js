@@ -23,7 +23,7 @@ const knownSecrets=new Set(['airport','mustard','sunset']);
 const colours=new Set(['original','orange','mint','black']),radios=new Set(['off','pulse','coast','desi']);
 const outfits=new Set(['explorer','olive','red','black']),paggs=new Set(['cream','black']);
 const image=/^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
-const baseFields=new Set(['schemaVersion','stamps','bestRace','deliveries','posters','photos','bestDance','bestFolkDance','observations','colour','trail','secrets','reviewed','gallery','mission','radio','career','venues','wardrobe','npcVisits','goldieVisits','audioMix']);
+const baseFields=new Set(['schemaVersion','stamps','bestRace','deliveries','posters','photos','bestDance','bestFolkDance','bestHarvestDance','observations','colour','trail','secrets','reviewed','gallery','mission','radio','career','venues','wardrobe','npcVisits','goldieVisits','audioMix']);
 const idOK=(v,known)=>safeID(v)&&(!known||known.has(v));
 function ids(v,known,max=SAVE_LIMITS.ids){
  const out=[],seen=new Set();if(!Array.isArray(v))return out;
@@ -67,7 +67,7 @@ export function normalizeProgress(raw={},options={}){
  const x=isRecord(raw)?raw:{},mix=prop(x,'audioMix'),level=(k,d)=>{const v=prop(mix,k);return Number.isFinite(v)?Math.max(0,Math.min(1,v)):d},career=careerState({career:prop(x,'career')}),venues=venueState({venues:prop(x,'venues')}),w=prop(x,'wardrobe');
  const p={schemaVersion:SAVE_SCHEMA_VERSION,
   stamps:ids(prop(x,'stamps'),stamps),bestRace:number(prop(x,'bestRace'),{positive:true,decimal:true,max:SAVE_LIMITS.bestRace,missing:null}),deliveries:number(prop(x,'deliveries')),
-  posters:ids(prop(x,'posters'),posters),photos:number(prop(x,'photos')),bestDance:number(prop(x,'bestDance'),{max:SAVE_LIMITS.bestDance}),bestFolkDance:number(prop(x,'bestFolkDance'),{max:SAVE_LIMITS.bestDance}),
+  posters:ids(prop(x,'posters'),posters),photos:number(prop(x,'photos')),bestDance:number(prop(x,'bestDance'),{max:SAVE_LIMITS.bestDance}),bestFolkDance:number(prop(x,'bestFolkDance'),{max:SAVE_LIMITS.bestDance}),bestHarvestDance:number(prop(x,'bestHarvestDance'),{max:SAVE_LIMITS.bestDance}),
   observations:mapValues(prop(x,'observations'),projects,v=>typeof v==='string'?v.slice(0,SAVE_LIMITS.observationChars):undefined),
   colour:enumValue(prop(x,'colour'),colours,'original'),trail:prop(x,'trail')===true,secrets:ids(prop(x,'secrets'),knownSecrets,knownSecrets.size),
   reviewed:ids(prop(x,'reviewed'),projects),gallery:cleanGallery(prop(x,'gallery')),mission:idOK(prop(x,'mission'),missionIDs)?prop(x,'mission'):null,

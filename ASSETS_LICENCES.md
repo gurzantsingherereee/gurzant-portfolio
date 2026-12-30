@@ -141,3 +141,7 @@ Ground photo atlases: official Poly Haven CC0 Grass Path 3, Rocks Ground 02, Gra
 ### Cedar Courtyard Steps
 - Original courtyard paving, inlaid dance markings, timber arch, signs and bunting, generated with existing civic surface geometry and materials. Original paired step pattern; no representation of a traditional dance form or copied choreography.
 - Reuses the already credited MIT Microsoft Rocketbox dancer rigs and original timing cue from Night Session. No new music, recording or other third-party assets.
+
+### Harvest Lantern Circle
+- Original circular tile pattern, local entry path, timber lantern arch, pennants and sign. Original paired left/right step challenge, not a named traditional dance or copied choreography.
+- Reuses already credited Microsoft Rocketbox MIT avatars and the existing original non-musical timing cue. No music downloads or new third-party assets.
