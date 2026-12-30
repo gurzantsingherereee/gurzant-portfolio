@@ -50,8 +50,8 @@ try{
  click('[data-menu]');click('[data-metro]');assert(!q('[aria-label="Metro destination station"]'));click('[data-dialog-close]');
  click('[data-places]');assert(q('[data-place=rail-east-country-onward]'),'physical East Country onward station exists');click('[data-place=rail-east-country-onward]');
  if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<15;i++)step(130);
- assert.equal(overlay.dataset.playerPhase,'flying');const access=state();console.log('Actual Places arrival over East Country onward road mouth',access);assert(Math.hypot(access.x-1982.995785,access.z+105.447542)<1.1);
- const rail=rendererStats.scene.getObjectByName('AIR East Country onward dual railway · physical streamed route');assert(rail,'actual assembled East Country rail');
+ assert.equal(overlay.dataset.playerPhase,'flying');const access=state();console.log('Actual Places arrival over East Country onward road mouth',access);
+ const rail=rendererStats.scene.getObjectByName('AIR East Country onward dual railway · physical streamed route');assert(rail,'actual assembled East Country rail');const survey=rail.userData.railSurvey;assert(survey.complete&&survey.length>26000&&survey.roadDistanceRemaining<560);const [station,farStation]=survey.stations,[controls,farPath]=survey.approaches;assert(farStation.id==='rail-sandstone-approach'&&farStation.name.includes('South approach'));assert(Math.hypot(access.x-station.access.x,access.z-station.access.z)<1.1);console.log('Actual integrated final survey',JSON.stringify({...survey,approaches:survey.approaches.map(a=>a.length)}));
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<15;i++)step(130);assert.equal(state().rideMode,'walk');
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk');assert(avatar());
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
@@ -69,18 +69,16 @@ try{
 
 
 
- function rounded(controls){const out=[controls[0]];for(let i=1;i<controls.length-1;i++){const a=controls[i-1],c=controls[i],b=controls[i+1],da=Math.hypot(a.x-c.x,a.z-c.z),db=Math.hypot(b.x-c.x,b.z-c.z),r=Math.min(4,da*.38,db*.38),p={x:c.x+(a.x-c.x)*r/da,z:c.z+(a.z-c.z)*r/da},q={x:c.x+(b.x-c.x)*r/db,z:c.z+(b.z-c.z)*r/db};for(let k=0;k<=8;k++){const t=k/8,u=1-t;out.push({x:u*u*p.x+2*u*t*c.x+t*t*q.x,z:u*u*p.z+2*u*t*c.z+t*t*q.z})}}out.push(controls.at(-1));return out}
- const tie={x:1982.995785,z:-105.447542},station={x:2025.026287,z:-105.956919},dx=.67512327648,dz=.73770492851;
- const controls=rounded([tie,{x:station.x-dx*28,z:station.z-dz*28},{x:station.x-dx*16.7,z:station.z-dz*16.7}]);walkControls([...controls,station],'Physical road ramp onto East Country onward station');
+ walkControls([...controls.filter((_,i)=>i%2===0),controls.at(-1),station],'Physical road ramp onto East Country onward station');
  click('[data-menu]');click('[data-metro]');const dest=q('[aria-label="Metro destination station"]');assert(dest);assert.deepEqual(Array.from(dest.options).map(o=>o.value),['rail-sandstone-approach']);dest.value='rail-sandstone-approach';
  const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
  let aboard=0,maxChunks=0;const cameraSamples=[];
- for(let n=0;n<5200;n++){step(130);if(q('[data-train-view=forward]')){aboard++;assert(q('[data-train-arrive]').hidden,'no skip during train journey');maxChunks=Math.max(maxChunks,rail.children.filter(o=>o.name.startsWith('Streamed railway physical chunk')).length);if(n%500===0){cameraSamples.push(rail.children.filter(o=>o.name.startsWith('Actual scenic blue mountain passenger train')).map(o=>({x:o.position.x,z:o.position.z})));console.log('Journey frame',n,cameraSamples.at(-1))}}if(overlay.dataset.playerPhase==='flying')break;}
- assert(aboard>4500,'actual full 26.86km scheduled train journey');assert(maxChunks<=9&&maxChunks>0);assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);
- const arrival=state();console.log('Actual Sandstone station exit',JSON.stringify({arrival,aboard,maxChunks,cameraSamples}));assert.equal(arrival.rideMode,'walk');assert(Math.hypot(arrival.x-20035,arrival.z-19741)<.8&&Math.abs(arrival.y-74.254)<.5);
- const farTie={x:20003.65,z:19769},farStation={x:20035,z:19741},farControls=rounded([farTie,{x:20035,z:19769},{x:20035,z:19757.7}]).reverse();
- if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');walkControls([farStation,...farControls],'Actual Sandstone approach ramp to highway');
+ for(let n=0;n<Math.ceil((survey.travel+20)/.13);n++){step(130);if(q('[data-train-view=forward]')){aboard++;assert(q('[data-train-arrive]').hidden,'no skip during train journey');maxChunks=Math.max(maxChunks,rail.children.filter(o=>o.name.startsWith('Streamed railway physical chunk')).length);if(n%500===0){cameraSamples.push(rail.children.filter(o=>o.name.startsWith('Actual scenic blue mountain passenger train')).map(o=>({x:o.position.x,z:o.position.z})));console.log('Journey frame',n,cameraSamples.at(-1))}}if(overlay.dataset.playerPhase==='flying')break;}
+ assert(aboard*.13>=survey.travel-.5,'actual full scheduled station journey');assert(maxChunks<=9&&maxChunks>0);assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);
+ const arrival=state();console.log('Actual Sandstone station exit',JSON.stringify({arrival,aboard,maxChunks,cameraSamples}));assert.equal(arrival.rideMode,'walk');assert(Math.hypot(arrival.x-farStation.x,arrival.z-farStation.z)<.8&&Math.abs(arrival.y-farStation.arrival.y)<.5);
+ const farControls=farPath.slice().reverse(),farTie=farStation.access;
+ if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');walkControls([farStation,...farControls.filter((_,i)=>i%2===0),farTie],'Actual Sandstone South approach ramp to highway');assert(Math.hypot(avatar().position.x-farTie.x,avatar().position.z-farTie.z)<.8);
  click('[data-menu]');click('[data-metro]');assert(!q('[aria-label="Metro destination station"]'));click('[data-dialog-close]');
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
- console.log('Actual East Country onward station → 26.86km train → Sandstone approach highway, Reset/Exit PASS (CPU renderer)');
+ console.log('Actual East Country onward station → full scheduled train → Sandstone approach highway, Reset/Exit PASS (CPU renderer)');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
