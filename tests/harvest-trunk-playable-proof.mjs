@@ -46,7 +46,7 @@ try{
 
  // Actual existing public Places arrivals are only used to begin at surveyed
  // roadway points; no private state mutation or independent game scene.
- const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return {x:Number(m?.[1]),y:Number(m?.[2]),z:Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
+ const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);const map=q('[data-local-world]')?.getAttribute('transform')?.match(/translate\(([-\d.e+]+) ([-\d.e+]+)\)$/);return {x:map?-Number(map[1]):Number(m?.[1]),y:Number(m?.[2]),z:map?-Number(map[2]):Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
  const heading=()=>Number(q('[data-regional-player]').getAttribute('transform').match(/rotate\(([-\d.]+)\)/)?.[1]),diff=(target,h)=>((target-h+540)%360+360)%360-180;
  function places(id){if(state().rideMode!=='drone'){click('[data-menu]');click('[data-ride]');click('[data-ride-id=drone]');for(let i=0;i<15;i++)step(130);}click('[data-menu]');click('[data-places]');click('[data-place='+id+']');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<26;i++)step(130);if(q('[data-skip-zone]')&&!q('.zone-cinematic').hidden)q('[data-skip-zone]').click();for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');return state();}
@@ -55,13 +55,15 @@ try{
 
  const {harvestTrunkPoints,HARVEST_TRUNK_GATE:G}=await server.ssrLoadModule('/assets/drone/harvest-trunk-road.js'),{SYLVAN_WESTBANK:S}=await server.ssrLoadModule('/assets/drone/sylvan-westbank-road.js');
  const points=harvestTrunkPoints();
+ function aimDrone(target){for(let f=0;f<500;f++){const e=diff(aim(target),heading());if(Math.abs(e)<3){up('a');up('d');console.log('drone heading aligned',JSON.stringify({heading:heading(),e}));return;}down(e>0?'d':'a');step(1000/targetFps+0.5);up('a');up('d');}assert.fail('could not align drone heading with real keyboard');}
+ const targetFps=desktop?60:30;
  function aim(target){const s=state();return Math.atan2(target.x-s.x,-(target.z-s.z))*180/Math.PI;}
  function drive(targets){let i=0;const start=state();let maxDeviation=0;
- for(let f=0;f<1800&&i<targets.length;f++){const p=targets[i],s=state(),d=Math.hypot(p.x-s.x,p.z-s.z);if(d<4){i++;continue;}const e=diff(aim(p),heading());if(Math.abs(e)>8)down(e>0?'d':'a');if(Math.abs(e)<65)down('w');else up('w');step(130);up('a');up('d');if(f%90===0)console.log('drive',JSON.stringify({f,i,s,e}));}
+ for(let f=0;f<2400&&i<targets.length;f++){const p=targets[i],s=state(),d=Math.hypot(p.x-s.x,p.z-s.z);if(d<4){i++;continue;}const e=diff(aim(p),heading());if(Math.abs(e)>3)down(e>0?'d':'a');if(Math.abs(e)<12)down('w');else up('w');step(1000/targetFps+0.5);up('a');up('d');if(f%90===0)console.log('drive',JSON.stringify({f,i,s,e}));}
  up('w');up('a');up('d');for(let n=0;n<20;n++)step(130);const end=state();assert(i>=targets.length-1,JSON.stringify({i,total:targets.length,start,end}));return{start,end,metres:Math.hypot(end.x-start.x,end.z-start.z),map:mapCheck()};}
- const west=places(S.id);assert(Math.hypot(west.x-S.x,west.z-S.z)<3);const westCar=car();assert(rendererStats.scene.getObjectByName('Actual Sylvan–Harvest continental trunk'));
+ const west=places(S.id);assert(Math.hypot(west.x-S.x,west.z-S.z)<3);aimDrone(points[25]);const westCar=car();assert(rendererStats.scene.getObjectByName('Actual Sylvan–Harvest continental trunk'));
  const westInto=drive(points.slice(3,15).filter((p,i)=>i%2===0));assert(westInto.end.x<S.x-65&&westInto.metres>65,JSON.stringify(westInto));console.log('west endpoint',JSON.stringify({west,westCar,westInto}));
- const gate=places(G.id);assert(Math.hypot(gate.x-G.x,gate.z-G.z)<3,JSON.stringify(gate));const gateCar=car();const intoTown=drive([{x:G.x+12,z:G.z},{x:G.x+24,z:G.z},{x:G.x+34,z:G.z}]);assert(intoTown.end.x>G.x+25&&Math.abs(intoTown.end.z-G.z)<4,JSON.stringify(intoTown));console.log('Harvest old street',JSON.stringify({gate,gateCar,intoTown}));
- const exitGate=places(G.id);assert(Math.hypot(exitGate.x-G.x,exitGate.z-G.z)<3);car();const intoTrunk=drive(points.slice(-15,-2).reverse().filter((p,i)=>i%2===0));assert(intoTrunk.end.z<G.z-60,JSON.stringify(intoTrunk));console.log('Harvest north road',JSON.stringify(intoTrunk));
+ const gate=places(G.id);assert(Math.hypot(gate.x-G.x,gate.z-G.z)<3,JSON.stringify(gate));aimDrone({x:G.x+40,z:G.z});const gateCar=car();const intoTown=drive([{x:G.x+12,z:G.z},{x:G.x+24,z:G.z},{x:G.x+34,z:G.z}]);assert(intoTown.end.x>G.x+25&&Math.abs(intoTown.end.z-G.z)<4,JSON.stringify(intoTown));console.log('Harvest old street',JSON.stringify({gate,gateCar,intoTown}));
+ const exitGate=places(G.id);assert(Math.hypot(exitGate.x-G.x,exitGate.z-G.z)<3);aimDrone(points.at(-25));car();const intoTrunk=drive(points.slice(-15,-2).reverse().filter((p,i)=>i%2===0));assert(intoTrunk.end.z<G.z-60,JSON.stringify(intoTrunk));console.log('Harvest north road',JSON.stringify(intoTrunk));
  click('[data-menu]');click('[data-reset]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log(JSON.stringify({status:'actual public Sylvan–Harvest physical approach joins, map, Reset and Exit PASS',test:'CPU renderer double only; no physical device FPS',westInto,intoTown,intoTrunk,reset:true,exit:true}));
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
