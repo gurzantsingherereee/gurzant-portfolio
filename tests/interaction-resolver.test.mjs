@@ -46,6 +46,7 @@ test('drone E is held height-up, space exact landing; landing display does not r
  assert.equal(lead(s,'land-display').prompt.ready,false);assert.equal(queried,1);assert.equal(lead(s,'land-tap').action,null);
  const ready={...s,landingPreview:{kind:'roof',x:3,y:15,z:2}};assert.equal(lead(ready,'land-tap',{expectedKey:'land'}).action.type,'landing.try-exact');
 });
+test('walking Space is jump even next to a context; E and native inputs remain independent',()=>{const s=S({npc,shops:[door]});assert.equal(lead(s,'key-space').action.type,'body.jump');assert.equal(lead(s,'key-e').action.type,'room.enter');assert.equal(lead(s,'key-space',{repeat:true}).action,null);assert.equal(lead(s,'key-space',{nativeBlocked:true}).action,null);});
 test('vehicle and boat E owner matches desktop/mobile, boat exit request still validated off dock',()=>{
  for(const mode of ['car','bike','cycle','jeep','dirtbike']){
   const s=S({rideMode:mode});assert.equal(lead(s).prompt,null);assert.equal(lead(s,'key-e').action.type,'ride.exit');assert.equal(lead(s,'key-space').action,null);assert.equal(lead(s,'key-e',{repeat:true}).action,null);

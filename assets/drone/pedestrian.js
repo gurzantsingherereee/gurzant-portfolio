@@ -1,3 +1,4 @@
+import {TERRAIN_EDGE_STEP,terrainEdgeRecord} from './regional-travel-surface.js';
 import {attrIfChanged} from './hud-dom.js';
 import {cameraBoom} from './camera-profiles.js';
 import {walkerSweepBlocked} from './physics-gameplay.js';
@@ -92,30 +93,39 @@ export function resolvePedestrianFloor(x,z,{priorY=null,spawnFromY=null}={},{
   // the coincident dry terrain. Preferring lowest delta would keep feet below
   // every upward riser and strand the walker beneath the station.
   if(metro&&Math.abs(metro.y-hint)<=.43)return {...metro,actual:true};
-  const actual=roadSurface?.sampleKind?.(x,z,hint,true);add(actual,true);
+  let actual=roadSurface?.sampleKind?.(x,z,hint,true);
+  if(!actual&&Number.isFinite(dryY))actual=(roadSurface?.sampleLayers?.(x,z,true)||[]).find(q=>Math.abs(q.y-dryY)<=TERRAIN_EDGE_STEP&&Math.abs(q.y-hint)<=TERRAIN_EDGE_STEP)||null;
+  if(actual)add(terrainEdgeRecord(actual,dryY),true);
   // Actual authored Palm paths and station access are retained where tagged road triangles
   // omit their geometry. Do not override a physically separated flyover with the ground.
-  const custom=authoredSurface?.(x,z,{priorY});if(custom&&Math.abs(custom.y-hint)<=.5&&!wet)add(custom,true);
+  const custom=authoredSurface?.(x,z,{priorY});if(custom&&!wet&&Math.abs(custom.y-hint)<=(Math.abs(custom.y-dryY)<=TERRAIN_EDGE_STEP?TERRAIN_EDGE_STEP:.5))add(terrainEdgeRecord(custom,dryY),true);
   if(base&&(/metro|landing pad|marina pier/.test(base.kind)||!roadSurface||base.kind==='sidewalk'&&!actual&&!wet&&Math.abs(base.y-(dryY??base.y))<.24))add(base,true);
   if(wet&&base&&(/bridge|raised road/.test(base.kind))&&!roadSurface)add(base,true);
   // A nearby real road/kerb covers the lower terrain; stand on that visible top
   // rather than walking slightly inside the asphalt. A separated deck is never selected here.
-  if(Number.isFinite(dryY)&&!(actual&&actual.y>=dryY&&actual.y-dryY<=.32&&Math.abs(actual.y-hint)<=.43))add({y:dryY,kind:'ground'},true);
+  if(Number.isFinite(dryY)){
+   // Actual paving with dry soil directly beneath is a single walkable
+   // ground level, not two intersecting layers. Suppress only the covered
+   // surface near the current feet; a high flyover remains independent.
+   const atGrade=candidates.filter(q=>q.terrainEdge&&Math.abs(q.y-hint)<=TERRAIN_EDGE_STEP);
+   if(!atGrade.some(q=>q.y>=dryY&&q.y-dryY<=TERRAIN_EDGE_STEP))add(terrainEdgeRecord({y:dryY,kind:'ground'},dryY),true);
+   if(atGrade.length&&Math.abs(dryY-hint)<=TERRAIN_EDGE_STEP){const top=Math.max(dryY,...atGrade.map(q=>q.y));for(let i=candidates.length-1;i>=0;i--)if(candidates[i].terrainEdge&&candidates[i].y<top-.012)candidates.splice(i,1);}
+  }
   if(!candidates.length)return null;
   candidates.sort((a,b)=>Math.abs(a.y-hint)-Math.abs(b.y-hint)||Number(b.actual)-Number(a.actual)||b.y-a.y);
-  const best=candidates[0];return Math.abs(best.y-hint)<=.50?best:null;
+  const best=candidates[0];return Math.abs(best.y-hint)<=(best.terrainEdge?TERRAIN_EDGE_STEP:.50)?best:null;
  }
  // Switch from air onto the highest actual walkable layer beneath the aircraft,
  // never a surface above it. On ordinary no-history queries prefer ground.
  const layers=roadSurface?.sampleLayers?.(x,z,true)||[];
- for(const q of layers)add(q,true);
+ for(const q of layers)add(terrainEdgeRecord(q,dryY),true);
  if(!layers.length&&roadSurface?.sampleKind){for(const q of [base?.y,dryY].filter(Number.isFinite))add(roadSurface.sampleKind(x,z,q,true),true)}
  if(base&&(!roadSurface||/metro|landing pad|marina pier/.test(base.kind)))add(base,true);
- const custom=authoredSurface?.(x,z,{priorY:null});if(custom&&!wet)add(custom,true);
- if(Number.isFinite(dryY))add({y:dryY,kind:'ground'},true);
+ const custom=authoredSurface?.(x,z,{priorY:null});if(custom&&!wet)add(terrainEdgeRecord(custom,dryY),true);
+ if(Number.isFinite(dryY))add(terrainEdgeRecord({y:dryY,kind:'ground'},dryY),true);
  if(wet&&terrain){const pier=terrain.surfaceAt(x,z,{priorY:wet.level+.43,radius:R});if(pier?.kind==='marina pier')add(pier,true)}
  if(Number.isFinite(spawnFromY)){const below=candidates.filter(q=>q.y<=spawnFromY+.05).sort((a,b)=>b.y-a.y);return below[0]||null;}
- if(Number.isFinite(dryY))candidates.sort((a,b)=>Math.abs(a.y-dryY)-Math.abs(b.y-dryY)||b.y-a.y);
+ if(Number.isFinite(dryY))candidates.sort((a,b)=>Number(!!b.terrainEdge)-Number(!!a.terrainEdge)||(a.terrainEdge&&b.terrainEdge?b.y-a.y:Math.abs(a.y-dryY)-Math.abs(b.y-dryY)||b.y-a.y));
  return candidates[0]||null;
 }
 function polygonDistance(p,corners){let inside=false,min=Infinity;for(let i=0,j=corners.length-1;i<corners.length;j=i++){
@@ -154,26 +164,85 @@ export function safeWalkSpawn(s,obstacles=[],surface=walkSurface,maxDistance=42)
  }
  return null;
 }
+// Fixed-step vertical controller; the avatar, camera and collision all use
+// the same actual feet position. Clearance below is requested from the real
+// surface sampler (highest layer below these feet), never from an invented plane.
+const WALK_GRAVITY=13.4,WALK_JUMP_V=4.15,WALK_DROP_LIMIT=2.2,WALK_SKIN=.025;
+function beneath(surface,x,z,y){
+ const p=surface(x,z,{spawnFromY:y-WALK_SKIN+.045});
+ return p&&Number.isFinite(p.y)&&p.y+WALK_SKIN<=y+.075?{...p,y:p.y+WALK_SKIN}:null;
+}
+function startWalkAir(s,vy,time=0){
+ s.walkAir={vy,elapsed:0,anchor:{x:s.x,y:s.y,z:s.z},startY:s.y};
+ s.bodyAction={kind:'jump',physical:true,start:time,progress:0};
+}
+function finishWalkAir(s){delete s.walkAir;if(s.bodyAction?.physical)delete s.bodyAction;}
+export function beginWalkJump(s,time,obstacles=[],surface=walkSurface){
+ if(s.walkAir)return false;
+ const support=surface(s.x,s.z,{priorY:s.y});
+ if(!support||Math.abs(s.y-support.y-WALK_SKIN)>.18||!pedestrianClear(s,obstacles))return false;
+ // Reject a jump where the immediate launch head clearance is blocked.
+ if(!pedestrianClear({...s,y:s.y+.24},obstacles))return false;
+ startWalkAir(s,WALK_JUMP_V,time);return true;
+}
 export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface,physics=null){
  dt=clamp(dt,0,.13);
  s.yaw=(s.yaw||0)+(input.turn||0)*dt*2.35+(input.swipeYaw||0);
  const f=forwardVector(s.yaw),r=rightVector(s.yaw),a=input.forward||0,b=input.strafe||0,n=Math.max(1,Math.hypot(a,b));
  const speed=input.sprint?4.5:2.8,blend=1-Math.exp(-10*dt);
  s.vx+=(speed*(a*f.x+b*r.x)/n-s.vx)*blend;s.vz+=(speed*(a*f.z+b*r.z)/n-s.vz)*blend;
- const dx=s.vx*dt,dz=s.vz*dt;
+ const dx=s.vx*dt,dz=s.vz*dt,oldX=s.x,oldZ=s.z;
+ // Bound horizontal and vertical displacement together. Even the lowest
+ // supported frame rate cannot tunnel through a short wall or a landing.
+ const steps=Math.max(1,Math.ceil(Math.max(Math.hypot(dx,dz)/.16,Math.abs(s.walkAir?.vy||0)*dt/.11))),sub=dt/steps;
  const tryAt=(x,z)=>{
+  if(s.walkAir){
+   const floor=beneath(surface,x,z,s.y);
+   // Do not step beyond a verified dry landing or off a high/water edge.
+   if(!floor||s.y-floor.y>WALK_DROP_LIMIT||!pedestrianClear({...s,x,z},obstacles))return false;
+   const p={x,z,y:s.y};
+   if(walkerSweepBlocked(physics,s,p,obstacles))return false;
+   s.x=x;s.z=z;return true;
+  }
   const surf=surface(x,z,{priorY:s.y});
-  if(!surf||Math.abs(s.y-(surf.y+.025))>.43)return false;
-  const p=stepOnLowKerb({x,z,y:surf.y+.025},obstacles);if(!p||Math.abs(s.y-p.y)>.43)return false;if(walkerSweepBlocked(physics,s,p,obstacles))return false;
-  Object.assign(s,p);return true;
+  if(surf){
+   const stepLimit=surf.terrainEdge===true?.62:.43;
+   if(Math.abs(s.y-(surf.y+WALK_SKIN))<=stepLimit){
+    const p=stepOnLowKerb({x,z,y:surf.y+WALK_SKIN},obstacles);
+    if(!p||Math.abs(s.y-p.y)>stepLimit||walkerSweepBlocked(physics,s,p,obstacles))return false;
+    Object.assign(s,p);return true;
+   }
+  }
+  // Walk off a real low dry ledge, but never a cliff or unsupported water.
+  const lower=beneath(surface,x,z,s.y);
+  if(!lower||s.y-lower.y<=.43||s.y-lower.y>WALK_DROP_LIMIT)return false;
+  const p={x,z,y:s.y};
+  if(!pedestrianClear(p,obstacles)||walkerSweepBlocked(physics,s,p,obstacles))return false;
+  startWalkAir(s,0);s.x=x;s.z=z;return true;
  };
- // Substeps keep collision stable even at a low frame rate. Slide along blocked walls.
- const oldX=s.x,oldZ=s.z,steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
  for(let i=0;i<steps;i++){
   if(!tryAt(s.x+dx/steps,s.z+dz/steps)){
    if(!tryAt(s.x+dx/steps,s.z))s.vx=0;
    if(!tryAt(s.x,s.z+dz/steps))s.vz=0;
   }
+  const air=s.walkAir;if(!air)continue;
+  air.elapsed+=sub;
+  const previousY=s.y,nextV=air.vy-WALK_GRAVITY*sub,nextY=s.y+(air.vy+nextV)*.5*sub;
+  const floor=beneath(surface,s.x,s.z,Math.max(previousY,nextY));
+  if(nextV<=0&&floor&&nextY<=floor.y+.001&&pedestrianClear({...s,y:floor.y},obstacles)){
+   s.y=floor.y;finishWalkAir(s);continue;
+  }
+  if(!pedestrianClear({...s,y:nextY},obstacles)){
+   if(nextV>0){air.vy=0;continue;}
+   // An unwalkable obstacle under the boots is not a new platform. Stay
+   // safe at the last measured ground position, rather than embed or tunnel.
+   Object.assign(s,air.anchor);s.vx=s.vz=0;finishWalkAir(s);continue;
+  }
+  if(!floor||nextY<air.startY-WALK_DROP_LIMIT-.10){
+   Object.assign(s,air.anchor);s.vx=s.vz=0;finishWalkAir(s);continue;
+  }
+  s.y=nextY;air.vy=nextV;
+  if(s.bodyAction?.physical)s.bodyAction.progress=Math.min(.95,.15+air.elapsed/.9);
  }
  // Actual walked velocity drives leg animation (no moonwalk while stopped against a wall).
  if(dt>0){s.vx=(s.x-oldX)/dt;s.vz=(s.z-oldZ)/dt}

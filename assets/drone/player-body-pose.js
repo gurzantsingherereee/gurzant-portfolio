@@ -52,11 +52,11 @@ export function buildBodyPoses(model){
  const tables={sit:correction(idle,sit),crouch:correction(idle,crouch),air:correction(crouch,air)};
  function grounded(a,b,t,table){blend(a,b,t);const i=Math.min(samples-1,Math.floor(t*samples));model.position.y+=T.MathUtils.lerp(table[i],table[i+1],t*samples-i)}
  blend(idle,idle,0);if(parent)parent.add(model);
- return {apply(kind,progress){
+ return {apply(kind,progress,physical=false){
   if(kind==='jump'){
    if(progress<.20)grounded(idle,crouch,smooth(progress/.2),tables.crouch);
    else if(progress<.80){
-    const flight=(progress-.20)/.60,a=smooth(Math.sin(flight*Math.PI));grounded(crouch,air,a,tables.air);model.position.y+=.32*4*flight*(1-flight);
+    const flight=(progress-.20)/.60,a=smooth(Math.sin(flight*Math.PI));grounded(crouch,air,a,tables.air);if(!physical)model.position.y+=.32*4*flight*(1-flight);
    }else grounded(idle,crouch,1-smooth((progress-.8)/.2),tables.crouch);
   } else grounded(idle,kind==='sit'?sit:crouch,smooth(progress),tables[kind]);
   model.updateMatrixWorld(true);

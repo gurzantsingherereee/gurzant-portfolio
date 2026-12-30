@@ -489,7 +489,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
  function nearObstacles(x,z,r=12){return trunkBoxes(x,z,r,false);}
  function nearPlannedObstacles(x,z,r=12){return trunkBoxes(x,z,r,true);}
 
- return {root,profile,heightAt:profile.heightAt,waterAt:profile.waterAt,update,prepare,setTier,setOrigin,nearObstacles,nearPlannedObstacles,get foliageMaterial(){return closed?null:forest?.leafMaterial??null;},hasTileAt:(x,z)=>tiles.has(key(Math.floor(x/TILE),Math.floor(z/TILE))),
+ return {root,profile,heightAt:profile.heightAt,waterAt:profile.waterAt,renderedHeightAt:(x,z)=>corridorTileFloor(tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE))),x,z),update,prepare,setTier,setOrigin,nearObstacles,nearPlannedObstacles,get foliageMaterial(){return closed?null:forest?.leafMaterial??null;},hasTileAt:(x,z)=>tiles.has(key(Math.floor(x/TILE),Math.floor(z/TILE))),
   // Only physically streamed near L1 tiles are eligible for swimmer queries.
   // Distant terrain/horizon cannot be treated as collision or a swim surface.
   physicalTileAt(x,z){const t=tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)));return t?.lod===1?{hasWater:!!t.water}:null;},

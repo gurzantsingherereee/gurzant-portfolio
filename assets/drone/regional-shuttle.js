@@ -2,6 +2,7 @@
 // existing eight-station line. Physical walking approaches connect to the
 // existing regional streets; every train runs to the real terminus platform.
 import * as T from 'three';
+import {regionalJourneyStage} from './rail-travel.js';
 import {createColliderQuery} from './spatial-colliders.js';
 const Z=-1260,MIN=108,MAX=332,STOPS=[120,320],LANE=3,LENGTH=15,WIDTH=2.3,HEIGHT=2.6,PLAT=1.74,DWELL=7,TRAVEL=22,CYCLE=2*(DWELL+TRAVEL),DT=1.1;
 const DEFAULT_CONFIG=Object.freeze({Z,MIN,MAX,STOPS,TRAVEL,CYCLE});
@@ -90,15 +91,14 @@ export function planRegionalJourney(plan,spot,destination,clock){
   const off=lane?CYCLE/2:0,base=a.index*(DWELL+TRAVEL)-off,n=Math.floor((clock-base)/CYCLE);
   let dwellStart=base+n*CYCLE;if(clock>=dwellStart+DWELL-.65)dwellStart+=CYCLE;
   const boardAt=Math.max(clock,dwellStart+.65),departAt=dwellStart+DWELL,stopAt=departAt+TRAVEL,arriveAt=stopAt+.65;
-  const row={from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt,line:'regional-shuttle',railY:plan.railY,config};
+  const row={from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt,line:'regional-shuttle',railY:plan.railY,config,period:CYCLE};
   if(!best||boardAt<best.boardAt)best=row;
  }
  return best;
 }
 export function regionalJourneyPose(ride,clock){
  if(!ride||!Number.isFinite(clock))return null;
- const stage=clock<ride.boardAt?'waiting':clock>=ride.arriveAt?'arrived':'aboard';
- const train=regionalTrainState(Math.min(clock,ride.arriveAt),ride.lane,ride.railY,ride.config),eye=1.85;
+ const train=regionalTrainState(clock,ride.lane,ride.railY,ride.config),stage=regionalJourneyStage(ride,train,clock),eye=1.85;
  // Train front window view: camera points in actual direction of motion.
  const direction=ride.to.index>ride.from.index?1:-1;
  const position=[train.x+direction*(LENGTH/2+.16),train.y+eye,train.z],target=[position[0]+direction*12,position[1]+.10,position[2]];

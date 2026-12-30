@@ -186,7 +186,7 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
   let bodyPoses=null;
   function perform(action){
    if(!bodyPoses){stand();bodyPoses=buildBodyPoses(model)}
-   if(active!==action.kind)resetPose();bodyPoses.apply(action.kind,action.progress);active=action.kind;
+   if(active!==action.kind)resetPose();bodyPoses.apply(action.kind,action.progress,action.physical===true);active=action.kind;
   }
   function walk(time,speed=0){
    if(['sit','crouch','jump'].includes(active))stand();

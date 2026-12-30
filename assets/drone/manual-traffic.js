@@ -1,3 +1,4 @@
+import {TERRAIN_EDGE_STEP,terrainEdgeRecord,chooseRegionalTravelSurface} from './regional-travel-surface.js';
 // Ground vehicle controller: actual drivable surfaces, bounded acceleration,
 // curb crawl, swept oriented body collisions. Pure JS, no renderer or UI.
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -112,35 +113,49 @@ const materialFor=q=>q?.material??(pavedKinds.has(q?.kind)?'asphalt':q?.kind==='
 const DRIVE_KINDS=new Set(['road','sidewalk','flyover','bridge','raised road','ground','quay','plaza','landing pad','junction','walk path','metro footpath','marina pier']);
 export function resolveGroundRideSurface(x,z,expectedY,{surface,terrain,bounds,authored,mode='car'}={}){
  if(bounds&&(x<bounds.minX||x>bounds.maxX||z<bounds.far||z>bounds.near))return null;
- const water=terrain?.waterAt(x,z),hint=Number.isFinite(expectedY)?expectedY:terrain?.heightAt(x,z);
- const road=surface?.sampleKind(x,z,hint);if(road&&(!water||road.kind==='road'&&road.y>=water.level+.19))return {...road,material:materialFor(road)};
- if(water)return null; // actual elevated triangles only; never imply a road across water
- const special=authored?.(x,z,{priorY:hint});if(special&&DRIVE_KINDS.has(special.kind)&&Math.abs(special.y-hint)<.42)return {...special,material:materialFor(special)};
- const y=terrain?.heightAt(x,z);return Number.isFinite(y)&&Math.abs(y-hint)<(isOffroadRide(mode)?.56:.42)?{y,kind:'ground',material:terrain.groundMaterialAt?.(x,z)??'ground'}:null;
+ const water=terrain?.waterAt(x,z),groundY=!water?terrain?.heightAt(x,z):null,hint=Number.isFinite(expectedY)?expectedY:groundY;
+ const ground=Number.isFinite(groundY)?{y:groundY,kind:'ground',material:terrain.groundMaterialAt?.(x,z)??'ground'}:null;
+ let road=surface?.sampleKind(x,z,hint);
+ // A dry at-grade kerb may sit above the old .42m sampler range.
+ // Only consider the wider match if it is demonstrably near actual soil.
+ if(!road&&ground&&surface?.sampleLayers){const layers=surface.sampleLayers(x,z,true);road=layers.filter(q=>Math.abs(q.y-groundY)<=TERRAIN_EDGE_STEP&&Math.abs(q.y-hint)<=TERRAIN_EDGE_STEP).sort((a,b)=>b.y-a.y)[0]||null;}
+ if(road&&(!water||road.kind==='road'&&road.y>=water.level+.19))return chooseRegionalTravelSurface({...road,material:materialFor(road)},ground,hint,{water});
+ if(water)return null;
+ const special=authored?.(x,z,{priorY:hint});if(special&&DRIVE_KINDS.has(special.kind)){
+  const q=terrainEdgeRecord({...special,material:materialFor(special)},groundY);if(Math.abs(q.y-hint)<=(q.terrainEdge?TERRAIN_EDGE_STEP:.42))return q;
+ }
+ return ground&&Math.abs(ground.y-hint)<=TERRAIN_EDGE_STEP?terrainEdgeRecord(ground,ground.y):null;
 }
 function physicalSurface(p,shape,query,previous,speed,mode){
  const f=forward(p.yaw),r=right(p.yaw),points=[],rugged=isOffroadRide(mode);
  for(const a of shape.axleX?[-shape.axleX,shape.axleX]:[0])for(const b of [shape.front,-shape.rear]){
   const xx=p.x+r.x*a+f.x*b,zz=p.z+r.z*a+f.z*b,expected=previous.y-.1+b*Math.sin(previous.pitch||0)+a*Math.sin(previous.roll||0),q=query(xx,zz,expected);
-  if(!q||!Number.isFinite(q.y)||!DRIVE_KINDS.has(q.kind)||Math.abs(q.y-expected)>(rugged&&q.kind==='ground'?.56:.42))return{blocked:'surface'};
-  points.push({a,b,y:q.y,kind:q.kind,material:materialFor(q),route:q.route});
+  if(!q||!Number.isFinite(q.y)||!DRIVE_KINDS.has(q.kind))return{blocked:'surface'};
+  points.push({a,b,y:q.y,kind:q.kind,material:materialFor(q),route:q.route,expected,terrainEdge:q.terrainEdge===true});
  }
- const center=query(p.x,p.z,previous.y-.1);if(!center||!Number.isFinite(center.y))return{blocked:'surface'};
+ const center=query(p.x,p.z,previous.y-.1);if(!center||!Number.isFinite(center.y)||!DRIVE_KINDS.has(center.kind))return{blocked:'surface'};
+ const contacts=[...points,center],allDry=contacts.every(q=>q.terrainEdge===true),hasGround=contacts.some(q=>q.kind==='ground'),hasPaved=contacts.some(q=>q.kind!=='ground');
+ const edge=allDry&&((hasGround&&hasPaved)||previous.groundKind==='ground'&&hasPaved||previous.groundKind!=='ground'&&hasGround||previous.edgeTransition===true);
+ for(const q of points)if(Math.abs(q.y-q.expected)>(edge?TERRAIN_EDGE_STEP:rugged&&q.kind==='ground'?.56:.42))return{blocked:'surface'};
+ if(Math.abs(center.y-(previous.y-.1))>(edge?TERRAIN_EDGE_STEP:rugged&&center.kind==='ground'?.56:.42))return{blocked:'surface'};
  const sidewalk=points.some(q=>q.kind==='sidewalk')||center.kind==='sidewalk',offroad=points.some(q=>!['road','bridge','raised road','flyover','junction'].includes(q.kind))||!['road','bridge','raised road','flyover','junction'].includes(center.kind);
  const oldSide=previous.groundKind==='sidewalk';
  // A mountable physical kerb at walking pace, not an instant climb onto stairs.
- const slowKerb=sidewalk&&!oldSide&&Math.abs(speed)>2.8;
+ const slowKerb=(sidewalk&&!oldSide||edge)&&Math.abs(speed)>2.8;
  const avg=f=>{const a=points.filter(f);return a.reduce((x,v)=>x+v.y,0)/a.length};
  const front=avg(q=>q.b>0),rear=avg(q=>q.b<0),pitch=Math.atan2(front-rear,shape.front+shape.rear),roll=shape.axleX?Math.atan2(avg(q=>q.a>0)-avg(q=>q.a<0),shape.axleX*2):0;
  // Rugged vehicles can follow a moderately steeper surveyed natural
  // surface, never a larger paved kerb, detached deck or sheer cliff.
  const ruggedGround=rugged&&offroad&&!sidewalk;
- if(Math.abs(pitch)>(ruggedGround?.37:.26)||Math.abs(roll)>(ruggedGround?.32:.25))return{blocked:'step'};
- const ground=(front*shape.rear+rear*shape.front)/(shape.front+shape.rear);
- if(Math.abs(ground-(previous.y-.1))>(ruggedGround?.24:.19))return{blocked:'step'};
+ if(Math.abs(pitch)>(edge?.39:ruggedGround?.37:.26)||Math.abs(roll)>(edge?.37:ruggedGround?.32:.25))return{blocked:'step'};
+ const wheels=(front*shape.rear+rear*shape.front)/(shape.front+shape.rear);
+ // A convex shoulder centre can stand above the axle-fitted plane; do not
+ // place the chassis underneath visible soil/paving. Dips remain on wheels.
+ const ground=(center.terrainEdge===true||center.kind==='ground')?Math.max(wheels,center.y):wheels;
+ if(Math.abs(ground-(previous.y-.1))>(edge?.38:ruggedGround?.24:.19))return{blocked:'step'};
  // Use the least-grippy actual contact (not the centre label) at an edge.
  let groundMaterial=materialFor(center);for(const p of points)if((materialRank[p.material]??2)>(materialRank[groundMaterial]??2))groundMaterial=p.material;
- return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb,speedwaySupport:center.route===ARCADE_ROUTE&&points.every(p=>p.route===ARCADE_ROUTE)};
+ return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb,edgeTransition:edge&&hasGround&&hasPaved,speedwaySupport:center.route===ARCADE_ROUTE&&points.every(p=>p.route===ARCADE_ROUTE)};
 }
 // Faster on surveyed broad lanes; blind/narrow streets and pedestrians
 // retain a deliberately conservative cap. Shift is a real boost
@@ -256,6 +271,6 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
 }
 export function safeGroundSpawn(road,mode,{surfaceAt,staticBoxes=[],traffic=[]}={}){
  if(!road||typeof surfaceAt!=='function')return null;const shape=groundShape(mode),f=forward(road.yaw||0);
- for(const offset of road.exact?[0]:[0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked)continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideSteer:0,rideLean:0,rideMode:mode};}
+ for(const offset of road.exact?[0]:[0,3,-3,6,-6,10,-10]){const p={x:road.x+f.x*offset,z:road.z+f.z*offset,y:road.y+.1,yaw:road.yaw||0,pitch:0,roll:0,groundKind:'road'};const seed=surfaceAt(p.x,p.z,road.y);if(seed?.kind==='ground')p.groundKind='ground';const ground=physicalSurface(p,shape,surfaceAt,p,0,mode);if(ground.blocked)continue;Object.assign(p,ground);const clear={...p,y:p.y-.1};if(staticCollision(clear,shape,staticBoxes)||traffic.some(v=>v.pose?.visible&&obb(clear,v.pose,shape,v.shape)))continue;return{...p,groundSpeed:0,vx:0,vz:0,rideSteer:0,rideLean:0,rideMode:mode};}
  return null
 }

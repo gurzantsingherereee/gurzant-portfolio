@@ -111,7 +111,7 @@ export function resolveInteraction(snapshot,{intent='display',repeat=false,nativ
   return result(room?'room':'world',p,fromPrompt(p),true);
  }
  if(intent==='key-space'||intent==='land-tap'){
-  const tap=intent==='land-tap';if(repeat)return no('landing','repeat');
+  const tap=intent==='land-tap';if(repeat)return !tap&&world&&mode==='walk'?result('control',null,null,true,'repeat'):no('landing','repeat');
   if(s.phase==='landed'){
    if(tap&&(!s.freeLanding||s.menuOpen))return no('landing','no-visible-free-landing');
    return result('landing',tap?landPrompt(s):null,action('landing.takeoff'),true);
@@ -120,9 +120,8 @@ export function resolveInteraction(snapshot,{intent='display',repeat=false,nativ
    const p=tap?landPrompt(s):null;if(tap&&(!p?.ready||expectedKey!==null&&expectedKey!==p.key))return result('landing',p,null,false,'not-ready');
    return result('landing',p,action('landing.try-exact'),true);
   }
-  if(!tap&&world&&(mode==='walk'||mode==='boat')){
-   const p=outdoor(s,options);return result('world',p,mode==='boat'?action('boat.exit'):fromPrompt(p),true);
-  }
+  if(!tap&&world&&mode==='walk')return result('control',null,action('body.jump'),true);
+  if(!tap&&world&&mode==='boat'){const p=outdoor(s,options);return result('world',p,action('boat.exit'),true);}
   // Space does not exit a car/bike/cycle; interior movement is WASD/joystick.
   return no();
  }

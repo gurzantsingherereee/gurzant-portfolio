@@ -4,6 +4,7 @@
 // and station approaches. Two trains follow the actual curved rail alignment.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {regionalJourneyStage} from './rail-travel.js';
 import {createRegionalStationArchitecture} from './regional-station-architecture.js';
 const LANE=3.2,PLAT=1.75,LENGTH=10,WIDTH=2.32,HEIGHT=2.65,DWELL=7,MAX_GRADE=.045,STEP=1.5;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},mod=(x,n)=>((x%n)+n)%n;
@@ -86,11 +87,11 @@ export function mountainTrainState(plan,clock,lane){
 }
 export function mountainJourney(plan,spot,destination,clock){
  const a=plan.stations.find(s=>s.id===spot?.station?.id),b=plan.stations.find(s=>s.id===destination);if(!a||!b||a===b||!Number.isFinite(clock))return null;
- let best=null;for(let lane=0;lane<2;lane++){const base=a.index*(DWELL+plan.travel)-lane*plan.period/2,n=Math.floor((clock-base)/plan.period);let start=base+n*plan.period;if(clock>=start+DWELL-.65)start+=plan.period;const boardAt=Math.max(clock,start+.65),departAt=start+DWELL,stopAt=departAt+plan.travel,arriveAt=stopAt+.65,j={line:'regional-shuttle',serviceId:plan.serviceId||'mountain-rail',from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt};if(!best||j.boardAt<best.boardAt)best=j;}
+ let best=null;for(let lane=0;lane<2;lane++){const base=a.index*(DWELL+plan.travel)-lane*plan.period/2,n=Math.floor((clock-base)/plan.period);let start=base+n*plan.period;if(clock>=start+DWELL-.65)start+=plan.period;const boardAt=Math.max(clock,start+.65),departAt=start+DWELL,stopAt=departAt+plan.travel,arriveAt=stopAt+.65,j={line:'regional-shuttle',serviceId:plan.serviceId||'mountain-rail',from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt,period:plan.period};if(!best||j.boardAt<best.boardAt)best=j;}
  return best;
 }
 export function mountainJourneyPose(plan,j,clock){
- if(!j)return null;const stage=clock<j.boardAt?'waiting':clock>=j.arriveAt?'arrived':'aboard',train=mountainTrainState(plan,Math.min(clock,j.arriveAt),j.lane),sign=j.to.index>j.from.index?1:-1,position=[train.x+train.dx*sign*(LENGTH/2+.15),train.y+1.85+train.grade*sign*LENGTH/2,train.z+train.dz*sign*(LENGTH/2+.15)],target=[position[0]+train.dx*sign*18,position[1]+train.grade*sign*12,position[2]+train.dz*sign*18];
+ if(!j)return null;const train=mountainTrainState(plan,clock,j.lane),stage=regionalJourneyStage(j,train,clock),sign=j.to.index>j.from.index?1:-1,position=[train.x+train.dx*sign*(LENGTH/2+.15),train.y+1.85+train.grade*sign*LENGTH/2,train.z+train.dz*sign*(LENGTH/2+.15)],target=[position[0]+train.dx*sign*18,position[1]+train.grade*sign*12,position[2]+train.dz*sign*18];
  return {stage,train,position,target,fov:60,station:stage==='arrived'?j.to.name:train.dwell?j.from.name:null,underground:false,arrival:stage==='arrived'?j.to.arrival:null};
 }
 export function createMountainRail(scene,opts){
