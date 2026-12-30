@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Full lamp shared decode native proof</title><script type="module">
+import * as T from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {acquireStreetLampAsset} from '../assets/drone/street-lamp-asset.js';
+import lampUrl from '../assets/drone/avenue/street-lamp.glb?url';
+const nativeFetch=window.fetch.bind(window),nativeBitmap=window.createImageBitmap.bind(window);
+let counts;
+window.fetch=async(input,init)=>{const isLamp=new URL(typeof input==='string'?input:input.url,location.href).pathname===new URL(lampUrl,location.href).pathname;if(!isLamp)return nativeFetch(input,init);counts.requests++;const response=await nativeFetch(input,init),read=response.arrayBuffer.bind(response);response.arrayBuffer=async()=>{const data=await read();counts.bytes+=data.byteLength;return data};return response};
+window.createImageBitmap=(...args)=>{counts.decodedImages++;return nativeBitmap(...args)};
+async function loadSeparate(){const data=await(await fetch(lampUrl)).arrayBuffer();return (await new GLTFLoader().parseAsync(data,'')).scene}
+function disposeSeparate(root){const gs=new Set(),ms=new Set(),ts=new Set(),images=new Set();root.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const val of Object.values(m))if(val?.isTexture)ts.add(val)}}});gs.forEach(x=>x.dispose());ms.forEach(x=>x.dispose());ts.forEach(x=>{if(x.image?.close)images.add(x.image);x.dispose()});images.forEach(x=>x.close())}
+function install(root,other=false){root.position.x=other?2:-2;root.traverse(o=>{if(o.isMesh&&other&&o.material.name==='street_lamp_01_glass'){o.material.emissive.set('#ffcc82');o.material.emissiveIntensity=.55}})}
+function maxDiff(a,b){let max=0,changed=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);max=Math.max(max,d);changed+=d!==0}return{max,changed}}
+async function run(shared){
+ counts={requests:0,decodedImages:0,bytes:0};const start=performance.now();
+ const leases=shared?[acquireStreetLampAsset(lampUrl),acquireStreetLampAsset(lampUrl)]:null;
+ const [a,b]=await Promise.all(leases?leases.map(x=>x.ready):[loadSeparate(),loadSeparate()]);
+ const decodeMs=performance.now()-start;
+ const scene=new T.Scene();scene.background=new T.Color('#9ca6b3');scene.add(new T.HemisphereLight('#cee2f4','#706057',2.5));
+ const sun=new T.DirectionalLight('#ffe7b9',2.4);sun.position.set(2,6,4);scene.add(sun);
+ install(a);install(b,true);scene.add(a,b);
+ const camera=new T.PerspectiveCamera(48,400/320,.1,50);camera.position.set(0,2,9);camera.lookAt(0,2,0);
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(400,320,false);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;
+ const gl=renderer.getContext();
+ const capture=()=>{renderer.render(scene,camera);const bytes=new Uint8Array(400*320*4);gl.readPixels(0,0,400,320,gl.RGBA,gl.UNSIGNED_BYTE,bytes);if(gl.getError())throw Error('GL error');return bytes};
+ const pixels=capture(),memory={...renderer.info.memory},draws=renderer.info.render.calls,triangles=renderer.info.render.triangles;
+ a.removeFromParent();const singleBefore=capture();if(leases)leases[0].dispose();else disposeSeparate(a);
+ const singleAfter=capture(),remaining=maxDiff(singleBefore,singleAfter);
+ b.removeFromParent();if(leases)leases[1].dispose();else disposeSeparate(b);
+ const released={...renderer.info.memory};renderer.dispose();renderer.forceContextLoss();
+ return {decodeMs,counts:{...counts},memory,released,draws,triangles,remaining,pixels};
+}
+try{
+ const baseline=await run(false),optimized=await run(true),pixels=maxDiff(baseline.pixels,optimized.pixels);
+ const warmShared=await run(true),warmSeparate=await run(false),warmPixels=maxDiff(warmSeparate.pixels,warmShared.pixels);
+ for(const result of [baseline,optimized,warmShared,warmSeparate])delete result.pixels;
+ window.proof={baseline,optimized,pixels,warmSeparate,warmShared,warmPixels};window.ready=true;
+}catch(error){window.error=String(error.stack||error);console.error(error)}
+</script>

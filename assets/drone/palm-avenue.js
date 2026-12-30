@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {acquireStreetLampAsset} from './street-lamp-asset.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {citySurface} from './surface-shaders.js';
 import {createFleetVisuals} from './vehicle-assets.js';
@@ -163,14 +164,15 @@ export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null,wea
  for(const o of staticMeshes){o.updateMatrix();const key=o.material.uuid+'-'+o.castShadow,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);if(!batches.has(key))batches.set(key,{m:o.material,shadow:o.castShadow,gs:[]});batches.get(key).gs.push(g);o.removeFromParent()}
  for(const b of batches.values()){const g=mergeGeometries(b.gs,false);b.gs.forEach(x=>x.dispose());if(g){const m=new T.Mesh(g,b.m);m.castShadow=b.shadow;m.receiveShadow=true;root.add(m);geometries.push(g)}}
  const greenery=createGreeneryLayer(root,assets,newPlants,{kind:'avenue',lite,onSelection(ids){activePlantIds=ids;syncPlantFallback()}});
- const ready=Promise.all([load(kitUrl),load(lampUrl),load(barrierUrl)]).then(([kit,lamps,bar])=>{
-  if(!alive){[kit,lamps,bar].forEach(disposeSource);return false}
-  ownedSources.push(kit,lamps,bar);const villas=placeInstances(root,kit,placements,lite);
+ const lampLease=acquireStreetLampAsset(lampUrl);let lampMounted=false;
+ const ready=Promise.all([load(kitUrl),lampLease.ready,load(barrierUrl)]).then(([kit,lamps,bar])=>{
+  if(!alive){[kit,bar].forEach(disposeSource);return false}
+  ownedSources.push(kit,bar);const villas=placeInstances(root,kit,placements,lite);
   fallbackPlants=createPlacementBatch(root,kit,oldPlants,{prefix:'avenue-old-greenery',tier:quality});syncPlantFallback();
-  placeInstances(root,lamps,LAMP_PLACEMENTS.map(p=>({...p,name:'__full__'})),lite);placeInstances(root,bar,barrier,lite);
+  lampMounted=true;placeInstances(root,lamps,LAMP_PLACEMENTS.map(p=>({...p,name:'__full__'})),lite);placeInstances(root,bar,barrier,lite);
   root.userData.villaInstances=AVENUE_HOUSES.length;root.userData.instancedMeshes=villas.length;return true
  }).catch(e=>{
-  console.warn('Palm Avenue model fallback:',e?.message);if(!alive)return false;
+  if(!lampMounted)lampLease.dispose();console.warn('Palm Avenue model fallback:',e?.message);if(!alive)return false;
   fallback=createBazaarFrontage(root,AVENUE_HOUSES.map(h=>({model:h.model==='VillaBalcony'?'House_3':'House_2',x:h.x,y:.035,z:h.z,yaw:h.yaw,scale:.82})),lite);fallback.ready.catch(()=>{});return false
  });
  function disposeSource(source){const gs=new Set(),ms=new Set(),ts=new Set();source.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>{t.source?.data?.close?.();t.dispose()})}
@@ -183,5 +185,5 @@ export function createPalmAvenue(scene,lite,colliders=[],sharedGreenery=null,wea
     if(v.close){v.close.root.visible=near;v.proxy.visible=!near;}
    }
   },
-  dispose(){alive=false;parkedFleet.dispose();greenery.dispose();fallbackPlants?.dispose();if(!sharedGreenery)assets.dispose();root.removeFromParent();fallback?.dispose?.();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
+  dispose(){alive=false;parkedFleet.dispose();greenery.dispose();fallbackPlants?.dispose();if(!sharedGreenery)assets.dispose();root.removeFromParent();fallback?.dispose?.();lampLease.dispose();ownedSources.forEach(disposeSource);geometries.forEach(g=>g.dispose());ownMaterials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}};
 }

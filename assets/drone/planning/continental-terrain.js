@@ -63,7 +63,7 @@ function gridCell(extras,q,step=CELL){let lo=Math.floor(q/step)*step,hi=lo+step;
 /** Preserve the exact original city query semantics and data objects. Outside
  * the city, heightAt follows the same fixed 14m triangulation as near render
  * tiles, not an unrelated invisible physics plane. Distant LOD has skirts. */
-export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true,mountainDetail=true,woodlandDetail=true}={}){
+export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true,mountainDetail=true,woodlandDetail=true,scalarSamples=true}={}){
  if(!base?.heightAt||!base?.waterAt)throw new TypeError('existing capital terrain profile is required');
  const cache=new Map(),detailCache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
  // Existing geography contains a discontinuous analytical sea bank beyond
@@ -96,16 +96,22 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   }else v=raw(x,z);
   if(cache.size>=16000)cache.clear();cache.set(k,v);return v;
  }
- function gridSample(x,z,step,source){
-  if(inCapitalTerrain(x,z))return vertex(x,z);
+ function gridSample(x,z,step,source,mode=0){
+  if(inCapitalTerrain(x,z)){const a=vertex(x,z);return mode===1?a.height:a;}
   const [x0,x1]=gridCell(capitalSampler?.xs,x,step),[z0,z1]=gridCell(capitalSampler?.zs,z,step),u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0);
-  const a=source(x0,z0);if(Math.abs(u)<1e-9&&Math.abs(v)<1e-9)return a;
+  const a=source(x0,z0);if(Math.abs(u)<1e-9&&Math.abs(v)<1e-9)return mode===1?a.height:a;
   const b=source(x1,z0),c=source(x0,z1),d=source(x1,z1);
-  const pick=(f)=>triangleBlend(a[f],b[f],c[f],d[f],u,v),selected=u<.5?(v<.5?a:c):(v<.5?b:d);
-  const metric=pick('distance'),height=pick('height'),level=pick('level'),wet=height<level;
+  const height=triangleBlend(a.height,b.height,c.height,d.height,u,v);
+  if(mode===1)return height;
+  const selected=u<.5?(v<.5?a:c):(v<.5?b:d),
+   metric=triangleBlend(a.distance,b.distance,c.distance,d.distance,u,v),level=triangleBlend(a.level,b.level,c.level,d.level,u,v),wet=height<level;
   // Mesh shoreline uses the same interpolated bed-to-level comparison.
   const distance=Math.abs(metric)*(wet?-1:1);
-  return {...selected,height,level,distance,kind:wet?selected.kind||[a,b,c,d].find(q=>q.kind)?.kind||'sea':null};
+  const kind=wet?selected.kind||[a,b,c,d].find(q=>q.kind)?.kind||'sea':null;
+  // Physics/water/material reads need only these scalar fields. Keep the
+  // exact full metadata path for rendering/biome and externally exposed
+  // samples; avoid cloning metadata on every surveyed road/rail point.
+  return mode===2?{height,level,distance,kind,regionId:selected.regionId,biome:selected.biome}:{...selected,height,level,distance,kind};
  }
  const coarseSample=(x,z)=>gridSample(x,z,CELL,vertex);
  function detailVertex(x,z){
@@ -116,18 +122,24 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   const rel=uplift>0?{...b,height:b.height+uplift,mountainRelief:uplift,biome:uplift>34?'mountain':uplift>3?'forest':b.biome}:b;
   if(detailCache.size>18000)detailCache.clear();detailCache.set(k,rel);return rel;
  }
- function surfaceSample(x,z){
+ function surfaceSample(x,z,mode=0){
+  // Fine mountain blending needs the full terrain metadata and still uses
+  // the original function unchanged. The scalar fast path never alters the
+  // choice of triangle, corner reads, water-level math or physical height.
+  const detail=mountainDetail&&inMountainDetail(x,z)&&!inCapitalTerrain(x,z)&&!(x>=-185&&z>=-1360);
+  if(!detail&&mode&&scalarSamples)return gridSample(x,z,CELL,vertex,mode);
   const coarse=coarseSample(x,z);
-  if(!mountainDetail||!inMountainDetail(x,z)||inCapitalTerrain(x,z)||(x>=-185&&z>=-1360))return coarse;
+  if(!detail)return mode===1?coarse.height:coarse;
   const fine=gridSample(x,z,MOUNTAIN_DETAIL_CELL,detailVertex);
   // Preserve exact old grade/wet semantics on the original access.
-  if(!fine.mountainRelief&&Math.abs(fine.height-coarse.height)<.001)return coarse;
+  if(!fine.mountainRelief&&Math.abs(fine.height-coarse.height)<.001)return mode===1?coarse.height:coarse;
+  if(mode===1)return fine.height;
   return {...fine,level:coarse.level,distance:coarse.distance,kind:coarse.kind};
  }
- function heightAt(x,z){return inCapitalTerrain(x,z)?capitalHeight(x,z):surfaceSample(x,z).height;}
+ function heightAt(x,z){return inCapitalTerrain(x,z)?capitalHeight(x,z):surfaceSample(x,z,1);}
  function waterAt(x,z,radius=0){
   if(inCapitalTerrain(x,z))return capitalWater(x,z,radius);
-  const q=surfaceSample(x,z);if(q.distance<radius)return{kind:q.kind||'sea',level:q.level,region:q.regionId||'continental',distance:q.distance};
+  const q=surfaceSample(x,z,2);if(q.distance<radius)return{kind:q.kind||'sea',level:q.level,region:q.regionId||'continental',distance:q.distance};
   return null;
  }
  function surfaceAt(x,z,opts={}){
@@ -142,7 +154,7 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
  }
  function groundMaterialAt(x,z){
   if(inCapitalTerrain(x,z))return base.groundMaterialAt?base.groundMaterialAt(x,z):'grass';
-  const s=surfaceSample(x,z);return s.distance<0?null:s.distance<18?'sand':s.biome==='desert'?'sand':s.biome==='mountain'?'gravel':'grass';
+  const s=surfaceSample(x,z,2);return s.distance<0?null:s.distance<18?'sand':s.biome==='desert'?'sand':s.biome==='mountain'?'gravel':'grass';
  }
  function placeFlight(s,minClearance=2.6){
   if(inCapitalTerrain(s.x,s.z)&&!atRetainedEdge(s.x,s.z)&&base.placeFlight)return base.placeFlight(s,minClearance);
@@ -153,7 +165,7 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   roadAt:(x,z,opts)=>inCapitalTerrain(x,z)?base.roadAt?.(x,z,opts)??null:null,
   naturalHeightAt:(x,z)=>inCapitalTerrain(x,z)?base.naturalHeightAt?.(x,z)??base.heightAt(x,z):heightAt(x,z),
   playableBounds:CONTINENT_BOUNDS,capitalPlayableBounds:base.playableBounds,continental:true,
-  continentSample:surfaceSample,continentVertex:vertex,continentGeography:geography,
+  continentSample:(x,z)=>surfaceSample(x,z),continentVertex:vertex,continentGeography:geography,
   mountainDetailTile:r=>mountainDetail&&mountainDetailTile(r),
   continentAxes(min,max,stride,axis){const extras=axis==='x'?capitalSampler?.xs:capitalSampler?.zs;return [...new Set([...axes(min,max,stride),...(extras||[]).filter(v=>v>min&&v<max)])].sort((a,b)=>a-b);},
   clearContinentCache(){cache.clear();detailCache.clear()},

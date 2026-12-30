@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {acquireStreetLampAsset} from './street-lamp-asset.js';
 import lampUrl from './avenue/street-lamp.glb?url';
 import lampLODUrl from './avenue/street-lamp-lod.glb?url';
 import {LAMP_BOUNDS} from './organic-placement.js';
@@ -44,9 +45,11 @@ export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadL
   Object.assign(stats,{exact:exactCount,far:farCount});
  }
  const fetchModel=url=>fetch(url).then(r=>{if(!r.ok)throw Error('street lamp unavailable');return r.arrayBuffer()}).then(b=>new GLTFLoader().parseAsync(b,''));
- const ready=Promise.allSettled([load?Promise.resolve().then(load):fetchModel(lampUrl),loadLOD?Promise.resolve().then(loadLOD):fetchModel(lampLODUrl)]).then(([full,reduced])=>{
-  source=full.status==='fulfilled'?(full.value.scene||full.value):null;farSource=reduced.status==='fulfilled'?(reduced.value.scene||reduced.value):null;
-  if(closed){disposeSource(source);disposeSource(farSource);return false}
+ const lampLease=load?null:acquireStreetLampAsset(lampUrl);
+ const disposeExact=()=>lampLease?lampLease.dispose():disposeSource(source);
+ const ready=Promise.allSettled([load?Promise.resolve().then(load):lampLease.ready,loadLOD?Promise.resolve().then(loadLOD):fetchModel(lampLODUrl)]).then(([full,reduced])=>{
+  source=full.status==='fulfilled'?(full.value?.scene||full.value):null;farSource=reduced.status==='fulfilled'?(reduced.value.scene||reduced.value):null;
+  if(closed){disposeExact();disposeSource(farSource);return false}
   if(!source){console.warn('Street lamp geometry fallback:',full.reason?.message||'source unavailable');return root}
   source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert(),materials=new Map();
   source.traverse(m=>{if(!m.isMesh)return;const rel=inv.clone().multiply(m.matrixWorld);
@@ -64,5 +67,5 @@ export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadL
   fallback.visible=false;sourceReady=true;root.userData.actual=true;root.userData.lodReady=hasLOD;update(null,true);return root;
  });
  function disposeSource(src){const gs=new Set(),ms=new Set(),ts=new Set();src?.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(const m of [].concat(o.material)){ms.add(m);for(const x of Object.values(m))if(x?.isTexture)ts.add(x)}}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());ts.forEach(t=>t.dispose())}
- return {root,ready,stats,placements:plan.placements,update,setTier(t){tier=t;for(const o of batches)o.castShadow=t!=='low';update(null,true)},dispose(){if(closed)return;closed=true;root.removeFromParent();batches.forEach(o=>o.dispose());owned.forEach(o=>o.dispose());disposeSource(source);disposeSource(farSource)}};
+ return {root,ready,stats,placements:plan.placements,update,setTier(t){tier=t;for(const o of batches)o.castShadow=t!=='low';update(null,true)},dispose(){if(closed)return;closed=true;root.removeFromParent();batches.forEach(o=>o.dispose());owned.forEach(o=>o.dispose());disposeExact();disposeSource(farSource)}};
 }
