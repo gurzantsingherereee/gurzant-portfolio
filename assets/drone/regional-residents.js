@@ -18,7 +18,7 @@ const roles={
   host:{roleKey:'desert-host',name:'Courtyard host',role:'Courtyard host',variant:'curator'},
   ranger:{roleKey:'forest-guard',name:'Forest ranger',role:'Forest guard',variant:'photographer'}
 };
-const homeModel=q=>q.model==='House_Dhaba'||q.model==='DesertHouse';
+const homeModel=q=>q.model==='House_Dhaba'||q.model==='DesertHouse'||q.model==='HarvestCottage';
 const hit=(x,z,b,r=HUMAN_RADIUS)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
 export function residentFloor(x,z,{profile,nearObstacles=()=>[],hasTileAt=()=>false,fields=[]}){
  if(Math.max(Math.abs(x),Math.abs(z))<=EDGE+2||!hasTileAt(x,z)||profile.capitalDevelopmentNear?.(x,z,2)||profile.waterAt(x,z,1.1)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2}))return null;
@@ -77,11 +77,11 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
  function choose(p,t){
   ox=Math.floor(p.x/CELL)*CELL;oz=Math.floor(p.z/CELL)*CELL;root.position.set(ox,0,oz);
   for(const a of active.values())a.obj.position.set(a.x-ox,a.y,a.z-oz);
-  const f=features(),rows=regionalResidentCandidates(p,current,{...context(),settlements:f?.layout?.settlements||[],settlementReady:s=>s.items.some(q=>homeModel(q)&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
+  const f=features(),settlements=[...(f?.layout?.settlements||[]),...(f?.layout?.cottages||[]).map(c=>({id:c.bounds.id,biome:'farmland',x:c.x,z:c.z,items:[{...c,model:'HarvestCottage'}]}))],rows=regionalResidentCandidates(p,current,{...context(),settlements,settlementReady:s=>s.items.some(q=>homeModel(q)&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
   const b=budgets[current],validRows=new Map(rows.map(a=>[a.id,a]));
   // Keep existing nearby residents even when the player approaches their
   // anchor. Their current feet still must remain on loaded clear ground.
-  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&residentFloor(a.x,a.z,context())!==null&& (a.roleKey==='forest-guard'||f?.layout?.settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
+  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&residentFloor(a.x,a.z,context())!==null&& (a.roleKey==='forest-guard'||settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
   for(const a of retained)validRows.set(a.id,a);
   const picks=[...validRows.values()].sort((a,b)=>distance(a,p)-distance(b,p)||a.id.localeCompare(b.id)).slice(0,b.count),ids=new Set(picks.map(a=>a.id));
   for(const [id,a] of active)if(!ids.has(id)){active.delete(id);a.obj.removeFromParent();}

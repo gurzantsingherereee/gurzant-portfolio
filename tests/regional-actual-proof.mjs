@@ -33,7 +33,7 @@ try{
   }
   if(id==='central-basin'){
    assert.equal(features.layout.site.id,HARVEST_VILLAGE.id);
-   assert.equal(features.layout.paths.length,3,'all farmhouse and field footpaths must be surveyed dry');
+   assert.equal(features.layout.paths.length,6,'all farmhouse, field and cottage footpaths must be surveyed dry');
    assert.equal(highway.profile.continentSample(p.x,p.z).biome,'farmland');assert(!highway.profile.waterAt(p.x,p.z,3));
    const ids=q=>[...q.fields.map(f=>f.id),...q.settlements.map(h=>h.id)];
    assert.deepEqual(ids(planRegionalFeatures({x:p.x+20,z:p.z+10},highway.profile,{tier:'high'})),ids(features.layout),'named hamlet reshuffles while walking');

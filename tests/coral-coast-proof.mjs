@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';import * as T from 'three';
+import {createContinentalTerrain,createContinentalProfile} from '../assets/drone/planning/continental-terrain.js';
+import {createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';
+import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {CORAL_COVE,coralCoastCoords} from '../assets/drone/coral-coast-geography.js';
+import {CORAL_HOTEL,surveyCoralHotel} from '../assets/drone/regional-hotel.js';
+import {resolveLandingTarget} from '../assets/drone/free-landing.js';
+import {REGIONAL_SWIM_SITES} from '../assets/drone/regional-swim-site.js';
+const grad=()=>({addColorStop(){}}),ctx=new Proxy({createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},createRadialGradient:grad,createLinearGradient:grad,measureText:t=>({width:t.length*12})},{get:(o,k)=>k in o?o[k]:()=>{}});
+globalThis.document={createElement:()=>({width:512,height:512,getContext:()=>ctx})};
+const base=createOrganicTerrainProfile(ORGANIC_CITY),profile=createContinentalProfile(base),old=createContinentalProfile(base,{coastalSculpt:false}),scene=new T.Scene(),stream=createContinentalTerrain(scene,{profile,tier:'low'}),{x,z}=CORAL_COVE;
+const coords=(u,v)=>({x:x+u*.432-v*.901,z:z-u*.901-v*.432});
+const sites=['woodland','north-ridge','west-valley','sylvan','thunder','coral-haven'].map(k=>REGIONAL_SWIM_SITES.find(s=>s.id.startsWith(k)));for(const s of sites)assert.equal(profile.heightAt(s.x,s.z),old.heightAt(s.x,s.z));
+assert.deepEqual(surveyCoralHotel(profile),surveyCoralHotel(old),'original hotel plot and arrival untouched');
+for(let xx=-25;xx<=25;xx++)for(let zz=-20;zz<=20;zz++)assert.equal(profile.heightAt(CORAL_HOTEL.x+xx,CORAL_HOTEL.z+zz),old.heightAt(CORAL_HOTEL.x+xx,CORAL_HOTEL.z+zz));
+const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),floors=[],water=[];
+stream.update({x,z,y:6});for(let i=0;i<60&&stream.stats.pending;i++)stream.update({x,z,y:6});
+scene.updateMatrixWorld(true);stream.root.traverse(o=>{if(o.name==='Continental terrain (sampled physical floor)')floors.push(o);if(o.name==='Continental water surface')water.push(o)});
+let raised=0,newDry=0,survey=0,maxError=0,forest=0,cliff=0,shore=0,peak=-Infinity,wet=0;
+for(let u=-320;u<=360;u+=14)for(let v=-280;v<=280;v+=14){const p=coords(u,v),q=profile.continentSample(p.x,p.z),before=old.continentSample(p.x,p.z);if(!stream.physicalTileAt(p.x,p.z))continue;survey++;
+ const h=profile.heightAt(p.x,p.z);if(q.height>before.height+.1)raised++;if(before.height<before.level&&q.height>=q.level)newDry++;
+ if(q.biome==='forest')forest++;if(q.coastStyle==='cliff')cliff++;if(q.coastStyle==='sand')shore++;peak=Math.max(peak,h);
+ ray.set(new T.Vector3(p.x,100,p.z),down);const actual=ray.intersectObjects(floors,false)[0];assert(actual);maxError=Math.max(maxError,Math.abs(actual.point.y-h));if(profile.waterAt(p.x,p.z)){const w=ray.intersectObjects(water,false)[0];assert(w);assert(w.point.y>=h);wet++;}}
+assert(raised>300&&newDry>90&&forest>80&&cliff>80&&shore>10&&peak>45&&wet>300);assert(maxError<.001);
+const island=coords(287,-201);assert(old.waterAt(island.x,island.z));assert(!profile.waterAt(island.x,island.z,.34));assert(profile.heightAt(island.x,island.z)>20);
+const coastWater=[];for(const o of water){const d=o.geometry.attributes.airCoastDepth;assert.equal(d.count,o.geometry.attributes.position.count);for(let i=0;i<d.count;i++)if(d.getX(i)>=0)coastWater.push(d.getX(i));}assert(coastWater.length>500&&coastWater.some(d=>d<.0001)&&coastWater.some(d=>d>1));
+const stats=stream.stats;stream.update({...island,y:profile.heightAt(island.x,island.z)+10});for(let i=0;i<60&&stream.stats.pending;i++)stream.update({...island,y:profile.heightAt(island.x,island.z)+10});
+let safe=null;for(let u=252;u<320;u+=3)for(let v=-228;v<-172;v+=3){const p=coords(u,v),y=profile.heightAt(p.x,p.z),target=resolveLandingTarget({...p,y:y+10},{terrain:profile,staticBoxes:stream.nearPlannedObstacles(p.x,p.z,8)});if(target&&(!safe||target.surfaceY>safe.surfaceY))safe=target}
+assert(safe&&safe.surfaceY>17,'real island has safe surveyed landing cell outside all planned tree obstacles');assert(!profile.waterAt(safe.x,safe.z,.34));
+stream.update({x,z,y:6});for(let i=0;i<60&&stream.stats.pending;i++)stream.update({x,z,y:6});
+assert(stats.trees>30);assert.equal(stream.coralSprayCount,0);assert(!stream.root.getObjectByName('Coral Haven shore spray · tiered particles'));
+stream.setTier('medium');stream.update({x,z,y:3},{frameToken:2000});assert(stream.coralSprayCount>0&&stream.coralSprayCount<=48);
+const sprayCount=stream.coralSprayCount;stream.setTier('low');assert.equal(stream.coralSprayCount,0);assert(!stream.root.getObjectByName('Coral Haven shore spray · tiered particles').visible);console.log(JSON.stringify({survey,raised,newDry,forest,cliff,shore,peak,maxError,waterProbes:wet,shoreDepthSamples:coastWater.length,islandLanding:safe,sprayCount,trees:stats.trees,activeTiles:stats.loaded,triangles:stats.triangles}));stream.dispose();

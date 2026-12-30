@@ -27,3 +27,17 @@ test('same seed and input are deterministic; coordinates stay local at continent
  a.update({...p,x:p.x-50000},4,.01);assert.equal(a.stats.active,0);
  a.dispose();b.dispose();
 });
+
+test('surface-aware footsteps and subtle sand breeze share bounded pool',()=>{
+ const scene=new T.Scene();let kind='gravel';const profile={heightAt:()=>5,waterAt:()=>null,groundMaterialAt:()=>kind};
+ const d=createAmbientDust(scene,{terrain:profile,tier:'medium',seed:942});const p={x:10,y:5.025,z:10,yaw:0,vx:0,vz:-4.5};
+ tick(d,p,3,{mode:'walk'});assert(d.stats.active>0);assert(d.stats.active<=DUST_CAP.medium);assert.equal(d.stats.draws,1);
+ const widths=d.mesh.geometry.attributes.aDustSize.array.slice(0,d.stats.active);assert([...widths].every(n=>n<.55));
+ kind='paving';tick(d,p,3,{mode:'walk'});assert.equal(d.stats.active,0);
+ kind='grass';tick(d,p,3,{mode:'walk'});assert.equal(d.stats.active,0);
+ kind='sand';d.setTier('high');tick(d,{...p,vz:0},4,{mode:'walk'});assert(d.stats.active>0&&d.stats.active<=5);assert.equal(d.stats.draws,1);
+ tick(d,{...p,vz:0},2,{mode:'walk',weather:'rain'});assert.equal(d.stats.active,0);
+ d.setTier('medium');tick(d,{...p,vz:0},4,{mode:'walk'});assert.equal(d.stats.active,0);
+ d.setTier('low');tick(d,p,3,{mode:'walk'});assert.equal(d.stats.active,0);assert.equal(d.stats.draws,0);
+ d.dispose();assert.equal(scene.children.length,0);
+});

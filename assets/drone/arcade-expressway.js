@@ -2,6 +2,7 @@
 // northern corridor, not a claim that the entire continental map is paved.
 // No teleport or driving override; the existing swept controller owns motion.
 import * as T from 'three';
+import {createApexRoadside} from './apex-roadside.js';
 export const ARCADE_EXPRESSWAY_ID='northern-apex-expressway';
 export const ARCADE_RUN_METRES=4000;
 const HALF=10, STEP=5, JOIN=60, MAX_GRADE=.095, LIMIT_GRADE_CHANGE=.012;
@@ -125,5 +126,6 @@ export function createArcadeExpressway(scene,{base,connector,material=null}={}){
  function add(rows,mat,name){const m=new T.Mesh(geometry(rows),mat);m.name=name;m.receiveShadow=true;root.add(m);return m;}
  const mesh=add(asphalt,road,'Actual surveyed 4km asphalt road and turnaround');mesh.userData.trafficRoadSurface=true;
  add(white,edge,'Apex lane and shoulder markings');add(gold,centre,'Apex centre dividing line');
- return{...plan,root,mesh,stats:{length:plan.length,width:HALF*2,maxGrade:plan.maxGrade,runwayMaxGrade:plan.runwayMaxGrade,triangles:asphalt.length,draws:3},dispose(){root.removeFromParent();for(const child of root.children)child.geometry.dispose();edge.dispose();centre.dispose();if(!roadSource)road.dispose();}};
+ const roadside=createApexRoadside(plan);root.add(roadside.root);
+ return{...plan,root,mesh,roadside,nearObstacles:roadside.nearObstacles,stats:{length:plan.length,width:HALF*2,maxGrade:plan.maxGrade,runwayMaxGrade:plan.runwayMaxGrade,triangles:asphalt.length,draws:3+roadside.stats.draws,roadside:roadside.stats},dispose(){roadside.dispose();root.removeFromParent();for(const child of root.children)child.geometry.dispose();edge.dispose();centre.dispose();if(!roadSource)road.dispose();}};
 }

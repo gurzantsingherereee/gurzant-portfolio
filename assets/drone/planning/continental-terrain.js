@@ -6,6 +6,9 @@ import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
 import {createGroundPBR} from '../ground-materials.js';
 import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-material.js';
+import {desertMesaHeight,desertRockTone} from '../desert-relief.js';
+import {sculptCoralCoast,coralCoastDepth} from '../coral-coast-geography.js';
+import {createCoralShoreSpray} from '../coral-shore-spray.js';
 import {CONTINENT_BOUNDS,CONTINENT_LAKES,continentGeography,continentBoundsContains} from '../continent-zoning.js';
 export {CONTINENT_BOUNDS};
 export const CAPITAL_TERRAIN_EDGE=840;
@@ -29,7 +32,7 @@ function relief(x,z){
 function macroSample(x,z,geography){
  const g=geography(x,z),coast=finite(g.coastDistance,1e6),river=finite(g.riverShoreDistance,1e6),distance=finite(g.waterDistance,g.waterKind?-10:Math.min(coast,river));
  const lake=finite(g.lakeShoreDistance,1e6),lakeNear=lake<=river&&lake<=coast&&g.waterKind!=='ocean',riverNear=river<coast&&river<lake&&g.waterKind!=='ocean',ocean=!riverNear&&!lakeNear;
- const elevation=relief(x,z),nearestLake=lakeNear?CONTINENT_LAKES.reduce((a,b)=>Math.hypot((x-a.x)/a.rx,(z-a.z)/a.rz)<Math.hypot((x-b.x)/b.rx,(z-b.z)/b.rz)?a:b):null,level=ocean?SEA:Math.max(SEA,(nearestLake?relief(nearestLake.x,nearestLake.z):elevation)*.66-4),shoreWidth=ocean?3600:1400;
+ const elevation=relief(x,z)+(g.biome==='desert'?desertMesaHeight(x,z):0),nearestLake=lakeNear?CONTINENT_LAKES.reduce((a,b)=>Math.hypot((x-a.x)/a.rx,(z-a.z)/a.rz)<Math.hypot((x-b.x)/b.rx,(z-b.z)/b.rz)?a:b):null,level=ocean?SEA:Math.max(SEA,(nearestLake?relief(nearestLake.x,nearestLake.z):elevation)*.66-4),shoreWidth=ocean?3600:1400;
  const bed=ocean?1.6+64*smooth(-distance/13000):.5+9*smooth(-distance/900);
  const height=distance<0?level-bed:mix(level+.045,elevation,smooth(distance/shoreWidth));
  const biome=g.biome||'grassland';
@@ -52,7 +55,7 @@ function gridCell(extras,q,step=CELL){let lo=Math.floor(q/step)*step,hi=lo+step;
 /** Preserve the exact original city query semantics and data objects. Outside
  * the city, heightAt follows the same fixed 14m triangulation as near render
  * tiles, not an unrelated invisible physics plane. Distant LOD has skirts. */
-export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null}={}){
+export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true}={}){
  if(!base?.heightAt||!base?.waterAt)throw new TypeError('existing capital terrain profile is required');
  const cache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
  // Existing geography contains a discontinuous analytical sea bank beyond
@@ -65,7 +68,7 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   const h=capitalHeight(x,z),w=base.waterAt(x,z,radius);if(h<SEA+Math.max(0,radius)*.02)return {kind:'sea',level:SEA};return w?.kind!=='sea'?w:null;}
  function raw(x,z){
   const m=macroSample(x,z,geography),[ex,ez]=capCoord(x,z),d=Math.max(Math.abs(x),Math.abs(z))-CAPITAL_TERRAIN_EDGE;
-  if(d>=JOIN)return m;
+  if(d>=JOIN)return coastalSculpt?sculptCoralCoast(m,x,z):m;
   const h=capitalHeight(ex,ez),w=capitalWater(ex,ez),wLevel=w?.level??SEA;
   const localSea=finite(base.seaSigned?.(ex,ez),w?-Math.max(.1,wLevel-h):Math.max(.1,h-wLevel));
   const localDistance=w?Math.min(-.001,localSea):Math.max(.001,localSea);
@@ -132,9 +135,12 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
 }
 const palette={desert:0xd7af77,grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
 function landColor(s,x,z){
+ if(s.coastStyle==='cliff'){const stripe=.5+.5*Math.sin(s.height*.66+noise(x,z,48,663)*2.4);return new T.Color('#969286').lerp(new T.Color('#d3c8ac'),stripe*.70).multiplyScalar(.9+noise(x,z,43,662)*.22);}
+ if(s.coastStyle==='canopy')return new T.Color('#668345').lerp(new T.Color('#98a765'),noise(x,z,45,711)*.75);
+ if(s.coastStyle==='sand')return new T.Color('#e6cf9d').lerp(new T.Color('#cdb386'),noise(x,z,27,412)*.25);
  const c=new T.Color(palette[s.biome]??s.color??palette.grassland);if(s.biome==='ocean'&&s.distance<0)c.setHex(palette.ocean);
  if(s.distance>=0&&s.distance<12)c.lerp(new T.Color(palette.coast),1-smooth(s.distance/12));
- if(s.biome==='desert'&&s.distance>12){const ripples=.5+.5*Math.sin(x*.14+z*.052+noise(x,z,150,221)*3.9);c.lerp(new T.Color(0xe8bf88),ripples*.18);}
+ if(s.biome==='desert'&&s.distance>12){const ripples=.5+.5*Math.sin(x*.14+z*.052+noise(x,z,150,221)*3.9);c.lerp(new T.Color(0xe8bf88),ripples*.18);const t=desertRockTone(x,z,s.height);c.lerp(new T.Color(t.layer>.5?0xad704e:0xc38b65),t.rock);c.multiplyScalar(1-t.seam*t.rock*.16);}
  if(s.biome==='forest'&&s.distance>12){const patch=noise(x,z,58,812),moss=new T.Color(0x789c52),litter=new T.Color(0xa29b6c);c.lerp(patch>.28?moss:litter,.34);}
  if(s.biome==='farmland'&&s.distance>30){const row=Math.floor((x+z*.14)/44),col=Math.floor((z-x*.14)/70),v=hash(row,col,777);c.lerp(new T.Color(v<.4?0xb8ae64:v<.7?0x83934b:0xb4a46a),.54);}
  return c.multiplyScalar(.84+noise(x,z,70,555)*.20+noise(x,z,480,334)*.13);
@@ -157,12 +163,12 @@ const capitalTile=(i,j)=>i>=-3&&i<3&&j>=-3&&j<3;
 function axes(min,max,stride){const a=[min];for(let v=(Math.floor(min/stride)+1)*stride;v<max-1e-8;v+=stride)a.push(v);if(max>min)a.push(max);return a;}
 function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=false}={}){
  const r=rect??tileRect(i,j),xs=visualOnly?axes(r.minX,r.maxX,CELL*lod):profile.continentAxes?.(r.minX,r.maxX,CELL*lod,'x')??axes(r.minX,r.maxX,CELL*lod),zs=visualOnly?axes(r.minZ,r.maxZ,CELL*lod):profile.continentAxes?.(r.minZ,r.maxZ,CELL*lod,'z')??axes(r.minZ,r.maxZ,CELL*lod),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
- const pos=[],colors=[],ind=[],points=[],water=[],root=new T.Group();root.name=visualOnly?`Continental aerial horizon strip ${i}`:`Continental physical tile ${i},${j} L${lod}`;
- for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);points.push({...s,x,z});}
+ const pos=[],colors=[],styles=[],ind=[],points=[],water=[],depth=[],root=new T.Group();root.name=visualOnly?`Continental aerial horizon strip ${i}`:`Continental physical tile ${i},${j} L${lod}`;
+ for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);styles.push(s.coastStyle==='cliff'?1:0,s.coastStyle==='sand'?1:0,s.coastStyle==='canopy'?1:0);points.push({...s,x,z});}
  function emitWater(tri){const wet=clip(tri,p=>p.level-p.height);if(wet.length<3)return;// Existing city ocean covers the inner square at SEA. Preserve only
   // genuinely elevated inland water there; all sea polygons are cut away.
   const inner=clip(clip(clip(clip(wet,p=>p.x+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.x),p=>p.z+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.z),raised=clip(inner,p=>p.level-(SEA+.02));
-  for(const poly of [...outsideOldOcean(wet),...(raised.length>=3?[raised]:[])])for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]])water.push(p.x-ox,p.level+.004,p.z-oz);
+  for(const poly of [...outsideOldOcean(wet),...(raised.length>=3?[raised]:[])])for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]]){water.push(p.x-ox,p.level+.004,p.z-oz);depth.push(coralCoastDepth(p.x,p.z,p.height,p.level));}
  }
  for(let jz=0;jz<zs.length-1;jz++)for(let ix=0;ix<xs.length-1;ix++){
   const a=jz*n+ix,b=a+n,c=a+1,d=b+1;
@@ -172,12 +178,23 @@ function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=fals
  // Downward edge skirts are render-only. They eliminate LOD T-junction
  // cracks without putting any collision obstacles on the walkable terrain.
  const rim=[];for(let a=0;a<n;a++)rim.push(a);for(let j=1;j<zs.length;j++)rim.push(j*n+n-1);for(let a=n-2;a>=0;a--)rim.push((zs.length-1)*n+a);for(let j=zs.length-2;j>0;j--)rim.push(j*n);
- const start=pos.length/3,skirt=visualOnly?65:lod===1?5:20;
- for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-skirt,pos[ix*3+2]);colors.push(colors[ix*3]*.77,colors[ix*3+1]*.77,colors[ix*3+2]*.77);}
- for(let k=0;k<rim.length;k++){const next=(k+1)%rim.length;ind.push(rim[k],start+k,rim[next],rim[next],start+k,start+next);}
- const groundGeo=geometry(pos,colors,ind),uv=[];for(let n=0;n<pos.length;n+=3){uv.push((pos[n]+ox%40)/40,(pos[n+2]+oz%40)/40);}groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ const start=pos.length/3,skirt=visualOnly?65:lod===1?5:20,surfaceIndexCount=ind.length;
+ // Keep skirts physically coincident but topologically separate. Previously
+ // vertical skirt normals were averaged into shared top vertices, creating
+ // intensely visible light checkerboard strips on flat terrain and at LODs.
+ for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1],pos[ix*3+2]);colors.push(colors[ix*3],colors[ix*3+1],colors[ix*3+2]);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
+ const skirtStart=pos.length/3;
+ for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-skirt,pos[ix*3+2]);colors.push(colors[ix*3]*.77,colors[ix*3+1]*.77,colors[ix*3+2]*.77);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
+ for(let k=0;k<rim.length;k++){const next=(k+1)%rim.length;ind.push(start+k,skirtStart+k,start+next,start+next,skirtStart+k,skirtStart+next);}
+ const groundGeo=geometry(pos,colors,ind),uv=[];for(let n=0;n<pos.length;n+=3){uv.push((pos[n]+ox%40)/40,(pos[n+2]+oz%40)/40);}
+ // At common edge sample the exact same deterministic physical slope from
+ // both tiles, including differing LOD. Stable across origin rebase and tier.
+ const normals=groundGeo.attributes.normal,normal=new T.Vector3();
+ for(const ix of rim){const x=points[ix].x,z=points[ix].z,H=profile.heightAt,dx=H(x+CELL,z)-H(x-CELL,z),dz=H(x,z+CELL)-H(x,z-CELL);if(!Number.isFinite(dx)||!Number.isFinite(dz))continue;normal.set(-dx,2*CELL,-dz).normalize();normals.setXYZ(ix,normal.x,normal.y,normal.z);}
+ normals.needsUpdate=true;groundGeo.userData.surfaceVertexCount=start;groundGeo.userData.surfaceIndexCount=surfaceIndexCount;
+ groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));groundGeo.setAttribute('airCoastStyle',new T.Float32BufferAttribute(styles,3));
  const ground=new T.Mesh(groundGeo,groundMat);ground.name=visualOnly?'Continental aerial horizon (render only)':'Continental terrain (sampled physical floor)';ground.receiveShadow=false;root.add(ground);
- let wetMesh=null;if(water.length){const wetGeometry=geometry(water,null,null),waveUV=[];for(let k=0;k<water.length;k+=3)waveUV.push(...regionalWaterUV(water[k],water[k+2],ox,oz));wetGeometry.setAttribute('airWaterUV',new T.Float32BufferAttribute(waveUV,2));wetMesh=new T.Mesh(wetGeometry,waterMat);wetMesh.name=visualOnly?'Continental aerial water horizon (render only)':'Continental water surface';root.add(wetMesh);}
+ let wetMesh=null;if(water.length){const wetGeometry=geometry(water,null,null),waveUV=[];for(let k=0;k<water.length;k+=3)waveUV.push(...regionalWaterUV(water[k],water[k+2],ox,oz));wetGeometry.setAttribute('airWaterUV',new T.Float32BufferAttribute(waveUV,2));wetGeometry.setAttribute('airCoastDepth',new T.Float32BufferAttribute(depth,1));wetMesh=new T.Mesh(wetGeometry,waterMat);wetMesh.name=visualOnly?'Continental aerial water horizon (render only)':'Continental water surface';root.add(wetMesh);}
  return {root,ground,water:wetMesh,ox,oz,i,j,lod,r,treeSites:[],triangles:ind.length/3+water.length/9};
 }
 // Use the project's original botanical alpha atlas and tapered real branch
@@ -194,10 +211,14 @@ function treeSites(tile,profile){
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
   if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
   const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='desert'||s.biome==='coast'||s.height>1000)continue;
-  const density=s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
-  const v=hash(gix,giz,68),kind=s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
-  const scale=.65+Math.pow(hash(gix,giz,98),.8)*.80,angle=hash(gix,giz,44)*Math.PI*2;
+  const coastalCanopy=s.coastStyle==='canopy',density=coastalCanopy?1.2:s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
+  const v=hash(gix,giz,68),kind=coastalCanopy?'broadleaf':s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
+  const scale=(.65+Math.pow(hash(gix,giz,98),.8)*.80)*(coastalCanopy?1.25:1),angle=hash(gix,giz,44)*Math.PI*2;
   out.push({id:`${gix}:${giz}`,x,z,y:s.height,kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
+  // Dense coastal canopy uses a deterministic second broadleaf slot only in
+  // actual local wooded crowns. The normal forest LOD and collision budget
+  // still select the identical physical trunks, no full-country density rise.
+  if(coastalCanopy){const xx=(gix+.19)*TREE_CELL,zz=(giz+.81)*TREE_CELL,t=profile.continentSample(xx,zz);if(Math.hypot(xx-x,zz-z)>2.4&&xx>=r.minX&&xx<r.maxX&&zz>=r.minZ&&zz<r.maxZ&&t.coastStyle==='canopy'&&t.distance>8&&!profile.continentalRoadNear?.(xx,zz,3)&&!profile.capitalDevelopmentNear?.(xx,zz,3)){const sc=.9+.6*hash(gix,giz,771);out.push({id:`${gix}:${giz}:coastal`,x:xx,z:zz,y:t.height,kind:'broadleaf',scale:sc,angle:hash(gix,giz,956)*Math.PI*2,radius:.34*sc,height:FOREST_PLANT_DIMENSIONS.broadleaf.height*sc});}}
  }return out;
 }
 function createRegionalForest(root){
@@ -253,8 +274,29 @@ function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dis
  * synchronously. No whole-country mesh or asset array is constructed. */
 export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low'}={}){
  profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
- const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);
+ const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root);
  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
+ const coastSurface=m=>{
+ m.customProgramCacheKey=()=> 'air-regional-ground-coral-style-v1';
+ m.onBeforeCompile=s=>{
+  s.vertexShader='attribute vec3 airCoastStyle; varying vec3 airCoastal; varying vec3 airCliffLocal;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n airCoastal=airCoastStyle; airCliffLocal=vec3(uv.x*40.,position.y,uv.y*40.);');
+  s.fragmentShader='varying vec3 airCoastal; varying vec3 airCliffLocal;\n'+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+   vec4 sampledDiffuseColor=texture2D(map,vMapUv);
+   #ifdef DECODE_VIDEO_TEXTURE
+    sampledDiffuseColor=sRGBTransferEOTF(sampledDiffuseColor);
+   #endif
+   float coastMask=clamp(airCoastal.x+airCoastal.y+airCoastal.z,0.,1.);
+   sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,mix(sampledDiffuseColor.rgb,vec3(1.),.75),coastMask);
+   diffuseColor*=sampledDiffuseColor;
+  #endif
+  // Fine limestone beds and crevices at true elevation; no extra texture draw.
+  if(airCoastal.x>.0001){float strata=sin(airCliffLocal.y*1.7+.6*sin(.15707963*(airCliffLocal.x+airCliffLocal.z)));
+  float gap=pow(max(0.,strata),12.);
+  float fine=.5+.5*sin(.4712389*(airCliffLocal.x+airCliffLocal.z)+sin(airCliffLocal.y*2.2));
+  diffuseColor.rgb*=mix(1.,.91+.15*fine-.22*gap,airCoastal.x);}
+  `);
+ };
+ };coastSurface(groundMat);coastSurface(horizonMat);
  const tiles=new Map(),pending=[],horizonTiles=[],horizonPending=[];let horizonKey='',horizonActive=false;let current=tierName(tier),originX=0,originZ=0,lastKey='',closed=false,built=0,disposed=0,forest=null,groundPBR=null,lastPlayer=null;
  const scheduling={frames:0,prepares:0,updates:0,regularBuilds:0,essentialBuilds:0,horizonBuilds:0,lastRegular:0,lastEssential:0,lastHorizon:0,maxRegular:0,maxEssential:0,maxDiscretionary:0};let frameToken=null,frameBudget=0,firstFrame=true;
  function resources(){if(!groundPBR){
@@ -328,7 +370,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   if(options.tier)setTier(options.tier);if(!pre)waterKit.update(Number.isFinite(options.frameToken)?options.frameToken*.001:0,current);beginFrame(options.frameToken);if(pre)scheduling.prepares++;else scheduling.updates++;
   // Original city central startup remains entirely on its existing meshes.
   const alt=Number.isFinite(p.y)?Math.max(0,p.y-profile.heightAt(p.x,p.z)):0,warm=Math.max(Math.abs(p.x),Math.abs(p.z))>CAPITAL_TERRAIN_EDGE-420||alt>(horizonActive?65:90);
-  if(!warm){if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}if(horizonActive){clearHorizon();horizonActive=false;}return;}
+  if(!warm){coralSpray.hide();if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}if(horizonActive){clearHorizon();horizonActive=false;}return;}
   const k=key(Math.floor(p.x/TILE),Math.floor(p.z/TILE))+':'+current;if(k!==lastKey){lastKey=k;rebuildPlan(p.x,p.z);}
   planHorizon(p,alt,k);
   const essential=safetyTiles(p);
@@ -344,11 +386,12 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   // changed. On a normal frame the previous rendered selection is already
   // valid; post-physics refreshes once and the LOD signature suppresses repeats.
   if(forest&&(!pre||essential)){forest.show();forest.update(tiles,p,profile,current,originX,originZ,built+disposed);}
+  if(!pre)coralSpray.update(tiles,p,current,Number.isFinite(options.frameToken)?options.frameToken*.001:0,built+disposed);
  }
  function prepare(p,options={}){return step(p,options,true);}
  function update(p,z,tier){if(typeof p==='number')return step({x:p,z},{tier},false);return step(p,typeof z==='object'&&z!==null?z:{tier},false);}
- function setTier(t){t=tierName(t);if(t!==current){current=t;groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
- function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);for(const tile of tiles.values())position(tile);for(const tile of horizonTiles)position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
+ function setTier(t){t=tierName(t);if(t!==current){current=t;if(current==='low')coralSpray.hide();groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
+ function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);coralSpray.setOrigin(originX,originZ);for(const tile of tiles.values())position(tile);for(const tile of horizonTiles)position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
  function trunkBoxes(x,z,r=12,planned=false){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++)for(const s of tiles.get(key(i,j))?.treeSites||[]){
   if(Math.hypot(x-s.x,z-s.z)>r+s.radius||!planned&&!forest?.hasVisible(s.id))continue;
   boxes.push({minX:s.x-s.radius,maxX:s.x+s.radius,minZ:s.z-s.radius,maxZ:s.z+s.radius,minY:s.y,maxY:s.y+s.height,id:`continent-tree:${i}:${j}:${s.x}:${s.z}`});
@@ -363,7 +406,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   // Only physically streamed near L1 tiles are eligible for swimmer queries.
   // Distant terrain/horizon cannot be treated as collision or a swim surface.
   physicalTileAt(x,z){const t=tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)));return t?.lod===1?{hasWater:!!t.water}:null;},
-  get regionalWaterMaterial(){return closed?null:waterMat},
+  get regionalWaterMaterial(){return closed?null:waterMat},get coralSprayCount(){return coralSpray.count},
   get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0)+horizonTiles.reduce((a,t)=>a+t.triangles,0),horizon:{active:horizonActive,loaded:horizonTiles.length,pending:horizonPending.length,draws:horizonTiles.reduce((n,t)=>n+1+(t.water?1:0),0),triangles:horizonTiles.reduce((n,t)=>n+t.triangles,0),radius:4200,renderOnly:true},trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,scheduling:{...scheduling},terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
-  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterKit.dispose();forest?.dispose();groundPBR?.dispose();}};
+  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();coralSpray.dispose();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterKit.dispose();forest?.dispose();groundPBR?.dispose();}};
 }

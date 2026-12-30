@@ -19,9 +19,9 @@ export function createRegionalWaterMaterial(scene){
  const material=new T.MeshStandardMaterial({name:'AIR regional water · original filtered reflections',color:0x337d87,roughness:.28,metalness:.15,side:T.DoubleSide});
  material.onBeforeCompile=s=>{
   Object.assign(s.uniforms,uniforms);
-  s.vertexShader='attribute vec2 airWaterUV; varying vec2 airWaterCoord;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n airWaterCoord=airWaterUV;');
+  s.vertexShader='attribute vec2 airWaterUV; attribute float airCoastDepth; varying vec2 airWaterCoord; varying float airDepth;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n airWaterCoord=airWaterUV; airDepth=airCoastDepth;');
   s.fragmentShader=`
-varying vec2 airWaterCoord;
+varying vec2 airWaterCoord; varying float airDepth;
 uniform float airWaveTime,airWaveNight,airWaveWeather,airWaveDetail;
 uniform vec3 airWaveSky,airWaveHorizon,airWaveSun;
 // Derivative filtering avoids aliased hard highlights at distant/grazing
@@ -57,6 +57,16 @@ void airRipple(vec2 q,vec2 k,float speed,float strength,inout vec2 slope,inout f
  float airGlint=pow(max(0.,dot(airReflect,normalize(airWaveSun))),190.)*(1.-airWaveWeather*.7)*airDay;
  float airLight=clamp(.09+airFresnel*.78,.09,.87);
  if(gl_FrontFacing){
+  if(airDepth>=0.){
+   // Physical lenticular beach depth, not a second transparent water plane.
+   // Foam blends only on actual shore-clipped geometry (real depth = 0).
+   float sandFade=1.-smoothstep(.05,1.75,airDepth);
+   vec3 shallows=mix(vec3(.026,.25,.25),vec3(.32,.64,.47),sandFade);
+   outgoingLight=mix(outgoingLight,shallows,.68);
+   float runup=.08+.03*sin(airWaveTime*1.1+6.283*dot(airQ,vec2(7.,13.)));
+   float foam=(1.-smoothstep(runup,runup+.09,airDepth))*(.55+.45*smoothstep(-.05,.06,airCrest));
+   outgoingLight=mix(outgoingLight,vec3(.84,.90,.81),foam*.76);
+  }
   outgoingLight=mix(outgoingLight,airSkyColor,airLight);
   outgoingLight+=vec3(.75,.59,.37)*airGlint*.85+vec3(.14,.20,.22)*(airCrest+.15)*airDay;
  }else{
@@ -67,6 +77,6 @@ void airRipple(vec2 q,vec2 k,float speed,float strength,inout vec2 slope,inout f
  }
  #include <opaque_fragment>`);
  };
- material.customProgramCacheKey=()=> 'air-regional-water-v1';
+ material.customProgramCacheKey=()=> 'air-regional-water-v2-coral';
  return{material,uniforms,update(time,tier='low'){if(!sky?.clock&&Number.isFinite(time))uniforms.airWaveTime.value=time;uniforms.airWaveDetail.value=tier==='low'?0:1;},dispose(){material.dispose()}};
 }

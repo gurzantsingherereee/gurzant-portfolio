@@ -7,6 +7,7 @@ import {METRO_LOOP,METRO_TRACKS,METRO_STATIONS,METRO_SURFACE,TRACK_GAUGE,metroSa
 import {roadRibbon} from './road-ribbon.js';
 import {slicePath,stationPedestrianLinks,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import {aabb} from './collision.js';
+import {buildMetroGallery,METRO_GALLERY_ZONE} from './metro-gallery.js';
 export const METRO_DETAIL={deckWidth:7.4,deckTop:METRO_SURFACE-.16,deckDepth:.62,platformInner:3.30,platformOuter:6.00,platformTop:METRO_SURFACE+.21,canopyInner:3.40,canopyUnderside:METRO_SURFACE+2.54,stairWidth:1.50,stairRun:13,stairCount:34,carWidth:2.46,carLength:4.03,carHeight:2.51};
 export function metroMaterials(){
  const P={concrete:['#a9aa9f',.88],edge:['#d8d4c7',.82],ballast:['#545e60',.91],sleeper:['#77786d',.94],rail:['#79878b',.32,.63],steel:['#38515b',.42,.45],roof:['#688b91',.55,.28],roofTrim:['#d8e2df',.44,.32],platform:['#b8bdb5',.82],tactile:['#d9ad43',.75],black:['#242c30',.75],car:['#d8dedb',.38,.4],carLow:['#839597',.44,.4],orange:['#e46a32',.5,.22],glass:['#264753',.23,.36],window:['#719ba3',.26,.18],door:['#aab8b8',.38,.35],head:['#f3f8e8',.28,0,'#fff7cb',2.2],tail:['#8f422f',.32,0,'#d94a36',1.55],lamp:['#f6e2ac',.38,0,'#ffe2a5',.65]};
@@ -81,7 +82,8 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
  // Station building: two side platforms beneath steel-framed, pitched metal roofs. Train envelopes stay clear.
  for(const s of METRO_STATIONS){
   stats.stations++;const station=new T.Group();station.name='AIR station '+s.zone;station.position.set(s.x,0,s.z);station.rotation.y=Math.atan2(s.dx,s.dz);root.add(station);
-  const signage=stationSign(s,signTextures),top=h+.21,outerRail=5.94;
+  const signage=stationSign(s,signTextures),top=h+.21,outerRail=5.94,covered=s.zone===METRO_GALLERY_ZONE;
+  if(covered)buildMetroGallery(station,{top,lite,collider:(...a)=>colliders.push(localBounds(s,...a))});
   for(const side of [-1,1]){
    const x=side*4.65;
    box(station,x,h+.06,0,2.7,.30,14,M.platform);
@@ -91,11 +93,11 @@ export function buildMetroInfrastructure({scene,root,lite,materials:M,colliders,
    if(!lite)for(let z=-6.8;z<6.9;z+=.35)box(station,side*3.39,top+.054,z,.15,.012,.045,M.edge);
    // Metal roofing stays outside the running train envelope (inner edge 3.40m).
    const inner=side*3.40,outer=side*6.10,mid=side*4.75;
-   const roof1=box(station,(inner+mid)/2,h+2.73,0,1.42,.105,14.32,M.roof);roof1.rotation.z=side*.18;
+   if(!covered){const roof1=box(station,(inner+mid)/2,h+2.73,0,1.42,.105,14.32,M.roof);roof1.rotation.z=side*.18;
    const roof2=box(station,(outer+mid)/2,h+2.73,0,1.42,.105,14.32,M.roof);roof2.rotation.z=-side*.18;
    box(station,mid,h+2.88,0,.20,.08,14.34,M.roofTrim);
-   box(station,inner,h+2.59,0,.11,.13,14.32,M.roofTrim);box(station,outer,h+2.59,0,.11,.13,14.32,M.roofTrim);stats.canopies++;
-   if(!lite)for(let z=-6.8;z<=6.8;z+=1.45){beam(station,[inner,h+2.77,z],[mid,h+2.91,z],.045,.035,M.roofTrim);beam(station,[mid,h+2.91,z],[outer,h+2.77,z],.045,.035,M.roofTrim)}
+   box(station,inner,h+2.59,0,.11,.13,14.32,M.roofTrim);box(station,outer,h+2.59,0,.11,.13,14.32,M.roofTrim);}stats.canopies++;
+   if(!covered&&!lite)for(let z=-6.8;z<=6.8;z+=1.45){beam(station,[inner,h+2.77,z],[mid,h+2.91,z],.045,.035,M.roofTrim);beam(station,[mid,h+2.91,z],[outer,h+2.77,z],.045,.035,M.roofTrim)}
    const frameZ=lite?[-5.65,0,5.65]:[-5.65,-1.88,1.88,5.65];
    for(const z of frameZ){
     const cx=side*5.82;box(station,cx,h+1.40,z,.16,2.38,.19,M.steel);box(station,cx,h+.30,z,.31,.18,.35,M.edge);

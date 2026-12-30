@@ -97,3 +97,12 @@ test('dedicated boost is clear-weather and opt-in, refuses wrong lane / turn, ca
  assert.equal(e.groundSpeed,0);assert(Math.abs(e.x-edgeX)<.3,'high-speed left paved deck');
  console.log(JSON.stringify({physicalThinBarrier:{bodyRearGap:s.z-obstacleZ,impactKmh:impact.impact*3.6,after:s.groundSpeed},highSpeedExitRefused:true}));
 });
+test('roadside infrastructure leaves entire pavement clear and physical colliders match the rails',()=>{
+ const kit=apex.roadside;assert(kit.stats.railLength===2200);assert(kit.stats.draws<=7);assert(kit.stats.posts===442);
+ for(let d=140;d<1235;d+=5){const z=apex.z0-d,boxes=kit.nearObstacles(apex.x,z,15);assert(boxes.filter(b=>b.kind==='guardrail').length>=2);for(const b of boxes)assert(b.maxX<apex.x-10||b.minX>apex.x+10);}
+ assert.equal(kit.nearObstacles(apex.x,apex.z0+10,20).length,0);
+ const z=apex.z0-500,x=apex.x+7.1,y=roadAt(x,z).y;
+ const p=safeGroundSpawn({x,z,y,yaw:-Math.PI/2,exact:true},'car',{surfaceAt});assert(p);
+ const ground=(x,z)=>roadAt(x,z)??{y:apex.profile.heightAt(x,z),kind:'ground',material:'grass'};
+ p.groundSpeed=12;advanceGroundRide(p,{forward:1,turn:0},.13,{mode:'car',surfaceAt:ground,nearestRoad,staticBoxes:kit.nearObstacles(x,z,20),now:1});assert(p.rideCollision,'guardrail has physical impact');
+});

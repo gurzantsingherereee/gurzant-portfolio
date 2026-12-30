@@ -8,6 +8,7 @@ const finite=Number.isFinite;
 const isGroundRide=mode=>['car','bike','cycle','jeep','dirtbike'].includes(mode);
 const sand=new T.Color('#b8a48a'),earth=new T.Color('#9d927f'),asphalt=new T.Color('#a8a8a0');
 const colorFor=kind=>kind==='sand'?sand:kind==='asphalt'||kind==='road'?asphalt:earth;
+const looseGround=kind=>['sand','gravel','dirt','earth','soil','trail'].includes(kind);
 export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={}){
  let quality=tier in DUST_CAP?tier:'low',closed=false,active=0,seq=0,carry=0,lastX=null,lastZ=null,lastElapsed=null,rng=seed>>>0||1;
  const terrainAt=()=>typeof terrain==='function'?terrain():terrain;
@@ -70,22 +71,24 @@ export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={})
  }
  function emit(profile,player,mode,speed,clearance){
   if(active>=DUST_CAP[quality])return false;const p=pool.find(v=>!v.live);if(!p)return false;
-  const drone=mode==='drone',yaw=player.yaw||0,angle=random()*TAU,dirX=Math.cos(angle),dirZ=Math.sin(angle),radius=.26+random()*(drone?1.25:.42);
+  const drone=mode==='drone',walker=mode==='walk',wind=mode==='wind',yaw=player.yaw||0,angle=random()*TAU,dirX=Math.cos(angle),dirZ=Math.sin(angle),radius=wind?1.1+random()*2.8:walker?.10+random()*.22:.26+random()*(drone?1.25:.42);
   // Model convention: forward = (-sin(yaw), -cos(yaw)); tyre trail is aft.
-  const trailing=drone?0:(['car','jeep'].includes(mode)?1.45:.68),side=drone?0:(random()>.5?1:-1)*(['car','jeep'].includes(mode)?.62:.09);
+  const trailing=drone||wind?0:walker?.16:(['car','jeep'].includes(mode)?1.45:.68),side=drone||wind?0:(random()>.5?1:-1)*(['car','jeep'].includes(mode)?.62:.09);
   const x=player.x+(drone?0:Math.sin(yaw)*trailing+Math.cos(yaw)*side)+dirX*radius,
    z=player.z+(drone?0:Math.cos(yaw)*trailing-Math.sin(yaw)*side)+dirZ*radius;
   const floor=dryFloor(profile,x,z,player.y);if(floor===null||Math.abs(floor-player.y)>6.5)return false;
-  const kind=profile.groundMaterialAt?.(x,z)??'grass';if(kind===null)return false;
+  const kind=profile.groundMaterialAt?.(x,z)??'grass';if(kind===null||walker&&!looseGround(kind)||wind&&kind!=='sand')return false;
   const road=kind==='asphalt'||kind==='road'||kind==='paving';
   const energy=drone?clamp(1.7-clearance*.18,.25,1.5):clamp(speed*.15,.25,1.4);
-  p.live=true;p.seq=++seq;p.age=0;p.life=.65+random()*.6;
+  p.live=true;p.seq=++seq;p.age=0;p.life=wind?1.7+random()*.7:walker?.38+random()*.33:.65+random()*.6;
   p.x=x;p.y=p.baseY=floor+.09+random()*.035;p.z=z;
   p.vx=dirX*(.25+random()*.65)*energy+(player.vx||0)*(drone?.05:.11);
   p.vz=dirZ*(.25+random()*.65)*energy+(player.vz||0)*(drone?.05:.11);
-  p.vy=.12+random()*.30;p.tint=colorFor(kind);
+  p.vy=wind?.045+random()*.08:walker?.07+random()*.16:.12+random()*.30;p.tint=colorFor(kind);
+  if(wind){p.vx=.65+random()*.55;p.vz=.15+random()*.20;}
   p.alpha=(road?.12:.20)*(drone?Math.max(.24,1-clearance/6):Math.min(1,.4+speed*.04));
-  p.size=.25+random()*.22;active++;return true;
+  if(walker)p.alpha*=.60;if(wind)p.alpha=.09;
+  p.size=wind?.27+random()*.27:walker?.12+random()*.09:.25+random()*.22;active++;return true;
  }
  function update(player,elapsed,dt,{mode=player?.rideMode||'drone',weather='clear'}={}){
   if(closed)return;
@@ -98,16 +101,22 @@ export function createAmbientDust(scene,{terrain,tier='low',seed=0x2bec54d1}={})
   // Hide and remove old dust instantly when entering wet terrain.
   const floor=dryFloor(profile,player.x,player.z,player.y);
   if(floor===null){clear();return;}
-  const clearance=player.y-floor,speed=Math.hypot(player.vx||0,player.vz||0),drone=mode==='drone';
-  const eligible=drone?clearance>=.35&&clearance<=5.25:isGroundRide(mode)&&clearance>=-.08&&clearance<.7&&speed>=2.5;
+  const clearance=player.y-floor,speed=Math.hypot(player.vx||0,player.vz||0),drone=mode==='drone',walking=mode==='walk';
+  const groundKind=profile.groundMaterialAt?.(player.x,player.z)??'grass';
+  // Only genuine movement on loose dry material generates a footstep puff.
+  // Station floors, paving, asphalt and vegetation stay clean. High-tier
+  // sand breeze is independent of speed, using the same fixed GPU buffers.
+  const footstep=walking&&clearance>=-.08&&clearance<.36&&speed>=.7&&looseGround(groundKind);
+  const breeze=quality==='high'&&walking&&clearance>=-.08&&clearance<.36&&groundKind==='sand'&&!footstep;
+  const eligible=drone?clearance>=.35&&clearance<=5.25:footstep||breeze||isGroundRide(mode)&&clearance>=-.08&&clearance<.7&&speed>=2.5;
   for(const p of pool)if(p.live){p.age+=dt;if(p.age>=p.life){release(p);continue;}
    const drag=Math.exp(-1.35*dt);p.vx*=drag;p.vz*=drag;p.vy*=drag;p.x+=p.vx*dt;p.z+=p.vz*dt;p.y=Math.max(p.baseY,p.y+p.vy*dt-.065*dt);
   }
   if(eligible){
-   const kind=profile.groundMaterialAt?.(player.x,player.z)??'grass',road=kind==='asphalt'||kind==='road'||kind==='paving';
-   const rate=drone?(quality==='high'?19:12)*clamp(1.12-clearance*.15,.2,1):Math.min(quality==='high'?16:10,(road?.55:1.4)*speed);
+   const kind=groundKind,road=kind==='asphalt'||kind==='road'||kind==='paving';
+   const rate=footstep?Math.min(quality==='high'?9:5,Math.max(2,speed*1.8)):breeze?1.5:drone?(quality==='high'?19:12)*clamp(1.12-clearance*.15,.2,1):Math.min(quality==='high'?16:10,(road?.55:1.4)*speed);
    carry=Math.min(3,carry+rate*dt);let tries=0;
-   while(carry>=1&&tries++<3){carry--;emit(profile,player,mode,speed,clearance)}
+   while(carry>=1&&tries++<3){carry--;emit(profile,player,breeze?'wind':mode,speed,clearance)}
   }else carry=0;
   rebuild(player.x,player.z);
  }
