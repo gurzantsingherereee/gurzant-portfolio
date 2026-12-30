@@ -13,7 +13,7 @@ try:
   except:time.sleep(.2)
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=args.chromium,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-sandbox']);page=browser.new_page(viewport={'width':960,'height':600});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.goto(url);page.wait_for_function('window.eastVillageReady === true',timeout=150000);results=[]
-  for view in ['gateway','market','residents','overview']:
-   result=page.evaluate(f"window.renderVillage('{view}')");results.append(result);(out/f'east-village-{view}.png').write_bytes(base64.b64decode(page.evaluate("document.querySelector('canvas').toDataURL('image/png').split(',')[1]")));print(json.dumps(result),flush=True);assert result['webgl2'] and result['glError']==0 and result['homes']==29 and result['sourceModels']==7 and result['actualBuildingColliders']==29
+  for view in ['gateway','market','residents','overview','frontage']:
+   result=page.evaluate(f"window.renderVillage('{view}')");results.append(result);(out/f'east-village-{view}.png').write_bytes(base64.b64decode(page.evaluate("document.querySelector('canvas').toDataURL('image/png').split(',')[1]")));print(json.dumps(result),flush=True);assert result['webgl2'] and result['glError']==0 and result['homes']==29 and result['sourceModels']==7 and result['photoBuildings']==7 and result['photoMaterials']>=5 and result['frontProps']>=9 and result['actualBuildingColliders']==29
   print(json.dumps({'errors':errors}),flush=True);assert not errors;assert results[2]['residents']>=1 and results[2]['actualResidentSolids']>=1;browser.close()
 finally:p.terminate();p.wait()

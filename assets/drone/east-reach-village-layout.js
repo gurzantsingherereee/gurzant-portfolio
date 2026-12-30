@@ -1,5 +1,6 @@
 // Physical East Reach village, a real extension of the service junction.
 // Coordinates are fictional world metres. Existing highway/service unchanged.
+import {bazaarPropEnvelope,BAZAAR_PROP_EXTENTS} from './bazaar/layout.js';
 export const EAST_REACH_VILLAGE=Object.freeze({id:'east-reach-village',name:'East Reach village',x:76288,z:-23000,minX:76148,maxX:76428,minZ:-23084,maxZ:-22916});
 const S=EAST_REACH_VILLAGE,X=[76168,76248,76328,76408],Z=[-23064,-23000,-22936],H=3.6,W=1.65,CELL=16;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -54,10 +55,27 @@ export function planEastReachVillage(base,eastReach){if(!base?.heightAt||!eastRe
  for(let xi=0;xi<3;xi++)for(let zi=0;zi<2;zi++){for(const row of [0,1]){const x=X[xi]+(row?30:50),z=Z[zi]+(row?56.5:7.5),y=heightAt(x,z),id='east-village-verge-'+xi+':'+zi+':'+row;if(sample(x,z)||localRoadNear(x,z,.6)||solids.some(b=>inside(b,x,z,1.2)))continue;props.push({id,x,z,y,kind:'tree'});solids.push({id,kind:'tree',minX:x-.26,maxX:x+.26,minZ:z-.26,maxZ:z+.26,minY:y,maxY:y+9});}}
  // Actual narrow light poles on clear outer verges, not on road or walk.
  for(let xi=0;xi<3;xi++)for(let zi=0;zi<2;zi++){const x=X[xi]+11,z=Z[zi]+7.1,y=heightAt(x,z),id='east-village-lamp-'+xi+':'+zi;if(sample(x,z)||localRoadNear(x,z,.3)||solids.some(b=>inside(b,x,z,.7)))continue;props.push({id,x,z,y,kind:'lamp'});solids.push({id,kind:'lamp',minX:x-.17,maxX:x+.17,minZ:z-.17,maxZ:z+.17,minY:y-.12,maxY:y+3.7});}
+ // Populate actual existing yards with original licensed/own street modules
+ // and small verge gardens. Preserve every pre-existing plot, doorstep and
+ // footpath, and reject full visible model extents—not just centre points.
+ const archProps=[],collides=(a,b,m=.28)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m;
+ for(const [idx,h] of homes.entries()){
+  if(h.kind!=='shop'&&idx%3!==0)continue;
+  const model=h.kind==='shop'?idx%2?'TeaCart':'Crates':idx%2?'ScooterRed':'ScooterBlue',scale=model==='TeaCart'?.80:model==='Crates'?.85:1;
+  for(const sign of [idx%2?1:-1,idx%2?-1:1]){
+   const x=h.x+sign*(h.w+2.0),z=h.z+h.face*1.3,y=Math.max(heightAt(x,z),grade(x,z)-.426)+.025-BAZAAR_PROP_EXTENTS[model][0][1]*scale,p={id:'east-front-prop-'+idx,model,x,y,z,yaw:h.yaw,scale},b=bazaarPropEnvelope(p);
+   if(solids.some(q=>collides(b,q,.38)))continue;
+   let safe=true;for(let px=b.minX-.2;px<=b.maxX+.21&&safe;px+=.35)for(let pz=b.minZ-.2;pz<=b.maxZ+.21;pz+=.35)if(base.waterAt(px,pz,.3)||sample(px,pz)||localRoadNear(px,pz,.3)){safe=false;break;}
+   if(!safe)continue;archProps.push(p);solids.push({...b,id:p.id,kind:'village-front-prop'});break;
+  }
+ }
+ // Real greenery in previously vacant, broad block interiors—never against
+ // traffic lanes or door ramps. The existing tree instance system owns LOD.
+ for(let xi=0;xi<3;xi++)for(let zi=0;zi<2;zi++)for(const dx of [10,70]){const x=X[xi]+dx,z=Z[zi]+32,y=heightAt(x,z),id='east-village-interior-grove-'+xi+':'+zi+':'+dx;if(sample(x,z)||localRoadNear(x,z,1)||solids.some(b=>inside(b,x,z,2.0))||base.waterAt(x,z,1))continue;props.push({id,x,z,y,kind:'tree'});solids.push({id,kind:'tree',minX:x-.26,maxX:x+.26,minZ:z-.26,maxZ:z+.26,minY:y,maxY:y+9});}
  // Nearby resident routes explicitly use only surveyed sidewalk/market floor.
  for(let j=0;j<3;j++)for(let xi=0;xi<3;xi++){const z=Z[j]+(j===2?-4.45:4.45),points=[];for(let x=X[xi]+10;x<=X[xi+1]-10;x+=2){const q=sample(x,z);if(q?.kind==='sidewalk')points.push({x,z,y:q.y});}if(points.length>12)walkerPaths.push({id:'east-village-walk-'+j+':'+xi,points});}
  const maxCut=Math.max(...Array.from({length:17},(_,i)=>S.minX+i*17.5).flatMap(x=>Array.from({length:11},(_,j)=>Math.abs(heightAt(x,S.minZ+j*16.8)-base.heightAt(x,S.minZ+j*16.8)))));if(maxCut>3)return null;
  const profile={...base,heightAt,roadAt(x,z,opts){const p=sample(x,z,false),a=base.roadAt?.(x,z,opts);return p&&(!a||p.y>=a.y)?p:a||null},surfaceAt(x,z,opts={}){const p=sample(x,z),a=base.surfaceAt?.(x,z,opts);if(p&&(!a||a.kind==='ground'||p.y>=a.y)&&(!Number.isFinite(opts.priorY)||Math.abs(opts.priorY-p.y)<.75))return p;return a?.kind==='ground'?{...a,y:heightAt(x,z)}:a},continentSample(x,z){return {...base.continentSample(x,z),height:heightAt(x,z)}},capitalDevelopmentNear:(x,z,r=0)=>developmentNear(x,z,r)||!!base.capitalDevelopmentNear?.(x,z,r),continentalRoadNear:(x,z,r=0)=>localRoadNear(x,z,r)||!!base.continentalRoadNear?.(x,z,r),groundMaterialAt(x,z){return sample(x,z)?.material||base.groundMaterialAt(x,z)},placeFlight(p,c=2.6){const q=base.placeFlight(p,c),y=Math.max(q.y,heightAt(p.x,p.z)+c,(sample(p.x,p.z)?.y??-Infinity)+c);return{...q,y,height:Math.max(q.height??y,y)}}};
  function nearestRoad(p){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*H*.5*side,z=q.z-q.dx*H*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:q.id,lane:{road:{kind:'collector'}}};}
- return {profile,paths,mapPaths:paths,approaches,footways,walkerPaths,parts,homes,market,props,solids,grade,sample,localSample:sample,localRoadNear,developmentNear,nearestRoad,zoneAt:(x,z)=>inside(S,x,z)?S:null,stats:{roads:paths.length,connections:approaches.length,roadLength:paths.reduce((n,p)=>n+p.at(-1).d,0),homes:homes.length,shops:homes.filter(p=>p.kind==='shop').length,sourceModels:new Set(homes.map(p=>p.model)).size,walkways:footways.length,marketStalls:4,dryChecks,maxGrade,maxCut,physicalTriangles:parts.road.length+parts.walk.length}};
+ return {profile,paths,mapPaths:paths,approaches,footways,walkerPaths,parts,homes,market,props,archProps,solids,grade,sample,localSample:sample,localRoadNear,developmentNear,nearestRoad,zoneAt:(x,z)=>inside(S,x,z)?S:null,stats:{roads:paths.length,connections:approaches.length,roadLength:paths.reduce((n,p)=>n+p.at(-1).d,0),homes:homes.length,shops:homes.filter(p=>p.kind==='shop').length,sourceModels:new Set(homes.map(p=>p.model)).size,walkways:footways.length,marketStalls:4,frontProps:archProps.length,dryChecks,maxGrade,maxCut,physicalTriangles:parts.road.length+parts.walk.length}};
 }
