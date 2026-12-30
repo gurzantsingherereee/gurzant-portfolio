@@ -16,22 +16,23 @@ export function countryRoutePoints(){
  const points=[];for(const curve of curves){curve.arcLengthDivisions=800;curve.updateArcLengths();const length=curve.getLength(),n=Math.ceil(length/STEP);for(let i=points.length?1:0;i<=n;i++){const v=curve.getPointAt(i/n);const p=points.at(-1);points.push({x:v.x,z:v.y,d:p?p.d+Math.hypot(v.x-p.x,v.y-p.z):0});}}
  return points;
 }
-export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),routeId=COUNTRY_CORRIDOR_ID,cutFade=null,terminalTurnaround=true}={}){
+export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),routeId=COUNTRY_CORRIDOR_ID,cutFade=null,terminalTurnaround=true,bridgeSection=null}={}){
  if(!base?.heightAt||!base?.waterAt||!cedar?.sample)return null;
  const last=points.at(-1),length=last.d,first=points[0],start=cedar.sample(first.x,first.z)?.y;if(!Number.isFinite(start))return null;
- const sections=[];let dryChecks=0;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
+ const sections=[];let dryChecks=0,wetChecks=0,bridgeRows=0,maxBridgeLift=0;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
   // At sampled full carriageway & cut width, refuse an unplanned wet crossing.
-  for(const o of [-22,-9,0,9,22]){const x=p.x+dz*o,z=p.z-dx*o;if(base.waterAt(x,z,2))return null;dryChecks++;}
+  const bridgeY=bridgeSection?.(p,{dx,dz,base});const bridged=Number.isFinite(bridgeY);if(bridged)bridgeRows++;
+  for(const o of [-22,-9,0,9,22]){const x=p.x+dz*o,z=p.z-dx*o,w=base.waterAt(x,z,2);if(w){if(!bridged||w.kind!=='river'||!Number.isFinite(w.level)||bridgeY-w.level<17)return null;wetChecks++;}else dryChecks++;}
   const natural=base.heightAt(p.x,p.z);if(!Number.isFinite(natural))return null;
-  let target=natural+.62;
+  let target=bridged?bridgeY:natural+.62;
   if(p.d<42){target=mix(start+.16,target,smooth(p.d/42));for(const o of [-HALF,-HALF/2,0,HALF/2,HALF]){const q=cedar.sample(p.x+dz*o,p.z-dx*o);if(q)target=Math.max(target,q.y+.055);}}
-  sections.push({...p,dx,dz,natural,y:target});
+  sections.push({...p,dx,dz,natural,y:target,...(bridged?{bridge:true,bridgeY}:{} )});
  }
  // Explicit bounded grade both directions, followed by smoothing of the
  // vertical curve. End surveyed dry canyon remains the natural approach.
  for(let pass=0;pass<4;pass++){for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i],g=(b.d-a.d)*MAX_GRADE;b.y=clamp(b.y,a.y-g,a.y+g);}for(let i=sections.length-2;i>0;i--){const a=sections[i],b=sections[i+1],g=(b.d-a.d)*MAX_GRADE;a.y=clamp(a.y,b.y-g,b.y+g);}}
  for(let pass=0;pass<2;pass++){const h=sections.map(p=>p.y);for(let i=1;i<sections.length-1;i++)if(sections[i].d>45&&length-sections[i].d>35)sections[i].y=(h[i-1]+h[i]*2+h[i+1])/4;}
- let maxGrade=0,maxCut=0;for(let i=0;i<sections.length;i++){const p=sections[i];maxCut=Math.max(maxCut,Math.abs(p.y-p.natural));if(i)maxGrade=Math.max(maxGrade,Math.abs(p.y-sections[i-1].y)/(p.d-sections[i-1].d));p.left={x:p.x+p.dz*HALF,z:p.z-p.dx*HALF,y:p.y};p.right={x:p.x-p.dz*HALF,z:p.z+p.dx*HALF,y:p.y};}
+ let maxGrade=0,maxCut=0;for(let i=0;i<sections.length;i++){const p=sections[i];if(p.bridge){maxBridgeLift=Math.max(maxBridgeLift,p.y-p.natural);if(Math.abs(p.y-p.bridgeY)>.35||p.y<p.natural+.025||maxBridgeLift>48)return null;}else maxCut=Math.max(maxCut,Math.abs(p.y-p.natural));if(i)maxGrade=Math.max(maxGrade,Math.abs(p.y-sections[i-1].y)/(p.d-sections[i-1].d));p.left={x:p.x+p.dz*HALF,z:p.z-p.dx*HALF,y:p.y};p.right={x:p.x-p.dz*HALF,z:p.z+p.dx*HALF,y:p.y};}
  if(maxGrade>.105||maxCut>10)return null;
  const terminal=sections.at(-1),radius=terminalTurnaround?8:6,ring=Array.from({length:32},(_,i)=>({x:terminal.x+Math.cos(i*Math.PI/16)*radius,z:terminal.z+Math.sin(i*Math.PI/16)*radius,y:terminal.y+.008})),endTris=terminalTurnaround?ring.map((a,i)=>[{...terminal,y:terminal.y+.008},a,ring[(i+1)%ring.length]]):[[terminal.left,terminal.right,{...terminal.left,x:terminal.left.x+terminal.dx*4,z:terminal.left.z+terminal.dz*4}],[terminal.right,{...terminal.left,x:terminal.left.x+terminal.dx*4,z:terminal.left.z+terminal.dz*4},{...terminal.right,x:terminal.right.x+terminal.dx*4,z:terminal.right.z+terminal.dz*4}]];
  for(const q of ring)if(base.waterAt(q.x,q.z,2))return null;
@@ -72,7 +73,7 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
  const profile={...base,heightAt,roadAt(x,z,opts){const q=sample(x,z),a=base.roadAt?.(x,z,opts);return q&&(!a||q.y>=a.y)?q:a||null;},surfaceAt(x,z,opts={}){const q=sample(x,z),a=base.surfaceAt?.(x,z,opts);if(q&&(!a||q.y>=a.y)&&(!Number.isFinite(opts.priorY)||Math.abs(q.y-opts.priorY)<.75))return q;if(a&&a.kind!=='ground')return a;return a?{...a,y:heightAt(x,z)}:null;},continentSample(x,z){const q=base.continentSample(x,z);return{...q,height:heightAt(x,z)};},continentalRoadNear:(x,z,r=0)=>roadNear(x,z,r)||!!base.continentalRoadNear?.(x,z,r),capitalDevelopmentNear:(x,z,r=0)=>roadNear(x,z,r+9*smooth((Math.hypot(x-terminal.x,z-terminal.z)-16)/25))||!!base.capitalDevelopmentNear?.(x,z,r),groundMaterialAt(x,z){return sample(x,z)?'asphalt':base.groundMaterialAt?.(x,z)||'grass'},placeFlight(p,clearance=2.6){const q=base.placeFlight(p,clearance),h=Math.max(q.y,heightAt(p.x,p.z)+clearance,(sample(p.x,p.z)?.y??-Infinity)+clearance);return{...q,y:h,height:Math.max(q.height??h,h)}}};
  function nearestRoad(p){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*HALF*.5*side,z=q.z-q.dx*HALF*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:routeId,lane:{road:{kind:'expressway'}}};}
  const mapPaths=[sections];
- return {profile,sections,chunks,terminalChunk,endTris,terminal,sample,roadNear,nearestRoad,nearest,mapPaths,length,stats:{length,sections:sections.length,chunks:chunks.size,maxGrade,maxCut,dryChecks,waterCrossings:0}};
+ return {profile,sections,chunks,terminalChunk,endTris,terminal,sample,roadNear,nearestRoad,nearest,mapPaths,length,stats:{length,sections:sections.length,chunks:chunks.size,maxGrade,maxCut,dryChecks,waterCrossings:wetChecks?1:0,...(bridgeSection?{wetChecks,bridgeRows,maxBridgeLift}:{})}};
 }
 function geom(tris,ox,oz){const p=[],uv=[];for(const [a,b,c] of tris){for(const q of (b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b]){p.push(q.x-ox,q.y,q.z-oz);uv.push(q.x/4,q.z/4)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function createCountryCorridor(scene,{base,cedar,material=null,plan:providedPlan=null,rootName='AIR Cedar–Sandstone streamed physical country road',destination=COUNTRY_CORRIDOR_END}={}){const plan=providedPlan||planCountryCorridor(base,cedar);if(!plan)return null;const root=new T.Group();root.name=rootName;scene.add(root);const source=material?.isMaterial?material:material?.material?.isMaterial?material.material:null,road=source||new T.MeshStandardMaterial({color:0x383a3b,roughness:.95}),white=new T.MeshStandardMaterial({color:0xe6e3d6,roughness:1}),yellow=new T.MeshStandardMaterial({color:0xd5b75a,roughness:1});const live=new Map();let lastKey='',built=0,removed=0,disposed=false;
