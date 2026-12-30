@@ -65,10 +65,11 @@ export function planCapitalArchitecture(plots,profile){
  for(const plot of plots||[]){
   const lot=plot.bounds||plot,{x,z}=plot,yaw=plot.yaw||0,id=String(plot.id),kind=palettes[plot.kind]?plot.kind:'residential';
   if(!finitePoint(plot)||![lot.minX,lot.maxX,lot.minZ,lot.maxZ,yaw].every(Number.isFinite)){skipped.push({id,reason:'invalid lot'});continue}
-  const options=palettes[kind],model=options[Math.floor(hash(id+'model')*options.length)],m=CITY_INFILL_MODELS[model];
+  const options=palettes[kind],model=CITY_INFILL_MODELS[plot.architectureModel]?plot.architectureModel:options[Math.floor(hash(id+'model')*options.length)],m=CITY_INFILL_MODELS[model];
   const sx=Math.abs(Math.cos(yaw))*(m.max[0]-m.min[0])+Math.abs(Math.sin(yaw))*(m.max[2]-m.min[2]),sz=Math.abs(Math.sin(yaw))*(m.max[0]-m.min[0])+Math.abs(Math.cos(yaw))*(m.max[2]-m.min[2]);
   const fitX=2*Math.min(x-lot.minX,lot.maxX-x)-1.1,fitZ=2*Math.min(z-lot.minZ,lot.maxZ-z)-1.1;
-  const scale=Math.min(.87+hash(id+'scale')*.23,fitX/sx,fitZ/sz);
+  const targetScale=Number.isFinite(plot.architectureScale)?Math.min(1.35,plot.architectureScale):.87+hash(id+'scale')*.23;
+  const scale=Math.min(targetScale,fitX/sx,fitZ/sz);
   if(!Number.isFinite(scale)||scale<.55){skipped.push({id,reason:'lot too small'});continue}
   const {px,pz,bounds}=relativeEnvelope(model,yaw,scale,x,z);
   if(colliders.some(b=>overlap(b,bounds,.6))){skipped.push({id,reason:'overlap'});continue}
@@ -82,7 +83,7 @@ export function planCapitalArchitecture(plots,profile){
   if(top-bottom>1.85){skipped.push({id,reason:'excessive grade'});continue}
   const collider={...bounds,minY:bottom,maxY:y+m.max[1]*scale,id:'capital-architecture:'+id};
   placements.push({id,kind,model,x:px,y,z:pz,yaw,scale,lotX:x,lotZ:z,h:m.max[1]*scale,
-    ...(model.startsWith('EastBank')?{kit:'east-bank-towers'}:{})});
+    ...(plot.architectureDistrict?{architectureDistrict:plot.architectureDistrict}:{}),...(model.startsWith('EastBank')?{kit:'east-bank-towers'}:{})});
   colliders.push(collider);
   foundations.push({x:(bounds.minX+bounds.maxX)/2,z:(bounds.minZ+bounds.maxZ)/2,minY:bottom,maxY:top,w:bounds.maxX-bounds.minX,d:bounds.maxZ-bounds.minZ,tint:hash(id+'stone')});
  }
@@ -139,7 +140,17 @@ export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=n
   plinth.frustumCulled=false;plinth.count=0;plinth.visible=false;plinth.castShadow=false;plinth.receiveShadow=current!=='low';
   plinth.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(plinth);lastKey='';
   renderer=createCityInfill(root,placements,current==='low',{deferKits:true,load,loadTower,selectionPolicy});loads++;
-  parkPlan=parkPlan||planCapitalPark({plots:plots||[],architecture:plan,profile,groundAt:terrainSampler(profile)});if(parkPlan.sites.length)park=createCapitalPark(root,parkPlan,current);
+  // Cedar's surveyed central park/station/civic parcels are owned by its
+  // civic layout. Legacy capital park selection must never scatter extra
+  // trees, shrubs or hidden trunk colliders across those reserved footprints.
+  if(!parkPlan){
+   const civicOwned=new Set((plots||[]).filter(p=>p.civicLandscapeOwned).map(p=>String(p.id)));
+   if(civicOwned.size){const oldColliders=colliders.filter((_,i)=>!civicOwned.has(placements[i].id)),oldPlots=(plots||[]).filter(p=>!p.civicLandscapeOwned);
+    const oldBounds=oldColliders.reduce((b,c)=>({minX:Math.min(b.minX,c.minX),maxX:Math.max(b.maxX,c.maxX),minZ:Math.min(b.minZ,c.minZ),maxZ:Math.max(b.maxZ,c.maxZ)}),{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
+    parkPlan=oldColliders.length?planCapitalPark({plots:oldPlots,architecture:{...plan,colliders:oldColliders,bounds:oldBounds},profile,groundAt:terrainSampler(profile)}):{sites:[],bounds:oldBounds,grassAllowed:()=>false};
+   }else parkPlan=planCapitalPark({plots:plots||[],architecture:plan,profile,groundAt:terrainSampler(profile)});
+  }
+  if(parkPlan.sites.length)park=createCapitalPark(root,parkPlan,current);
  }
  function release(){
   if(!renderer)return;

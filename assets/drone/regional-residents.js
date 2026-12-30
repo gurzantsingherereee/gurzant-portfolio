@@ -2,6 +2,7 @@
 // No national actor simulation. A resident is collidable and interactable only
 // after the original GLB and skeletal animations have successfully mounted.
 import * as T from 'three';
+import {planCedarWalkRoutes,cedarWalkPoint,cedarResidentFloor,advanceCedarWalker} from './cedar-life-routes.js';
 import {createHumanUpgrader} from './rocketbox-human.js';
 
 const CELL=48,EDGE=840,HUMAN_RADIUS=.38;
@@ -62,26 +63,34 @@ export function regionalResidentCandidates(player,tier,{profile,settlements=[],f
  }
  return out.sort((a,b)=>distance(a,player)-distance(b,player)||a.id.localeCompare(b.id));
 }
-export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=()=>[],hasTileAt=()=>false,features=()=>null,upgraderFactory=createHumanUpgrader}={}){
+export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=()=>[],hasTileAt=()=>false,features=()=>null,cedar=null,upgraderFactory=createHumanUpgrader}={}){
  if(!profile?.waterAt||!profile?.heightAt)throw TypeError('Regional profile required');
  const root=new T.Group();root.name='AIR local regional Rocketbox residents';scene.add(root);
  let current=quality(tier),lastSelect=-Infinity,lastPose=-Infinity,last=-Infinity,lastPlayer=null,closed=false,ox=0,oz=0;
+ let cedarPaths=null;
  const active=new Map(),stats={residents:0,loading:0,walkers:0,tier:current};
  // Only real human source; dummy handle is detached and cannot be drawn.
  const upgrader=upgraderFactory({lite:true,limit:budgets.high.count});
  const actual=a=>!!a.obj.userData.character.realMesh?.parent;
  const fields=()=>features()?.layout?.fields||[];
  function context(){return {profile,nearObstacles,hasTileAt,fields:fields()};}
+ function cedarContext(){return {cedar,nearObstacles,hasTileAt};}
+ function floor(a){return a.cedarPath?cedarResidentFloor(cedar,a.x,a.z,cedarContext()):residentFloor(a.x,a.z,context());}
+ function townCandidates(p){if(!cedar?.developmentNear?.(p.x,p.z,90))return [];cedarPaths??=planCedarWalkRoutes(cedar);const b=budgets[current],rows=[];
+  for(const path of cedarPaths){let best=null;for(let d=1;d<path.length;d+=3){const q=cedarWalkPoint(path,d),r=distance(q,p);if(r<3.6||r>b.radius||best&&r>=best.range)continue;const y=cedarResidentFloor(cedar,q.x,q.z,cedarContext());if(y===null)continue;best={id:path.id,roleKey:path.roleKey,name:path.name,role:path.role,variant:path.variant,x:q.x,y,z:q.z,home:{x:q.x,y,z:q.z},phase:.5+d*.08,yaw:q.yaw,speed:0,cedarPath:path,walkAlong:d,walkDir:1,dwell:0,range:r};}if(best)rows.push(best);}
+  return rows;
+ }
  function clear(){upgrader.setActive([]);for(const a of active.values())a.obj.removeFromParent();active.clear();root.visible=false;Object.assign(stats,{residents:0,loading:0,walkers:0,tier:current});}
  function spawn(a){const obj=new T.Group(),mesh=new T.Group();mesh.visible=false;const ch={mesh,animate:()=>{},variant:a.variant};obj.userData.character=ch;obj.name=a.role+' · game fiction';obj.position.set(a.x-ox,a.y,a.z-oz);obj.rotation.y=a.yaw;root.add(obj);return {...a,obj};}
  function choose(p,t){
   ox=Math.floor(p.x/CELL)*CELL;oz=Math.floor(p.z/CELL)*CELL;root.position.set(ox,0,oz);
   for(const a of active.values())a.obj.position.set(a.x-ox,a.y,a.z-oz);
   const f=features(),settlements=[...(f?.layout?.settlements||[]),...(f?.layout?.cottages||[]).map(c=>({id:c.bounds.id,biome:'farmland',x:c.x,z:c.z,items:[{...c,model:'HarvestCottage'}]}))],rows=regionalResidentCandidates(p,current,{...context(),settlements,settlementReady:s=>s.items.some(q=>homeModel(q)&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
+  rows.push(...townCandidates(p));
   const b=budgets[current],validRows=new Map(rows.map(a=>[a.id,a]));
   // Keep existing nearby residents even when the player approaches their
   // anchor. Their current feet still must remain on loaded clear ground.
-  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&residentFloor(a.x,a.z,context())!==null&& (a.roleKey==='forest-guard'||settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
+  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&floor(a)!==null&& (a.cedarPath||a.roleKey==='forest-guard'||settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
   for(const a of retained)validRows.set(a.id,a);
   const picks=[...validRows.values()].sort((a,b)=>distance(a,p)-distance(b,p)||a.id.localeCompare(b.id)).slice(0,b.count),ids=new Set(picks.map(a=>a.id));
   for(const [id,a] of active)if(!ids.has(id)){active.delete(id);a.obj.removeFromParent();}
@@ -93,6 +102,7 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
   const angle=t*.19+a.phase,target={x:a.home.x+Math.cos(angle)*3.2,z:a.home.z+Math.sin(angle)*3.2};
   // Stop when the visitor walks up to speak; face them naturally.
   if(distance(a,p)<3.2&&Math.abs(a.y-p.y)<2){a.yaw=Math.atan2(a.x-p.x,a.z-p.z);}
+  else if(dt>0&&a.cedarPath){Object.assign(a,advanceCedarWalker(a,dt,p,{...cedarContext(),peers:[...active.values()]}));}
   else if(dt>0){
    const heading=Math.atan2(target.z-a.z,target.x-a.x),travel=Math.min(.85*dt,distance(a,target));
    for(const shift of [0,.45,-.45,.9,-.9]){

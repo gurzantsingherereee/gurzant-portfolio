@@ -23,6 +23,9 @@ export const RESIDENT_ROLES=Object.freeze([
  role('fisherman','Fisherman','ambient',['#537d98','#858d65','#ad854f'],['Sat Sri Akal! Main fictional fisherman hoon.','Waterfront ki light alag mood banati hai.','Paani mein reflection observe karo.','Phir se milkar achha laga.','Aaj shoreline ki taraf ghoomna.'],['Lake aur coast ki scenery explore karo.','Photo Mode se ek view frame karo.'],'Waterfront detail'),
  role('desert-artisan','Stone artisan','chai',['#cbb18a','#a88a62','#ded0ad'],['Namaste! Main fictional sandstone artisan hoon.','Pathar ke arches aur sunlight ko dekho.','Jali ka shadow har samay badalta hai.','Phir mile, welcome.','Aaj court ke sandstone rang notice karo.'],['Sandstone ki arch aur relief detail dekho.','Photo Mode mein courtyard ko frame karo.'],'Sandstone craft'),
  role('desert-host','Courtyard host','curator',['#d5ba8b','#b69a79','#a7a17b'],['Namaste! Chhaon mein aaram karo.','Thandi hawa ke liye courtyard khula rakha hai.','Ghar ki jali se roshni filter hoti hai.','Welcome back!','Aaj alag shadow dekho.'],['Ghar ke architectural details observe karo.','Dhoop aur chhaon ke contrast ko dekho.'],'Climate and architecture'),
+ role('cedar-market','Market guide','curator',['#687965','#a19e7e','#a27666'],['Namaste! Main fictional Cedar market guide hoon.','Market ki shelves aur packaging ka focal point dekho.','Product display mein hierarchy zaroori hai.','Phir mile, welcome.','Aaj ek local storefront dekho.'],['Real campaigns Work page mein milenge.','Cedar market ke paved footpath se explore karo.'],'Market storytelling'),
+ role('cedar-commuter','Cedar commuter','post',['#81746b','#627e8a','#b6a68a'],['Namaste! Main fictional Cedar commuter hoon.','Yahan shehar ka safar connected roads par hota hai.','Station aur town ko footpath se explore karo.','Phir aaye, achha laga.','Aaj ek naya nazariya dekho.'],['Portfolio Work page par original designs dekho.','Connected roads aur station access dekho.'],'Connected travel'),
+ role('cedar-park','Park keeper','chai',['#7d9169','#a88a65','#899c82'],['Sat Sri Akal! Main fictional park keeper hoon.','Pedon ke beech ka negative space dekho.','Natural shade aur texture design ko inspire karte hain.','Phir mile!','Aaj park ki roshni dekho.'],['Original creative portfolio se colours compare karo.','Park aur town ke footpaths par walk karo.'],'Green public spaces'),
  role('forest-guard','Forest guard','photographer',['#647c55','#868d62','#ad9678'],['Sat Sri Akal! Main fictional forest guard hoon.','Wildlife ko shaanti se door se dekho.','Jaanwar ko chase karne ki zaroorat nahi.','Phir mile, achha laga.','Aaj wildlife journal try kar sakte ho.'],['Woodland observer ke paas virtual photo journal hai.','Forest paths par scenery enjoy karo.'],'Respectful observation')
 ]);
 const profiles=new Map(RESIDENT_ROLES.map(o=>[o.key,o]));
@@ -34,7 +37,7 @@ export function walkerIdentity(index,part=0){
 }
 const validChoice=new Set(['work','city']),validState=new Set(['friendly','focused','reflective']);
 const baseIds=new Set(RESIDENTS.map(r=>r.id));
-const regionalId=id=>typeof id==='string'&&/^regional-resident:-?\d{1,5}:-?\d{1,5}:[012]$/.test(id);
+const regionalId=id=>typeof id==='string'&&(/^regional-resident:-?\d{1,5}:-?\d{1,5}:[012]$/.test(id)||/^cedar-resident:(market|station|park)$/.test(id));
 const validKey=id=>typeof id==='string'&&(baseIds.has(id)||/^transit-walker-\d{1,3}-[01]$/.test(id)||regionalId(id));
 const own=(o,k)=>Object.hasOwn(o,k);
 const record=o=>o&&typeof o==='object'&&!Array.isArray(o);

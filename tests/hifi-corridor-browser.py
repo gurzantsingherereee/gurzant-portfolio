@@ -42,6 +42,8 @@ try:
         
         if a.place=='north-connector':
             pg.wait_for_function(r"()=>{const m=document.querySelector('[data-air-debug]')?.textContent.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return m&&Number(m[3])<-1150}",timeout=90000)
+        if a.place=='cedar-junction':
+            pg.wait_for_function(r"()=>{const m=document.querySelector('[data-air-debug]')?.textContent.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return m&&Number(m[1])>610&&Number(m[1])<930&&Number(m[3])<-1060&&Number(m[3])>-1260}",timeout=90000)
         pg.wait_for_timeout(3000);report['arrival']=pg.locator('[data-air-debug]').text_content();print('arrival',report['arrival'],flush=True)
         pg.screenshot(path=str(Path(a.out)/'arrival.png'),timeout=45000)
         pg.locator('[data-menu]').click(force=True);pg.locator('[data-ride]').click(force=True);pg.locator('[data-ride-id=walk]').click(force=True);pg.wait_for_timeout(3000)

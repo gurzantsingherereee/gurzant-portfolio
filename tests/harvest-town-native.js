@@ -1,0 +1,16 @@
+import * as T from 'three';
+import {createContinentalTerrain,createContinentalProfile} from '../assets/drone/planning/continental-terrain.js';
+import {createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {HARVEST_VILLAGE as SITE} from '../assets/drone/harvest-village-site.js';
+import {createHarvestTown} from '../assets/drone/harvest-town.js';import {createRegionalFeatureStream} from '../assets/drone/regional-feature-stream.js';
+import {withFloatingOrigin} from '../assets/drone/world-origin.js';
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1000,650);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#c3d5d9');scene.fog=new T.Fog('#c3d5d9',300,1300);
+scene.add(new T.HemisphereLight('#e2eef7','#b7a27e',2));const sun=new T.DirectionalLight('#ffe1a9',2.6);sun.position.set(80,50,30);scene.add(sun);
+const profile=createContinentalProfile(createOrganicTerrainProfile(ORGANIC_CITY)),terrain=createContinentalTerrain(scene,{profile,tier:'low'}),town=createHarvestTown(scene,{profile,tier:'low',physicalTileAt:terrain.physicalTileAt}),old=createRegionalFeatureStream(scene,{profile,tier:'low',nearObstacles:terrain.nearPlannedObstacles,hasTileAt:terrain.hasTileAt});
+const y=profile.heightAt(SITE.x,SITE.z),start={x:SITE.x,z:SITE.z-70,y:y+10};
+for(let i=0;i<55;i++){terrain.prepare(start,{frameToken:i});terrain.update(start,{frameToken:i})}old.update(SITE);town.update(start);await Promise.all([old.ready,town.ready]);
+const camera=new T.PerspectiveCamera(64,1000/650,.075,1600);
+const views={aerial:[110,115,100,0,0,-33],town:[31,18,-89,0,0,-105],square:[8,2.8,-86,0,1,-106],road:[43,3.2,-92,43,1.8,-128],village:[-12,5,14,0,0,-38]};
+window.townSample=(view,tier='low')=>{const v=views[view];town.setTier(tier);camera.position.set(SITE.x+v[0],y+v[1],SITE.z+v[2]);camera.lookAt(SITE.x+v[3],y+v[4],SITE.z+v[5]);withFloatingOrigin(scene,camera,()=>renderer.render(scene,camera));return{calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,error:renderer.getContext().getError(),town:town.stats,old:old.stats}};
+window.townReady=true;

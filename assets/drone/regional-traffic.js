@@ -2,6 +2,7 @@
 // Never place traffic on survey-only continental corridors. Existing city
 // traffic remains separate. Each route is accepted only after wheel/body survey.
 import * as T from 'three';
+import {cedarTrafficCircuits} from './cedar-life-routes.js';
 import {createFleetVisuals} from './vehicle-assets.js';
 import {FLEET_BODY_BOUNDS,FLEET_VARIANTS,trafficVariant} from './fleet-visuals.js';
 import {fitVehicleGrounding} from './vehicle-grounding.js';
@@ -67,9 +68,9 @@ function* surveyedRoute(id,center,dir,offset,closed,sample,underRoad,cornerRadiu
  for(const variant of variants){let safe=true;for(let i=0,n=Math.ceil(path.length/.7);i<=n;i++){probes++;if(probes%24===0)yield null;if(!fitPose(poseAt(path,path.length*i/n),variant,sample,underRoad)){safe=false;break}}if(safe)accepted.push(variant);}
  if(!accepted.length)return null;return {...path,variants:accepted,probes};
 }
-function* scanRegionalTraffic({highway,capitalExpansion,sample=capitalExpansion?.sample||highway?.sample,focus=null}={}){
+function* scanRegionalTraffic({highway,capitalExpansion,cedar=null,sample=cedar?.sample||capitalExpansion?.sample||highway?.sample,focus=null}={}){
  if(!highway?.sections||typeof sample!=='function')return;
- const jobs=[],loop=highway.loop,add=(id,center,width,closed)=>{for(const dir of [1,-1])jobs.push({id,center,width,closed,dir});};
+ const jobs=[],loop=highway.loop,add=(id,center,width,closed,fallback=[])=>{for(const dir of [1,-1])jobs.push({id,center,width,closed,dir,fallback});};
  if(loop){
   const rejoin=loop.rejoin,terminal=highway.last;
   const main=[...sectionBetween(highway.sections,rejoin,terminal),...loop.sections,rejoin];
@@ -90,9 +91,17 @@ function* scanRegionalTraffic({highway,capitalExpansion,sample=capitalExpansion?
    const inner=plan.paths?.[1];if(inner?.length>15)add(i?'east-gardens-cross-circuit':'north-quarter-cross-circuit',[...inner,...sectionBetween(outer,inner.at(-1),inner[0])],6.8,true);
   }
  }
+ for(const c of cedarTrafficCircuits(cedar,capitalExpansion))add(c.id,c.points,c.width,c.closed,c.fallback);
  if(valid(focus)){const cost=j=>Math.min(...j.center.filter((p,i)=>i%6===0).map(p=>distance(focus,p)));jobs.sort((a,b)=>cost(a)-cost(b));}
- const underRoad=(x,z)=>{const a=highway.sample(x,z),b=capitalExpansion?.localSample(x,z,false);return a&&b?a.y>b.y?a:b:a||b};
- for(const job of jobs){let r=null;for(const c of [4.1,3.3,4.9]){r=yield* surveyedRoute(job.id,job.center,job.dir,job.width/4,job.closed,sample,underRoad,c);if(r)break;}if(r)yield r;}
+ const underRoad=(x,z)=>[highway.sample(x,z),capitalExpansion?.localSample(x,z,false),cedar?.localSample(x,z,false)].filter(q=>q?.kind==='road').sort((a,b)=>b.y-a.y)[0]||null;
+ for(const job of jobs){let r=null;for(const center of [job.center,...job.fallback]){for(const c of [4.1,3.3,4.9]){r=yield* surveyedRoute(job.id,center,job.dir,job.width/4,job.closed,sample,underRoad,c);if(r)break;}if(r)break;}if(r)yield r;}
+}
+function* scanHarvestTraffic(town,sample,underRoad){
+ if(!town?.plan?.roads)return;
+ for(const [i,road] of town.plan.roads.entries()){
+  if(!road.closed)continue;const center=town.mapPaths?.[i];if(!center?.length)continue;
+  for(const dir of [1,-1]){const r=yield* surveyedRoute(road.id,center,dir,road.width/4,true,sample,underRoad,4.1);if(r)yield r;}
+ }
 }
 export function planRegionalTraffic(options){return [...scanRegionalTraffic(options)].filter(Boolean);}
 function hull(p,variant){const f=FLEET_BODY_BOUNDS[variant],c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),pitch=Math.abs(p.pitch||0),roll=Math.abs(p.roll||0),raise=Math.sin(pitch)*f.l/2+Math.sin(roll)*f.w/2;
@@ -100,9 +109,9 @@ function hull(p,variant){const f=FLEET_BODY_BOUNDS[variant],c=Math.abs(Math.cos(
 }
 const overlap=(a,b,m=0)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m&&a.minY<b.maxY+.2&&a.maxY>b.minY-.2;
 const playerHull=p=>{const r=(p.rideMode==='walk'||p.walking===true)?.7:p.rideMode==='drone'?.55:2.45;return{minX:p.x-r,maxX:p.x+r,minZ:p.z-r,maxZ:p.z+r,minY:p.y-.5,maxY:p.y+1.8};};
-export function createRegionalTraffic(scene,{highway,capitalExpansion,sample=capitalExpansion?.sample||highway?.sample,tier:initial='low',nearObstacles=()=>[],insideCity=()=>false,existingVehicles=()=>[],visualFactory=createFleetVisuals}={}){
- const routes=[];let survey=null,surveyDone=false;const root=new T.Group();root.name='AIR physical regional traffic';scene.add(root);
- const underRoad=(x,z)=>{const a=highway?.sample(x,z),b=capitalExpansion?.localSample(x,z,false);return a&&b?a.y>b.y?a:b:a||b};
+export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null,harvestTown=null,sample=(x,z)=>harvestTown?.sample(x,z)||cedar?.sample(x,z)||capitalExpansion?.sample(x,z)||highway?.sample(x,z),tier:initial='low',nearObstacles=()=>[],insideCity=()=>false,existingVehicles=()=>[],visualFactory=createFleetVisuals}={}){
+ const routes=[];let survey=null,surveyDone=false,harvestSurvey=null,harvestDone=false;const root=new T.Group();root.name='AIR physical regional traffic';scene.add(root);
+ const underRoad=(x,z)=>[highway?.sample(x,z),capitalExpansion?.localSample(x,z,false),cedar?.localSample(x,z,false),harvestTown?.sample(x,z)].filter(q=>q?.kind==='road').sort((a,b)=>b.y-a.y)[0]||null;
  const visuals=visualFactory(),active=new Map(),stats={routes:0,active:0,real:0,stopped:0,draws:0,tier:tier(initial)};let current=tier(initial),closed=false,last=-Infinity,lastSelect=-Infinity,lastP=null,selection=0;
  function remove(a){active.delete(a.id);a.removed=true;clearVehicleDamage(a.obj);a.obj.removeFromParent();}
  function obstacles(p,r=24){return [...active.values()].filter(a=>distance(a.pose,p)<r+3).map(a=>({...a.box,id:a.id,kind:'regional vehicle'}));}
@@ -148,11 +157,17 @@ export function createRegionalTraffic(scene,{highway,capitalExpansion,sample=cap
  function update(p,t,{quality,heightAboveGround=0,force=false}={}){
   if(closed||!valid(p)||!Number.isFinite(t))return stats;if(quality)setTier(quality);const b=BUDGETS[current];
   if(insideCity(p.x,p.z)||heightAboveGround>b.height){for(const a of [...active.values()])remove(a);last=t;lastSelect=-Infinity;lastP=null;Object.assign(stats,{active:0,real:0,stopped:0,draws:0,tier:current});return stats;}
-  if(!surveyDone){
-   if(!survey){const all=[...(highway?.mapPaths||[]),...(capitalExpansion?.mapPaths||[])];if(!all.some(path=>path.some((q,i)=>i%10===0&&distance(p,q)<b.radius+45)))return stats;survey=scanRegionalTraffic({highway,capitalExpansion,sample,focus:p});}
+  const h=harvestTown?.destination,harvestNearby=!!h&&distance(p,h)<180,harvestLoaded=harvestNearby&&!!harvestTown.sample(h.x,h.z);
+  if(!surveyDone&&!harvestNearby){
+   if(!survey){const all=[...(highway?.mapPaths||[]),...(capitalExpansion?.mapPaths||[]),...(cedar?.mapPaths||[])];if(!all.some(path=>path.some((q,i)=>i%10===0&&distance(p,q)<b.radius+45)))return stats;survey=scanRegionalTraffic({highway,capitalExpansion,cedar,sample,focus:p});}
    const begin=performance.now();
    do{const q=survey.next();if(q.done){surveyDone=true;survey=null;break}if(q.value){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
   }
+  if(!harvestLoaded)for(const a of [...active.values()])if(a.r.id.startsWith('harvest-'))remove(a);
+  if(!harvestDone&&harvestLoaded){
+   harvestSurvey??=scanHarvestTraffic(harvestTown,sample,underRoad);
+   const begin=performance.now();do{const q=harvestSurvey.next();if(q.done){harvestDone=true;harvestSurvey=null;break}if(q.value&&!routes.some(r=>r.id===q.value.id)){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
+  }else if(!harvestLoaded&&!harvestDone){harvestSurvey=null;}
   if(lastP&&distance(lastP,p)>100){for(const a of [...active.values()])remove(a);lastSelect=-Infinity;}
   const dt=Number.isFinite(last)?clamp(t-last,0,.10):0;last=t;lastP={x:p.x,z:p.z};
   if(force||t-lastSelect>.55||t<lastSelect){select(p,b,t);lastSelect=t;}

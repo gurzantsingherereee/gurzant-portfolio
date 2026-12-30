@@ -3,6 +3,7 @@
 // existing regional streets; every train runs to the real terminus platform.
 import * as T from 'three';
 const Z=-1260,MIN=108,MAX=332,STOPS=[120,320],LANE=3,LENGTH=15,WIDTH=2.3,HEIGHT=2.6,PLAT=1.74,DWELL=7,TRAVEL=22,CYCLE=2*(DWELL+TRAVEL),DT=1.1;
+const DEFAULT_CONFIG=Object.freeze({Z,MIN,MAX,STOPS,TRAVEL,CYCLE});
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,mod=(x,n)=>((x%n)+n)%n;
 const inRect=(x,z,b,margin=0)=>x>=b.minX-margin&&x<=b.maxX+margin&&z>=b.minZ-margin&&z<=b.maxZ+margin;
 function box(x,y,z,w,h,d,kind='regional rail'){
@@ -66,15 +67,17 @@ export function planRegionalShuttle({profile,roadSample,solidBounds=[]}){
  return {railY,length:MAX-MIN,serviceLength:STOPS[1]-STOPS[0],bounds,stations,approaches,probes,minTerrainClearance:railY-top-.42};
 }
 function geometry(tris){const pos=[];for(const [a,b,c] of tris){const row=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b];for(const p of row)pos.push(p.x,p.y,p.z);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();return g}
-function stateAt(clock,lane){
+function stateAt(clock,lane,config=DEFAULT_CONFIG){
+ const {Z,STOPS,TRAVEL,CYCLE}=config;
  const offset=lane?CYCLE/2:0,u=mod(clock+offset,CYCLE),leg=u>=DWELL+TRAVEL?1:0,v=u-leg*(DWELL+TRAVEL),direction=leg?-1:1;
  const k=clamp((v-DWELL)/TRAVEL,0,1),f=k*k*(3-2*k),x=mix(STOPS[leg],STOPS[1-leg],f),station=v<DWELL?leg:null;
  const door=station===null?0:clamp(Math.min(v,DWELL-v)/.6,0,1);
  return {x,lane,z:Z+(lane?LANE:-LANE),yaw:direction===1?-Math.PI/2:Math.PI/2,direction,tangent:[direction,0,0],station,dwell:station!==null,door,clock,progress:k};
 }
-export function regionalTrainState(clock,lane,railY){return {...stateAt(clock,lane),y:railY}}
+export function regionalTrainState(clock,lane,railY,config=DEFAULT_CONFIG){return {...stateAt(clock,lane,config),y:railY}}
 export function planRegionalJourney(plan,spot,destination,clock){
  if(!plan||!spot||!Number.isFinite(clock))return null;
+ const config=plan.config||DEFAULT_CONFIG,{TRAVEL,CYCLE}=config;
  const a=plan.stations.find(s=>s.id===spot.station?.id),b=plan.stations.find(s=>s.id===destination||s.zone===destination);
  if(!a||!b||a===b)return null;
  let best=null;
@@ -82,7 +85,7 @@ export function planRegionalJourney(plan,spot,destination,clock){
   const off=lane?CYCLE/2:0,base=a.index*(DWELL+TRAVEL)-off,n=Math.floor((clock-base)/CYCLE);
   let dwellStart=base+n*CYCLE;if(clock>=dwellStart+DWELL-.65)dwellStart+=CYCLE;
   const boardAt=Math.max(clock,dwellStart+.65),departAt=dwellStart+DWELL,stopAt=departAt+TRAVEL,arriveAt=stopAt+.65;
-  const row={from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt,line:'regional-shuttle',railY:plan.railY};
+  const row={from:a,to:b,lane,boardAt,departAt,stopAt,arriveAt,line:'regional-shuttle',railY:plan.railY,config};
   if(!best||boardAt<best.boardAt)best=row;
  }
  return best;
@@ -90,15 +93,16 @@ export function planRegionalJourney(plan,spot,destination,clock){
 export function regionalJourneyPose(ride,clock){
  if(!ride||!Number.isFinite(clock))return null;
  const stage=clock<ride.boardAt?'waiting':clock>=ride.arriveAt?'arrived':'aboard';
- const train=regionalTrainState(Math.min(clock,ride.arriveAt),ride.lane,ride.railY),eye=1.85;
+ const train=regionalTrainState(Math.min(clock,ride.arriveAt),ride.lane,ride.railY,ride.config),eye=1.85;
  // Train front window view: camera points in actual direction of motion.
  const direction=ride.to.index>ride.from.index?1:-1;
  const position=[train.x+direction*(LENGTH/2+.16),train.y+eye,train.z],target=[position[0]+direction*12,position[1]+.10,position[2]];
  return {stage,train,position,target,fov:60,station:stage==='arrived'?ride.to.name:train.dwell?ride.from.name:null,underground:false,arrival:stage==='arrived'?ride.to.arrival:null};
 }
 export function createRegionalShuttle(scene,opts){
- const plan=planRegionalShuttle(opts);if(!plan)return null;
- const root=new T.Group();root.name='AIR independent North Quarter – East Gardens commuter rail';scene.add(root);
+ const plan=opts.plan||planRegionalShuttle(opts);if(!plan)return null;
+ const config=plan.config||DEFAULT_CONFIG,{Z,MIN,MAX}=config;
+ const root=new T.Group();root.name=plan.name||'AIR independent North Quarter – East Gardens commuter rail';scene.add(root);
  const {railY:y,stations,approaches}=plan,solids=[],surfaces=[],materials=[],geom=[],collidable=(b)=>{solids.push(b);return b};
  const mat=(c,roughness=.85,metalness=0)=>{const m=new T.MeshStandardMaterial({color:c,roughness,metalness});materials.push(m);return m};
  const concrete=mat(0x9b9f98),steel=mat(0x5c645f,.42,.72),ballast=mat(0x686963),paving=mat(0xb8b4a6),yellow=mat(0xe1be4d),glass=mat(0x537e91,.25,.35),body=mat(0xe5e6de,.38,.25),teal=mat(0x236b75,.45,.25),dark=mat(0x303941),light=mat(0xf1edc8);
@@ -122,7 +126,7 @@ export function createRegionalShuttle(scene,opts){
  for(const s of stations){
   const sx=(s.minX+s.maxX)/2,w=s.maxX-s.minX,d=PLAT*2,top=s.y;
   mesh(root,sx,top-.32,Z,w,.64,d,paving,'Walkable station island platform',true);
-  for(const px of s.index?[334,339]:[101,106]){const ground=opts.profile.heightAt(px,Z)-.2,h=top-.64-ground;if(h>.1)mesh(root,px,ground+h/2,Z,.70,h,.70,concrete,'Terminal platform support',true);}
+  for(const px of s.index?[MAX+2,MAX+7]:[MIN-7,MIN-2]){const ground=opts.profile.heightAt(px,Z)-.2,h=top-.64-ground;if(h>.1)mesh(root,px,ground+h/2,Z,.70,h,.70,concrete,'Terminal platform support',true);}
   for(const off of [-PLAT+.12,PLAT-.12])mesh(root,sx,top+.015,Z+off,w,.03,.15,yellow,'Platform safety line');
   // Canopy columns along island central line; leave both actual boarding
   // edges and the central exit lane clear.
@@ -176,10 +180,61 @@ export function createRegionalShuttle(scene,opts){
   const candidates=[];for(const p of surfaces){if(p.bounds&&inRect(x,z,p.bounds))candidates.push({y:p.y,kind:p.kind});if(p.triangles)for(const t of p.triangles){const h=pointY(x,z,...t);if(h!==null)candidates.push({y:h,kind:p.kind});}}
   const prior=opts.priorY,spawn=opts.spawnFromY;return candidates.filter(q=>(!Number.isFinite(prior)||Math.abs(q.y-prior+.025)<=.5)&&(!Number.isFinite(spawn)||q.y<=spawn+.1)).sort((a,b)=>b.y-a.y)[0]||null;
  }
- let clock=0,closed=false;function update(t,state){clock=Number.isFinite(t)?t:clock;trains.forEach((g,i)=>{const p=regionalTrainState(clock,i,y);g.position.set(p.x,p.y,p.z);const batch=doorBatches[i];if(batch.last!==p.door){batch.last=p.door;for(const [j,d] of batch.doorSpecs.entries()){const px=d.home+d.direction*.43*(d.canOpen?p.door:0),o=batch.dummy;o.position.set(px,1.62,d.side*(WIDTH/2+.03));o.scale.set(.418,1.42,.045);o.updateMatrix();batch.panels.setMatrixAt(j,o.matrix);o.position.set(px,1.86,d.side*(WIDTH/2+.06));o.scale.set(.29,.54,.03);o.updateMatrix();batch.doorWindows.setMatrixAt(j,o.matrix);}for(const mesh of [batch.panels,batch.doorWindows]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.computeBoundingBox();}}});root.visible=!state||Math.hypot(state.x-220,state.z-Z)<900;}
- function nearObstacles(x,z,r=8){const all=solids.filter(b=>inRect(x,z,b,r));for(let i=0;i<2;i++){const p=regionalTrainState(clock,i,y);const b=box(p.x,y+HEIGHT/2,p.z,LENGTH,HEIGHT,WIDTH+.20,'regional passenger train');if(inRect(x,z,b,r))all.push(b);}return all;}
+ let clock=0,closed=false;function update(t,state){clock=Number.isFinite(t)?t:clock;trains.forEach((g,i)=>{const p=regionalTrainState(clock,i,y,config);g.position.set(p.x,p.y,p.z);const batch=doorBatches[i];if(batch.last!==p.door){batch.last=p.door;for(const [j,d] of batch.doorSpecs.entries()){const px=d.home+d.direction*.43*(d.canOpen?p.door:0),o=batch.dummy;o.position.set(px,1.62,d.side*(WIDTH/2+.03));o.scale.set(.418,1.42,.045);o.updateMatrix();batch.panels.setMatrixAt(j,o.matrix);o.position.set(px,1.86,d.side*(WIDTH/2+.06));o.scale.set(.29,.54,.03);o.updateMatrix();batch.doorWindows.setMatrixAt(j,o.matrix);}for(const mesh of [batch.panels,batch.doorWindows]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.computeBoundingBox();}}});root.visible=!state||Math.hypot(state.x-(MIN+MAX)/2,state.z-Z)<900;}
+ function nearObstacles(x,z,r=8){const all=solids.filter(b=>inRect(x,z,b,r));for(let i=0;i<2;i++){const p=regionalTrainState(clock,i,y,config);const b=box(p.x,y+HEIGHT/2,p.z,LENGTH,HEIGHT,WIDTH+.20,'regional passenger train');if(inRect(x,z,b,r))all.push(b);}return all;}
  function stationNear(state){if(!finite(state)||state.rideMode!=='walk'||state.walking===false)return null;const s=stations.find(p=>inRect(state.x,state.z,p)&&Math.abs(state.y-p.y)<.45&&Math.abs(state.z-Z)<PLAT-.26&&Math.abs(state.x-p.x)<8);return s?{station:s,kind:'platform'}:null;}
  function reserve(x,z,m=0){if(inRect(x,z,plan.bounds,m+2))return true;return approaches.some(p=>p.points.some(q=>Math.hypot(q.x-x,q.z-z)<p.width/2+m+2));}
  update(0);
- return {root,plan,stations,mapPaths:[[{x:MIN,z:Z,y},{x:MAX,z:Z,y}]],stationNear,planJourney:(spot,dest,t)=>planRegionalJourney(plan,spot,dest,t),journeyPose:regionalJourneyPose,update,nearObstacles,walkSurface,reserve,dispose(){if(closed)return;closed=true;root.removeFromParent();geom.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());trains.length=0;solids.length=0;},stats:{length:plan.length,serviceLength:plan.serviceLength,stations:2,guidewayTracks:2,trainCount:2,walkMetres:approaches.reduce((s,a)=>s+a.length,0),probes:plan.probes,trainDraws:trains.reduce((n,g)=>{g.traverse(o=>{if(o.isMesh)n++});return n},0)}};
+ return {root,plan,stations,destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(p=>p.id===spot?.station?.id)),mapPaths:[[{x:MIN,z:Z,y},{x:MAX,z:Z,y}]],stationNear,planJourney:(spot,dest,t)=>planRegionalJourney(plan,spot,dest,t),journeyPose:regionalJourneyPose,update,nearObstacles,walkSurface,reserve,dispose(){if(closed)return;closed=true;root.removeFromParent();geom.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());trains.length=0;solids.length=0;},stats:{length:plan.length,serviceLength:plan.serviceLength,stations:2,guidewayTracks:2,trainCount:2,walkMetres:approaches.reduce((s,a)=>s+a.length,0),probes:plan.probes,trainDraws:trains.reduce((n,g)=>{g.traverse(o=>{if(o.isMesh)n++});return n},0)}};
+}
+
+// Physically independent second line. The original East Gardens island
+// platform and its single existing approach are preserved. A raised walk
+// connects the east platform end to this new western terminus; both services
+// keep separate tracks, doors and vehicles (no shared switches or teleport).
+export const CEDAR_RAIL=Object.freeze({Z:-1280,MIN:358,MAX:792,STOPS:[370,780],TRAVEL:43,CYCLE:2*(DWELL+43)});
+export function planSatelliteRail({profile,roadSample,solidBounds=[],existingShuttle}){
+ if(!existingShuttle?.stations?.some(s=>s.id==='rail-east-gardens')||!profile?.heightAt||!profile?.waterAt||typeof roadSample!=='function')return null;
+ const {Z,MIN,MAX,STOPS}=CEDAR_RAIL,bounds={minX:MIN-10,maxX:MAX+10,minZ:Z-5.4,maxZ:Z+5.4};
+ if(solidBounds.some(b=>overlap(bounds,b)))return null;
+ let top=-Infinity,probes=0;
+ for(let x=bounds.minX;x<=bounds.maxX;x+=1.5)for(let z=bounds.minZ;z<=bounds.maxZ;z+=1.3){
+  if(profile.waterAt(x,z,.4)||roadSample(x,z))return null;
+  const h=profile.heightAt(x,z);if(!Number.isFinite(h))return null;
+  top=Math.max(top,h);probes++;
+ }
+ const railY=Math.ceil((top+.84)*20)/20,old=existingShuttle.stations.find(s=>s.id==='rail-east-gardens');
+ const start={x:old.maxX-.05,z:old.z};
+ const transferControl=[start,{x:350.4,z:old.z},{x:350.4,z:Z},{x:352,z:Z}];
+ const transfer=stationWalk(profile,(x,z)=>Math.hypot(x-start.x,z-start.z)<.01?existingShuttle.walkSurface(x,z):null,solidBounds,transferControl,railY,'cedar-transfer');
+ const streetControl=[{x:780,z:-1244.6},{x:780,z:-1253},{x:799,z:-1259},{x:799,z:Z},{x:798,z:Z}];
+ const street=stationWalk(profile,roadSample,solidBounds,streetControl,railY,'cedar-street');
+ if(!transfer||!street)return null;
+ // Refuse if a non-platform road is crossed by either new elevated walk.
+ for(const a of [transfer,street])for(const p of a.points)if(p.d>3&&roadSample(p.x,p.z))return null;
+ const stations=STOPS.map((x,i)=>({id:i?'rail-cedar-junction':'rail-cedar-transfer',zone:i?'cedar-junction':'east-gardens-transfer',name:i?'Cedar Junction rail station':'East Gardens transfer station',x,z:Z,y:railY+.91,index:i,minX:i?x-20:x-20.5,maxX:i?x+20.5:x+20,minZ:Z-PLAT,maxZ:Z+PLAT,
+  arrival:{x,y:railY+.935,z:Z,yaw:i?Math.PI/2:-Math.PI/2,walking:true,rideMode:'walk'},access:i?street.start:transfer.start}));
+ return {name:'AIR independent East Gardens Transfer – Cedar Junction railway',config:CEDAR_RAIL,railY,length:MAX-MIN,serviceLength:STOPS[1]-STOPS[0],bounds,stations,approaches:[transfer,street],probes,minTerrainClearance:railY-top-.42};
+}
+export function createSatelliteRail(scene,opts){
+ const plan=planSatelliteRail(opts);return plan?createRegionalShuttle(scene,{...opts,plan}):null;
+}
+export function combineRegionalShuttles(existing,satellite){
+ if(!existing)return satellite;if(!satellite)return existing;
+ const lines=[existing,satellite],root=new T.Group();root.name='AIR two connected regional railway services';const parent=existing.root.parent;
+ parent?.add(root);root.add(existing.root,satellite.root);
+ const lineFor=spot=>lines.find(l=>l.stations.some(s=>s.id===spot?.station?.id));
+ const stations=lines.flatMap(l=>l.stations),mapPaths=lines.flatMap(l=>l.mapPaths);
+ return {root,lines,stations,mapPaths,
+  stationNear:s=>lines.map(l=>l.stationNear(s)).find(Boolean)||null,
+  destinationsFor:spot=>lineFor(spot)?.destinationsFor(spot)||[],
+  planJourney:(spot,dest,t)=>lineFor(spot)?.planJourney(spot,dest,t)||null,
+  journeyPose:regionalJourneyPose,
+  update(t,state){for(const l of lines)l.update(t,state)},
+  nearObstacles(x,z,r){return lines.flatMap(l=>l.nearObstacles(x,z,r))},
+  walkSurface(x,z,opts={}){return lines.map(l=>l.walkSurface(x,z,opts)).filter(Boolean).sort((a,b)=>b.y-a.y)[0]||null},
+  reserve(x,z,m){return lines.some(l=>l.reserve(x,z,m))},
+  dispose(){lines.forEach(l=>l.dispose());root.removeFromParent()},
+  stats:{stations:stations.length,guidewayTracks:lines.reduce((a,l)=>a+l.stats.guidewayTracks,0),trainCount:lines.reduce((a,l)=>a+l.stats.trainCount,0),length:lines.reduce((a,l)=>a+l.stats.length,0),walkMetres:lines.reduce((a,l)=>a+l.stats.walkMetres,0),connectedTransfer:true}
+ };
 }

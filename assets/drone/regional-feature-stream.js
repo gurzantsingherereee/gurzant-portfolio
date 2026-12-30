@@ -131,6 +131,10 @@ function planRegionalLayout(p,profile,{tier='low',nearObstacles=null,hasTileAt=n
 // and visual quality changes; high quality only increases plant detail.
 export function planRegionalFeatures(p,profile,options={}){
  const fixed=finite(p)&&inHarvestVillage(p.x,p.z);
+ // The named Harvest farmyard is an approved stable layout, not a new
+ // roadside procedural seed. Town road additions must not rotate or relocate
+ // its pre-existing fields, cottage placements or footpaths.
+ if(fixed&&profile.harvestBaseProfile)profile=profile.harvestBaseProfile;
  const plan=planRegionalLayout(fixed?HARVEST_VILLAGE:p,profile,fixed?{...options,tier:'low'}:options);
  if(fixed&&plan.fields.length===2&&plan.settlements.length===1){
   plan.cottages=planHarvestHomes(profile,plan.occupied);plan.occupied.push(...plan.cottages.map(c=>c.bounds));
