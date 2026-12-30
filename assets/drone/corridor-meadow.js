@@ -20,3 +20,18 @@ export function corridorGroundTone(x,z,s){
  const broad=noise(x,z,142,491),mosaic=noise(x,z,48,981),grain=noise(x,z,21,777),shore=1-smooth((s.distance-9)/86);
  return{weight:weight*.86,green:smooth((broad*.66+mosaic*.34-.23)/.48),straw:smooth((mosaic-.47)/.39),grain,shore};
 }
+
+// Exact rendered height from near tile mesh; height modifiers at road cuts
+// are not necessarily the same as the triangle mesh's interpolated surface.
+// Geometry starts with the rectangular surface vertices then its skirts.
+export function corridorTileFloor(tile,x,z){
+ if(!tile||tile.lod!==1)return null;
+ const g=tile.ground.geometry,a=g.attributes.position.array,lim=g.userData.surfaceVertexCount;
+ let nx=1;while(nx<lim&&a[nx*3+2]===a[2])nx++;
+ const nz=lim/nx;if(nx<2||!Number.isInteger(nz)||nz<2)return null;
+ const localX=x-tile.ox,localZ=z-tile.oz;
+ function bound(v,n,get){if(v<get(0)||v>get(n-1))return -1;let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(get(m)<=v)lo=m;else hi=m;}return lo;}
+ const X=i=>a[i*3],Z=j=>a[j*nx*3+2],ix=bound(localX,nx,X),iz=bound(localZ,nz,Z);if(ix<0||iz<0)return null;
+ const u=(localX-X(ix))/(X(ix+1)-X(ix)),v=(localZ-Z(iz))/(Z(iz+1)-Z(iz)),i=(iz*nx+ix)*3,A=a[i+1],B=a[i+4],C=a[i+nx*3+1],D=a[i+nx*3+4];
+ return u+v<=1?A+u*(B-A)+v*(C-A):D+(1-u)*(C-D)+(1-v)*(B-D);
+}

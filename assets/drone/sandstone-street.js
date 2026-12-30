@@ -41,12 +41,19 @@ export function planSandstoneEntry(profile,old=[]){const x=SITE.x,z0=SITE.z-19,z
  const yAt=z=>y0+(y1-y0)*(z-z0)/(z1-z0);let checked=0;
  for(let z=z0;z<=z1;z+=.25)for(let a=x-half;a<=x+half;a+=.25){checked++;if(profile.waterAt(a,z,.2)||old.some(b=>hit(b,a,z,.1))||yAt(z)<profile.heightAt(a,z)-.025)return null;}
  return {x,z0,z1,half,y0,y1,checked,grade:Math.abs(y1-y0)/(z1-z0),sample(a,z){return Math.abs(a-x)<=half&&z>=z0&&z<=z1?{y:yAt(z),kind:'road',material:'stone',route:'sandstone-courtyard-access'}:null}};}
+// Colour is shared by every near and distant frontage type so the LOD
+// transition maintains the same recognisable building.
+export function sandstoneFrontageFinish(style,i){
+ const warm=['#dcbd90','#c99272','#e6d4b5','#be8b65','#bdb69a','#d6b27f'];
+ const colors={dome:['#c49c6f','#f3d8a8','#5b7166'],terrace:['#deccac','#c59969','#69584d'],canopy:['#cfa78a','#ebd0aa','#8e5343'],gable:['#dcc19f','#a78264','#667773'],arcade:['#d2b280','#f0dab5','#788075']};
+ const scheme=colors[style]||colors.dome;
+ return{stone:new T.Color(scheme[0]).lerp(new T.Color(warm[i%warm.length]),.32),trim:scheme[1],accent:scheme[2]};
+}
 export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=false,customPlan=null,core=true,label=null}){
  const root=new T.Group();root.name=label||'Sandstone actual expanded courtyard street and public market';parent.add(root);const plan=customPlan||planSandstoneStreet(profile,old),entry=core?planSandstoneEntry(profile,[...old,...plan.solids]):null,parts=[[],[],[]],signs=[],mats=[];
  function place(g,color,bucket,x,y,z,yaw=0,rx=0,rz=0){if(g.index){const prev=g;g=g.toNonIndexed();prev.dispose();}g.rotateX(rx);g.rotateZ(rz);g.rotateY(yaw);g.translate(x-anchor.x,y,z-anchor.z);const vc=[],c=new T.Color(color);for(let i=0;i<g.attributes.position.count;i++)vc.push(c.r,c.g,c.b);g.setAttribute('color',new T.Float32BufferAttribute(vc,3));parts[bucket].push(g);}
- const warm=['#d9af78','#cf9064','#dfc1a0','#bc8053','#d5aa74','#e2bf81'];
  for(const [i,q] of plan.buildings.entries()){
-  const {x,y,z,yaw,w,d,h,style}=q,c=Math.cos(yaw),s=Math.sin(yaw),stone=warm[i%warm.length],trim='#ebcca0';
+  const {x,y,z,yaw,w,d,h,style}=q,c=Math.cos(yaw),s=Math.sin(yaw),{stone,trim,accent}=sandstoneFrontageFinish(style,i);
   function part(g,col,bucket,X,Y,Z,rx=0,rz=0){place(g,col,bucket,x+X*c+Z*s,y+Y,z-X*s+Z*c,yaw,rx,rz);}
   const box=(W,H,D,X,Y,Z,col,bucket=0,rx=0,rz=0)=>part(new T.BoxGeometry(W,H,D),col,bucket,X,Y,Z,rx,rz);
   const cy=(a,b,H,X,Y,Z,col,bucket=0,n=12)=>part(new T.CylinderGeometry(a,b,H,n),col,bucket,X,Y,Z);
@@ -62,6 +69,22 @@ export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=fa
    box(W+.34,.14,.25,X,Y-.035,f+.08,trim);
   }
   for(const X of [-w/2+.18,w/2-.18]){box(.22,h-.18,.28,X,h/2,f+.05,trim);for(let j=0;j<Math.floor(h/.48);j++)box(.27,.08,.32,X,.3+j*.48,f+.07,stone);}
+  // Layered original jali-style decorative screens and door panels.
+  // These are solid exterior doors, not fake accessible shop interiors.
+  // Every ornament stays shallower than the existing shutter/awning.
+  for(const X of [-w*.31,w*.31]){
+   if(style==='dome'||style==='arcade'){for(const side of [-1,1])for(let k=-1;k<=1;k++){box(.048,.52,.033,X+k*.22,.98,f+.29,accent,1,0,side*.64);}for(const Y of [.69,1.51])box(.96,.045,.044,X,Y,f+.29,accent,1);}
+   else{for(const side of [-1,1]){box(.14,1.20,.055,X+side*.44,1.18,f+.28,accent,1);box(.22,.045,.065,X+side*.44,1.70,f+.28,trim,1);}}
+  }
+  for(const X of [-.32,.32])for(const Y of [.72,1.63]){box(.47,.43,.048,X,Y,f+.27,accent,1);box(.36,.31,.05,X,Y,f+.30,'#66503b',1);}
+  // Architectural return on rear walls: smaller fitted framed windows
+  // under the cornice. No more entirely featureless rectilinear back wall.
+  for(const X of [-w*.30,w*.30]){box(1.29,1.43,.10,X,1.63,-f-.045,trim,0);box(1.04,1.18,.085,X,1.63,-f-.114,accent,1);
+   for(let j=-2;j<=2;j++)box(.045,1.03,.055,X+j*.18,1.63,-f-.17,'#80684d',1);box(1.41,.12,.21,X,.96,-f-.07,trim,0);}
+  // Distinct clay belt and geometric (non-branded) ceramic inlay under
+  // parapets, existing fascia dimensions retained.
+  box(w*.92,.11,.10,0,h-.31,f+.015,accent,1);
+  for(let j=0;j<Math.floor(w/.54);j++){const X=-w*.42+j*(w*.84/Math.floor(w/.54));box(.15,.15,.05,X,h-.29,f+.09,trim,1,0,Math.PI/4);}
   // Stone wall bands and side-window relief, projecting carved eaves and
   // chunky brackets, distinct taller shop balconies and roof forms.
   for(const sz of [-1,1]){box(w+.12,.13,.21,0,h-.46,sz*(d/2+.045),trim);for(let j=0;j<8;j++)box(.17,.22,.26,-w*.42+j*w*.12,h-.62,sz*(d/2+.035),stone);}
@@ -71,13 +94,16 @@ export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=fa
    box(w*.79,.12,.76,0,h-2.0,f+.34,trim);for(let j=0;j<13;j++)box(.05,.55,.06,-w*.385+j*w*.064,h-1.69,f+.67,'#856843',1);box(w*.81,.09,.11,0,h-1.38,f+.67,trim);
   }
   for(const sx of [-1,1]){box(.16,.48,d, sx*(w/2-.10),h+.16,0,trim);box(w,.48,.16,0,h+.16,sx*(d/2-.10),trim);}
+  // The two market styles have their own small stepped parapet caps,
+  // which sit entirely within the reserved roof and lot envelope.
+  if(style==='arcade'||style==='canopy'){for(let k=0;k<7;k++){const X=-w*.39+k*w*.13;box(w*.067,.18,.15,X,h+.48,d/2-.10,trim);box(w*.045,.08,.11,X,h+.61,d/2-.10,accent,1);}}
   if(style==='dome'){const rr=.89,points=[new T.Vector2(.96,0),new T.Vector2(.96,.18),new T.Vector2(rr,.45),new T.Vector2(.70,.76),new T.Vector2(.39,1.02),new T.Vector2(.06,1.14)];cy(1.0,1.04,.26,0,h+.12,-.85,stone);part(new T.LatheGeometry(points,lite?14:24),trim,0,0,h+.25,-.85);cy(.04,.07,.23,0,h+1.50,-.85,'#ae8156',1,8);}
   else if(style==='gable'){const shape=new T.Shape();shape.moveTo(-w*.39,0);shape.lineTo(w*.39,0);shape.lineTo(w*.24,.46);shape.lineTo(0,.83);shape.lineTo(-w*.24,.46);shape.closePath();part(new T.ExtrudeGeometry(shape,{depth:.32,bevelEnabled:false}),trim,0,0,h+.39,d/2-.28);}
   else if(style==='terrace'){box(w*.40,.97,d*.48,0,h+.49,-d*.19,stone);box(w*.43,.12,d*.50,0,h+1.00,-d*.19,trim);}
   // Pitched retractable market shade on real wooden rafters; one material
   // per grouped cloth/wood kit, no high cost light or emissive overlay.
   const shadeW=style==='arcade'||style==='canopy'?w*.91:w*.45;if(style==='arcade'||style==='canopy'||style==='dome'){
-   for(let j=0;j<12;j++)box(shadeW/12+.02,.045,.86,-shadeW/2+(j+.5)*shadeW/12,2.94,f+.41,j%2?'#dcbf90':i%2?'#996b37':'#b65b40',2,.19);
+   for(let j=0;j<12;j++)box(shadeW/12+.02,.045,.86,-shadeW/2+(j+.5)*shadeW/12,2.94,f+.41,j%2?'#e4c99a':accent,2,.19);
    box(shadeW+.08,.11,.12,0,2.86,f+.81,'#64432e',1);for(const X of [-shadeW/2+.1,shadeW/2-.1]){box(.075,.75,.075,X,2.52,f+.72,'#654a35',1,0,.17);box(.08,.65,.08,X,2.52,f+.15,'#654a35',1);}
   }
   if(q.sign){const plane=new T.PlaneGeometry(Math.min(3.25,w*.57),.75),uv=plane.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,(plan.buildings.length-1-i+uv.getY(j))/plan.buildings.length);plane.rotateY(yaw);plane.translate(x-anchor.x+f*s+.03*s,y+3.22,z-anchor.z+f*c+.03*c);signs.push(plane.index?plane.toNonIndexed():plane);if(plane.index)plane.dispose();}

@@ -14,7 +14,7 @@ try:
   except:time.sleep(.3)
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=args.chromium,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-gpu-sandbox']);page=browser.new_page(viewport={'width':960,'height':600});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' else None);page.goto(url+('?before' if args.before else ''));page.wait_for_function('window.sylvanReady === true',timeout=180000)
-  for view in ['bank','meadow']:
+  for view in ['verge','bank','meadow']:
    result=page.evaluate(f"window.renderSylvan('{view}')");(out/f'sylvan-{view}.png').write_bytes(base64.b64decode(page.evaluate("document.querySelector('canvas').toDataURL('image/png').split(',')[1]")));print(json.dumps(result),flush=True);assert result['glError']==0 and result['webgl2'] and result['roadChunks']<=9 and result['bridgeChunks']<=10 and result['pylons']==2 and result['stays']==40
   print(json.dumps({'errors':errors}),flush=True);assert not errors;browser.close()
 finally:

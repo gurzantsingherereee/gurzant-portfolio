@@ -13,7 +13,8 @@ import {desertMesaHeight,desertRockTone} from '../desert-relief.js';
 import {sculptCoralCoast,coralCoastDepth} from '../coral-coast-geography.js';
 import {createCoralShoreSpray} from '../coral-shore-spray.js';
 import {sculptWoodlandRelief,woodlandGroundTone,woodlandLandscapeAt} from '../woodland-relief.js';
-import {corridorMeadowWeight,corridorGroundTone} from '../corridor-meadow.js';
+import {corridorMeadowWeight,corridorGroundTone,corridorTileFloor} from '../corridor-meadow.js';
+import {createCorridorGrassCover} from '../corridor-grass-cover.js';
 import {createWoodlandShoreDetail} from '../woodland-shore-detail.js';
 import {CONTINENT_BOUNDS,CONTINENT_LAKES,continentGeography,continentBoundsContains} from '../continent-zoning.js';
 export {CONTINENT_BOUNDS};
@@ -316,7 +317,7 @@ function createRegionalForest(root,{photoFoliage=true}={}){
   if(!aerial&&(meadowView||['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||woodlandForestWeight(profile,p.x,p.z)>.08)){
    const r=meadowView?37:25,step=woodlandForestWeight(profile,p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
     const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);const meadow=meadowView&&corridorMeadowWeight(x,z)>.5&&['grassland','forest','farmland','urban'].includes(s.biome)&&!profile.capitalDevelopmentNear?.(x,z,3.0)&&!profile.continentalRoadNear?.(x,z,2.5)&&s.distance>3;if(meadowView&&!meadow||!meadow&&!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||meadow&&hash(ix,iz,10)<.3||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
-    selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:meadow?.38+hash(ix,iz,284)*.42:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
+    const y=meadow?corridorTileFloor(tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE))),x,z):profile.heightAt(x,z);if(!Number.isFinite(y))continue;selected.under.push({id:`u:${ix}:${iz}`,x,z,y,kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:meadow?.70+hash(ix,iz,284)*.45:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
   const used=mountainAssets.update(selected.under,p,profile,tier,originX,originZ,height);if(used.size)selected.under=selected.under.filter(s=>!used.has(s.id));
@@ -344,7 +345,7 @@ function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dis
  * synchronously. No whole-country mesh or asset array is constructed. */
 export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low',indexedTrunkQueries=true,photoFoliage=true}={}){
  profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
- const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root),woodlandShore=createWoodlandShoreDetail(root);
+ const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root),woodlandShore=createWoodlandShoreDetail(root),corridorCover=createCorridorGrassCover(root);
  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
  const coastSurface=m=>{
  m.customProgramCacheKey=()=> 'air-regional-ground-coral-style-v1';
@@ -440,7 +441,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   if(options.tier)setTier(options.tier);if(!pre)waterKit.update(Number.isFinite(options.frameToken)?options.frameToken*.001:0,current);beginFrame(options.frameToken);if(pre)scheduling.prepares++;else scheduling.updates++;
   // Original city central startup remains entirely on its existing meshes.
   const alt=Number.isFinite(p.y)?Math.max(0,p.y-profile.heightAt(p.x,p.z)):0,warm=Math.max(Math.abs(p.x),Math.abs(p.z))>CAPITAL_TERRAIN_EDGE-420||alt>(horizonActive?65:90);
-  if(!warm){coralSpray.hide();woodlandShore.hide();if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}if(horizonActive){clearHorizon();horizonActive=false;}return;}
+  if(!warm){coralSpray.hide();woodlandShore.hide();corridorCover.hide();if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}if(horizonActive){clearHorizon();horizonActive=false;}return;}
   const k=key(Math.floor(p.x/TILE),Math.floor(p.z/TILE))+':'+current;if(k!==lastKey){lastKey=k;rebuildPlan(p.x,p.z);}
   planHorizon(p,alt,k);
   const essential=safetyTiles(p);
@@ -456,12 +457,12 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   // changed. On a normal frame the previous rendered selection is already
   // valid; post-physics refreshes once and the LOD signature suppresses repeats.
   if(forest&&(!pre||essential)){forest.show();forest.update(tiles,p,profile,current,originX,originZ,built+disposed);}
-  if(!pre){coralSpray.update(tiles,p,current,Number.isFinite(options.frameToken)?options.frameToken*.001:0,built+disposed);woodlandShore.update(p,profile,current,(x,z)=>tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)))?.lod===1);}
+  if(!pre){coralSpray.update(tiles,p,current,Number.isFinite(options.frameToken)?options.frameToken*.001:0,built+disposed);corridorCover.update(tiles,p,profile,current,built+disposed);woodlandShore.update(p,profile,current,(x,z)=>tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)))?.lod===1);}
  }
  function prepare(p,options={}){return step(p,options,true);}
  function update(p,z,tier){if(typeof p==='number')return step({x:p,z},{tier},false);return step(p,typeof z==='object'&&z!==null?z:{tier},false);}
- function setTier(t){t=tierName(t);if(t!==current){current=t;if(current==='low')coralSpray.hide();groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
- function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);coralSpray.setOrigin(originX,originZ);woodlandShore.setOrigin(originX,originZ);for(const tile of tiles.values())position(tile);for(const tile of horizonTiles)position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
+ function setTier(t){t=tierName(t);if(t!==current){current=t;if(current==='low'){coralSpray.hide();corridorCover.hide();}groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
+ function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);coralSpray.setOrigin(originX,originZ);woodlandShore.setOrigin(originX,originZ);corridorCover.setOrigin(originX,originZ);for(const tile of tiles.values())position(tile);for(const tile of horizonTiles)position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
  function trunkBoxes(x,z,r=12,planned=false){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++){
   const tile=tiles.get(key(i,j));if(!tile)continue;
   const candidates=tile.trunkIndex?.candidates(x,z,r)||tile.treeSites;
@@ -481,6 +482,6 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   // Distant terrain/horizon cannot be treated as collision or a swim surface.
   physicalTileAt(x,z){const t=tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)));return t?.lod===1?{hasWater:!!t.water}:null;},
   get regionalWaterMaterial(){return closed?null:waterMat},get coralSprayCount(){return coralSpray.count},
-  get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0)+woodlandShore.stats.triangles+horizonTiles.reduce((a,t)=>a+t.triangles,0),horizon:{active:horizonActive,loaded:horizonTiles.length,pending:horizonPending.length,draws:horizonTiles.reduce((n,t)=>n+1+(t.water?1:0),0),triangles:horizonTiles.reduce((n,t)=>n+t.triangles,0),radius:4200,renderOnly:true},trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,woodlandShore:woodlandShore.stats,scheduling:{...scheduling},terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
-  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();coralSpray.dispose();woodlandShore.dispose();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterKit.dispose();forest?.dispose();groundPBR?.dispose();}};
+  get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0)+woodlandShore.stats.triangles+corridorCover.stats.triangles+horizonTiles.reduce((a,t)=>a+t.triangles,0),horizon:{active:horizonActive,loaded:horizonTiles.length,pending:horizonPending.length,draws:horizonTiles.reduce((n,t)=>n+1+(t.water?1:0),0),triangles:horizonTiles.reduce((n,t)=>n+t.triangles,0),radius:4200,renderOnly:true},trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,woodlandShore:woodlandShore.stats,corridorCover:corridorCover.stats,scheduling:{...scheduling},terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
+  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();coralSpray.dispose();woodlandShore.dispose();corridorCover.dispose();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterKit.dispose();forest?.dispose();groundPBR?.dispose();}};
 }

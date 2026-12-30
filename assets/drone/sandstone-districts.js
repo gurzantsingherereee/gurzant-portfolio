@@ -5,7 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DESERT_SITE as SITE} from './continent-zoning.js';
 import {originalPaverPBR} from './road-materials.js';
 import {createSandstoneMaps} from './desert-visuals.js';
-import {createSandstoneStreet,planSandstoneStreet} from './sandstone-street.js';
+import {createSandstoneStreet,planSandstoneStreet,sandstoneFrontageFinish} from './sandstone-street.js';
 import {highestRegionalSurface} from './regional-travel-surface.js';
 const HERE={x:SITE.x,z:SITE.z},CELL=8,HW=3.3,SW=1.5,limit=320;
 const W=(x,z)=>({x:SITE.x+x,z:SITE.z+z}),clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>{const t=clamp(v);return t*t*(3-2*t)},lerp=(a,b,t)=>a+(b-a)*t;
@@ -56,12 +56,14 @@ function buildPaving(profile,survey,walks){const bins=new Map(),data={road:{p:[]
 // Roof-aware colored proxies preserve district silhouettes at high altitude or
 // distance. At walking/vehicle range the same plots mount full carved façades.
 function proxy(group,plan){const parts=[];function add(g,color,b,x,y,z,yaw=0){if(g.index){const src=g;g=g.toNonIndexed();src.dispose();}g.rotateY(yaw);g.translate(x-HERE.x,y,z-HERE.z);const c=new T.Color(color),cols=[];for(let i=0;i<g.attributes.position.count;i++)cols.push(c.r,c.g,c.b);g.setAttribute('color',new T.Float32BufferAttribute(cols,3));parts.push(g);}
- for(const [i,b] of plan.buildings.entries()){const col=['#cdaa79','#bf8f62','#d8bf96','#aa744f'][i%4],trim='#d9b58c',{x,y,z,w,d,h,yaw}=b;const part=(g,c,X,Y,Z)=>add(g,c,b,x+X*Math.cos(yaw)+Z*Math.sin(yaw),y+Y,z-X*Math.sin(yaw)+Z*Math.cos(yaw),yaw);
-  part(new T.BoxGeometry(w,h,d),col,0,h*.5,0);part(new T.BoxGeometry(w+.2,.19,d+.2),'#c5a070',0,h-.04,0);part(new T.BoxGeometry(w+.05,.14,d+.05),trim,0,h-.39,0);
+ for(const [i,b] of plan.buildings.entries()){const {stone:col,trim,accent}=sandstoneFrontageFinish(b.style,i),{x,y,z,w,d,h,yaw}=b;const part=(g,c,X,Y,Z)=>add(g,c,b,x+X*Math.cos(yaw)+Z*Math.sin(yaw),y+Y,z-X*Math.sin(yaw)+Z*Math.cos(yaw),yaw);
+  part(new T.BoxGeometry(w,h,d),col,0,h*.5,0);part(new T.BoxGeometry(w+.2,.19,d+.2),trim,0,h-.04,0);part(new T.BoxGeometry(w+.05,.14,d+.05),trim,0,h-.39,0);
   for(const s of [-1,1]){part(new T.BoxGeometry(w,.25,.13),trim,0,h+.12,s*(d/2-.08));part(new T.BoxGeometry(.13,.25,d),trim,s*(w/2-.08),h+.12,0);}
   if(b.style==='dome'){part(new T.CylinderGeometry(.92,.98,.24,10),'#c8a16c',0,h+.13,-.85);part(new T.SphereGeometry(.91,10,5,0,Math.PI*2,0,Math.PI/2),'#e2bb7b',0,h+.25,-.85);}else if(b.style==='terrace'){part(new T.BoxGeometry(w*.4,.75,d*.5),'#bd8d63',0,h+.40,-d*.18);part(new T.BoxGeometry(w*.43,.13,d*.53),trim,0,h+.83,-d*.18);}else if(b.style==='gable'){const q=new T.Shape();q.moveTo(-w*.39,0);q.lineTo(w*.39,0);q.lineTo(w*.24,.45);q.lineTo(0,.82);q.lineTo(-w*.24,.45);q.closePath();part(new T.ExtrudeGeometry(q,{depth:.26,bevelEnabled:false,curveSegments:4}),trim,0,h+.25,d/2-.25);}
   for(const s of [-1,0,1]){const X=s*w*.30,Z=d/2+.06;part(new T.BoxGeometry(s?1.22:1.5,s?1.7:2.2,.11),trim,X,s?1.62:1.13,Z);part(new T.BoxGeometry(s?.98:1.16,s?1.35:1.91,.10),'#725a44',X,s?1.62:1.03,Z+.11);}
-  if(['arcade','canopy','dome'].includes(b.style)){for(let j=0;j<6;j++)part(new T.BoxGeometry(w*.12,.07,.85),j%2?'#b15f42':'#dbc08f',-w*.3+j*w*.12,2.93,d/2+.38);}
+  for(const s of [-1,1]){part(new T.BoxGeometry(1.29,1.43,.12),trim,s*w*.30,1.63,-d/2-.05);part(new T.BoxGeometry(1.04,1.18,.09),accent,s*w*.30,1.63,-d/2-.14);}
+  part(new T.BoxGeometry(w*.92,.11,.10),accent,0,h-.31,d/2+.055);
+  if(['arcade','canopy','dome'].includes(b.style)){for(let j=0;j<6;j++)part(new T.BoxGeometry(w*.12,.07,.85),j%2?accent:'#e4c99a',-w*.3+j*w*.12,2.93,d/2+.38);}
  }
  // Actual surveyed palms retain recognizable crowns at altitude without
  // carrying the detailed near foliage mesh. Only real trunk sites collide.
