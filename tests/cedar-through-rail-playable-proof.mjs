@@ -68,7 +68,7 @@ try{
  console.log('Physical ramp walk',JSON.stringify({actual:avatar().position,waypoints:hit,distance}));assert(Math.abs(avatar().position.x-118)<.7&&Math.abs(avatar().position.z+1260)<.7);
  click('[data-menu]');click('[data-metro]');const destinations=q('[aria-label="Metro destination station"]');assert(destinations);destinations.value='rail-east-gardens';const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();
  if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
- let seenAboard=false;for(let i=0;i<300;i++){step(130);if(q('[data-train-view=forward]'))seenAboard=true;if(q('.drone-interface').dataset.playerPhase==='flying')break;}
+ let seenAboard=false;for(let i=0;i<300;i++){step(130);if(q('[data-train-view=forward]')){seenAboard=true;assert(!q('[data-train-view=cabin]'),'opaque legacy railcar has no interior camera');}if(q('.drone-interface').dataset.playerPhase==='flying')break;}
  assert(seenAboard);assert.equal(q('.drone-interface').dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);const arrival=state();console.log('Actual regional train exit',arrival);assert.equal(arrival.rideMode,'walk');assert(Math.abs(arrival.x-320)<.5&&Math.abs(arrival.z+1260)<.5);
 
  // A new train cannot be boarded directly from the original station.
@@ -100,16 +100,20 @@ try{
  assert(groups.length>=2);
  cedarDest.value='rail-east-country-railhead';const cedarBoard=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(cedarBoard&&!cedarBoard.disabled);cedarBoard.click();
  if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
- let aboardFrames=0,intermediate=new Set(),selected=null,seenConnector=false;
+ let aboardFrames=0,intermediate=new Set(),selected=null,seenConnector=false,cabinFrames=0;
  for(let i=0;i<2300;i++){step(130);if(q('[data-train-view=forward]')){
    aboardFrames++;assert(q('[data-train-arrive]').hidden,'cannot skip once aboard');
+   if(aboardFrames===5){click('[data-train-view=cabin]');step(130);assert.equal(rendererStats.cam.fov,68);assert('cabinView'in q('.metro-window').dataset);}
+   if('cabinView'in q('.metro-window').dataset)cabinFrames++;
+   if(aboardFrames===90){click('[data-train-view=forward]');step(130);assert.equal(rendererStats.cam.fov,60);assert(!('cabinView'in q('.metro-window').dataset));}
    const camera=rendererStats.cam.position;if(!selected){selected=groups.find(g=>g.visible&&Math.hypot(g.position.x-camera.x,g.position.z-camera.z)<6)}
    if(selected){const s=selected.position;assert(Math.hypot(s.x-camera.x,s.z-camera.z)<6,'same visual train follows actual passenger camera');if(Math.hypot(s.x-780,s.z+1280)<4.5)intermediate.add(1);if(Math.hypot(s.x-834,s.z+1280)<4.5)intermediate.add(2);if(s.x>=792&&s.x<=820)seenConnector=true;}
   }if(overlay.dataset.playerPhase==='flying')break;}
+ assert(cabinFrames>=80&&cabinFrames<100,'real controller cabin toggled then returned to front');
  assert(aboardFrames>900&&selected&&seenConnector,'actual train continuously moves across physical join');
  assert.deepEqual([...intermediate],[1,2],'both intermediate stops observed without exiting');
- assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);
- const arrivalThrough=state();console.log('Actual direct train physical platform exit',arrivalThrough,{aboardFrames,intermediate:[...intermediate],seenConnector});
+ assert.equal(overlay.dataset.playerPhase,'flying');assert(!q('[data-train-view=cabin]'));assert(!('cabinView'in q('.metro-window').dataset));for(let i=0;i<8;i++)step(130);
+ const arrivalThrough=state();console.log('Actual direct train physical platform exit',arrivalThrough,{aboardFrames,intermediate:[...intermediate],seenConnector,cabinFrames});
  assert.equal(arrivalThrough.rideMode,'walk');assert(Math.hypot(arrivalThrough.x-1938.611,arrivalThrough.z+200.383)<1);
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Actual Cedar four-station direct same-train service, all physical travel, reset and exit PASS (CPU renderer).');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}

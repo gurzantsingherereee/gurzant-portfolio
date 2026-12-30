@@ -35,22 +35,33 @@ export function scenicRailPose({train,bodyLength=15,eyeHeight=1.77,view='forward
  const f=[dx/l,dz/l];
  return poseAtFront({head:train,forward:f,look:f,bodyLength,eyeHeight,view,lookAngle,station:train.open||train.stationary});
 }
+// The actual symmetric mountain carriage basis is track-tangent based, not
+// reversed by travel direction. Position the seated camera in an unoccupied
+// rear window seat; it sees the aisle, people, glass and terrain itself.
+export function scenicRailCabinPose({train}={}){
+ if(train?.bodyLength!==10||![train.x,train.y,train.z,train.dx,train.dz,train.grade].every(Number.isFinite))return null;
+ const m=Math.hypot(train.dx,train.grade,train.dz),h=Math.hypot(train.dx,train.dz);if(h<1e-6)return null;
+ const f=[train.dx/m,train.grade/m,train.dz/m],r=[-train.dz/h,0,train.dx/h],u=[-f[1]*r[2],f[0]*r[2]-f[2]*r[0],f[1]*r[0]];
+ const local=(x,y,z)=>[train.x+f[0]*x+u[0]*y+r[0]*z,train.y+f[1]*x+u[1]*y+r[1]*z,train.z+f[2]*x+u[2]*y+r[2]*z];
+ return {position:local(-3.55,2.14,-.30),target:local(2.15,1.94,.35),fov:68,underground:false,station:!!train.dwell};
+}
 // Optional cab-pan control, one DOM overlay and no additional 3D geometry,
 // textures, draw calls or framebuffers. The view control stays inside the
 // existing metro overlay's lifecycle, so reset/exit removes it with the HUD.
-export function createScenicTransitView(container){
+export function createScenicTransitView(container,{cabin=false}={}){
  if(!container?.ownerDocument)return null;
  const doc=container.ownerDocument,group=doc.createElement('div');
  container.dataset.scenicTransit='';
  group.className='air-transit-view-controls';
  group.setAttribute('role','group');group.setAttribute('aria-label','Scenic train view');
  const options=[['left','Left'],['forward','Front'],['right','Right']];
+ if(cabin)options.push(['cabin','Cabin']);
  const buttons=[];let view='forward',angle=0,disposed=false;
- function setView(next){if(disposed||!SCENIC_VIEWS.includes(next))return false;view=next;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.trainView===view));return true}
+ function setView(next){if(disposed||!options.some(([id])=>id===next))return false;view=next;if(view==='cabin')container.dataset.cabinView='';else delete container.dataset.cabinView;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.trainView===view));return true}
  for(const [id,label] of options){
   const b=doc.createElement('button');b.type='button';b.dataset.trainView=id;b.textContent=label;b.setAttribute('aria-label',label+' scenic view');b.setAttribute('aria-pressed',String(id===view));b.addEventListener('click',()=>setView(id));group.append(b);buttons.push(b);
  }
  container.append(group);
  return {group,setView,get view(){return view;},step(dt=0){const t=Number.isFinite(dt)?clamp(dt,0,.13):0;angle+=(panFor(view)-angle)*(1-Math.exp(-4.5*t));return angle;},
-  reset(){angle=0;setView('forward');},dispose(){if(disposed)return;disposed=true;group.remove();delete container.dataset.scenicTransit;}};
+  reset(){angle=0;setView('forward');},dispose(){if(disposed)return;disposed=true;group.remove();delete container.dataset.scenicTransit;delete container.dataset.cabinView;}};
 }

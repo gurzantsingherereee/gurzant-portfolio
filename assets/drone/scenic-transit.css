@@ -47,3 +47,6 @@
  .air-transit-view-controls{bottom:clamp(73px,12vh,116px)}
  .air-transit-view-controls button{min-height:36px;min-width:54px}
 }
+
+/* Cabin walls and window frames are actual rendered 3D geometry. */
+.metro-window[data-cabin-view]::before,.metro-window[data-cabin-view]::after{display:none}

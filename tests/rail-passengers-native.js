@@ -1,0 +1,33 @@
+import * as T from 'three';
+import {createOrganicTerrain,createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';
+import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {createContinentalProfile} from '../assets/drone/planning/continental-terrain.js';
+import {createContinentalHighway} from '../assets/drone/continental-highway.js';
+import {createCapitalNetwork} from '../assets/drone/capital-network.js';
+import {createCedarJunction} from '../assets/drone/cedar-junction.js';
+import {createArcadeExpressway} from '../assets/drone/arcade-expressway.js';
+import {createCountryCorridor} from '../assets/drone/country-corridor.js';
+import {createRegionalShuttle,createSatelliteRail,createRegionalInterchange,combineRegionalShuttles} from '../assets/drone/regional-shuttle.js';
+import {createMountainRail} from '../assets/drone/mountain-rail.js';
+import {createEastRailCorridor} from '../assets/drone/east-rail-corridor.js';
+import {activateCedarThroughRail,planCedarThroughRail,cedarThroughTrainState} from '../assets/drone/cedar-through-rail.js';
+import {createContinentalTerrain} from '../assets/drone/planning/continental-terrain.js';
+import {upgradeRegionalRailcars} from '../assets/drone/regional-railcar-visual.js';
+import {scenicRailCabinPose} from '../assets/drone/scenic-transit.js';
+const scene=new T.Scene(),b=createOrganicTerrainProfile(ORGANIC_CITY),original=createOrganicTerrain(scene,ORGANIC_CITY,{profile:b,lite:true}),hw=createContinentalHighway(scene,{terrain:createContinentalProfile(b,{capitalGround:original.ground,capitalGrid:original.stats.grid}),groundMesh:original.ground}),net=createCapitalNetwork(scene,{highway:hw}),cedar=createCedarJunction(scene,{base:net}),apex=createArcadeExpressway(scene,{base:cedar.profile,connector:hw}),base=apex.profile,country=createCountryCorridor(scene,{base,cedar}),profile=country.profile,road=(x,z)=>country.sample(x,z)||apex.combinedSample(x,z)||cedar.sample(x,z)||hw.sample(x,z),solids=[...net.plots,...cedar.plots].map(q=>q.bounds);
+const old=createRegionalShuttle(scene,{profile,roadSample:road,solidBounds:solids}),west=createSatelliteRail(scene,{profile,roadSample:road,solidBounds:solids,existingShuttle:old}),mountain=createMountainRail(scene,{profile,roadSample:road,roadSections:hw.sections,solidBounds:solids}),first=combineRegionalShuttles(combineRegionalShuttles(old,west),mountain),inter=createRegionalInterchange(scene,{profile,roadSample:road,solidBounds:solids,existingShuttle:first}),existing=combineRegionalShuttles(first,inter),east=createEastRailCorridor(scene,{profile,roadSample:road,countryCorridor:country,existingShuttle:existing,solidBounds:solids}),network=combineRegionalShuttles(existing,east);
+
+scene.background=new T.Color('#b6ccdf');scene.fog=new T.FogExp2('#b6ccdf',.0015);scene.add(new T.HemisphereLight(0xe5efff,0x87956e,2));const sun=new T.DirectionalLight(0xffe1b0,2);sun.position.set(80,120,50);scene.add(sun);
+const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(960,600);r.setPixelRatio(1);r.toneMapping=T.ACESFilmicToneMapping;document.body.append(r.domElement);
+activateCedarThroughRail(network,{profile,roadSample:road,solidBounds:solids});
+if(!network.cedarThrough)throw Error('Actual Cedar through rail failed');
+const prior=profile.capitalDevelopmentNear;profile.capitalDevelopmentNear=(x,z,r=0)=>!!prior?.(x,z,r)||network.reserve(x,z,r);
+const stream=createContinentalTerrain(scene,{profile,tier:'medium'}),cam=new T.PerspectiveCamera(55,960/600,.08,2000),upgrade=upgradeRegionalRailcars(network);if(!upgrade)throw Error('Railcar upgrade failed');
+const stations=network.cedarThrough.plan.stations,j=network.planJourney(network.stationNear(stations[0].arrival),stations[3].id,0);
+window.renderRailcar=async(mode='after',view='cabin')=>{
+ const clock=view==='station'?j.boardAt:(j.departAt+j.stopAt)*.5,train=network.journeyPose(j,clock).train,pose=scenicRailCabinPose({train}),p=train;
+ const eye=view==='cabin'?new T.Vector3(...pose.position):new T.Vector3(p.x+train.dx*7+train.dz*6, p.y+3.8,p.z+train.dz*7-train.dx*6);
+ country.update(p);for(let i=0;i<36;i++){stream.prepare(p,{frameToken:i});stream.update(p,{frameToken:i})}network.update(clock,p);
+ const deadline=performance.now()+20000;while(performance.now()<deadline&&(!upgrade.records.some(a=>a.g.children.filter(g=>g.name==='Licensed regional passenger seat'&&g.userData.character.realMesh).length===2)||stream.stats.terrainPBR?.photoStatus==='loading'))await new Promise(a=>setTimeout(a,100));
+ cam.position.copy(eye);cam.lookAt(...(view==='cabin'?pose.target:[p.x,p.y+1.45,p.z]));cam.fov=view==='cabin'?pose.fov:55;cam.updateProjectionMatrix();r.render(scene,cam);const mounted=upgrade.records.flatMap(a=>a.g.children.filter(g=>g.name==='Licensed regional passenger seat'&&g.userData.character.realMesh));return{error:r.getContext().getError(),draws:r.info.render.calls,triangles:r.info.render.triangles,mounted:mounted.length,active:upgrade.passengers.activeCount,trainId:train.trainId,clock,view};
+};window.eastReady=true;

@@ -3,6 +3,7 @@
 // pivot, collision envelopes, guideway and camera remain exactly where they were.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createRailPassengers} from './regional-rail-passengers.js';
 const HALF=5,W=2.32,HW=W/2,CL=HALF-.73,DOOR=.6;
 const NAME=/^Actual scenic blue mountain passenger train [01]$/;
 const material=(color,roughness=.55,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness});
@@ -61,7 +62,7 @@ function buildKit(){
  // Keep the original center doorway and aisle clear; these are rendered
  // details only (no new walking claims or altered original train collisions).
  box(0,.959,0,8.1,.035,1.95,mats.cabin);
- for(const side of [-1,1])for(const x of [-3.55,-2.15,2.15,3.55]){box(x,1.14,side*.70,1.08,.12,.57,mats.seat);box(x,1.43,side*.91,1.08,.57,.12,mats.seat);box(x,1.00,side*.72,.80,.17,.38,mats.charcoal);box(x+.48,1.37,side*.56,.045,.24,.35,mats.metal);}
+ for(const side of [-1,1])for(const x of [-3.55,-2.15,2.15,3.55]){box(x,1.34,side*.70,1.08,.12,.57,mats.seat);box(x,1.73,side*.91,1.08,.65,.12,mats.seat);box(x,1.125,side*.72,.80,.28,.38,mats.charcoal);box(x+.48,1.55,side*.56,.045,.24,.35,mats.metal);}
  for(const x of [-3.2,-1.2,1.2,3.2])cyl(x,2.30,0,.026,1.12,mats.metal,'z');
  const sign=createSignMaterial();if(sign)for(const side of [-1,1]){const g=new T.PlaneGeometry(1.26,.315);if(side<0)g.rotateY(Math.PI);g.translate(side*2.20,1.11,side*(HW+.003));push(g,sign.mat);}
  const parts=[];for(const [m,gs] of bins){const g=mergeGeometries(gs);gs.forEach(q=>q.dispose());if(!g)throw Error('Original railcar material merge failed');g.computeBoundingBox();g.computeBoundingSphere();parts.push({g,m});}
@@ -70,7 +71,9 @@ function buildKit(){
 }
 // Idempotent and only affects explicitly named original scenic regional train
 // groups. The older 15m straight commuter rolling stock remains distinct.
-export function upgradeRegionalRailcars(shuttle){if(!shuttle?.root||shuttle.railcarVisuals)return shuttle?.railcarVisuals||null;const groups=[];shuttle.root.traverse(o=>{if(o.isGroup&&NAME.test(o.name))groups.push(o);});if(!groups.length)return null;const kit=buildKit(),records=[];
+export function upgradeRegionalRailcars(shuttle,{passengerOptions}={}){if(!shuttle?.root||shuttle.railcarVisuals)return shuttle?.railcarVisuals||null;const groups=[];shuttle.root.traverse(o=>{if(o.isGroup&&NAME.test(o.name))groups.push(o);});if(!groups.length)return null;const kit=buildKit(),records=[];
  for(const g of groups){const originals=[];for(const o of [...g.children]){const door=o.name==='Actual mountain station sliding doors'||o.name==='Moving door glazing',wheel=o.isInstancedMesh&&o.geometry?.type==='CylinderGeometry';if(door){originals.push({o,visible:o.visible,material:o.material});o.material=o.name==='Actual mountain station sliding doors'?kit.mats.navy:kit.mats.glass;continue;}if(wheel)continue;originals.push({o,visible:o.visible,material:o.material});o.visible=false;}
   const detail=new T.Group();detail.name='Original AIR regional scenic carriage detail';for(const {g:geo,m} of kit.parts){const o=new T.Mesh(geo,m);o.name='Regional carriage material detail';o.castShadow=false;o.receiveShadow=true;detail.add(o);}g.add(detail);records.push({g,detail,originals});}
- const originalDispose=shuttle.dispose?.bind(shuttle);let disposed=false;const stats={...kit.stats,carriages:records.length,sharedGeometry:true};const result={stats,restore(){if(disposed)return;disposed=true;for(const {g,detail,originals} of records){g.remove(detail);for(const p of originals){p.o.visible=p.visible;p.o.material=p.material;}}kit.dispose();delete shuttle.railcarVisuals;},records};shuttle.railcarVisuals=result;shuttle.dispose=()=>{result.restore();originalDispose?.();};return result;}
+ const passengers=createRailPassengers(groups,passengerOptions),priorUpdate=shuttle.update;
+ const wrappedUpdate=function(t,state){const out=priorUpdate?.call(this,t,state);passengers.update(state);return out};shuttle.update=wrappedUpdate;
+ const originalDispose=shuttle.dispose?.bind(shuttle);let disposed=false;const stats={...kit.stats,carriages:records.length,sharedGeometry:true};const result={stats,passengers,restore(){if(disposed)return;disposed=true;passengers.dispose();if(shuttle.update===wrappedUpdate)shuttle.update=priorUpdate;for(const {g,detail,originals} of records){g.remove(detail);for(const p of originals){p.o.visible=p.visible;p.o.material=p.material;}}kit.dispose();delete shuttle.railcarVisuals;},records};shuttle.railcarVisuals=result;shuttle.dispose=()=>{result.restore();originalDispose?.();};return result;}
