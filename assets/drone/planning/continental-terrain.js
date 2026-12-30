@@ -114,7 +114,7 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
  }
  function groundMaterialAt(x,z){
   if(inCapitalTerrain(x,z))return base.groundMaterialAt?base.groundMaterialAt(x,z):'grass';
-  const s=surfaceSample(x,z);return s.distance<0?null:s.distance<18?'sand':s.biome==='mountain'?'gravel':'grass';
+  const s=surfaceSample(x,z);return s.distance<0?null:s.distance<18?'sand':s.biome==='desert'?'sand':s.biome==='mountain'?'gravel':'grass';
  }
  function placeFlight(s,minClearance=2.6){
   if(inCapitalTerrain(s.x,s.z)&&!atRetainedEdge(s.x,s.z)&&base.placeFlight)return base.placeFlight(s,minClearance);
@@ -130,10 +130,11 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   clearContinentCache(){cache.clear()},
   get continentalCacheSize(){return cache.size;}};
 }
-const palette={grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
+const palette={desert:0xd7af77,grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
 function landColor(s,x,z){
  const c=new T.Color(palette[s.biome]??s.color??palette.grassland);if(s.biome==='ocean'&&s.distance<0)c.setHex(palette.ocean);
  if(s.distance>=0&&s.distance<12)c.lerp(new T.Color(palette.coast),1-smooth(s.distance/12));
+ if(s.biome==='desert'&&s.distance>12){const ripples=.5+.5*Math.sin(x*.14+z*.052+noise(x,z,150,221)*3.9);c.lerp(new T.Color(0xe8bf88),ripples*.18);}
  if(s.biome==='forest'&&s.distance>12){const patch=noise(x,z,58,812),moss=new T.Color(0x789c52),litter=new T.Color(0xa29b6c);c.lerp(patch>.28?moss:litter,.34);}
  if(s.biome==='farmland'&&s.distance>30){const row=Math.floor((x+z*.14)/44),col=Math.floor((z-x*.14)/70),v=hash(row,col,777);c.lerp(new T.Color(v<.4?0xb8ae64:v<.7?0x83934b:0xb4a46a),.54);}
  return c.multiplyScalar(.84+noise(x,z,70,555)*.20+noise(x,z,480,334)*.13);
@@ -192,7 +193,7 @@ function treeSites(tile,profile){
   if(lod>1&&(gix%lod!==0||giz%lod!==0))continue;
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
   if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
-  const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='coast'||s.height>1000)continue;
+  const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='desert'||s.biome==='coast'||s.height>1000)continue;
   const density=s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
   const v=hash(gix,giz,68),kind=s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
   const scale=.65+Math.pow(hash(gix,giz,98),.8)*.80,angle=hash(gix,giz,44)*Math.PI*2;

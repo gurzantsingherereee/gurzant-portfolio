@@ -3,6 +3,7 @@
 // (tools/air-atlas/geography.js): exact reference coast, rivers, sites and rail.
 // Capital remains the existing playable city at (0,0). All other sites are
 // planned geography, not a claim of finished playable models or physical rail.
+export const DESERT_SITE=Object.freeze({x:20000,z:20000,radius:4200,id:'sandstone-hamlet',name:'Sandstone Hamlet'});
 const METRES_PER_PIXEL = 2000000 / 1300;
 const CAPITAL_PIXEL = Object.freeze([966,455]);
 const toWorld = ([u,v]) => [(u-CAPITAL_PIXEL[0])*METRES_PER_PIXEL,
@@ -93,13 +94,13 @@ function coastArrival(x,z){
   }
   return [x,z];
 }
-export const CONTINENT_DESTINATIONS = Object.freeze(SITE_PLATE.map(([name,u,v,role,population,r],i)=>{
+export const CONTINENT_DESTINATIONS = Object.freeze([...SITE_PLATE.map(([name,u,v,role,population,r],i)=>{
   const [atlasX,atlasZ]=toWorld([u,v]);
   const [x,z]=TYPES[i]==='coast'?coastArrival(atlasX,atlasZ):[atlasX,atlasZ];
   return Object.freeze({id:IDS[i],name,x,z,atlasX,atlasZ,role,population,
     regionType:TYPES[i],metroRadius:r*METRES_PER_PIXEL,
     state:i===0?'existing-capital':'planned-geography'});
-}));
+}),Object.freeze({...DESERT_SITE,atlasX:DESERT_SITE.x,atlasZ:DESERT_SITE.z,role:'Desert sandstone hamlet',population:null,regionType:'desert',metroRadius:0,state:'local-hamlet'})]);
 const destinationById=new Map(CONTINENT_DESTINATIONS.map(s=>[s.id,s]));
 const makeLine = pts => pts.map(p=>Object.freeze(toWorld(p)));
 const length = points => points.slice(1).reduce((a,p,i)=>a+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0);
@@ -157,6 +158,8 @@ const roadPlate = [
   ['golden-sands','whispering-forest',[[197,329],[248,322],[326,336],[399,365]]],
   ['sunset-surf','tech-hub',[[1201,422],[1175,410],[1154,381],[1119,361]]],
   ['coral-haven','eastern-terminal',[[1238,638],[1243,602],[1275,557],[1261,510]]],
+  ['capital','sandstone-hamlet',[[966,455],[979,468]]],
+  ['sandstone-hamlet','tech-hub',[[979,468],[1000,430],[1068,395],[1119,361]]],
 ];
 export const CONTINENT_ROADS = Object.freeze(roadPlate.map(([from,to,p],i)=>
   route('road-'+String(i+1).padStart(2,'0'),i<8?'trunk-highway':'regional-road',p,from,to)));
@@ -261,7 +264,7 @@ export function continentWater(x,z){
 
 const palette=Object.freeze({
   ocean:0x174954,river:0x477d73,lake:0x426b68,coast:0xb5a779,mountain:0x77796d,
-  forest:0x385f43,farmland:0x9aa65c,urban:0x6f736b,grassland:0x80936b
+  desert:0xcda16a,forest:0x385f43,farmland:0x9aa65c,urban:0x6f736b,grassland:0x80936b
 });
 export const CONTINENT_PALETTE=palette;
 const inEllipse=(u,v,cx,cz,rx,rz,angle)=>{
@@ -279,14 +282,15 @@ const nearestRegion=(x,z)=>{
     // Moderately larger catchment for metropolitan centers. No hard urban mesh
     // placement; region ID is descriptive and deterministic.
     const d=Math.hypot(x-r.x,z-r.z)/(50000+Math.min(r.metroRadius,90000)*.35);
-    if(d<score){score=d;best=r;}
+    if(r.regionType!=='desert'&&d<score){score=d;best=r;}
   }
   return best;
 };
 export function continentGeography(x,z){
-  const w=continentWater(x,z),r=nearestRegion(x,z),[u,v]=toPixel(x,z);
+  const w=continentWater(x,z),isDesert=Math.hypot(x-DESERT_SITE.x,z-DESERT_SITE.z)<DESERT_SITE.radius,r=isDesert?destinationById.get(DESERT_SITE.id):nearestRegion(x,z),[u,v]=toPixel(x,z);
   let biome,agricultural=false;
   if(w.kind){biome=w.kind;}
+  else if(isDesert){biome='desert';}
   else if(w.coastDistance<3600){biome='coast';}
   else if(CONTINENT_DESTINATIONS.some(s=>s.metroRadius&&Math.hypot(x-s.x,z-s.z)<Math.min(s.metroRadius*.13,18000))){
     // Designed metropolitan catchment, not a claim that distant city scenes exist.

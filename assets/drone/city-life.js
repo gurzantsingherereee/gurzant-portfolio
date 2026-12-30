@@ -148,7 +148,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
    if(v.slot?.damage)renderVehicleDamage(v.v,v.slot.damage);else clearVehicleDamage(v.v)
    if(v.type!=='cycle')vehicleLamps.update(v.v,{speed:p.velocity,time:context.time,weather:context.weather,indicator:trafficIndicator(v.slot,traffic?.network),brake:!!v.slot?.wait||p.velocity<.08},t);
   }
-  for(const v of trains){const p=metroTrain(v.track,t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;for(const {car,k} of v.cars){const q=metroSample(v.track.path,p.along+k*4.05*v.track.direction);car.position.set(q.x,RAIL_SURFACE,q.z);car.rotation.y=q.yaw+(v.track.direction<0?Math.PI:0)}}
+  for(const v of trains){const p=metroTrain(v.track,Number.isFinite(s.metroTime)?s.metroTime:t,v.offset);for(const d of v.doors)d.door.position.z=d.z+(p.open?d.leaf*.4:0);v.train.visible=Math.hypot(s.x-p.x,s.z-p.z)<400;for(const {car,k} of v.cars){const q=metroSample(v.track.path,p.along+k*4.05*v.track.direction);car.position.set(q.x,RAIL_SURFACE,q.z);car.rotation.y=q.yaw+(v.track.direction<0?Math.PI:0)}}
 
    signals.forEach((sig,i)=>sig.material.color.set(Math.floor(t/8+i)%2?'#ff5c42':'#64e484'));
  }

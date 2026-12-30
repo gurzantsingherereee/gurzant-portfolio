@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
+import {REGIONAL_SWIM_SITES} from '../assets/drone/regional-swim-site.js';
 installGLTFTestTransport();
 const desktop=process.argv.includes('--desktop'),target=desktop?60:30;
+const siteId=process.argv.find(v=>v.startsWith('--site='))?.slice(7)||'woodland-swim-bank',site=REGIONAL_SWIM_SITES.find(s=>s.id===siteId);assert(site,'surveyed regional swim destination');
 const win=new Window({url:'https://air.test/?debug=1'}),doc=win.document;
 for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:!desktop&&q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
 Object.defineProperty(doc,'hidden',{value:false,writable:true,configurable:true});
@@ -46,18 +48,18 @@ try{
 
  // Actual integrated game without createScene override: continental terrain is live.
  const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return {x:Number(m?.[1]),y:Number(m?.[2]),z:Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
- click('[data-menu]');click('[data-places]');click('[data-place=woodland-swim-bank]');
+ click('[data-menu]');click('[data-places]');click('[data-place='+site.id+']');
  if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<15;i++)step(130);
  assert.equal(q('.drone-interface').dataset.playerPhase,'flying');
- console.log('Regional destination',state());assert(state().z<-389000);
+ console.log('Regional destination',state());assert(Math.hypot(state().x-site.x,state().z-site.z)<1);
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<10;i++)step(130);
  assert.equal(state().rideMode,'walk');console.log('Regional bank walked',state());
  click('[data-menu]');click('[data-ride]');click('[data-swim-option]');click('[data-enter-swim]');for(let i=0;i<10;i++)step(130);
  assert.equal(state().rideMode,'swim',q('.photo-notice').textContent);console.log('Regional water entry',state());
  const before=state(),down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
- down('w');for(let i=0;i<25;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);assert(state().z<before.z-3);console.log('Regional actual steering',state());
+ down('w');for(let i=0;i<25;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);assert(Math.hypot(state().x-before.x,state().z-before.z)>3);console.log('Regional actual steering',state());
  down('s');for(let i=0;i<25;i++)step(130);up('s');for(let i=0;i<8;i++)step(130);down('f');up('f');for(let i=0;i<8;i++)step(130);
  assert.equal(state().rideMode,'walk',q('.photo-notice').textContent);console.log('Regional bank returned',state());
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');
- click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Regional real AIR control proof PASS; CPU renderer double only.');
+ click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Regional real AIR control proof PASS '+site.id+'; CPU renderer double only.');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}

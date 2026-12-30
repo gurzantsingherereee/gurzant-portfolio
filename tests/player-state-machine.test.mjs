@@ -35,7 +35,7 @@ test('exclusive travel/metro/race: old route cannot skip a newly launched race',
  const bus=createAirEventBus(),m=flying(bus),events=[];bus.on(AIR_EVENT.PLAYER_TRANSITION,p=>events.push(p.action));
  step(m,A.START_TRAVEL,verified,'autofly','drone');const before=m.snapshot().revision;step(m,A.START_TRAVEL,verified,'autofly','drone');assert.equal(m.snapshot().revision,before+1,'retarget is semantic event');
  no(m,A.START_RACE,verified,'invalid-transition');no(m,A.BOARD_METRO,verified,'invalid-transition');step(m,A.CANCEL_TRAVEL,{},'flying','drone');step(m,A.START_RACE,verified,'flying','drone');
- no(m,A.FINISH_TRAVEL,verified,'invalid-transition');step(m,A.BOARD_METRO,verified,'metro','drone');assert.equal(m.mode,'metro');no(m,A.START_TRAVEL,verified,'invalid-transition');step(m,A.FINISH_METRO,verified,'flying','drone');
+ no(m,A.FINISH_TRAVEL,verified,'invalid-transition');no(m,A.BOARD_METRO,verified,'invalid-transition');step(m,A.SWITCH_RIDE,{...verified,rideMode:'walk'},'flying','walk');step(m,A.BOARD_METRO,verified,'metro','walk');assert.equal(m.mode,'metro');no(m,A.START_TRAVEL,verified,'invalid-transition');step(m,A.FINISH_METRO,verified,'flying','walk');
  step(m,A.START_TRAVEL,verified,'autofly','drone');step(m,A.FINISH_TRAVEL,verified,'flying','drone');assert(events.includes(A.START_RACE));assert(events.includes(A.BOARD_METRO));
 });
 test('arrested is reserved-and-disabled; reset, failure, exit and fresh session are explicit',()=>{

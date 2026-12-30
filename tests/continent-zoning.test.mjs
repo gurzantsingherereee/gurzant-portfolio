@@ -9,18 +9,19 @@ import {
 test('2,000 × 1,125km, capital origin, finite coordinates and census is net not sum',()=>{
  assert.ok(Math.abs(B.maxX-B.minX-2000000)<1e-6);
  assert.ok(Math.abs(B.maxZ-B.minZ-1125000)<1e-6);
- assert.equal(sites.length,24);
+ assert.equal(sites.length,25);
  assert.equal(CONTINENT_CENSUS,44500000);
  assert.ok(sites.reduce((n,s)=>n+(s.population||0),0)>CONTINENT_CENSUS);
  assert.deepEqual([sites[0].x,sites[0].z],[0,0]);
  assert.equal(sites[0].state,'existing-capital');
- assert.ok(sites.slice(1).every(s=>s.state==='planned-geography'));
+ assert.ok(sites.slice(1,-1).every(s=>s.state==='planned-geography'));
+ assert.equal(sites.at(-1).state,'local-hamlet');
  assert.ok(continentBoundsContains(B.minX,B.minZ));
  assert.ok(continentBoundsContains(B.maxX,B.maxZ));
  assert.ok(!continentBoundsContains(B.maxX+1,B.maxZ));
  assert.ok(!continentBoundsContains(NaN,0));
 });
-test('all 24 unique destinations have valid dry arrival locations and matching region ids',()=>{
+test('all 25 unique destinations have valid dry arrival locations and matching region ids',()=>{
  assert.equal(new Set(sites.map(s=>s.id)).size,sites.length);
  for(const s of sites){
   assert.ok(continentBoundsContains(s.x,s.z),s.id);
@@ -54,8 +55,8 @@ test('macro water uses consistent signed shore distance and tapered river widths
  }
  assert.throws(()=>continentWater(NaN,0),TypeError);
 });
-test('roads form connected loops across all 24 places, every endpoint snaps exactly',()=>{
- assert.equal(roads.length,35);
+test('roads form connected loops across all 25 places, every endpoint snaps exactly',()=>{
+ assert.equal(roads.length,37);
  const adj=new Map(sites.map(s=>[s.id,new Set()]));
  for(const r of roads){
   assert.equal(r.state,'planned-corridor');
@@ -66,7 +67,7 @@ test('roads form connected loops across all 24 places, every endpoint snaps exac
  }
  const seen=new Set(['capital']),q=['capital'];
  while(q.length)for(const id of adj.get(q.pop()))if(!seen.has(id)){seen.add(id);q.push(id);}
- assert.equal(seen.size,24);
+ assert.equal(seen.size,25);
  assert.ok([...adj.values()].every(s=>s.size>=2));
 });
 test('road/rail paths stay on land or cross rivers, no ocean/lake segment at 1km station spacing',()=>{

@@ -13,6 +13,20 @@ export const RIDE_SHAPES={
  jeep:{w:2.18,l:4.45,h:2.10,axleX:.82,front:1.37,rear:1.37,accel:5.2,brake:8.5,max:21,reverse:4},
  dirtbike:{w:.84,l:2.22,h:2.18,axleX:0,front:.735,rear:.735,accel:5.8,brake:8,max:20,reverse:2}
 };
+// Fictional arcade engine envelope; enabled exclusively on the surveyed
+// off-city Apex straight at explicit Boost, never on ordinary roads.
+const ARCADE_ROUTE='northern-apex-expressway';
+export const ARCADE_TRAVEL_CAPS=Object.freeze({car:145,bike:84,jeep:74,dirtbike:35});
+const ARCADE_ACCEL=18,ARCADE_BRAKE=32;
+export function arcadeTravelLimit(mode,road,kind,material,weather,damage,input){
+ const cap=ARCADE_TRAVEL_CAPS[mode],a=road?.arcade;
+ if(!cap||road?.road!==ARCADE_ROUTE||!a?.runway||kind!=='road'||material!=='asphalt'||weather!=='clear'||!input.boost||!(input.forward>0)||Math.abs(input.turn||0)>.07||Math.abs(input.swipeYaw||0)>.003||a.headingError>.08)return 0;
+ // Sufficient dry braking distance before leaving the physical dedicated
+ // lane or approaching the shared junction/terminal. Use only a fraction
+ // of braking acceleration for reserve; no tyre certification implied.
+ const remaining=Math.max(0,Math.min(a.remaining-110,a.edgeDistance-7));
+ return Math.min(cap,Math.sqrt(2*ARCADE_BRAKE*.65*remaining))*(1-.30*Math.min(1,damage?.total||0));
+}
 export const isOffroadRide=mode=>mode==='jeep'||mode==='dirtbike';
 export const isFourWheelRide=mode=>mode==='car'||mode==='jeep';
 export const isTwoWheelRide=mode=>mode==='bike'||mode==='dirtbike'||mode==='cycle';
@@ -109,7 +123,7 @@ function physicalSurface(p,shape,query,previous,speed,mode){
  for(const a of shape.axleX?[-shape.axleX,shape.axleX]:[0])for(const b of [shape.front,-shape.rear]){
   const xx=p.x+r.x*a+f.x*b,zz=p.z+r.z*a+f.z*b,expected=previous.y-.1+b*Math.sin(previous.pitch||0)+a*Math.sin(previous.roll||0),q=query(xx,zz,expected);
   if(!q||!Number.isFinite(q.y)||!DRIVE_KINDS.has(q.kind)||Math.abs(q.y-expected)>(rugged&&q.kind==='ground'?.56:.42))return{blocked:'surface'};
-  points.push({a,b,y:q.y,kind:q.kind,material:materialFor(q)});
+  points.push({a,b,y:q.y,kind:q.kind,material:materialFor(q),route:q.route});
  }
  const center=query(p.x,p.z,previous.y-.1);if(!center||!Number.isFinite(center.y))return{blocked:'surface'};
  const sidewalk=points.some(q=>q.kind==='sidewalk')||center.kind==='sidewalk',offroad=points.some(q=>!['road','bridge','raised road','flyover','junction'].includes(q.kind))||!['road','bridge','raised road','flyover','junction'].includes(center.kind);
@@ -126,7 +140,7 @@ function physicalSurface(p,shape,query,previous,speed,mode){
  if(Math.abs(ground-(previous.y-.1))>(ruggedGround?.24:.19))return{blocked:'step'};
  // Use the least-grippy actual contact (not the centre label) at an edge.
  let groundMaterial=materialFor(center);for(const p of points)if((materialRank[p.material]??2)>(materialRank[groundMaterial]??2))groundMaterial=p.material;
- return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb};
+ return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb,speedwaySupport:center.route===ARCADE_ROUTE&&points.every(p=>p.route===ARCADE_ROUTE)};
 }
 // Faster on surveyed broad lanes; blind/narrow streets and pedestrians
 // retain a deliberately conservative cap. Shift is a real boost
@@ -165,7 +179,7 @@ export function rideTraction(kind,weather='clear',material=null,mode='car'){
 export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear',physics=null}={}){
  const shape=groundShape(mode),hasPhysics=typeof physics?.sweep==='function';dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
- const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather,s.groundMaterial,mode),limit=speedLimit(mode,road,s.groundKind,s.rideDamage,!!input.boost)*traction.speed,throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
+ const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather,s.groundMaterial,mode),normalLimit=speedLimit(mode,road,s.groundKind,s.rideDamage,!!input.boost)*traction.speed,arcadeLimit=arcadeTravelLimit(mode,road,s.groundKind,s.groundMaterial,weather,s.rideDamage,input),limit=Math.max(normalLimit,arcadeLimit),throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
  if(input.boost&&limit<shape.max-.1)onRule('speed-limit');
  const wrongWay=road&&road.distance<1.6&&Math.cos((s.yaw||0)-road.yaw)<-.55&&Math.abs(speed)>1.5;
  if(wrongWay)onRule('keep-left');
@@ -174,7 +188,9 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  // controllable turn rather than instantly rotating a fast rigid body.
  const turnLimit=Math.abs(steer)>.65&&wanted>0?Math.max(5.5,limit*.72):limit;
  const effective=wanted>0?Math.min(wanted,turnLimit):wanted;
- const rate=(Math.abs(speed)>1e-8&&Math.sign(effective)!==Math.sign(speed))||Math.abs(effective)<Math.abs(speed)?shape.brake*traction.brake:shape.accel*traction.accel*(input.boost&&s.groundKind==='road'&&['expressway','arterial','collector','local'].includes(road?.lane?.road?.kind)?1.12:1);
+ const slowing=(Math.abs(speed)>1e-8&&Math.sign(effective)!==Math.sign(speed))||Math.abs(effective)<Math.abs(speed);
+ const inArcade=arcadeLimit>normalLimit&&effective>shape.max,fast=Math.abs(speed)>shape.max+.001;
+ const rate=slowing?(fast?ARCADE_BRAKE:shape.brake)*traction.brake:(inArcade?ARCADE_ACCEL*traction.accel:shape.accel*traction.accel*(input.boost&&s.groundKind==='road'&&['expressway','arterial','collector','local'].includes(road?.lane?.road?.kind)?1.12:1));
  speed+=clamp(effective-speed,-rate*dt,rate*dt);if(Math.abs(speed)<.03&&Math.abs(effective)<.03)speed=0;
  const pieces=Math.max(1,Math.ceil(Math.max(Math.abs(speed)*dt/.25,Math.abs(steer)*dt/.08))),step=dt/pieces;
  const origin={x:s.x,z:s.z};let hit=false;
@@ -187,6 +203,10 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
   if(ground.blocked){speed=0;onRule(ground.blocked==='step'?'step':'surface');
    // Steering adjustment at rest is allowed only if all wheels and body remain clear.
    const turned={...prev,yaw},rest=physicalSurface(turned,shape,surfaceAt,prev,0,mode);if(!rest.blocked&&!staticCollision({...turned,...rest,y:rest.y-.1},shape,staticBoxes)&&!traffic.some(v=>v.pose?.visible&&obb({...turned,...rest,y:rest.y-.1},v.pose,shape,v.shape)))Object.assign(s,turned,rest);break}
+  // The special engine envelope never carries into off-road or onto the
+  // old shared network. Stop at last verified road body if steering, a
+  // changed surface/weather or an end transition defeats the braking guard.
+  if(Math.abs(speed)>shape.max+.1&&!ground.speedwaySupport){speed=0;onRule('speedway-end');break;}
   Object.assign(candidate,ground);if(ground.slowKerb){speed=clamp(speed,-2,2.8);onRule('slow-kerb');}
   const body={...candidate,y:candidate.y-.1};
   const swept=groundSweep(physics,prev,body,shape,staticBoxes,traffic);
@@ -232,7 +252,7 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  s.rideSteer=(s.rideSteer||0)+(visualSteer-(s.rideSteer||0))*visualRate;
  const lean=isTwoWheelRide(mode)?clamp(visualSteer*moving*Math.sign(speed||1)*Math.PI/22.5,-Math.PI/22.5,Math.PI/22.5):0;
  s.rideLean=(s.rideLean||0)+(lean-(s.rideLean||0))*visualRate;
- s.groundSpeed=speed;s.vx=(s.x-origin.x)/dt;s.vz=(s.z-origin.z)/dt;s.height=4.4;s.rideMode=mode;s.walking=false;s.rideSpeedLimit=limit;s.rideCollision=hit;return s;
+ s.groundSpeed=speed;s.vx=(s.x-origin.x)/dt;s.vz=(s.z-origin.z)/dt;s.height=4.4;s.rideMode=mode;s.walking=false;s.rideSpeedLimit=limit;s.arcadeTravelActive=arcadeLimit>normalLimit;s.rideCollision=hit;return s;
 }
 export function safeGroundSpawn(road,mode,{surfaceAt,staticBoxes=[],traffic=[]}={}){
  if(!road||typeof surfaceAt!=='function')return null;const shape=groundShape(mode),f=forward(road.yaw||0);

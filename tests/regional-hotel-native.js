@@ -1,0 +1,13 @@
+import * as T from 'three';
+import {createContinentalTerrain,createContinentalProfile} from '../assets/drone/planning/continental-terrain.js';
+import {createOrganicTerrainProfile} from '../assets/drone/planning/organic-terrain.js';
+import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
+import {createRegionalHotel,coralHotelDestination} from '../assets/drone/regional-hotel.js';
+import {withFloatingOrigin} from '../assets/drone/world-origin.js';
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(960,600);renderer.setPixelRatio(1);renderer.toneMapping=T.ACESFilmicToneMapping;document.body.append(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#b7cad3');scene.fog=new T.Fog('#b7cad3',200,1800);scene.add(new T.HemisphereLight('#c9dcf5','#d6ad8a',2));const sun=new T.DirectionalLight('#ffdfaa',3);sun.position.set(35,45,25);scene.add(sun);
+const profile=createContinentalProfile(createOrganicTerrainProfile(ORGANIC_CITY)),terrain=createContinentalTerrain(scene,{profile,tier:'low'}),dest=coralHotelDestination(profile),hotel=createRegionalHotel(scene,{profile,tier:'low',physicalTileAt:terrain.physicalTileAt,nearObstacles:terrain.nearPlannedObstacles});
+for(let i=0;i<55;i++){terrain.prepare(dest,{frameToken:i});terrain.update(dest,{frameToken:i})}hotel.update(dest);
+const {x,z}=hotel.site,camera=new T.PerspectiveCamera(60,960/600,.075,1600);
+window.hotelStats=()=>hotel.stats;window.sampleHotel=(view)=>{const v={arrival:[4,2.4,19,0,3,-3],aerial:[33,25,33,0,4,-1],lobby:[1.5,1.65,-.7,-2,2,-8]}[view];camera.position.set(x+v[0],v[1],z+v[2]);camera.lookAt(x+v[3],v[4],z+v[5]);withFloatingOrigin(scene,camera,()=>renderer.render(scene,camera));return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,error:renderer.getContext().getError(),...hotel.stats}};
+window.hotelReady=true;

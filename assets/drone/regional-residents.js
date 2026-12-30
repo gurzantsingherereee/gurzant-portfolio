@@ -14,8 +14,11 @@ const hash=(i,j,s)=>{let n=(Math.imul(i,374761393)^Math.imul(j,668265263)^Math.i
 const roles={
   farmer:{roleKey:'farmer',name:'Farmer',role:'Farmer',variant:'chai'},
   elder:{roleKey:'elder',name:'Village elder',role:'Elder',variant:'post'},
+  artisan:{roleKey:'desert-artisan',name:'Stone artisan',role:'Stone artisan',variant:'chai'},
+  host:{roleKey:'desert-host',name:'Courtyard host',role:'Courtyard host',variant:'curator'},
   ranger:{roleKey:'forest-guard',name:'Forest ranger',role:'Forest guard',variant:'photographer'}
 };
+const homeModel=q=>q.model==='House_Dhaba'||q.model==='DesertHouse';
 const hit=(x,z,b,r=HUMAN_RADIUS)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
 export function residentFloor(x,z,{profile,nearObstacles=()=>[],hasTileAt=()=>false,fields=[]}){
  if(Math.max(Math.abs(x),Math.abs(z))<=EDGE+2||!hasTileAt(x,z)||profile.capitalDevelopmentNear?.(x,z,2)||profile.waterAt(x,z,1.1)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2}))return null;
@@ -35,9 +38,9 @@ export function regionalResidentCandidates(player,tier,{profile,settlements=[],f
  const b=budgets[quality(tier)],context={profile,nearObstacles,hasTileAt,fields};
  for(const s of settlements){
   if(!settlementReady(s))continue;
-  const i=Math.floor(s.x/CELL),j=Math.floor(s.z/CELL),home=s.items?.find(q=>q.model==='House_Dhaba');if(!home?.bounds)continue;
+  const i=Math.floor(s.x/CELL),j=Math.floor(s.z/CELL),home=s.items?.find(homeModel);if(!home?.bounds)continue;
   for(let n=0;n<2;n++){
-   const role=n?'elder':'farmer',phase=hash(i,j,74+n)*Math.PI*2,rect=home.bounds;
+   const role=s.biome==='desert'?(n?'host':'artisan'):(n?'elder':'farmer'),phase=hash(i,j,74+n)*Math.PI*2,rect=(s.biome==='desert'?(s.items[n+1]??home):home).bounds;
    for(let k=0;k<12;k++){
     const angle=phase+k*Math.PI/6,distX=(rect.maxX-rect.minX)/2+2,distZ=(rect.maxZ-rect.minZ)/2+2;
     const q=candidate('regional-resident:'+i+':'+j+':'+n,role,(rect.minX+rect.maxX)/2+Math.cos(angle)*distX,(rect.minZ+rect.maxZ)/2+Math.sin(angle)*distZ,phase,context,player,b.radius);
@@ -74,11 +77,11 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
  function choose(p,t){
   ox=Math.floor(p.x/CELL)*CELL;oz=Math.floor(p.z/CELL)*CELL;root.position.set(ox,0,oz);
   for(const a of active.values())a.obj.position.set(a.x-ox,a.y,a.z-oz);
-  const f=features(),rows=regionalResidentCandidates(p,current,{...context(),settlements:f?.layout?.settlements||[],settlementReady:s=>s.items.some(q=>q.model==='House_Dhaba'&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
+  const f=features(),rows=regionalResidentCandidates(p,current,{...context(),settlements:f?.layout?.settlements||[],settlementReady:s=>s.items.some(q=>homeModel(q)&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
   const b=budgets[current],validRows=new Map(rows.map(a=>[a.id,a]));
   // Keep existing nearby residents even when the player approaches their
   // anchor. Their current feet still must remain on loaded clear ground.
-  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&residentFloor(a.x,a.z,context())!==null&& (a.roleKey==='forest-guard'||f?.layout?.settlements.some(s=>s.items.some(q=>q.model==='House_Dhaba'&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
+  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&residentFloor(a.x,a.z,context())!==null&& (a.roleKey==='forest-guard'||f?.layout?.settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
   for(const a of retained)validRows.set(a.id,a);
   const picks=[...validRows.values()].sort((a,b)=>distance(a,p)-distance(b,p)||a.id.localeCompare(b.id)).slice(0,b.count),ids=new Set(picks.map(a=>a.id));
   for(const [id,a] of active)if(!ids.has(id)){active.delete(id);a.obj.removeFromParent();}

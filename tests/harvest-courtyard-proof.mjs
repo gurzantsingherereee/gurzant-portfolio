@@ -10,7 +10,8 @@ import {grassMeshHeight} from '../assets/drone/grass-detail.js';
 import {createHarvestCourtyard} from '../assets/drone/harvest-courtyard.js';
 import {resolveLandingTarget,SKID_CLEARANCE} from '../assets/drone/free-landing.js';
 const town=DISTRICTS.find(d=>d.id==='village'),anchor=ORGANIC_CITY.anchors.find(a=>a.id==='village');
-assert.equal(town.name,'Harvest Village');assert.equal(anchor.name,town.name);assert.equal(anchor.x,town.x);assert.equal(anchor.z,town.z);
+// Display identity belongs to DISTRICTS; immutable authored anchor is kept for validated lane cache.
+assert.equal(town.name,'Heritage Quarter');assert.equal(anchor.id,town.id);assert.equal(anchor.x,town.x);assert.equal(anchor.z,town.z);
 const scene=new T.Scene(),profile=createOrganicTerrainProfile(ORGANIC_CITY);
 const terrain=createOrganicTerrain(scene,ORGANIC_CITY,{profile,lite:true});
 const court=createHarvestCourtyard(scene,(x,z)=>grassMeshHeight(terrain.ground,terrain.stats.grid,x,z));

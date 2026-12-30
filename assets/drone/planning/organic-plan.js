@@ -5,8 +5,8 @@ import graphData from './organic-city-graph.json' with {type:'json'};
 import {coastX,coastZ,NORTH_BANK,SOUTH_BANK} from './organic-geography-v3.js';
 import {MOUNTAIN_PLAY_BOUNDS,MOUNTAIN_ROADS,LAKE_RESERVOIR_SHORE,FOREST_CABIN_SITE} from './mountain-geography.js';
 import {RIVER_RECT,LAKE_SHORE,PALM_QUAY} from './organic-terrain.js';
-// Keep surveyed positions and stable district ids; update the displayed identity only.
-export const ORGANIC_CITY={...graphData,anchors:graphData.anchors.map(a=>a.id==='village'?{...a,name:'Harvest Village'}:a)};
+// Immutable physical graph/cache source; user-facing district identity lives in flight.js.
+export const ORGANIC_CITY=graphData;
 export const organicBounds=MOUNTAIN_PLAY_BOUNDS;
 export const organicRoads=ORGANIC_CITY.roads;
 export const organicWalks=ORGANIC_CITY.pedestrianLinks||[];

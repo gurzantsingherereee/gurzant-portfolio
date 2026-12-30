@@ -142,14 +142,30 @@ try{
  console.log('Forest Cabin direct menu travel / elevated safe arrival / walk / reset passed');
 
 
+ // An actual scheduled train must be boarded at the surveyed station
+ // entrance. This fixture places the already walking player at that existing
+ // point; the UI and journey thereafter use the real assembled scene.
+ const {METRO_STATIONS,metroWalkSurface}=await server.ssrLoadModule('/assets/drone/metro-network.js');
+ click('[data-metro]');assert(visible('[data-dialog]'));assert(!document.querySelector('[data-dialog-content] select'),'no remote train boarding');click('[data-dialog-close]');
+ click('[data-walk]');steps(2);const stationOrigin=METRO_STATIONS.find(s=>s.zone==='launch'),stationDest=METRO_STATIONS.find(s=>s.zone==='drinks');
+ Object.assign(liveState,{...stationOrigin.access,y:stationOrigin.access.y+.025,vx:0,vz:0});steps(1);
+ click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',stationDest.zone);
+ const board=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Board metro');assert(board);board.click();assert(visible('.metro-window'));click('[data-train-fastwait]');steps(2);
+ assert.equal(document.querySelector('.drone-interface').dataset.playerPhase,'metro');assert(!visible('[data-train-arrive]'),'no journey skip once aboard');
+ assert(Number.isFinite(lastWalk.metroTime),'passenger follows the actual train timetable');
+ for(let i=0;i<1200&&visible('.metro-window');i++)steps(1);
+ steps(2);assert(!visible('.metro-window'),'real destination train stop disembarked');assert.equal(document.querySelector('.drone-interface').dataset.playerPhase,'flying');assert.equal(lastWalk.rideMode,'walk');
+ assert(Math.hypot(lastWalk.x-stationDest.x,lastWalk.z-stationDest.z)<6);assert.equal(metroWalkSurface(lastWalk.x,lastWalk.z,{priorY:lastWalk.y})?.kind,'metro platform');
+ assert(lastWalk.y>5.8,'physical elevated platform, not district teleport');click('[data-walk]');steps(2);click('[data-reset]');steps(2);
+ console.log('Station-only boarding, timed real train, physical destination platform passed (surveyed entrance setup fixture).');
+ // Original project and room coverage remains independent of train service.
  for(const d of [...DISTRICTS,CONTACT]){
-   click('[data-metro]');assert(visible('[data-dialog]'));change('[data-dialog-content] select',d.id);
-   const board=[...document.querySelectorAll('[data-dialog-content] button')].find(b=>b.textContent==='Board metro');assert(board);board.click();assert(visible('.metro-window'));click('[data-train-arrive]');steps(2);if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);
+   change('[data-district]',d.id);click('[data-route]');assert(visible('.fast-travel'));click('[data-travel-skip]');steps(2);if(visible('.zone-cinematic'))click('[data-skip-zone]');steps(2);
    assert(visible('[data-land]'),'land prompt '+d.id);click('[data-land]');steps(15);assert(visible('.flight-panel'),'panel '+d.id);assert.equal(document.querySelector('#flight-panel-title').textContent,d.name+'.');
    for(const player of document.querySelectorAll('.flight-motion')){const v=player.querySelector('video'),b=player.querySelector('button');assert.equal(v.getAttribute('src'),null);const before=mediaPlays;assert(visible('.flight-panel .flight-motion button'));b.click();assert.equal(mediaPlays,before+1);assert(v.getAttribute('src'));b.click();assert.equal(v.getAttribute('src'),null);}
-   const facilities=[...document.querySelectorAll('.flight-projects article.flight-contact button')].filter(b=>!['Ride metro'].includes(b.textContent));
+   const facilities=[...document.querySelectorAll('.flight-projects article.flight-contact button')].filter(b=>!['Find metro station'].includes(b.textContent));
    for(const b of facilities){const before=mediaPlays;b.click();assert(visible('.interior-hud'),'interior '+b.textContent);steps(2);assert.equal(mediaPlays,before,'room entry must not play a video');if(visible('[data-room-motion]')){click('[data-room-motion]');assert.equal(mediaPlays,before+1);assert(visible('[data-native-motion]'));const first=document.querySelector('[data-native-slot] video');assert(first?.getAttribute('src'));if(visible('[data-room-next-motion]')){click('[data-room-next-motion]');assert.equal(mediaPlays,before+2);assert(!first.isConnected&&first.getAttribute('src')===null)}click('[data-native-close]');assert(!visible('[data-native-motion]'));assert(!document.querySelector('[data-native-slot] video'));assert.equal(document.querySelector('[data-room-motion]').textContent,'Play room motion')}click('[data-room-exit]');assert(visible('.flight-panel'))}
-   click('[data-takeoff]');steps(12);console.log('Land / panel / takeoff / metro:',d.name,'rooms:',facilities.length);
+   click('[data-takeoff]');steps(12);console.log('Land / panel / takeoff:',d.name,'rooms:',facilities.length);
  }
  click('[data-phone]');assert(visible('[data-dialog]'));assert(visible('[data-phone-app="wallet"]'));click('[data-phone-app="wallet"]');assert(document.querySelector('[data-dialog-content]').textContent.includes('FICTIONAL GAME MONEY'));assert(document.querySelector('[data-phone-future]').disabled);click('[data-phone-back]');click('[data-phone-app="settings"]');click('[data-phone-reset]');assert(visible('[data-confirm-progress-reset]'));click('[data-dialog-close]');click('[data-phone]');click('[data-phone-app="messages"]');assert(visible('[data-dialog]'));assert(document.querySelector('[data-dialog-content]').textContent.includes('GAME FICTION'));click('[data-dialog-close]');
  click('[data-games]');assert(visible('[data-dialog]'));assert(document.querySelector('[data-dialog-content]').textContent.includes('Ring race'));click('[data-dialog-close]');

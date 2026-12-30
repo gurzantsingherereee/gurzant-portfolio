@@ -4,7 +4,9 @@
 import * as T from 'three';
 import {createGrassGeometry} from './grass-detail.js';
 import {createBazaarFrontage} from './old-bazaar.js';
+import {planDesertHamlet,buildDesertHouse,disposeDesertHouse} from './desert-hamlet.js';
 import {bazaarPropEnvelope} from './bazaar/layout.js';
+import {HARVEST_VILLAGE,HARVEST_WALK_PATHS,inHarvestVillage} from './harvest-village-site.js';
 
 const CELL=48,CAP_EDGE=840;
 export const REGIONAL_FEATURE_BUDGETS=Object.freeze({
@@ -68,7 +70,7 @@ function modelPlacement(profile,p){
 }
 /** Pure deterministic local layout, with actual ground profile and live
  * corridor/tree queries supplied by the same world. Never writes city data. */
-export function planRegionalFeatures(p,profile,{tier='low',nearObstacles=null,hasTileAt=null}={}){
+function planRegionalLayout(p,profile,{tier='low',nearObstacles=null,hasTileAt=null}={}){
  const b=REGIONAL_FEATURE_BUDGETS[quality(tier)],fields=[],settlements=[],occupied=[],candidates=[];
  if(!finite(p)||Math.max(Math.abs(p.x),Math.abs(p.z))<CAP_EDGE-30)return {fields,settlements,occupied};
  const i0=Math.floor(p.x/CELL),j0=Math.floor(p.z/CELL),r=Math.ceil(b.radius/CELL);
@@ -86,6 +88,8 @@ export function planRegionalFeatures(p,profile,{tier='low',nearObstacles=null,ha
   // solid/detail placement requires loaded tree survey, or no props appear.
   allowUnloaded:biome==='farmland'&&samples(bbox).every(([x,z])=>getBiome(profile,x,z)==='farmland'),occupied:[...occupied,...extra]
  });
+ const desert=planDesertHamlet(p,profile,{allow:safe});
+ if(desert){settlements.push(desert);occupied.push(...desert.items.map(q=>q.bounds));}
  // One actual small roadside dhaba / agricultural homestead. Only display
  // after the shared original GLB kit successfully instantiated. Rural
  // structures remain decorative exteriors with physical obstacle envelopes.
@@ -121,6 +125,30 @@ export function planRegionalFeatures(p,profile,{tier='low',nearObstacles=null,ha
  }
  return {fields,settlements,occupied};
 }
+// Keep the real named farmyard at its surveyed site across camera movement
+// and visual quality changes; high quality only increases plant detail.
+export function planRegionalFeatures(p,profile,options={}){
+ const fixed=finite(p)&&inHarvestVillage(p.x,p.z);
+ const plan=planRegionalLayout(fixed?HARVEST_VILLAGE:p,profile,fixed?{...options,tier:'low'}:options);
+ if(fixed&&plan.fields.length===2&&plan.settlements.length===1){
+  const clear=([x,z])=>!profile.waterAt(x,z,1.2)&&!profile.continentalRoadNear?.(x,z,1.2)&&Number.isFinite(profile.heightAt(x,z))&&plan.occupied.every(b=>Math.hypot(Math.max(b.minX-x,x-b.maxX,0),Math.max(b.minZ-z,z-b.maxZ,0))>1.2);
+  const paths=HARVEST_WALK_PATHS.filter(path=>path.every((q,i)=>{if(!i)return clear([q.x,q.z]);const a=path[i-1],steps=Math.ceil(Math.hypot(q.x-a.x,q.z-a.z));return Array.from({length:steps+1},(_,j)=>[a.x+(q.x-a.x)*j/steps,a.z+(q.z-a.z)*j/steps]).every(clear)}));
+  plan.paths=paths;plan.site=HARVEST_VILLAGE;
+ }
+ return plan;
+}
+export function harvestWalkGeometry(paths,profile,anchor){
+ const v=[],color=[],sand=new T.Color('#b5a58a');
+ for(const path of paths)for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],len=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(len/.75),nx=(b.z-a.z)/len*.65,nz=(a.x-b.x)/len*.65;
+  const at=(t,side)=>{const x=a.x+(b.x-a.x)*t+nx*side,z=a.z+(b.z-a.z)*t+nz*side;return [x-anchor.x,profile.heightAt(x,z)+.035,z-anchor.z]};
+  for(let j=0;j<n;j++){
+   const q=[at(j/n,-1),at(j/n,1),at((j+1)/n,-1),at((j+1)/n,1)];
+   for(const k of [0,2,1,2,3,1]){v.push(...q[k]);color.push(sand.r,sand.g,sand.b)}
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
 // Terrain ribbons sample every corner and midpoint, rejecting a segment if
 // the real profile differs too much from its interpolated triangle floor.
 export function regionalFieldGeometry(fields,profile,anchor){
@@ -132,7 +160,7 @@ export function regionalFieldGeometry(fields,profile,anchor){
   const center=profile.heightAt(x,z+.5)+.026;
   if(Math.abs(center-(q[1][1]+q[2][1])*.5)>.025)continue;
   const col=soil.clone().lerp(rich,.12+f.seed*.38+(row+2)*.04);
-  for(const k of [0,1,2,2,1,3]){verts.push(q[k][0]-anchor.x,q[k][1],q[k][2]-anchor.z);colors.push(col.r,col.g,col.b)}
+  for(const k of [0,2,1,2,3,1]){verts.push(q[k][0]-anchor.x,q[k][1],q[k][2]-anchor.z);colors.push(col.r,col.g,col.b)}
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
 }
@@ -159,7 +187,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
  function clean(){
   generation++;solid=[];
   if(activeFrontage){activeFrontage.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose?.()});activeFrontage.dispose();activeFrontage=null;}
-  if(content){for(const m of content.children){if(m.isInstancedMesh)m.dispose?.();if(m.userData?.regionalOwnedGeometry)m.geometry.dispose();}content.removeFromParent();content.clear();content=null;}
+  if(content){for(const m of [...content.children]){if(m.userData?.desertOwned)disposeDesertHouse(m);if(m.isInstancedMesh)m.dispose?.();if(m.userData?.regionalOwnedGeometry)m.geometry.dispose();}content.removeFromParent();content.clear();content=null;}
  }
  function rebuild(p,planned){
   clean();layout=planned;
@@ -175,9 +203,13 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
     mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();content.add(mesh);
    }
   }
+  if(layout.paths?.length){
+   const geometry=harvestWalkGeometry(layout.paths,profile,anchor),path=new T.Mesh(geometry,soilMaterial);path.name='Harvest Village dry farmyard footpaths';path.userData.regionalOwnedGeometry=true;path.receiveShadow=true;content.add(path);
+  }
   // Reuse cached original GLB material/geometry (do not dispose shared
   // source assets). Asynchronous failed loads do not create invisible solids.
-  const objects=layout.settlements.flatMap(s=>s.items);
+  const all=layout.settlements.flatMap(s=>s.items),desert=all.filter(q=>q.model==='DesertHouse'),objects=all.filter(q=>q.model!=='DesertHouse');
+  for(const q of desert){const group=buildDesertHouse(q,anchor);group.userData.desertOwned=true;if(current==='low')group.traverse(o=>{if(o.isMesh)o.castShadow=false;});content.add(group);solid.push(q.bounds);}
   const token=generation;
   if(objects.length){
    activeFrontage=frontageFactory(content,objects.map(q=>({...q,x:q.x-anchor.x,z:q.z-anchor.z})),current==='low');
@@ -186,7 +218,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
     group.updateMatrixWorld?.(true);
     let visible=0;group.traverse(o=>{if(o.isMesh&&o.visible)visible++});
     if(!visible)return false;
-    solid=objects.map(q=>q.bounds);return true;
+    solid.push(...objects.map(q=>q.bounds));return true;
    }).catch(()=>false);
   }else ready=Promise.resolve(true);
   built++;
@@ -201,7 +233,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
   if(lastCell===cell&&frame%30!==0)return;
   lastCell=cell;
   const planned=planRegionalFeatures(p,profile,{tier:current,nearObstacles,hasTileAt});
-  const sig=current+':'+planned.fields.map(x=>x.id).join(',')+':'+planned.settlements.map(x=>x.items.map(i=>i.id).join(',')).join(';');
+  const sig=current+':'+(planned.site?.id||'')+':'+planned.fields.map(x=>x.id).join(',')+':'+planned.settlements.map(x=>x.items.map(i=>i.id).join(',')).join(';');
   if(sig===signature)return;
   signature=sig;
   if(!planned.fields.length&&!planned.settlements.length){clean();layout=planned;return;}

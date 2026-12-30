@@ -26,7 +26,7 @@ export function inCityMapBounds(state,bounds){
 // Existing district selections stay in the same HUD and remain functional when
 // city map returns; no world/page switch. Geography is injected by caller to
 // keep this module independent of procedural terrain and graph generation.
-export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRange=3000}){
+export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localSites=[],localWalks=[],localRange=3000}){
   if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
   const document=plot.ownerDocument,projection=continentMapProjection(bounds);
   const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
@@ -66,6 +66,10 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
     }
   }
   setLocalRoads(localRoads);
+  const railLayer=make('g',{'data-local-physical-rails':''});localWorld.append(railLayer);
+  function setLocalRails(rails=[]){railLayer.replaceChildren();for(const path of rails){const pts=(Array.isArray(path)?path:path?.sections||path?.points||[]).map(asPoint).filter(validPoint);if(pts.length<2)continue;const points=pts.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' ');railLayer.append(make('polyline',{points,fill:'none',stroke:'#163b48','stroke-width':6,'stroke-linecap':'round'}),make('polyline',{points,fill:'none',stroke:'#86dfed','stroke-width':2.8,'stroke-dasharray':'4 2','stroke-linecap':'round'}));}}
+  setLocalRails(localRails);
+  for(const route of localWalks){const pts=(route||[]).map(asPoint).filter(validPoint);if(pts.length<2)continue;localWorld.append(make('polyline',{points:pts.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' '),fill:'none',stroke:'#c0a989','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));}
   const line=make('line',{'data-regional-guide':'',stroke:'#f7c67d','stroke-width':1.5,'stroke-dasharray':'4 3',opacity:.9,display:'none'}),target=make('circle',{'data-regional-destination':'',r:5,fill:'none',stroke:'#ffb26c','stroke-width':2,display:'none'});
   svg.append(line,target);
   const player=make('g',{'data-regional-player':'',transform:'translate(100 100)'});
@@ -86,7 +90,7 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
     else if(regional){restoreCity();styleIfChanged(svg,'display','none');}
     regional=active;
     if(!active){mapMode='city';return false;}
-    const local=!overview&&Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange;
+    const local=!overview&&(Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange||localSites.some(p=>Math.hypot(state.x-p.x,state.z-p.z)<=localRange));
     const mode=local?'local':'continent';
     let p,d,targetInView=true;
     if(mode!==mapMode){
@@ -107,5 +111,5 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
     else{attrIfChanged(line,'display','none');attrIfChanged(target,'display','none');}
     return true;
   }
-  return{svg,update,setLocalRoads,get regional(){return regional;},get mapMode(){return mapMode;},dispose(){if(disposed)return;disposed=true;restoreCity();svg.remove();regional=false;}};
+  return{svg,update,setLocalRoads,setLocalRails,get regional(){return regional;},get mapMode(){return mapMode;},dispose(){if(disposed)return;disposed=true;restoreCity();svg.remove();regional=false;}};
 }

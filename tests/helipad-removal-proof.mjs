@@ -49,8 +49,8 @@ try{
   checks.push({id:d.id,visibleArrivalMeshes:n,landing:landed.surfaceY,walk:floor.y,sign:m.districtMarkers.has(d.id)});
  }
  const village=DISTRICTS.find(d=>d.id==='village');
- assert.equal(village.name,'Harvest Village');
- const court=m.scene.getObjectByName('Harvest Village courtyard');
+ assert.equal(village.name,'Heritage Quarter');
+ const court=m.scene.getObjectByName('Heritage Quarter courtyard');
  assert(court&&court.children.length===1,'missing hand-laid courtyard');
  m.restoreRenderStreams();const ground=m.organicTerrain.ground;ground.updateMatrixWorld(true);court.updateMatrixWorld(true);
  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);let samples=0,maxRaise=0;

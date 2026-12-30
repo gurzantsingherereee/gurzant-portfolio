@@ -63,8 +63,8 @@ function resolve(s,action,payload){
   case A.BOARD_METRO:
    // A second cinematic cannot start atop an active fly-to route. Caller
    // must cancel/finish travel explicitly and clear its pending callbacks.
-   return includes(p,active)&&!water?needVerified(payload)||success('metro','drone'):invalid();
-  case A.FINISH_METRO:return p==='metro'?needVerified(payload)||success('flying','drone'):invalid();
+   return p==='flying'&&m==='walk'?needVerified(payload)||success('metro','walk'):invalid();
+  case A.FINISH_METRO:return p==='metro'?needVerified(payload)||success('flying','walk'):invalid();
   case A.ENTER_INTERIOR:{
    if(!(p==='landed'&&['drone','walk'].includes(m)||p==='flying'&&m==='walk'))return invalid();
    if(typeof payload.fromWalk!=='boolean'||p==='flying'&&!payload.fromWalk||payload.fromWalk&&m!=='walk')return failure('invalid-interior-return','A street doorway requires a walking visitor; a panel interior returns to its panel.');

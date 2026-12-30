@@ -527,7 +527,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const grassPads=[LAUNCH,...DISTRICTS,CONTACT];
  const localGrass=createGrassLayer(scene,{graph:scenicGraph,terrain:terrainProfile,ground:organicTerrain.ground,grid:organicTerrain.stats.grid,colliders,
   blockers:[...architectureData.fixed,...campusReserves,...metroProtected,...galleryVisibility,...(busBayData.reservations||[]),...streetPlan.placements.map(p=>p.bounds),...villaReserves,...ORGANIC_LANDMARKS.charpoys.map(([x,z])=>({minX:x-1.5,maxX:x+1.5,minZ:z-.85,maxZ:z+.85}))],
-  railPaths:[METRO_LOOP],accessPaths:[...METRO_ACCESS_PATHS,{points:ORGANIC_LANDMARKS.farmPath.map(([x,z])=>({x,z}))}],parks:architectureData.parks||[],
+  railPaths:[METRO_LOOP],accessPaths:[...METRO_ACCESS_PATHS,{points:ORGANIC_LANDMARKS.gardenPath.map(([x,z])=>({x,z}))}],parks:architectureData.parks||[],
   extraBlocked:(x,z)=>terrainProfile.seaSigned(x,z)<12||beachPlan.reserves.some(b=>x>=b.minX-.3&&x<=b.maxX+.3&&z>=b.minZ-.3&&z<=b.maxZ+.3)||inAvenueFootprint(x,z,.6)||grassPads.some(p=>Math.hypot(x-p.x,z-p.z)<(p===LAUNCH?34:6.5)),lite});
  // Keep wildlife in the same world and resident budget. Build on the first
  // nearby ground-level frame, not during the game's 3D import / high sweep.

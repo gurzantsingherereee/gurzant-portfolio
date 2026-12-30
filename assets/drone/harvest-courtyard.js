@@ -5,7 +5,7 @@ import * as T from 'three';
 export const HARVEST_COURTYARD = Object.freeze({x:-63,z:131,width:10,depth:10});
 export function createHarvestCourtyard(scene, groundAt) {
  const {x,z,width,depth}=HARVEST_COURTYARD;
- const group=new T.Group();group.name='Harvest Village courtyard';
+ const group=new T.Group();group.name='Heritage Quarter courtyard';
  const position=[],colors=[],earth=new T.Color('#a28765');
  const colorset=['#a98461','#bb9673','#bd9979','#967255','#b38767','#aa7e60'].map(c=>new T.Color(c));
  const minX=x-width/2,maxX=x+width/2,minZ=z-depth/2,maxZ=z+depth/2;
@@ -34,6 +34,6 @@ export function createHarvestCourtyard(scene, groundAt) {
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
- const mesh=new T.Mesh(g,mat);mesh.name='Hand-laid harvest courtyard paving';mesh.receiveShadow=true;
+ const mesh=new T.Mesh(g,mat);mesh.name='Hand-laid heritage courtyard paving';mesh.receiveShadow=true;
  group.add(mesh);scene.add(group);return group;
 }

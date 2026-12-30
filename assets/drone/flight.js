@@ -6,7 +6,7 @@ export const DISTRICTS=[
  {id:'tech',name:'Downtown',x:113,z:-90,color:'#75dcf8',letter:'T',description:'Product visualization, electronics, appliances and brand systems.'},
  {id:'drinks',name:'Night District',x:-141,z:32,color:'#c7a1ff',letter:'N',description:'Beverage creative and visual identities.'},
  {id:'studio',name:'Creative Quarter',x:141,z:32,color:'#a4e8bf',letter:'C',description:'Motion, digital products and studio experiments.'},
- {id:'village',name:'Harvest Village',x:-63,z:131,color:'#f2d355',letter:'V',description:'A fictional Punjabi-inspired farming village with a traditional harvest courtyard, not a client case study.'}
+ {id:'village',name:'Heritage Quarter',x:-63,z:131,color:'#f2d355',letter:'Q',description:'An original Punjabi-inspired urban heritage quarter, with landscaped courtyards, neighbourhood homes and community places.'}
 ];
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};

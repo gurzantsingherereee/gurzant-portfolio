@@ -454,3 +454,9 @@
 /* One deliberate held control: multi-touch boost, never latched after leaving a ride. */
 .drone-interface .flight-vehicle-actions [data-ride-boost]{grid-column:1 / -1;touch-action:none;user-select:none;-webkit-user-select:none;min-height:44px}
 @media(pointer:coarse) and (max-height:420px){.drone-interface .flight-vehicle-actions [data-ride-boost]{grid-column:auto}}
+/* Boarding is a station wait, not an in-flight arrival shortcut. */
+.metro-window.station-wait{border:0;box-shadow:none;border-radius:0}
+.metro-frame{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center;white-space:normal;text-align:center}
+.metro-frame [data-train-status]{flex:1 0 100%;font-variant-numeric:tabular-nums}
+.metro-window.station-wait .metro-frame{bottom:max(16px,env(safe-area-inset-bottom,0px))}
+@media(max-width:760px){.metro-frame{width:max-content;bottom:0}.metro-frame button{min-height:38px}}

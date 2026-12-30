@@ -28,13 +28,18 @@ export function metroRide(from,to,progress){
  const f=Math.max(0,Math.min(1,progress)),q=metroSample(track.path,start+track.direction*total*f);
  return{position:[q.x,q.y+1.42,q.z],target:[q.x+q.dx*track.direction*18,q.y+1.35,q.z+q.dz*track.direction*18],underground:false,station:f<.08||f>.92,track:track.id};
 }
-export function metroTrain(track,t,offset=0){
- const stations=track.direction===1?track.stops:[...track.stops].reverse(),legs=[];
+const serviceTimetable=new WeakMap();
+export function metroTimetable(track){
+ const existing=serviceTimetable.get(track);if(existing)return existing;
+ const stations=track.direction===1?track.stops:[...track.stops].reverse(),legs=[];let start=0;
  for(let i=0;i<stations.length;i++){
   const a=stations[i],b=stations[(i+1)%stations.length],length=track.direction===1?wrap(b.along-a.along,track.path.length):wrap(a.along-b.along,track.path.length),dwell=2.4,run=length/14+2.3;
-  legs.push({a,length,dwell,run,duration:dwell+run})
+  legs.push({a,b,length,dwell,run,duration:dwell+run,start});start+=dwell+run;
  }
- const period=legs.reduce((a,b)=>a+b.duration,0);let u=wrap(t+offset,period),leg=legs[0];
+ const result={legs,period:start};serviceTimetable.set(track,result);return result;
+}
+export function metroTrain(track,t,offset=0){
+ const {legs,period}=metroTimetable(track);let u=wrap(t+offset,period),leg=legs[0];
  for(const l of legs){leg=l;if(u<l.duration)break;u-=l.duration}
  const moving=u>leg.dwell,f=moving?Math.min(1,(u-leg.dwell)/leg.run):0,e=f*f*(3-2*f),along=leg.a.along+track.direction*leg.length*e,p=metroSample(track.path,along);
  return{...p,along,direction:track.direction,yaw:p.yaw+(track.direction<0?Math.PI:0),open:!moving,velocity:moving?6*f*(1-f)*leg.length/leg.run:0,station:leg.a.zone,period};
