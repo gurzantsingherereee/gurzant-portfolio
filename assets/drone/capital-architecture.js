@@ -3,6 +3,7 @@
 // infill/EAST-BANK-TOWERS-LICENSE.md. Far facades use their existing projected atlas.
 import * as T from 'three';
 import {CITY_INFILL_MODELS,createCityInfill} from './city-infill.js';
+import {CEDAR_REAL_TRIANGLES} from './cedar-real-style.js';
 import {planCapitalPark,createCapitalPark} from './capital-park.js';
 
 const palettes={
@@ -83,7 +84,7 @@ export function planCapitalArchitecture(plots,profile){
   if(top-bottom>1.85){skipped.push({id,reason:'excessive grade'});continue}
   const collider={...bounds,minY:bottom,maxY:y+m.max[1]*scale,id:'capital-architecture:'+id};
   placements.push({id,kind,model,x:px,y,z:pz,yaw,scale,lotX:x,lotZ:z,h:m.max[1]*scale,
-    ...(plot.architectureDistrict?{architectureDistrict:plot.architectureDistrict}:{}),...(model.startsWith('EastBank')?{kit:'east-bank-towers'}:{})});
+    ...(plot.architectureDistrict?{architectureDistrict:plot.architectureDistrict}:{}),...(model.startsWith('EastBank')?{kit:'east-bank-towers'}:{}),...(plot.appearance==='cedar-real'&&CEDAR_REAL_TRIANGLES[model]?{appearance:plot.appearance}:{})});
   colliders.push(collider);
   foundations.push({x:(bounds.minX+bounds.maxX)/2,z:(bounds.minZ+bounds.maxZ)/2,minY:bottom,maxY:top,w:bounds.maxX-bounds.minX,d:bounds.maxZ-bounds.minZ,tint:hash(id+'stone')});
  }
@@ -100,7 +101,7 @@ export function planCapitalArchitecture(plots,profile){
  * Call update after camera movement. Coordinates remain world metres:
  * AIR's render-only scene offset shifts the whole root with the scene.
  */
-export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=null,load=null,loadTower=null}={}){
+export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=null,load=null,loadTower=null,loadCedarReal=null}={}){
  if(!scene?.isObject3D)throw TypeError('Capital architecture requires scene');
  plan=plan||planCapitalArchitecture(plots,profile);
  const root=new T.Group();root.name='Streamed original Capital expansion architecture';scene.add(root);
@@ -127,7 +128,7 @@ export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=n
   let triangles=0;
   if(camera?.isCamera&&p){
    const near=base.detail.map(i=>({i,d:dist(p,colliders[i])})).sort((a,b)=>a.d-b.d||a.i-b.i);
-   for(const {i} of near){const cost=CAPITAL_ARCH_TRIANGLES[placements[i].model];if(detail.length>=b.detail)break;if(!visible.has(i)||triangles+cost>b.triangles)continue;detail.push(i);triangles+=cost;}
+   for(const {i} of near){const cost=placements[i].appearance==='cedar-real'?CEDAR_REAL_TRIANGLES[placements[i].model]:CAPITAL_ARCH_TRIANGLES[placements[i].model];if(detail.length>=b.detail)break;if(!visible.has(i)||triangles+cost>b.triangles)continue;detail.push(i);triangles+=cost;}
   }
   active.clear();for(const i of ids)active.add(i);applyFoundations(ids);
   const high=new Set(detail);
@@ -139,7 +140,7 @@ export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=n
   plinth=new T.InstancedMesh(geometry,material,placements.length);plinth.name='Grounded original architecture foundation skirts';
   plinth.frustumCulled=false;plinth.count=0;plinth.visible=false;plinth.castShadow=false;plinth.receiveShadow=current!=='low';
   plinth.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(plinth);lastKey='';
-  renderer=createCityInfill(root,placements,current==='low',{deferKits:true,load,loadTower,selectionPolicy});loads++;
+  renderer=createCityInfill(root,placements,current==='low',{deferKits:true,load,loadTower,loadCedarReal,selectionPolicy});loads++;
   // Cedar's surveyed central park/station/civic parcels are owned by its
   // civic layout. Legacy capital park selection must never scatter extra
   // trees, shrubs or hidden trunk colliders across those reserved footprints.
@@ -179,6 +180,6 @@ export function createCapitalArchitecture(scene,{plots,profile,tier='low',plan=n
  }
  return {root,plan,prepare,update:prepare,setTier,nearObstacles,parkGrassAllowed:(x,z)=>!!parkPlan?.grassAllowed(x,z),get parkPlan(){return parkPlan;},
   get ready(){return renderer?.ready??Promise.resolve(false);},
-  get stats(){const s=renderer?.stats;return {buildings:placements.length,skipped:plan.skipped.length,active:active.size,loaded:!!renderer,loads,releases,tier:current,detail:s?.fullDetailBuildings??0,proxy:s?.proxyBuildings??0,detailTriangles:s?.activeDetailedTriangles??0,proxyTriangles:s?.activeProxyTriangles??0,foundationTriangles:active.size*12,draws:(s?.activeMeshes??0)+(active.size?1:0),matrixUpdates:s?.matrixUpdates??0,park:park?.stats??null}},
+  get stats(){const s=renderer?.stats;return {buildings:placements.length,skipped:plan.skipped.length,active:active.size,loaded:!!renderer,loads,releases,tier:current,detail:s?.fullDetailBuildings??0,proxy:s?.proxyBuildings??0,detailTriangles:s?.activeDetailedTriangles??0,proxyTriangles:s?.activeProxyTriangles??0,foundationTriangles:active.size*12,draws:(s?.activeMeshes??0)+(active.size?1:0),matrixUpdates:s?.matrixUpdates??0,loadedKits:s?.loadedKits??[],requestedKits:s?.requestedKits??[],park:park?.stats??null}},
   dispose(){if(closed)return;closed=true;release();root.removeFromParent();}};
 }

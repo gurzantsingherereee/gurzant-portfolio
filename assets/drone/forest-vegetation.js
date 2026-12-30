@@ -53,7 +53,7 @@ function branchCard(out,a,b,side,width,tile,{segments=2,curve=.08,taper=.35,shad
   out.tri(pts[i][0],pts[i+1][1],pts[i][1],lo0,hi1,lo1,[tints,tints,tints]);
  }
 }
-function makeConifer(kind,lod){
+function makeConifer(kind,lod,rich=false){
  const {height:H,radius:R}=FOREST_PLANT_DIMENSIONS[kind],fir=kind==='fir',near=lod==='near',r=rng(fir?9912:3247),wood=build(),foliage=build();
  const trunk=(t)=>V(.15*Math.sin(3.7*t)*t,H*t,.12*Math.sin(5.2*t)*t);
  const radius=t=>.26*(1-t)**.8+.018,segments=near?9:5;
@@ -71,8 +71,8 @@ function makeConifer(kind,lod){
    // Mid-range twig silhouettes are in the needle map; no extra woody rib.
    else if(j%3===0)tube(wood,middle,tip,thick*.5,.008,3,j+k);
    const a=middle.clone().lerp(bend,.34).addScaledVector(UP,.03),b=tip.clone().addScaledVector(rad,len*.13).addScaledVector(UP,.03+len*.05);
-   const width=(fir?.93:.91)*len+.25-(q*.04),shade=.88+r()*.25;
-   const s1=tangent.clone().multiplyScalar(.67).addScaledVector(UP,.75+(r()-.5)*.38);
+   const width=((fir?.93:.91)*len+.25-(q*.04))*(rich?1.12:1),shade=.88+r()*.25;
+   const s1=tangent.clone().multiplyScalar(rich?.92:.67).addScaledVector(UP,(rich?.30:.75)+(r()-.5)*.38);
    const s2=tangent.clone().multiplyScalar(near?.42:.50).addScaledVector(UP,near?.91:.86);
    branchCard(foliage,a,b,s1,width,FOLIAGE_TILE.needle,{segments:near?2:1,curve:fir?.015:.055,shade});
    branchCard(foliage,a.clone().addScaledVector(rad,len*.12),b,s2,width*.80,FOLIAGE_TILE.needle,{segments:near?2:1,curve:.04,shade:shade*.91});
@@ -90,7 +90,7 @@ function makeConifer(kind,lod){
  for(let j=0;j<5;j++){const angle=j*2*PI/5,rad=V(Math.cos(angle),.65,Math.sin(angle)),a=trunk(.91),b=a.clone().addScaledVector(rad,.75);branchCard(foliage,a,b,V(-Math.sin(angle),.35,Math.cos(angle)),.49,FOLIAGE_TILE.needle,{segments:1,shade:1.02});}
  return{wood:wood.finish(kind+' '+lod+' tapered woody branches'),leaf:foliage.finish(kind+' '+lod+' needle sprays')};
 }
-function makeBroadleaf(lod){
+function makeBroadleaf(lod,rich=false){
  const {height:H,radius:R}=FOREST_PLANT_DIMENSIONS.broadleaf,near=lod==='near',r=rng(6581),wood=build(),foliage=build();
  const trunk=t=>V(.32*Math.sin(3*t)*t,H*t,.14*Math.sin(4.1*t)*t),stages=near?7:4;
  for(let i=0;i<stages;i++){const t=i/stages*.73,tt=(i+1)/stages*.73;tube(wood,trunk(t),trunk(tt),.38*(1-t)**1.9+.035,.38*(1-tt)**1.9+.035,near?8:6,i);}
@@ -105,7 +105,7 @@ function makeBroadleaf(lod){
    const angles=near?5:3;
    for(let f=0;f<angles;f++){
     const ang=(a+f*2*PI/angles+(r()-.5)*.7),d=V(Math.cos(ang),.13+r()*.45,Math.sin(ang)),end=c.clone().addScaledVector(d,1.0+r()*.59);
-    branchCard(foliage,c,end,V(-Math.sin(ang),.38+(f%2)*.62,Math.cos(ang)),1.38+r()*.65,FOLIAGE_TILE.leaf,{segments:near?2:1,curve:.07,shade:.87+r()*.25});
+    branchCard(foliage,c,end,V(-Math.sin(ang),.38+(f%2)*.62,Math.cos(ang)),(1.38+r()*.65)*(rich?1.13:1),FOLIAGE_TILE.leaf,{segments:near?2:1,curve:.07,shade:.87+r()*.25});
    }
   }
  }
@@ -120,7 +120,7 @@ function plane(out,a,b,c,d,tile,shade=1){
  const t=[shade,shade,shade],q=[foliageUV(tile,0,0),foliageUV(tile,1,0),foliageUV(tile,1,1),foliageUV(tile,0,1)];
  out.tri(a,b,c,q[0],q[1],q[2],[t,t,t]);out.tri(a,c,d,q[0],q[2],q[3],[t,t,t]);
 }
-function makeFar(kind,aerial=false){
+function makeFar(kind,aerial=false,rich=false){
  const {height:H,radius:R}=FOREST_PLANT_DIMENSIONS[kind],sprite=FOLIAGE_TILE[kind],top=kind==='broadleaf'?FOLIAGE_TILE.topLeaf:FOLIAGE_TILE.topNeedle,out=build();
  if(!aerial){
   // A cylindrical, camera-facing single cutout removes the intersecting
@@ -130,7 +130,7 @@ function makeFar(kind,aerial=false){
   // Drone-overhead mode uses vertically crossed silhouettes plus spaced
   // inclined leafy crowns; low side-on views never see these grid edges.
   for(let i=0;i<3;i++){const yaw=i*PI/3,x=Math.cos(yaw)*R,z=Math.sin(yaw)*R;plane(out,V(-x,0,-z),V(x,0,z),V(x,H,z),V(-x,H,-z),sprite,.97);}
-  const layers=kind==='broadleaf'?[[.62,.82],[.71,.91],[.80,.82],[.88,.56]]:[[.29,.84],[.48,.74],[.67,.53],[.82,.33]];
+  const layers=kind==='broadleaf'?[[.62,.82],[.71,.91],[.80,.82],[.88,.56]]:rich?[[.34,.92],[.51,.81],[.67,.60],[.82,.36]]:[[.29,.84],[.48,.74],[.67,.53],[.82,.33]];
   for(let j=0;j<layers.length;j++){const [height,radius]=layers[j],rh=R*radius,y=H*height,dy=H*.046,ang=j*PI*.38;const u=V(Math.cos(ang)*rh,dy,Math.sin(ang)*rh),v=V(-Math.sin(ang)*rh,0,Math.cos(ang)*rh),c=V(0,y,0);plane(out,c.clone().sub(u).sub(v),c.clone().add(u).sub(v),c.clone().add(u).add(v),c.clone().sub(u).add(v),top,.93+j*.016);}
  }
  return{leaf:out.finish(kind+(aerial?' aerial crown':' far facing silhouette'))};
@@ -153,9 +153,9 @@ function fitPrototype(kind,geos){
  for(const g of Object.values(geos)){g.scale(sx,sy,sx);g.computeBoundingBox();g.computeBoundingSphere();}
  return geos;
 }
-export function createForestPrototypes(){
+export function createForestPrototypes({richCanopy=false}={}){
  const prototypes=new Map();
- for(const kind of treeKinds){prototypes.set(kind,{near:kind==='broadleaf'?makeBroadleaf('near'):makeConifer(kind,'near'),mid:kind==='broadleaf'?makeBroadleaf('mid'):makeConifer(kind,'mid'),far:makeFar(kind),farAerial:makeFar(kind,true)});}
+ for(const kind of treeKinds){prototypes.set(kind,{near:kind==='broadleaf'?makeBroadleaf('near',richCanopy):makeConifer(kind,'near',richCanopy),mid:kind==='broadleaf'?makeBroadleaf('mid',richCanopy):makeConifer(kind,'mid',richCanopy),far:makeFar(kind,false,richCanopy),farAerial:makeFar(kind,true,richCanopy)});}
  for(const kind of underKinds)prototypes.set(kind,{under:makeUnder(kind)});
  for(const [kind,lods] of prototypes)for(const geos of Object.values(lods))fitPrototype(kind,geos);
  return prototypes;

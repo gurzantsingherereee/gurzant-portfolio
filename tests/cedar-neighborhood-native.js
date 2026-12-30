@@ -27,13 +27,16 @@ const base=createOrganicTerrainProfile(ORGANIC_CITY),original=createOrganicTerra
 const highway=createContinentalHighway(scene,{terrain:createContinentalProfile(base,{capitalGround:original.ground,capitalGrid:original.stats.grid}),groundMesh:original.ground,material:road});
 const network=createCapitalNetwork(scene,{highway,material:road}),cedar=createCedarJunction(scene,{base:network,material:road});
 if(!cedar)throw Error('Actual connected Cedar road plan failed');
-const profile=cedar.profile,terrain=createContinentalTerrain(scene,{profile,tier:'low'}),architecture=createCapitalArchitecture(scene,{plots:[...network.plots,...prepareCedarArchitecturePlots(cedar.plots)],profile,tier:'high'}),frontages=createCedarFrontages(scene,{cedar,architecture,tier:'high'}),civic=createCedarCivic(scene,{profile,tier:'high',physicalTileAt:(x,z)=>terrain.hasTileAt(x,z)});
+const originalPilot=new URLSearchParams(location.search).get('appearance')==='original';const plots=prepareCedarArchitecturePlots(cedar.plots).map(p=>originalPilot?{...p,appearance:undefined}:p);
+const profile=cedar.profile,terrain=createContinentalTerrain(scene,{profile,tier:'low'}),architecture=createCapitalArchitecture(scene,{plots:[...network.plots,...plots],profile,tier:'high'}),frontages=createCedarFrontages(scene,{cedar,architecture,tier:'high'}),civic=createCedarCivic(scene,{profile,tier:'high',physicalTileAt:(x,z)=>terrain.hasTileAt(x,z)});
 const camera=new T.PerspectiveCamera(65,1000/640,.075,1600),origin={x:780,z:-1000,y:profile.heightAt(780,-1000)+2.2,walking:true};
 for(let i=0;i<45;i++){terrain.prepare(origin,{frameToken:i});terrain.update(origin,{frameToken:i});}
 camera.position.set(780,origin.y+2,-998);camera.lookAt(650,origin.y+5,-1000);camera.updateMatrixWorld(true);architecture.prepare(origin,camera,{heightAboveGround:2});await architecture.ready;
 const hdr=await loadDowntownHDR(renderer).catch(()=>null);if(hdr){scene.environment=hdr.target.texture;scene.environmentIntensity=.61;}
 window.sampleCedarNeighborhood=(view='street',tier='high')=>{
  const ground=(x,z)=>profile.heightAt(x,z),specs={
+ pilot:{x:850,z:-1209,y:ground(850,-1209)+2.25,t:[889,17,-1193],h:2.25},
+ pilotMid:{x:846,z:-1221,y:ground(846,-1221)+16,t:[872,16,-1191],h:16},
  mews:{x:840,z:-1206,y:ground(840,-1206)+2.25,t:[908,16,-1206],h:2.25},
  main:{x:748,z:-1000,y:ground(748,-1000)+2.45,t:[910,14,-1000],h:2.45},
  market:{x:780,z:-989,y:ground(780,-989)+2.0,t:[780,11,-941],h:2.0},

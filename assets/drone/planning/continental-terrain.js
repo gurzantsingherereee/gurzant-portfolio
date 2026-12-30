@@ -263,9 +263,9 @@ function treeSites(tile,profile){
   if(coastalCanopy){const xx=(gix+.19)*TREE_CELL,zz=(giz+.81)*TREE_CELL,t=profile.continentSample(xx,zz);if(Math.hypot(xx-x,zz-z)>2.4&&xx>=r.minX&&xx<r.maxX&&zz>=r.minZ&&zz<r.maxZ&&t.coastStyle==='canopy'&&t.distance>8&&!profile.continentalRoadNear?.(xx,zz,3)&&!profile.capitalDevelopmentNear?.(xx,zz,3)){const sc=.9+.6*hash(gix,giz,771);out.push({id:`${gix}:${giz}:coastal`,x:xx,z:zz,y:t.height,kind:'broadleaf',scale:sc,angle:hash(gix,giz,956)*Math.PI*2,radius:.34*sc,height:FOREST_PLANT_DIMENSIONS.broadleaf.height*sc});}}
  }return out;
 }
-function createRegionalForest(root){
+function createRegionalForest(root,{photoFoliage=true}={}){
  const group=new T.Group();group.name='Continental botanical forest LOD';root.add(group);
- const atlas=createForestAtlas(),barkMap=createForestBark(),prototypes=createForestPrototypes();
+ const atlas=createForestAtlas(),barkMap=createForestBark(),prototypes=createForestPrototypes({richCanopy:photoFoliage});
  const leaf=new T.MeshStandardMaterial({map:atlas,alphaTest:.31,side:T.DoubleSide,roughness:.94,vertexColors:true,transparent:false}),wood=new T.MeshStandardMaterial({map:barkMap,vertexColors:true,roughness:1});
  // Restrained sky transmission is proportional to the existing live hemi
  // light; it adds no glowing leaves at night and no extra render pass.
@@ -274,6 +274,13 @@ function createRegionalForest(root){
  reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .24;
 #endif`);};leaf.customProgramCacheKey=()=> 'air-continental-leaf-transmission';
  const kinds=[...TREE_KINDS,'fern','shrub'],batches=[];let barkState='idle',barkTextures=[],closed=false;
+ // Actual photo-derived and 3D-baked CC0 foliage atlas, fetched only on an
+ // active forest view. Low uses a 512×256 image, Medium/High 1024×512. The
+ // same atlas layout and UVs preserve existing batching, LOD and collisions.
+ const photoURLs={low:new URL('../woodland/woodland-photo-foliage-low.webp',import.meta.url).href,high:new URL('../woodland/woodland-photo-foliage-high.webp',import.meta.url).href};let photo=null,photoQuality='',photoPending='',photoGeneration=0;
+ function releasePhoto(){photoGeneration++;photoPending='';if(leaf.map!==atlas){leaf.map=atlas;leaf.needsUpdate=true;}photo?.dispose();photo=null;photoQuality='';}
+ function loadPhoto(tier){const q=tier==='low'?'low':'high';if(typeof document==='undefined')return;if(photoQuality===q){if(photoPending&&photoPending!==q){photoGeneration++;photoPending='';}return;}if(photoPending===q)return;photoPending=q;const n=++photoGeneration;new T.TextureLoader().loadAsync(photoURLs[q]).then(t=>{if(closed||n!==photoGeneration){t.dispose();return;}t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=q==='low'?1:2;t.needsUpdate=true;const old=photo;photo=t;photoQuality=q;photoPending='';if(old&&leaf.map===old){leaf.map=t;leaf.needsUpdate=true;}old?.dispose();signature='';}).catch(()=>{if(n===photoGeneration)photoPending='';});}
+
  const barkSources=[new URL('../woodland/pine-bark-diffuse.webp',import.meta.url).href,new URL('../woodland/pine-bark-nor_gl.webp',import.meta.url).href,new URL('../woodland/pine-bark-arm.webp',import.meta.url).href];
  function loadBark(){if(barkState!=='idle'||typeof document==='undefined')return;barkState='loading';const loader=new T.TextureLoader();Promise.allSettled(barkSources.map(u=>loader.loadAsync(u))).then(r=>{if(closed||!r.every(q=>q.status==='fulfilled')){r.forEach(q=>{if(q.status==='fulfilled')q.value.dispose()});barkState='failed';return;}barkTextures=r.map(q=>q.value);barkTextures[0].colorSpace=T.SRGBColorSpace;for(const t of barkTextures){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;t.needsUpdate=true;}barkState='ready';signature='';});}
  function applyBark(active,tier){const detail=active&&barkState==='ready',map=detail?barkTextures[0]:barkMap,normal=detail&&tier!=='low'?barkTextures[1]:null,arm=detail&&tier!=='low'?barkTextures[2]:null;if(wood.map===map&&wood.normalMap===normal&&wood.roughnessMap===arm)return;wood.map=map;wood.normalMap=normal;wood.roughnessMap=arm;wood.aoMap=arm;wood.vertexColors=!detail;wood.normalScale.set(.58,.58);wood.needsUpdate=true;}
@@ -287,6 +294,7 @@ function createRegionalForest(root){
  const dummy=new T.Object3D(),tint=new T.Color();let signature='',visibleIds=new Set(),stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0,shadowTriangles:0,shadowDraws:0};
  function update(tiles,p,profile,tier,originX,originZ,epoch){
   const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;const localWood=woodlandForestWeight(profile,p.x,p.z)>.08;if(localWood&&!aerial)loadBark();applyBark(localWood,tier);
+  const photoActive=photoFoliage&&(localWood||aerial&&!!woodlandLandscapeAt(p.x,p.z));if(photoActive)loadPhoto(tier);const wantedLeaf=photoActive&&photo?photo:atlas;if(leaf.map!==wantedLeaf){leaf.map=wantedLeaf;leaf.needsUpdate=true;}leaf.alphaTest=photoActive&&photo?.isTexture? .22:.31;
   const scenicAerial=aerial&&!!woodlandLandscapeAt(p.x,p.z),list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<(scenicAerial?Math.max(qual.radius,850):qual.radius))list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
   const selected={near:[],mid:[],far:[],under:[]};
   if(scenicAerial){
@@ -324,15 +332,15 @@ function createRegionalForest(root){
   for(const b of crowns){let n=0;for(const s of [...selected.near,...selected.mid]){if(s.kind!==b.kind||woodlandForestWeight(profile,s.x,s.z)<.08)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);b.mesh.setColorAt(n,new T.Color(.96,1,.93));n++;}
    b.mesh.count=n;b.mesh.visible=n>0;b.mesh.castShadow=tier==='high'&&mountainForestWeight(p.x,p.z)>.08;b.mesh.receiveShadow=tier!=='low';if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*b.mesh.geometry.attributes.position.count/3;if(b.mesh.castShadow){shadowDraws++;shadowTriangles+=n*b.mesh.geometry.attributes.position.count/3;}}}
   const detail=mountainAssets.stats;tris+=detail.fernTriangles+detail.floorTriangles;draws+=detail.draws;
-  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0)+detail.ferns,triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length+detail.ferns,shadowTriangles,shadowDraws,mountain:detail,licensedBark:barkState==='ready'&&localWood,woodlandSecondSlots:list.filter(a=>a.s.id.endsWith(':woodland')).length};
+  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0)+detail.ferns,triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length+detail.ferns,shadowTriangles,shadowDraws,mountain:detail,licensedBark:barkState==='ready'&&localWood,photoFoliage:leaf.map===photo&&!!photo,photoFoliageQuality:leaf.map===photo&&!!photo?photoQuality:null,woodlandSecondSlots:list.filter(a=>a.s.id.endsWith(':woodland')).length};
  }
- return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;mountainAssets.hide();visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){closed=true;barkTextures.forEach(t=>t.dispose());mountainAssets.dispose();for(const b of crowns){b.mesh.dispose();b.mesh.geometry.dispose();}group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
+ return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;mountainAssets.hide();releasePhoto();visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){closed=true;releasePhoto();barkTextures.forEach(t=>t.dispose());mountainAssets.dispose();for(const b of crowns){b.mesh.dispose();b.mesh.geometry.dispose();}group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
 }
 function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dispose();tile.water?.geometry.dispose();}
 /** Chunk stream for the existing scene. The current and next-nearest tile are
  * prioritized; first arrival/teleport always builds the actual current tile
  * synchronously. No whole-country mesh or asset array is constructed. */
-export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low',indexedTrunkQueries=true}={}){
+export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low',indexedTrunkQueries=true,photoFoliage=true}={}){
  profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
  const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root),woodlandShore=createWoodlandShoreDetail(root);
  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
@@ -441,7 +449,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
    else{const t=pending.shift();if(request(t.i,t.j,t.lod,t.treeBudget)){scheduling.regularBuilds++;scheduling.lastRegular++;scheduling.maxRegular=Math.max(scheduling.maxRegular,scheduling.lastRegular);}}
    scheduling.maxDiscretionary=Math.max(scheduling.maxDiscretionary,scheduling.lastRegular+scheduling.lastHorizon);frameBudget--;
   }
-  lastPlayer=p;if(!forest&&[...tiles.values()].some(t=>t.treeSites.length))forest=createRegionalForest(root);
+  lastPlayer=p;if(!forest&&[...tiles.values()].some(t=>t.treeSites.length))forest=createRegionalForest(root,{photoFoliage});
   // Before physics only refresh rendered trunk selection if safety tiles
   // changed. On a normal frame the previous rendered selection is already
   // valid; post-physics refreshes once and the LOD signature suppresses repeats.

@@ -2,6 +2,7 @@
 // Its input is exclusively the real highway planner's surveyed parcels;
 // no invented buildings, roads or competing civic footprint coordinates.
 import {CITY_INFILL_MODELS} from './city-infill.js';
+import {cedarRealAppearance} from './cedar-real-style.js';
 import {createCedarNeighborhoodLandmarks,cedarLandmarkReserved} from './cedar-neighborhood-landmarks.js';
 import {createCapitalRoadsidePolish} from './capital-roadside-polish.js';
 
@@ -39,7 +40,7 @@ export function prepareCedarArchitecturePlots(plots=[]){
   // Uniform metre scale (never distort doors/windows or stretch facade UVs).
   const character=p.neighborhood==='cedar-south-grove'&&kind==='residential'?.94:p.neighborhood==='cedar-main-street'&&kind==='retail'?1.04:1;
   const preferred=scaleByModel[model]*character*(p.rear?.94:1)*(.94+.12*hash(p.id+'cedar-uniform-scale')),scale=Math.min(preferred,fitX/w,fitZ/d);
-  result.set(p.id,{...p,kind,architectureDistrict:'cedar-junction',architectureModel:model,architectureScale:scale,civicLandscapeOwned:true});
+  result.set(p.id,{...p,kind,architectureDistrict:'cedar-junction',architectureModel:model,architectureScale:scale,civicLandscapeOwned:true,...(cedarRealAppearance(p.id,model)?{appearance:'cedar-real'}:{})});
  }
  // Preserve exact source order and IDs for lane, residency and collision
  // coordinators, and retain the source's objects untouched.

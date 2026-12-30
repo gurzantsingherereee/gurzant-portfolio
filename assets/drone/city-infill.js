@@ -7,6 +7,7 @@ import towerUrl from './infill/east-bank-towers.glb.bin?url';
 import EAST_BANK_TOWERS from './infill/east-bank-tower-bounds.json';
 import {INFILL_MODELS} from './infill-layout.js';
 import {createInfillProxyGeometry,createInfillProxyMaterial,INFILL_PROXY_ATLAS_BYTES,INFILL_PROXY_GPU_MIP_BYTES,INFILL_PROXY_FALLBACK_BYTES,INFILL_PROXY_FALLBACK_GPU_MIP_BYTES} from './infill-proxy.js';
+import {loadCedarRealAsset,createCedarPhotoKit} from './cedar-real-style.js';
 import {createFacadeMaterialKit} from './facade-materials.js';
 import {CITY_CHUNK_METRES,STREAM_BUDGETS,streamBudget,altitudeDetail} from './streaming-policy.js';
 
@@ -15,7 +16,7 @@ import {CITY_CHUNK_METRES,STREAM_BUDGETS,streamBudget,altitudeDetail} from './st
 export const INFILL_BUCKET_METRES=CITY_CHUNK_METRES;
 export const INFILL_CULL_PROFILES=STREAM_BUDGETS;
 export const CITY_INFILL_MODELS={...INFILL_MODELS,...EAST_BANK_TOWERS};
-const kitFor=p=>p.kit==='east-bank-towers'?'east-bank-towers':'original-infill';
+const kitFor=p=>p.appearance==='cedar-real'?'cedar-real':p.kit==='east-bank-towers'?'east-bank-towers':'original-infill';
 const modelFor=p=>kitFor(p)==='east-bank-towers'?EAST_BANK_TOWERS[p.model]:INFILL_MODELS[p.model];
 const scaleFor=p=>[p.sx??p.scale,p.sy??p.scale,p.sz??p.scale];
 const pos=new T.Vector3(),quat=new T.Quaternion(),scale=new T.Vector3(),axis=new T.Vector3(0,1,0);
@@ -58,16 +59,16 @@ async function loadTowerAsset(){
  const data=await fetchGLB(towerUrl);
  return new GLTFLoader().parseAsync(data,'');
 }
-export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null}={}){
+export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,loadCedarReal=null,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null}={}){
  const root=new T.Group();root.name='original-citywide-infill';scene.add(root);
  let closed=false,tier=lite?'low':'high',lastCamera=null,lastContext={},lastSelection=null;
  const facadeKits=new Map(),sources=new Map(),loading=new Map(),failed=new Set(),batches=[],proxies=[],slot=new Map(),grid=buildInfillBuckets(placements,cellSize),{buckets,placementMatrices}=grid;
- for(let i=0;i<placements.length;i++){const p=placements[i];if(!slot.has(p.model))slot.set(p.model,{kit:kitFor(p),indices:[]});slot.get(p.model).indices.push(i)}
+ for(let i=0;i<placements.length;i++){const p=placements[i];const key=kitFor(p)+':'+p.model;if(!slot.has(key))slot.set(key,{name:p.model,kit:kitFor(p),indices:[]});slot.get(key).indices.push(i)}
  const stat={buildings:placements.length,buckets:buckets.length,instancedMeshes:0,proxyMeshes:0,totalTriangles:0,activeBuckets:0,activeBuildings:0,fullDetailBuildings:0,proxyBuildings:0,detailBudget:0,detailRadius:0,activeTriangles:0,activeDetailedTriangles:0,activeProxyTriangles:0,activeMeshes:0,matrixUpdates:0,loadedKits:[],requestedKits:[],failedKits:[]};
  Object.assign(root.userData,stat);
  const proxyStyle=createInfillProxyMaterial(),proxyMaterial=proxyStyle.material;
  stat.proxyTextureBytes=INFILL_PROXY_ATLAS_BYTES;stat.proxyMipmappedGPUBytes=INFILL_PROXY_GPU_MIP_BYTES;stat.proxyFallbackTextureBytes=INFILL_PROXY_FALLBACK_BYTES;stat.proxyFallbackMipmappedGPUBytes=INFILL_PROXY_FALLBACK_GPU_MIP_BYTES;
- for(const [name,{indices}] of slot){const geometry=createInfillProxyGeometry(name,CITY_INFILL_MODELS[name]),mesh=new T.InstancedMesh(geometry,proxyMaterial,indices.length);mesh.name='infill-silhouette-'+name;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.userData.proxyLOD=true;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.count=0;mesh.visible=false;root.add(mesh);proxies.push({mesh,indices,triangles:geometry.attributes.position.count/3,matrices:indices.map(i=>placementMatrices[i])});}
+ for(const {name,indices} of slot.values()){const geometry=createInfillProxyGeometry(name,CITY_INFILL_MODELS[name]),mesh=new T.InstancedMesh(geometry,proxyMaterial,indices.length);mesh.name='infill-silhouette-'+name;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.userData.proxyLOD=true;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.count=0;mesh.visible=false;root.add(mesh);proxies.push({mesh,indices,triangles:geometry.attributes.position.count/3,matrices:indices.map(i=>placementMatrices[i])});}
  stat.proxyMeshes=proxies.length;
  function apply(batch,allowed){let n=0;const ids=[];for(let i=0;i<batch.indices.length;i++){const id=batch.indices[i];if(!allowed.has(id))continue;batch.mesh.setMatrixAt(n++,batch.matrices[i]);ids.push(id)}
   batch.mesh.count=n;batch.mesh.visible=n>0;batch.mesh.userData.placementIndices=ids;
@@ -90,11 +91,11 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  function requestKit(kit){
   if(closed||failed.has(kit))return Promise.resolve(false);if(sources.has(kit))return Promise.resolve(true);if(loading.has(kit))return loading.get(kit);
   stat.requestedKits.push(kit);Object.assign(root.userData,stat);
-  const promise=Promise.resolve().then(()=>kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):(load?load():fetchGLB([infillGzip,infillUrl]).then(data=>new GLTFLoader().parseAsync(data,'')))).then(asset=>{
-   const source=asset.scene||asset;if(closed){disposeSource(source);return false}const facadeKit=createFacadeMaterialKit({tier});facadeKit.apply(source);facadeKits.set(kit,facadeKit);source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert(),created=[];
+  const promise=Promise.resolve().then(()=>kit==='cedar-real'?(loadCedarReal?loadCedarReal():loadCedarRealAsset()):kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):(load?load():fetchGLB([infillGzip,infillUrl]).then(data=>new GLTFLoader().parseAsync(data,'')))).then(asset=>{
+   const source=asset.scene||asset;if(closed){disposeSource(source);return false}const facadeKit=kit==='cedar-real'?createCedarPhotoKit(source,tier):createFacadeMaterialKit({tier});if(kit!=='cedar-real')facadeKit.apply(source);facadeKits.set(kit,facadeKit);source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert(),created=[];
    try{
-    for(const [name,v] of slot)if(v.kit===kit&&(!source.getObjectByName(name)||!CITY_INFILL_MODELS[name]))throw Error('Missing original facade '+name);
-    for(const [name,{kit:assetKit,indices}] of slot){if(assetKit!==kit)continue;source.getObjectByName(name).traverse(node=>{if(!node.isMesh)return;const relative=inv.clone().multiply(node.matrixWorld),mesh=new T.InstancedMesh(node.geometry,node.material,indices.length);mesh.name='infill-'+name;mesh.castShadow=tier!=='low';mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);const matrices=indices.map(i=>placementMatrices[i].clone().multiply(relative)),triangles=(node.geometry.index?.count??node.geometry.attributes.position.count)/3;
+    for(const v of slot.values())if(v.kit===kit&&(!source.getObjectByName(v.name)||!CITY_INFILL_MODELS[v.name]))throw Error('Missing original facade '+v.name);
+    for(const {name,kit:assetKit,indices} of slot.values()){if(assetKit!==kit)continue;source.getObjectByName(name).traverse(node=>{if(!node.isMesh)return;const relative=inv.clone().multiply(node.matrixWorld),mesh=new T.InstancedMesh(node.geometry,node.material,indices.length);mesh.name='infill-'+name;mesh.castShadow=tier!=='low';mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);const matrices=indices.map(i=>placementMatrices[i].clone().multiply(relative)),triangles=(node.geometry.index?.count??node.geometry.attributes.position.count)/3;
      mesh.count=0;mesh.visible=false;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.userData.assetKit=kit;created.push({mesh,triangles,indices,matrices});});}
     sources.set(kit,source);for(const b of created){root.add(b.mesh);batches.push(b);stat.totalTriangles+=b.triangles*b.indices.length}
     stat.instancedMeshes=batches.length;stat.loadedKits=[...sources.keys()];lastSelection=null;select(lastCamera,lastContext,false);return true;
