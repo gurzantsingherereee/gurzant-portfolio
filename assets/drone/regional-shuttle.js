@@ -221,15 +221,15 @@ export function createSatelliteRail(scene,opts){
 }
 export function combineRegionalShuttles(existing,satellite){
  if(!existing)return satellite;if(!satellite)return existing;
- const lines=[existing,satellite],root=new T.Group();root.name='AIR two connected regional railway services';const parent=existing.root.parent;
- parent?.add(root);root.add(existing.root,satellite.root);
+ const lines=[...(existing.lines||[existing]),...(satellite.lines||[satellite])],root=new T.Group();root.name='AIR regional railway network · independent services';const parent=existing.root.parent;
+ parent?.add(root);root.add(...lines.map(l=>l.root));if(existing.lines)existing.root.removeFromParent();if(satellite.lines)satellite.root.removeFromParent();
  const lineFor=spot=>lines.find(l=>l.stations.some(s=>s.id===spot?.station?.id));
  const stations=lines.flatMap(l=>l.stations),mapPaths=lines.flatMap(l=>l.mapPaths);
  return {root,lines,stations,mapPaths,
   stationNear:s=>lines.map(l=>l.stationNear(s)).find(Boolean)||null,
   destinationsFor:spot=>lineFor(spot)?.destinationsFor(spot)||[],
   planJourney:(spot,dest,t)=>lineFor(spot)?.planJourney(spot,dest,t)||null,
-  journeyPose:regionalJourneyPose,
+  journeyPose:(ride,t)=>lineFor({station:ride?.from})?.journeyPose(ride,t)||null,
   update(t,state){for(const l of lines)l.update(t,state)},
   nearObstacles(x,z,r){return lines.flatMap(l=>l.nearObstacles(x,z,r))},
   walkSurface(x,z,opts={}){return lines.map(l=>l.walkSurface(x,z,opts)).filter(Boolean).sort((a,b)=>b.y-a.y)[0]||null},

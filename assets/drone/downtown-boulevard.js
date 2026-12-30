@@ -238,7 +238,9 @@ export function createDowntownBoulevard(layout,{tier='high'}={}){
  const facade=new T.Mesh(geo,material);facade.name='Downtown office windows and storefronts atlas';facade.receiveShadow=true;root.add(facade);
  const reliefGeo=mergeGeometries(relief,false);relief.forEach(g=>g.dispose());const trim=new T.Mesh(reliefGeo,trimMaterial);trim.name='Downtown continuous frame relief';trim.receiveShadow=true;root.add(trim);
  root.userData={sections,bays,retailFrontages:sections.length,triangles:indices.length/3+reliefGeo.index.count/3,textureBytes:atlas.color.byteLength*4,draws:2};
- function setTier(next){material.normalMap=next==='high'?normal:null;material.aoMap=next==='low'?null:arm;material.needsUpdate=true;material.map.anisotropy=next==='high'?4:2}
+ let photo=null,currentTier=tier;
+ function setTier(next){currentTier=next;material.map=photo?.map||base;material.roughnessMap=photo?.arm||arm;material.normalMap=next==='high'?(photo?.normal||normal):null;material.aoMap=next==='low'?null:(photo?.arm||arm);material.envMapIntensity=photo?.map?1.15:.7;material.needsUpdate=true;material.map.anisotropy=next==='high'?4:2}
+ function setPhotoAtlas(atlas){if(atlas&&!photo){for(const t of [base,arm,normal])t.dispose();}else if(!atlas&&photo){for(const t of [base,arm,normal])t.needsUpdate=true;}photo=atlas;root.userData.photoAtlas=!!atlas;setTier(currentTier)}
  setTier(tier);
- return{root,stats:root.userData,setTier,dispose(){root.removeFromParent();geo.dispose();reliefGeo.dispose();material.dispose();trimMaterial.dispose();[base,arm,normal,emission].forEach(t=>t.dispose())}};
+ return{root,stats:root.userData,setTier,setPhotoAtlas,dispose(){root.removeFromParent();geo.dispose();reliefGeo.dispose();material.dispose();trimMaterial.dispose();[base,arm,normal,emission].forEach(t=>t.dispose())}};
 }

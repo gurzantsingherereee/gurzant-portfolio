@@ -4,12 +4,14 @@ import * as T from 'three';
 import {coastX,coastZ} from './planning/organic-geography-v3.js';
 import {MOUNTAIN_PLAY_BOUNDS} from './planning/mountain-geography.js';
 const cumulusUrl=new URL('./environment/cumulus.webp',import.meta.url).href;
+const mobileCumulusUrl=new URL('./environment/cumulus-mobile.webp',import.meta.url).href;
 export const CLOUD_PANORAMA_SIZE=Object.freeze({width:1024,height:512});
-export function loadCumulusPanorama(renderer){
+export const MOBILE_CLOUD_PANORAMA_SIZE=Object.freeze({width:512,height:256,bytes:512*256*4});
+export function loadCumulusPanorama(renderer,{lite=false}={}){
  if(!renderer?.capabilities?.isWebGL2)return Promise.resolve(null);
- return new T.TextureLoader().loadAsync(cumulusUrl).then(t=>{
+ return new T.TextureLoader().loadAsync(lite?mobileCumulusUrl:cumulusUrl).then(t=>{
   // RGB stores linear cloud illumination (not sRGB); alpha is coverage.
-  t.name='AIR original offline volumetric cumulus panorama';t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;
+  t.name=lite?'AIR low-memory original cumulus panorama':'AIR original offline volumetric cumulus panorama';t.colorSpace=T.NoColorSpace;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping;
   // Avoid seam derivatives selecting a blurred atlas row.
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.needsUpdate=true;return t;
  });

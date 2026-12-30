@@ -10,7 +10,7 @@ try{
  const {createHarvestTown}=await server.ssrLoadModule('/assets/drone/harvest-town.js'),{planRegionalFeatures}=await server.ssrLoadModule('/assets/drone/regional-feature-stream.js');
  const profile=createContinentalProfile(createOrganicTerrainProfile(ORGANIC_CITY)),scene=new T.Scene(),terrain=createContinentalTerrain(scene,{profile,tier:'low'});
  const existing=planRegionalFeatures(SITE,profile,{tier:'low',hasTileAt:()=>true,nearObstacles:()=>[]});
- const plan=surveyHarvestTown(profile,existing.occupied);assert(plan&&plan.houses.length===14,'preserved old Harvest properties');assert(existing.cottages.length===3&&existing.fields.length===2);
+ const plan=surveyHarvestTown(profile,existing.occupied);assert(plan&&plan.houses.length===14,'preserved old Harvest properties');assert(existing.cottages.length===14&&existing.fields.length===2);
  const town=createHarvestTown(scene,{profile,tier:'low',physicalTileAt:terrain.physicalTileAt,occupied:existing.occupied});
  const decorated={...profile,harvestBaseProfile:profile,capitalDevelopmentNear:(x,z,r)=>!!profile.capitalDevelopmentNear?.(x,z,r)||town.developmentNear(x,z,r),continentalRoadNear:(x,z,r)=>!!profile.continentalRoadNear?.(x,z,r)||town.roadNear(x,z,r)};
  const after=planRegionalFeatures(SITE,decorated,{tier:'low',hasTileAt:()=>true,nearObstacles:()=>[]});assert.deepEqual(after.occupied,existing.occupied,'profile wrapper preserves exact old Harvest sites');assert.deepEqual(after.paths,existing.paths);

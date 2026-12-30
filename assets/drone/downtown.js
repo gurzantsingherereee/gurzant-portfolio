@@ -19,7 +19,8 @@ import {removeBakedHelipads} from './helipad-cleanup.js';
 import {polishDowntownMaterial,createDowntownStreetfront} from './downtown-polish.js';
 import {createStaticTriangleStream} from './static-triangle-stream.js';
 import {createDowntownBoulevard} from './downtown-boulevard.js';
-import {mountDowntownStreetFurniture} from './downtown-street-furniture.js';
+import {mountDowntownStreetFurniture,mountDowntownCurbTrees} from './downtown-street-furniture.js';
+import {createDowntownPhotoMaterials} from './downtown-photo-materials.js';
 import {projectWorldUV} from './road-materials.js';
 // The original offline render contained 15 disconnected backdrop towers
 // north of local z=-49. They are not valid playable lots. Remove their actual
@@ -32,9 +33,9 @@ export function stripBakedSkyline(geometry){
  return removed;
 }
 export function downtownColliders(d){return layout.colliders.map(([x,z,w,depth,h])=>aabb(d.x+x,h/2-.25,d.z+z,w,h,depth))}
-export function createDowntown(scene,textures,lite,d,waterMaterial,weather={value:0,detail:{value:lite?0:2}},{furniturePlan=null,registerFurniture=()=>{},sharedRoad=null,sharedPaving=null}={}){
+export function createDowntown(scene,textures,lite,d,waterMaterial,weather={value:0,detail:{value:lite?0:2}},{furniturePlan=null,registerFurniture=()=>{},sharedRoad=null,sharedPaving=null,greeneryAssets=null}={}){
  const root=new T.Group();root.name='coastal-downtown-stage1';root.position.set(d.x,-.25,d.z);scene.add(root);
- let closed=false,renderTier=lite?'low':'high',boulevard=null,streetFurniture=null;const renderStreams=[],materialMaps=[],facadeKit=createFacadeMaterialKit({tier:lite?'low':'high',detail:weather.detail});
+ let closed=false,renderTier=lite?'low':'high',boulevard=null,streetFurniture=null,photoFacade=null,curbTrees=null;const renderStreams=[],materialMaps=[],facadeKit=createFacadeMaterialKit({tier:lite?'low':'high',detail:weather.detail});
  // The baked sign planes were shallow overlays interrupted by the tower's
  // mullions. Replace only their original substrate with a structural,
  // native-aspect frame mounted well beyond the projecting measured trim.
@@ -70,13 +71,14 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
    uv.needsUpdate=true;o.material=isRoad?sharedRoad:sharedPaving;o.userData.downtownSharedSurface=isRoad?'road':'paving';src.dispose();
   }});
   root.userData.bakedSkylineTrianglesRemoved=skylineFaces;root.userData.roofHelipadTrianglesRemoved=helipads;root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;gltf.scene.name='original-downtown-glb-host';root.add(gltf.scene);root.add(createDowntownStreetfront(layout));
-  boulevard=createDowntownBoulevard(layout,{tier:renderTier});root.add(boulevard.root);
+  boulevard=createDowntownBoulevard(layout,{tier:renderTier});root.add(boulevard.root);photoFacade=createDowntownPhotoMaterials(gltf.scene,boulevard,{tier:renderTier});root.userData.photographicFacade=photoFacade.stats;
   if(furniturePlan)try{streetFurniture=await mountDowntownStreetFurniture(root,gltf.scene,furniturePlan,{tier:renderTier,closed:()=>closed,register:registerFurniture});if(closed){streetFurniture?.dispose();return null}streetFurniture?.setTier(renderTier);root.userData.streetFurniture=streetFurniture?.stats??{sites:[],draws:0,triangles:0};}catch(error){root.userData.streetFurniture={error:String(error),sites:[],draws:0,triangles:0};}
+  if(furniturePlan?.trees?.length&&greeneryAssets)try{curbTrees=await mountDowntownCurbTrees(root,gltf.scene,furniturePlan.trees,greeneryAssets,{tier:renderTier,closed:()=>closed,register:registerFurniture});if(closed){curbTrees?.dispose();return null}root.userData.curbTrees=curbTrees?.stats??{trees:0};}catch(error){root.userData.curbTrees={error:String(error),trees:0};}
   // Exact authored material and UV triangles; static partitions are built only
   // after all physical/geometry corrections, and never for transparent water.
   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.parent===boulevard.root||o.material===waterMaterial||o.material.transparent||o.material.alphaTest>0)return;const stream=createStaticTriangleStream(o,{tier:renderTier,size:16,minTriangles:1200});if(stream)renderStreams.push(stream);});return root
  })();
- return{root,ready,renderStreams,setRenderTier(tier){renderTier=tier;boulevard?.setTier(tier);streetFurniture?.setTier(tier);for(const s of renderStreams)s.setTier(tier)},restoreRenderStreams(){for(const s of renderStreams)s.restore()},get facadeMaterials(){return facadeKit.stats()},dispose(){closed=true;streetFurniture?.dispose();boulevard?.dispose();root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial&&o.material!==sharedRoad&&o.material!==sharedPaving)o.material.dispose()}});materialMaps.forEach(t=>t.dispose());facadeKit.dispose()}};
+ return{root,ready,renderStreams,setRenderTier(tier){renderTier=tier;boulevard?.setTier(tier);photoFacade?.setTier(tier);streetFurniture?.setTier(tier);curbTrees?.setTier(tier);for(const s of renderStreams)s.setTier(tier)},restoreRenderStreams(){for(const s of renderStreams)s.restore()},get facadeMaterials(){return facadeKit.stats()},get photographicFacade(){return photoFacade},dispose(){closed=true;streetFurniture?.dispose();curbTrees?.dispose();photoFacade?.dispose();boulevard?.dispose();root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial&&o.material!==sharedRoad&&o.material!==sharedPaving)o.material.dispose()}});materialMaps.forEach(t=>t.dispose());facadeKit.dispose()}};
 }
 export async function loadDowntownHDR(renderer,preset='sunset',{prepare=()=>true}={}){
  if(!renderer?.capabilities?.isWebGL2||!prepare())return null;

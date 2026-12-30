@@ -99,12 +99,12 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  c+=mix(mix(vec3(.72,.79,.88),vec3(1.,.43,.16),warm),vec3(.31,.46,.72),night)*glow*clear*(1.-night*.82);
  c+=mix(mix(vec3(1.,.95,.85),vec3(1.,.79,.52),warm)*3.0,vec3(.65,.76,1.)*.65,night)*solar*clear;
  // Offline ray-integrated density/illumination, sampled once. No GPU
- // raymarch, cloud geometry, second atmosphere pass or Low texture cost.
- if(detail>.5&&cumulusReady>.5&&night<.5&&hdrMix<.5){
+ // raymarch, cloud geometry or second atmosphere pass. Low uses a 512x256 map.
+ if(cumulusReady>.5&&night<.5&&hdrMix<.5){
   vec2 uv=vec2(fract(atan(d.z,d.x)*.159154943+.5+clock*.00022),asin(clamp(d.y,-1.,1.))*.318309886+.5);
   vec4 vapour=texture2D(cumulusMap,uv);
-  vec3 darkCloud=mix(vec3(.235,.33,.46),horizon*.42,warm);
-  vec3 lightCloud=mix(vec3(1.36,1.47,1.55),vec3(1.58,.90,.55),warm);
+  vec3 darkCloud=mix(vec3(.235,.33,.46),mix(horizon*.38,vec3(.23,.15,.14),.25),warm);
+  vec3 lightCloud=mix(vec3(1.36,1.47,1.55),mix(vec3(.93,.65,.50),vec3(1.72,1.08,.63),pow(max(a,.0),3.)),warm);
   vec3 cumulus=mix(darkCloud,lightCloud,vapour.r);
   c=mix(c,cumulus,vapour.a*smoothstep(.018,.11,d.y)*(1.-weather*.50)*(1.-warm*.16));
  }else{
@@ -115,7 +115,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   c=mix(c,cloud,clouds*(detail>.5?(.52+weather*.35):0.)*(1.-hdrMix*.90));
  }
  // The horizon shares actual scene fog colour, rather than a visibly different
- // grey sky strip. Low remains analytic and does not sample any sky texture.
+ // grey sky strip. Low never samples a HDR texture; one compact cloud map.
  c=mix(c,haze,weather*.52);c=mix(haze,c,smoothstep(-.025,.075,d.y));
  float stars=0.;if(detail>1.5&&night>.5&&d.y>.1)stars=step(.997,hash(floor(d.xz/(.04+d.y)*330.)));c+=stars*night*(1.-weather)*smoothstep(.1,.8,d.y)*.3;
  gl_FragColor=vec4(c,1.);
@@ -238,7 +238,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
    batchPart(p);baseDistricts.set(d.id,p);return p;
   }
 
-  if(d.id==='tech'){downtown=createDowntown(scene,textures,lite,d,water.material,cityWet,{furniturePlan:downtownFurniturePlan,registerFurniture:b=>colliders.push(...b),sharedRoad:roadMaterial.material,sharedPaving:paving});downtown.setRenderTier(quality);downtown.ready.catch(e=>console.warn('Downtown preview asset:',e?.message));batchPart(p);baseDistricts.set(d.id,p);return p;}
+  if(d.id==='tech'){downtown=createDowntown(scene,textures,lite,d,water.material,cityWet,{furniturePlan:downtownFurniturePlan,registerFurniture:b=>colliders.push(...b),sharedRoad:roadMaterial.material,sharedPaving:paving,greeneryAssets});downtown.setRenderTier(quality);downtown.ready.catch(e=>console.warn('Downtown preview asset:',e?.message));batchPart(p);baseDistricts.set(d.id,p);return p;}
   // Legacy radial palms/poles are superseded by graph-surveyed actual greenery and street lamps.
   const items=districtProjects[d.id]||[];
 
@@ -432,7 +432,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const droneShadow=shade(scene,0,5,4.1,4.1,.18);
  const rainField=createRainField(scene),balloon=createCampaignBalloon(scene,textures);
  let cycleMixActive=false;
- let cityDetails=null,cityLighting=null;let cloudPanorama=null,cloudLoading=false;let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity,lastShadow=-Infinity,shadowRange=23,quality=lite?'low':'high',lastSelection=null,reflectionFailed=false;
+ let cityDetails=null,cityLighting=null;let cloudPanorama=null,cloudLoading=false,cloudLite=null;let time='sunset',weather='clear',renderTargets=new Map(),lastShadowX=Infinity,lastShadowZ=Infinity,lastShadow=-Infinity,shadowRange=23,quality=lite?'low':'high',lastSelection=null,reflectionFailed=false;
  const trafficContacts=createTrafficContacts(scene,shadowTex),lampObstacles=createColliderQuery(),trafficHeadlights=createTrafficHeadlights(scene,{queryBoxes:(...args)=>lampObstacles.rect(...args)}),selectionForward=V();
  // Release heavyweight buffers promptly when dropping tiers; promises may finish
  // later but never re-enable a stale HDR or resurrect an exited scene.
@@ -468,13 +468,17 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   }catch(e){reflectionFailed=true;hdrEnabled=false;releaseReflection();console.warn('AIR reflection unavailable; analytic lighting retained:',e?.message)}
  }
 
- function releaseCumulus(){cloudPanorama?.dispose();cloudPanorama=null;skyUniform.cumulusMap.value=null;skyUniform.cumulusReady.value=0;}
+ function releaseCumulus(){cloudPanorama?.dispose();cloudPanorama=null;cloudLite=null;skyUniform.cumulusMap.value=null;skyUniform.cumulusReady.value=0;}
  function ensureCumulus(){
-  if(closed||quality==='low'||cloudLoading||cloudPanorama||!renderer?.capabilities?.isWebGL2)return;
-  cloudLoading=true;loadCumulusPanorama(renderer).then(t=>{if(!t)return;
-   if(closed||quality==='low'){t.dispose();return;}
-   cloudPanorama=t;skyUniform.cumulusMap.value=t;skyUniform.cumulusReady.value=1;
-  }).catch(e=>console.warn('Optional cumulus panorama fallback:',e?.message)).finally(()=>cloudLoading=false);
+  const lite=quality==='low';
+  if(closed||!renderer?.capabilities?.isWebGL2)return;
+  if(cloudPanorama&&cloudLite===lite)return;
+  if(cloudLoading)return;
+  if(cloudPanorama)releaseCumulus();
+  cloudLoading=true;loadCumulusPanorama(renderer,{lite}).then(t=>{if(!t)return;
+   if(closed||(quality==='low')!==lite){t.dispose();return;}
+   cloudPanorama=t;cloudLite=lite;skyUniform.cumulusMap.value=t;skyUniform.cumulusReady.value=1;
+  }).catch(e=>console.warn('Optional cumulus panorama fallback:',e?.message)).finally(()=>{cloudLoading=false;if(!closed&&((quality==='low')!==lite)&&time!=='night')ensureCumulus()});
  }
  function environment(t,w){
   cycleMixActive=false;time=SUNS[t]?t:'sunset';weather=w;cityWet.value=w==='rain'?1:0;t=time;skyUniform.hdrMix.value=t==='sunset'&&pureSky&&reflectionWanted()&&quality==='high'&&w==='clear'?.84:0;cityDetails?.environment(t,w);cityLighting?.set(t,w);trafficContacts.set(quality,t);trafficHeadlights.set(quality,t);avenue.environment(t);avenueRoad.material.roughness=w==='rain'?.32:.78;asphalt.roughness=w==='rain'?.32:.72;concrete.roughness=w==='rain'?.46:.72;const p=moodFor(t,w,quality),storm=p.storm;
@@ -485,7 +489,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   lit.emissiveIntensity=t==='night'?2:.35;windowMat.emissiveIntensity=t==='night'?1.3:.08;
   updateReflection(t,p);scene.environmentIntensity=p.reflection;
   if(!hdrEnabled)skyUniform.hdrMix.value=0;
-  if(quality==='low')releaseCumulus();else if(t!=='night')ensureCumulus();
+  if(t!=='night')ensureCumulus();
   rainField.set(w,quality);lastShadowX=Infinity;lastShadow=-Infinity;
  }
  // The analytic sky/light transition is evaluated at 5 Hz by the optional
@@ -528,7 +532,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  });
  const grassPads=[LAUNCH,...DISTRICTS,CONTACT];
  const localGrass=createGrassLayer(scene,{graph:scenicGraph,terrain:terrainProfile,ground:organicTerrain.ground,grid:organicTerrain.stats.grid,colliders,
-  blockers:[...architectureData.fixed,...campusReserves,...metroProtected,...galleryVisibility,...(busBayData.reservations||[]),...streetPlan.placements.map(p=>p.bounds),...(downtownFurniturePlan?.placements||[]).map(p=>p.bounds),...villaReserves,...ORGANIC_LANDMARKS.charpoys.map(([x,z])=>({minX:x-1.5,maxX:x+1.5,minZ:z-.85,maxZ:z+.85}))],
+  blockers:[...architectureData.fixed,...campusReserves,...metroProtected,...galleryVisibility,...(busBayData.reservations||[]),...streetPlan.placements.map(p=>p.bounds),...(downtownFurniturePlan?.placements||[]).map(p=>p.bounds),...(downtownFurniturePlan?.trees||[]).map(p=>p.pitBounds),...villaReserves,...ORGANIC_LANDMARKS.charpoys.map(([x,z])=>({minX:x-1.5,maxX:x+1.5,minZ:z-.85,maxZ:z+.85}))],
   railPaths:[METRO_LOOP],accessPaths:[...METRO_ACCESS_PATHS,{points:ORGANIC_LANDMARKS.gardenPath.map(([x,z])=>({x,z}))}],parks:architectureData.parks||[],
   extraBlocked:(x,z)=>terrainProfile.seaSigned(x,z)<12||beachPlan.reserves.some(b=>x>=b.minX-.3&&x<=b.maxX+.3&&z>=b.minZ-.3&&z<=b.maxZ+.3)||inAvenueFootprint(x,z,.6)||grassPads.some(p=>Math.hypot(x-p.x,z-p.z)<(p===LAUNCH?34:6.5)),lite});
  // Keep wildlife in the same world and resident budget. Build on the first
@@ -621,7 +625,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  if(!size){key.shadow.map?.dispose();key.shadow.map=null}
  lastShadowX=Infinity;lastShadow=-Infinity;key.shadow.needsUpdate=true;
  // Environment preparation is deferred until entry animation has completed.
- if(previousQuality!==quality){releaseReflection();hdrEnabled=false}
+ if(previousQuality!==quality){releaseReflection();releaseCumulus();hdrEnabled=false}
  if(quality!=='low')hdrRequested=true;
  environment(time,weather)
  },enableHDR(){if(quality==='low')return;hdrRequested=true;if(!hdrEnabled||!scene.environment)environment(time,weather)},visualState(){return{quality,budget:tierBudget(quality),hdr:!!scene.environment,photographicSky:skyUniform.hdrMix.value>.01,photographicEnvironment:hdrPresets.has(time),reflectionSupported,detail:cityWet.detail.value,groundPBR:groundPBR.stats,paverTextures:paverDetail?3:1}}, setStars(n){cityDetails.setStars(n)},dispose(){closed=true;instanceStream.dispose();farCapital.dispose();atmosphere.dispose();releaseCumulus();distantVista.dispose();for(const r of authoredFallbacks.values()){r.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.name.startsWith('Measured distant envelope '))o.material.dispose()}});r.removeFromParent()}authoredFallbacks.clear();releaseReflection();campus?.dispose();balloon.dispose();rainField.dispose();trafficContacts.dispose();trafficHeadlights.dispose();disposeOrganicRuntime();forestCabin.dispose();forestVegetation.dispose();villa?.dispose();beach.dispose();streetDetails.dispose();surveyedLamps.dispose();fictionalHome.dispose();busBays.dispose();localGrass.dispose();organicTerrain.dispose();groundPBR.dispose();water.geometry.dispose();waterSurface.dispose();transport.dispose();cityLighting?.dispose();downtown?.dispose();avenue.dispose();cityGreenery.dispose();greeneryAssets.dispose();for(const mesh of [fallbackTrunks,fallbackCrowns])if(mesh){mesh.removeFromParent();mesh.geometry.dispose()}roadMaterial.dispose();avenueRoad.dispose();paving.dispose();oldBazaar?.dispose();frontageInstances.forEach(i=>i.dispose());cityDetails.dispose();cityLife.dispose?.();localLife?.dispose();localLife=null;renderTargets.forEach(t=>t.dispose());extraTextures.forEach(t=>t.dispose())}};

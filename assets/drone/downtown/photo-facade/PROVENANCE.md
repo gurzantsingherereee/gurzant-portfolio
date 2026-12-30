@@ -1,0 +1,12 @@
+# Photographic Downtown facade treatment
+
+All underlying stone and brick photographs are original CC0 material assets from Poly Haven, obtained from official API URLs, and used only for the existing Downtown façade and source GLB surfaces. No GTA assets, names or campaign images were downloaded/copied. License: https://polyhaven.com/license (CC0 public-domain dedication; this record is retained even though credits are not required).
+
+| Source | Author | Official 1K JPEG MD5 (diffuse, GL normal, ARM) |
+|---|---|---|
+| [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) | Charlotte Baglioni (photography), Dario Barresi (processing) | `6a0f87fbfea261d797661c47e05b25ad`, `ea22029834a78f549981196b3263aa78`, `bebc69f0c73d251023abb9cb57545165` |
+| [Brick Wall 001](https://polyhaven.com/a/brick_wall_001) | Dimitrios Savva (photography), Rob Tuytel (processing) | `955d2d4500eb549be0f2873305782798`, `be151875ed0897fc716aeef6daac8bd5`, `bb40df6639b15f56ecb484b350cbc45d` |
+
+Every downloaded official source was checked against the corresponding MD5 and was 1024×1024. 512×512 WebP source tiles use Lanczos downsampling; concrete albedo was neutralized and re-centered in luminance to tint existing limestone/stone materials. Brick colour remains authentic. The three 1024×512 boulevard atlas maps interpolate actual source tile detail into the original architectural materials while preserving the authored bay positions, original window/door frame maps, normal relief and project artwork. Glass roughness is modestly lower so existing HDRI can reflect in it. The 3 brick tiles are retained for reproducibility, not fetched by the game; the six runtime textures sum to about 220 KiB compressed. Low drops additional normal/AO binding and retains the same authored silhouettes. Browser ImageBitmap decoding must produce exact expected image dimensions, otherwise procedural material fallback is retained.
+
+The lane-side NeemCanopy model is the existing original tree GLB from `../../greenery/` (authored botanical cards/branch geometry, existing official CC0 palm-bark map). Shared asset cache; no extra model download. Physical tree positions are surveyed by existing road, rail, terminal access, gallery, fixed obstacles and licensed furniture checks. A visible non-blocking 0.72 m tree pit, plus trunk-only colliders, is mounted only when the actual rendered pavement passes footing checks. No new road, land, fabricated skyline, client, logo or landing interaction.

@@ -2,6 +2,7 @@
 // GLB modules and original grass blade geometry reused; no whole-country city
 // generation, no external asset or claim of a finished regional town.
 import * as T from 'three';
+import {createHarvestCropField} from './harvest-crop-field.js';
 import {createGrassGeometry} from './grass-detail.js';
 import {createBazaarFrontage} from './old-bazaar.js';
 import {createSandstoneMaps,buildDesertScrub,disposeScrub} from './desert-visuals.js';
@@ -188,12 +189,12 @@ function makePlants(fields,profile,budget){
 export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstacles=null,hasTileAt=null,frontageFactory=createBazaarFrontage}={}){
  if(!profile?.heightAt||!profile?.waterAt)throw Error('regional feature stream requires terrain profile');
  let desertMaps=null;
- let current=quality(tier),origin={x:0,z:0},anchor={x:0,z:0},last=null,lastCell='',frame=0,closed=false,layout=null,content=null,solid=[],activeFrontage=null,villageDetail=null,ready=Promise.resolve(false),generation=0,signature='',built=0;
+ let current=quality(tier),origin={x:0,z:0},anchor={x:0,z:0},last=null,lastCell='',frame=0,closed=false,layout=null,content=null,solid=[],activeFrontage=null,villageDetail=null,harvestCrops=null,ready=Promise.resolve(false),generation=0,signature='',built=0;
  const root=new T.Group();root.name='AIR grounded regional rural detail';scene.add(root);
  const grassGeometry=createGrassGeometry(),cropMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96}),soilMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
  function shift(){if(content)content.position.set(anchor.x-origin.x,0,anchor.z-origin.z)}
  function clean(){
-  generation++;solid=[];desertMaps?.dispose();desertMaps=null;villageDetail?.dispose();villageDetail=null;
+  generation++;solid=[];desertMaps?.dispose();desertMaps=null;villageDetail?.dispose();villageDetail=null;harvestCrops?.dispose();harvestCrops=null;
   if(activeFrontage){activeFrontage.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose?.()});activeFrontage.dispose();activeFrontage=null;}
   if(content){for(const m of [...content.children]){if(m.userData?.desertOwned)disposeDesertHouse(m);if(m.userData?.desertScrubOwned)disposeScrub(m);if(m.isInstancedMesh)m.dispose?.();if(m.userData?.regionalOwnedGeometry)m.geometry.dispose();}content.removeFromParent();content.clear();content=null;}
  }
@@ -201,7 +202,8 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
   clean();layout=planned;
   anchor={x:Math.floor(p.x/CELL)*CELL,z:Math.floor(p.z/CELL)*CELL};
   content=new T.Group();root.add(content);shift();
-  if(layout.fields.length){
+  if(layout.site&&layout.fields.length){harvestCrops=createHarvestCropField(content,{fields:layout.fields,profile,anchor,tier:current});harvestCrops.update(frame/60,p);}
+  else if(layout.fields.length){
    const geometry=regionalFieldGeometry(layout.fields,profile,anchor),soil=new T.Mesh(geometry,soilMaterial);soil.name='Ground-following rural crop furrows';soil.userData.regionalOwnedGeometry=true;content.add(soil);
    const plants=makePlants(layout.fields,profile,REGIONAL_FEATURE_BUDGETS[current].plants);
    if(plants.length){
@@ -214,7 +216,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
   if(layout.paths?.length){
    const geometry=harvestWalkGeometry(layout.paths,profile,anchor),path=new T.Mesh(geometry,soilMaterial);path.name='Harvest Village dry farmyard footpaths';path.userData.regionalOwnedGeometry=true;path.receiveShadow=true;content.add(path);
   }
-  if(layout.site&&layout.cottages?.length){villageDetail=createHarvestVillageDetail(content,{homes:layout.cottages,fields:layout.fields,profile,anchor,lite:current==='low'});solid.push(...villageDetail.solids);const path=content.getObjectByName('Harvest Village dry farmyard footpaths');if(path)path.material=villageDetail.pathMaterial;}
+  if(layout.site&&layout.cottages?.length){villageDetail=createHarvestVillageDetail(content,{homes:layout.cottages,fields:layout.fields,profile,anchor,lite:current==='low',externalCrops:!!harvestCrops});solid.push(...villageDetail.solids);const path=content.getObjectByName('Harvest Village dry farmyard footpaths');if(path)path.material=villageDetail.pathMaterial;}
   // Reuse cached original GLB material/geometry (do not dispose shared
   // source assets). Asynchronous failed loads do not create invisible solids.
   const all=layout.settlements.flatMap(s=>s.items),desert=all.filter(q=>q.model==='DesertHouse'),objects=all.filter(q=>q.model!=='DesertHouse');
@@ -238,7 +240,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
   if(typeof p==='number')p={x:p,z};
   if(typeof tier==='string')setTier(tier);
   if(!finite(p))return;
-  frame++;villageDetail?.update?.(frame/60,p);
+  frame++;villageDetail?.update?.(frame/60,p);harvestCrops?.update(frame/60,p);
   const cell=Math.floor(p.x/12)+':'+Math.floor(p.z/12)+':'+current;
   if(lastCell===cell&&frame%30!==0)return;
   lastCell=cell;
@@ -254,6 +256,6 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
  function obstacles(x,z,r=12){const q=bounds(x,z,r,r);return solid.filter(b=>overlaps(b,q));}
  return {root,update,setTier,setOrigin,nearObstacles:obstacles,get ready(){return ready},get layout(){return layout},
   get stats(){let draws=0,triangles=0;root.traverse(o=>{if(o.isMesh&&o.visible){draws++;triangles+=((o.geometry.index?.count??o.geometry.attributes.position.count)/3)*(o.isInstancedMesh?o.count:1)}});
-  return {tier:current,fields:layout?.fields.length??0,settlements:layout?.settlements.length??0,solid:solid.length,draws,triangles,built,village:villageDetail?.stats??null};},
+  return {tier:current,fields:layout?.fields.length??0,settlements:layout?.settlements.length??0,solid:solid.length,draws,triangles,built,village:villageDetail?.stats??null,crops:harvestCrops?.stats??null};},
   dispose(){if(closed)return;closed=true;clean();root.removeFromParent();grassGeometry.dispose();cropMaterial.dispose();soilMaterial.dispose();}};
 }

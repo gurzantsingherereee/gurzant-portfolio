@@ -1,0 +1,29 @@
+# Reference-region visual review — four user images, 30 Dec
+
+This is a review branch of the existing playable Drone World, not a replacement site or a photoreal concept picture. The reference images are visual targets, not model assets or assets to embed in the game.
+
+| Reference | Interpretation for the original game |
+| --- | --- |
+| Punjab crop field at sunrise | Individually visible wheat heads and stalks near walking height; dense instanced planting with wind, gold/green seasonal color, farmers, farm equipment, warm light. A Sikh religious landmark must look respectful and believable if implemented. |
+| Green rural village, red tile roofs | Organic settlement with many distinct terracotta-roof houses, mature mixed vegetation, gardens and genuine paths; believable distant terrain instead of empty flat grass. |
+| Mountain railway | Physically curved track through a green hill valley, actual passenger service and road-linked station boarding; tunnel only when real terrain and collision support it. |
+| Golden-hour city boulevard | Human-scale storefronts, textured stone and glazing, varied tower facades, tree-lined sidewalks, actual moving traffic and people; preserve all portfolio content. |
+
+## Shared sky
+A compact 512 × 256 derivative of the existing original offline cloud panorama (16,732 compressed bytes, 512 KiB decoded RGBA at most; no mip chain, no HDR on Low) is now available on mobile Low. Both cloud layers sample once on the original sky draw with a sun-direction dependent warm highlight and weather blend. Medium/High retain the 1024 × 512 panorama and the High sunset HDRI. No new reflection pass or cloud geometry. Existing headless mode stays analytic, and a failed asset load falls back to the analytic shader.
+
+## Acceptance
+- Build actual game changes, not rendered concept images; old portfolio stays unchanged.
+- Keep physical roads, rail, collision, interaction and original landing panels intact.
+- Verify frame budgets, actual geometry, asset provenance, native screen proof where feasible. Device FPS remains unverified unless tested on hardware.
+- Keep each pilot bounded and report remaining work. No final production publish in this review.
+
+## Implemented and verified
+- **Wheat:** the two original 12.8 × 14.4 m surveyed farmland plots have 3,345 possible planted clusters; High renders them all, Low 1,710. Original authored stalk/awn art, wind, green/gold crop palette, near 3D stalks and an altitude-aware canopy replacement (two Low aerial crop draws / 10,110 triangles; 1 MiB crop texture data). 3,345 placements dry and clear; terrain root error ≤5.23µm. Original service lanes and six original footpaths retained; 11.6m physically walked across plot service aisle. Actual combined game entry to Harvest, walk 14.7m and Reset/Exit verified with CPU renderer.
+- **Harvest village:** fourteen varied red-tile exterior cottages, 57 broadleaf trees and seven palms, 113 shrubs, organic feathered gardens and 17 actually surveyed walking branches; original cottages, fields, road loop and market retained. 1,224 road/sidewalk/water and 686 path probes, 64 tree probes; 92.24m real walk connecting village to market. Combined final native Medium scene 108 calls/197,536 triangles village view, 127/167,974 aerial, 105/185,166 street; 0 GL/page errors. Final gardens no longer have square patches. Still a small stylized locality, not a reference-complete forest hillside/pond.
+- **Mountain rail:** 265.58m curved dual-track line with two physical stations, two scheduled blue trains and tapered approaches linked to Northern Connector. Max 4.5% grade, min curvature radius 50.7m, route probes 140 rails/157 ramps, 452 timetable cases, 8 door rays, four physical controller walks, no train overlap. Root integrated AIR UI proved 63.93m real keyboard walk from Foothills road to platform, actual train ride, Overlook arrival and 64.81m walk back to road; no cross-line teleport, Reset/Exit passed. Train visible on exact native fixture, 0 GL/page errors. Open mountain guideway, no real tunnel, no full national rail claim.
+- **Downtown:** actual photo-derived CC0 stone and brick albedo/normal/roughness/AO, six runtime maps (224,550 compressed bytes), eight existing facade styles, three original GLB material bindings; six measured original Neem model instances and flush pits (two unsafe sites rejected). 150 footing rays, 1.42m pedestrian clearance; 144/144 road ray probes; existing 324 bays unchanged, licensed source attribution in the asset folder. Actual AIR entry/landing/portfolio panel/takeoff/walk/Reset/Exit proof passed by agent against this street change. Native street High 65 draws/238,020 tris, Low 65/200,622; no GL/page errors. Fixture does not include all city traffic/sky.
+- **Sky:** actual Low Cedar arrival/walk/Reset/Exit in native software Chromium with new cloud panorama passed, zero page errors, existing Rapier initialization deprecation warning. 391 MiB estimated JS heap; hardware FPS not measured. This isolated integrated stage precedes the other four scene changes.
+
+## QA and limits
+Integrated suite passed 481/481, no failures (139.86 s), followed by final organic garden-only visual improvement and its focused physical/native tests; final exact Vite build passed (17.79 s). Final world-B9Yu1pR8.js, 3,107,685 bytes, SHA256 eb142fa496ddc890d4f7db810b0777d9b18d68e05a56bdc20ff9de9504d84160. Existing unrelated standalone north-road settlement proof fails against untouched baseline too; not hidden or weakened. Native browser render evidence is software WebGL, not physical hardware FPS. Reference-level photorealism, wider farm basins with working tractors/farmers, gurdwara, dense surrounding wooded hills/pond, underground train tunnel, comprehensive city density and long-distance national physical links remain incomplete. No normal portfolio changes, no production publish.
