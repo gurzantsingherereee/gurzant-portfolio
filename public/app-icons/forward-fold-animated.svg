@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 192 192" role="img" aria-label="Gurzant Singh animated Forward Fold app logo">
+<title>Forward Fold — animated app launch preview</title>
+<style>
+.frame{animation:frame-in .38s cubic-bezier(.2,.8,.2,1) both}
+.fold{animation:fold-in .42s .12s cubic-bezier(.2,.8,.2,1) both}
+@keyframes frame-in{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes fold-in{from{opacity:0;transform:translate(17px,-13px)}to{opacity:1;transform:translate(0,0)}}
+@media(prefers-reduced-motion:reduce){.frame,.fold{animation:none!important}}
+</style>
+<rect width="192" height="192" fill="#151515"/>
+<g transform="translate(21.69500 25.16000) scale(.77)">
+<g class="frame"><path fill="#F4F1EA" d="M 59 12 H 132 L 170 50 H 133 L 121 38 H 70 L 38 70 V 113 L 70 145 H 116 L 90 172 H 59 L 12 125 V 58 Z"/></g>
+<g class="fold"><path fill="#FF5B26" fill-rule="evenodd" d="M 102 73 H 181 V 130 L 139 172 H 102 L 154 120 V 100 H 102 Z"/></g>
+</g></svg>
