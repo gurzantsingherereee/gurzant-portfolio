@@ -4,13 +4,14 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {DESERT_SITE as SITE} from './continent-zoning.js';
+import {createVillaProxyPalm} from './coastal-villa-finish.js';
 import {meterProjectUV} from './desert-visuals.js';
 const plots=[[-23,-6,7.4,5.8,4.1,Math.PI/2,'POTTERY','dome'],[23,-6,7.8,6.1,5.3,-Math.PI/2,'TEA HOUSE','terrace'],[-23,10,7.0,5.6,3.9,Math.PI/2,'WEAVERS','canopy'],[23,10,8.2,6.2,4.9,-Math.PI/2,'GRAIN SHOP','gable'],[-13,25,8.8,6.3,4.5,Math.PI,'CRAFT MARKET','arcade'],[13,25,7.6,5.8,3.8,Math.PI,'WATER & TOOLS','dome']];
 const hash=(a,b)=>{let q=Math.sin(a*117.3+b*83.51)*31783.13;return q-Math.floor(q)};
 const overlap=(a,b,m=.25)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m;
 const hit=(a,x,z,r=.15)=>x>=a.minX-r&&x<=a.maxX+r&&z>=a.minZ-r&&z<=a.maxZ+r;
 const dry=(p,x,z,r=.18)=>Number.isFinite(p.heightAt(x,z))&&p.continentSample(x,z)?.biome==='desert'&&!p.waterAt(x,z,r)&&!p.continentalRoadNear?.(x,z,r)&&!p.roadAt?.(x,z,{radius:r});
-export function planSandstoneStreet(profile,old=[]){const buildings=[],props=[],all=[...old];let probes=0;
+export function planSandstoneStreet(profile,old=[]){const buildings=[],props=[],palms=[],all=[...old];let probes=0;
  for(const [i,[u,v,w,d,h,yaw,sign,style]] of plots.entries()){
   const x=SITE.x+u,z=SITE.z+v,c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),rx=(w/2+.36)*c+(d/2+1.0)*s,rz=(w/2+.36)*s+(d/2+1.0)*c,bounds={id:'sandstone-frontage-'+i,kind:'sandstone-shop',minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};
   if(all.some(o=>overlap(o,bounds,.78)))continue;let ys=[],safe=true;for(let a=bounds.minX;a<=bounds.maxX+.01;a+=.5)for(let b=bounds.minZ;b<=bounds.maxZ+.01;b+=.5){probes++;ys.push(profile.heightAt(a,b));if(!dry(profile,a,b,.55)||profile.capitalDevelopmentNear?.(a,b,.35))safe=false;}if(!safe||Math.max(...ys)-Math.min(...ys)>.24)continue;
@@ -18,10 +19,18 @@ export function planSandstoneStreet(profile,old=[]){const buildings=[],props=[],
  }
  // Furniture/market activity sits in surveyed side pockets, never in the
  // retained six metre central passage nor in door approaches/road.
- for(const [i,[u,v,style,rx,rz]] of [[-15,2,'cart',.95,.72],[15,2,'bench',.87,.45],[-8,17,'jars',.75,.58],[8,17,'shade',1.45,1.12],[-19,19,'bench',.87,.45],[19,19,'jars',.75,.58]].entries()){
+ for(const [i,[u,v,style,rx,rz]] of [[-15,2,'cart',.95,.72],[15,2,'bench',.87,.45],[-8,17,'jars',.75,.58],[8,17,'shade',1.45,1.12],[-19,19,'bench',.87,.45],[19,19,'jars',.75,.58],[-13,14,'shade',1.45,1.12],[13,14,'shade',1.45,1.12]].entries()){
   const x=SITE.x+u,z=SITE.z+v,bounds={id:'sandstone-street-prop-'+i,kind:'sandstone-'+style,minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};if(all.some(o=>overlap(o,bounds,.9)))continue;const ys=[];let safe=true;for(const a of [bounds.minX,x,bounds.maxX])for(const b of [bounds.minZ,z,bounds.maxZ]){probes++;const y=profile.heightAt(a,b);ys.push(y);if(!dry(profile,a,b,.5)||profile.capitalDevelopmentNear?.(a,b,.35))safe=false;}if(!safe||Math.max(...ys)-Math.min(...ys)>.20)continue;const y=Math.max(...ys)+.02;bounds.minY=Math.min(...ys)-.02;bounds.maxY=y+(style==='shade'?2.6:style==='cart'?1.12:style==='bench'?.82:.68);props.push({x,z,y,style,bounds});all.push(bounds);
  }
- return{buildings,props,probes,solids:[...buildings.map(q=>q.bounds),...props.map(q=>q.bounds)]};}
+ // Date palms grow out of actual dry terrain and shade the outer houses,
+ // not the approach road, paving corridor or door landing areas. Only
+ // measured flexible-leaf trunk envelopes are rigid physical obstacles.
+ for(const [i,[u,v]] of [[-17,-16],[17,-16],[-32,1],[32,1],[-15,32],[15,32],[-4,21],[4,21]].entries()){
+  const x=SITE.x+u,z=SITE.z+v,y=profile.heightAt(x,z),scale=1.6+hash(i,33)*.6,r=.18*scale,bounds={id:'sandstone-date-palm-'+i,kind:'sandstone-palm',minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:y-.01,maxY:y+3.23*scale};
+  if(!dry(profile,x,z,r+1.2)||profile.capitalDevelopmentNear?.(x,z,r+1.4)||all.some(b=>overlap(b,bounds,2.1)))continue;let ok=true;for(const dx of [-r,0,r])for(const dz of [-r,0,r]){probes++;if(!dry(profile,x+dx,z+dz,.35)||Math.abs(y-profile.heightAt(x+dx,z+dz))>.08)ok=false;}if(!ok)continue;palms.push({x,z,y,scale,yaw:i*2.39,bounds});all.push(bounds);
+ }
+ return{buildings,props,palms,probes,solids:[...buildings.map(q=>q.bounds),...props.map(q=>q.bounds),...palms.map(q=>q.bounds)]};}
+
 function atlas(buildings){const cv=document.createElement('canvas');cv.width=512;cv.height=128*buildings.length;const c=cv.getContext('2d');for(let i=0;i<buildings.length;i++){c.fillStyle=i%2?'#254e46':'#6e362a';c.fillRect(0,i*128,512,128);c.strokeStyle='#ead7a7';c.lineWidth=6;c.strokeRect?.(10,i*128+10,492,108);c.fillStyle='#f7e6b8';c.textAlign='center';c.textBaseline='middle';c.font='bold 41px serif';c.fillText(buildings[i].sign,256,i*128+65,462);}const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;return tex;}
 function arch(w,h){const r=w/2,s=new T.Shape();s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.closePath();return new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false,curveSegments:10});}
 // The existing country terminal is 0.6m above desert terrain. A short,
@@ -92,10 +101,14 @@ export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=fa
   const cy=(a,b,h,X,Y,Z,col,bucket=1)=>place(new T.CylinderGeometry(a,b,h,10),col,bucket,x+X,y+Y,z+Z);
   if(style==='bench'){box(1.63,.12,.57,0,.46,0,'#9e744c');for(const s of [-1,1]){box(.16,.45,.45,s*.62,.22,0,'#836951',0);box(.08,.30,.08,s*.70,.66,-.22,'#715739');}box(1.64,.18,.10,0,.72,-.24,'#b18a57');}
   else if(style==='cart'){box(1.68,.15,.85,0,.51,0,'#875734');for(const s of [-1,1]){place(new T.CylinderGeometry(.36,.36,.105,14), '#544b3d',1,x,y+.36,z+s*.58,0,Math.PI/2);box(.13,.33,.62,s*.67,.72,0,'#9f7748');}for(let k=0;k<6;k++)box(.25,.25,.27,-.5+(k%3)*.38,.78,-.18+Math.floor(k/3)*.36,k%2?'#c1a269':'#926b45');}
-  else if(style==='jars'){for(let j=0;j<3;j++){const pts=[new T.Vector2(.13,0),new T.Vector2(.22,.12),new T.Vector2(.24,.34),new T.Vector2(.16,.45),new T.Vector2(.13,.52)];place(new T.LatheGeometry(pts,12),'#b66c47',1,x-.43+j*.42,y,z+(j%2)*.17);}}
-  else {for(const sx of [-1,1])for(const sz of [-1,1]){cy(.05,.065,2.45,sx*1.20,1.225,sz*.87,'#6f5438');}for(let j=0;j<8;j++)box(.32,.065,2.05,-1.12+j*.32,2.48,0,j%2?'#d3b47d':'#658578',2);box(1.26,.12,.63,0,.85,0,'#947043');for(const s of [-1,1])box(.10,.85,.10,s*.51,.425,0,'#674a33');}
+  else if(style==='jars'){for(let j=0;j<3;j++){const X=x-.43+j*.42,Z=z+(j%2)*.17,pts=[new T.Vector2(.13,0),new T.Vector2(.22,.12),new T.Vector2(.24,.34),new T.Vector2(.16,.45),new T.Vector2(.13,.52)];place(new T.LatheGeometry(pts,12),'#b66c47',1,X,y,Z);cy(.125,.125,.035,X-x,.48,Z-z,'#655a39');if(j!==1){const pv=[],uv=[];for(let k=0;k<9;k++){const angle=k*2.399,dx=Math.cos(angle),dz=Math.sin(angle),len=.14+hash(i,k)*.10,w=.036;for(const p of [[0,0,0],[dx*len*.4-dz*w,.10,dz*len*.4+dx*w],[dx*len,.16,dz*len],[0,0,0],[dx*len,.16,dz*len],[dx*len*.4+dz*w,.10,dz*len*.4-dx*w]]){pv.push(...p);uv.push(0,0);}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pv,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();place(g,'#738949',2,X,y+.50,Z);}}}
+  else {for(const sx of [-1,1])for(const sz of [-1,1]){cy(.05,.065,2.45,sx*1.20,1.225,sz*.87,'#6f5438');}for(let j=0;j<8;j++)box(.32,.065,2.05,-1.12+j*.32,2.48,0,j%2?'#d3b47d':'#658578',2);box(1.26,.12,.63,0,.85,0,'#947043');for(const s of [-1,1]){box(.10,.85,.10,s*.51,.425,0,'#674a33');box(.81,.10,.28,s*.13,.43,s*.60,'#b09567');box(.09,.42,.12,s*.38,.21,s*.60,'#795b3c');}for(let j=0;j<4;j++)box(.24,.20,.22,-.42+j*.28,1.01,.06,j%2?'#aa8255':'#a45f38');}
  }
  let draws=0,triangles=0;for(let i=0;i<parts.length;i++){if(!parts[i].length)continue;const g=mergeGeometries(parts[i]);parts[i].forEach(q=>q.dispose());if(!g)continue;const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:i===2?T.DoubleSide:T.FrontSide});if(i===0&&maps){meterProjectUV(g,2);mat.map=maps.map;mat.normalMap=maps.normal;mat.normalScale.set(.60,.60);mat.roughnessMap=maps.arm;mat.aoMap=maps.arm;mat.aoMapIntensity=.4;}mats.push(mat);const mesh=new T.Mesh(g,mat);mesh.name='Sandstone street batched '+i;mesh.castShadow=!lite;mesh.receiveShadow=true;root.add(mesh);draws++;triangles+=g.attributes.position.count/3;}
  let signTex=null;if(signs.length){const g=mergeGeometries(signs);signs.forEach(q=>q.dispose());signTex=atlas(plan.buildings);const m=new T.MeshStandardMaterial({map:signTex,roughness:.94,side:T.DoubleSide});mats.push(m);const mesh=new T.Mesh(g,m);mesh.name='Sandstone original fictional craft storefront signs';root.add(mesh);draws++;triangles+=g.attributes.position.count/3;}
- return{root,plan,solids:plan.solids,sampleSurface:(x,z)=>entry?.sample(x,z)||null,stats:{entry:entry?{checked:entry.checked,grade:entry.grade}:null,buildings:plan.buildings.length,props:plan.props.length,probes:plan.probes,paving,draws,triangles},dispose(){for(const o of root.children)o.geometry.dispose();mats.forEach(m=>m.dispose());signTex?.dispose();root.removeFromParent();root.clear();}};
+ // One shared existing original palm mesh kit; two instanced draws total,
+ // stable across Low/High. Dry-place trees cast local shade, not rainforest.
+ const palmBatches=[];if(plan.palms.length){const kit=createVillaProxyPalm(5783),trunkMat=new T.MeshStandardMaterial({color:'#96734d',roughness:1}),leafMat=new T.MeshStandardMaterial({vertexColors:true,color:'#bbc08e',roughness:.94,side:T.DoubleSide});mats.push(trunkMat,leafMat);const trunk=new T.InstancedMesh(kit.trunk,trunkMat,plan.palms.length),fronds=new T.InstancedMesh(kit.fronds,leafMat,plan.palms.length),dummy=new T.Object3D();trunk.name='Sandstone surveyed date palm trunks';fronds.name='Sandstone actual foliage crowns';fronds.userData.flexibleFoliage=true;
+  for(const [i,t] of plan.palms.entries()){dummy.position.set(t.x-anchor.x,t.y,t.z-anchor.z);dummy.rotation.y=t.yaw;dummy.scale.setScalar(t.scale);dummy.updateMatrix();trunk.setMatrixAt(i,dummy.matrix);fronds.setMatrixAt(i,dummy.matrix);}for(const batch of [trunk,fronds]){batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.castShadow=!lite;batch.receiveShadow=true;root.add(batch);palmBatches.push(batch);draws++;triangles+=(batch.geometry.index?.count??batch.geometry.attributes.position.count)/3*batch.count;}}
+ return{root,plan,solids:plan.solids,sampleSurface:(x,z)=>entry?.sample(x,z)||null,stats:{entry:entry?{checked:entry.checked,grade:entry.grade}:null,buildings:plan.buildings.length,props:plan.props.length,palms:plan.palms.length,probes:plan.probes,paving,draws,triangles},dispose(){for(const o of root.children){o.geometry.dispose();if(o.isInstancedMesh)o.dispose();}mats.forEach(m=>m.dispose());signTex?.dispose();root.removeFromParent();root.clear();}};
 }

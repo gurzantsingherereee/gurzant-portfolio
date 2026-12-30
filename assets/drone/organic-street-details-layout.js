@@ -1,5 +1,6 @@
 // Deterministic furnishing placement on the same centerlines as the drivable world.
 // No changes to the graph, campaign content, road widths or terrain.
+import {createColliderQuery} from './spatial-colliders.js';
 import {makeArchitectureCorridors,corridorConflict} from './planning/organic-block-architecture.js';
 export const STREET_ASSET_BOUNDS={
  WaterManhole:[.691,.068,.691],UtilityCabinet:[.52,1.119,.432],MetalWasteBin:[.67,.972,.554],
@@ -47,10 +48,18 @@ function makeCorridors(roads,widthAt,rails,railClearance,lanePaths,accessPaths){
 export function planOrganicStreetDetails(graph,{
  lots=[],rails=[],lanePaths=[],accessPaths=[],fixed=[],protectedArea=()=>false,widthAt=(r,d)=>r.width,sidewalkAt=defaultWalk,
  // Match gradedRoadRibbon(...,.10,.13); adapter can supply actual surveyed sidewalk height.
- sidewalkHeight=(r,d,p)=>p.y+.10,signalNetwork=null,signalSurvey=null,signalTerrain=null,railClearance=4.1,busBayAt=()=>false,limit=420
+ sidewalkHeight=(r,d,p)=>p.y+.10,signalNetwork=null,signalSurvey=null,signalTerrain=null,railClearance=4.1,busBayAt=()=>false,limit=420,indexedCorridors=true
 }={}){
  const {roads,nodes={},anchors=[],bounds={minX:-232,maxX:232,minZ:-232,maxZ:232}}=graph;
  const corridors=makeCorridors([...roads,...(graph.pedestrianLinks||[])],(r,d)=>r.kind==='walk'?r.width:widthAt(r,d),rails,railClearance,lanePaths,accessPaths),reserved=[...fixed,...lots.map(l=>l.bounds||l)],accepted=[],rejected={},occupied=[];
+ // Static broad phase over the *same* surveyed corridor and parcel extents.
+ // Query results retain insertion order; every prior narrow-phase predicate
+ // below remains unchanged, including first rejection reason.
+ const corridorRows=indexedCorridors?corridors.map(c=>({...c.bounds,corridor:c})):null,corridorQuery=indexedCorridors?createColliderQuery({cell:12}):null;
+ const reserveQuery=indexedCorridors?createColliderQuery({cell:16}):null;
+ corridorQuery?.sync(corridorRows);reserveQuery?.sync(reserved);
+ const nearbyCorridors=b=>corridorQuery?corridorQuery.rect(b.minX,b.minZ,b.maxX,b.maxZ).map(row=>row.corridor):corridors;
+ const nearbyReserved=b=>reserveQuery?reserveQuery.rect(b.minX-.15,b.minZ-.15,b.maxX+.15,b.maxZ+.15):reserved;
  const streets=roads.filter(r=>!r.grade&&!r.authored&&!r.id.startsWith('existing-')&&['arterial','collector','local'].includes(r.kind));
  const atNode=new Map();for(const r of streets)for(const n of [r.a,r.b])if(n){const a=atNode.get(n)||[];a.push(r);atNode.set(n,a)}
  const nodePoints=Object.entries(nodes).map(([id,p])=>({id,...p}));const junctions=nodePoints.filter(n=>(atNode.get(n.id)?.length||0)>=3);
@@ -80,10 +89,10 @@ export function planOrganicStreetDetails(graph,{
   }
   if(b.minX<bounds.minX||b.maxX>bounds.maxX||b.minZ<bounds.minZ||b.maxZ>bounds.maxZ)return fail('bounds');
   if([item,{x:b.minX,z:b.minZ},{x:b.maxX,z:b.minZ},{x:b.maxX,z:b.maxZ},{x:b.minX,z:b.maxZ}].some(protectedArea))return fail('protected');
-  if(reserved.some(q=>q&&overlap(b,q,.15)))return fail('fixed-or-plot');
+  if(nearbyReserved(b).some(q=>q&&overlap(b,q,.15)))return fail('fixed-or-plot');
   if(occupied.some(q=>overlap(b,q,.55)))return fail('furniture-clearance');
   // Avoid every road corridor; only flush surface details may overlap their own road.
-  for(const c of corridors){if(roadSurface&&(c.id===r.id||c.id.startsWith('lane-')))continue;if(!overlap(b,c.bounds))continue;if(corridorConflict(b,[c]))return fail(c.id.startsWith('rail-')?'rail':'road-or-lane');}
+  for(const c of nearbyCorridors(b)){if(roadSurface&&(c.id===r.id||c.id.startsWith('lane-')))continue;if(!overlap(b,c.bounds))continue;if(corridorConflict(b,[c]))return fail(c.id.startsWith('rail-')?'rail':'road-or-lane');}
   // Preserve junction approach/apron and crossings, including non-signalised intersections.
   if(junctions.some(n=>n.id!==junction&&distBox(n,b)<8))return fail('junction');
   if(!junction&&nodePoints.some(n=>distBox(n,b)<5))return fail('node');
