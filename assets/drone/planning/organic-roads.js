@@ -249,11 +249,9 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
  }
  // All road TOP triangles, including actual junction bevels, form a shared exclusion
  // for walkable paving. Pre-index once, so later route order cannot cover a zebra.
- const pavedMask=createPavementClipIndex(),walkMask=createPavementClipIndex(),curbMask=createPavementClipIndex(),padMask=createPavementClipIndex();
- // Project links end at the surveyed pad center in the graph. Keep that navigation
- // target but terminate the raised rendered paving at the actual 4.4-m circular
- // metal deck edge (matching createPad in scene.js). The deck remains walkable.
- for(const pad of graph.anchors||[]){const g=new T.CircleGeometry(4.4,64);g.rotateX(-Math.PI/2);g.translate(pad.x,.12,pad.z);padMask.add(g);g.dispose();}
+ const pavedMask=createPavementClipIndex(),walkMask=createPavementClipIndex(),curbMask=createPavementClipIndex();
+ // Arrival anchors are now grounded civic spaces, not raised circular decks.
+ // Preserve their pedestrian approaches all the way to the surveyed destination.
  for(const [i,r] of roads.entries()){
   // Only the last metre of the Bazaar launch tie needs new asphalt; its
   // retained authored asphalt covers the rest. Exclude paving over the full
@@ -270,7 +268,7 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   tr(0,1,2);tr(2,1,3);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));pavedMask.add(g);g.dispose();
  }
  const pavement=(g,m,{curb=false,link=false,depth=.12}={})=>{
-  const masks=curb?[pavedMask,curbMask]:link?[pavedMask,walkMask,curbMask,padMask]:[pavedMask,walkMask];const clipped=clipGroundPaving(g,masks,depth);if(!clipped)return;
+  const masks=curb?[pavedMask,curbMask]:link?[pavedMask,walkMask,curbMask]:[pavedMask,walkMask];const clipped=clipGroundPaving(g,masks,depth);if(!clipped)return;
   stats.pavementClips+=clipped.userData.clipped||0;if(link)stats.walkLinkClips+=clipped.userData.clipped||0;
   (curb?curbMask:walkMask).add(clipped);add(clipped,m);
  };
@@ -411,8 +409,8 @@ export function createOrganicRoads(root,graph,materials,colliders=[],{lite=false
   if(busBays.some(b=>b.roadId&&members.some(r=>r.id===b.roadId)))continue;
   // Use exactly the same incident road widths and surveyed path tangents as
   // the original bevel. Do not enlarge asphalt, alter traffic or fill crossings.
-  corner(junctionGeometry(j,members,near,false,{extra:()=>.17,raise:.145}),stone,[pavedMask,curbMask,walkMask,padMask],.13,j,'junctionCurbJoins');
-  corner(junctionGeometry(j,members,near,false,{extra:r=>.10+sideWidth(r),raise:.115}),walkMat,[pavedMask,walkMask,curbMask,padMask],.12,j,'junctionWalkJoins');
+  corner(junctionGeometry(j,members,near,false,{extra:()=>.17,raise:.145}),stone,[pavedMask,curbMask,walkMask],.13,j,'junctionCurbJoins');
+  corner(junctionGeometry(j,members,near,false,{extra:r=>.10+sideWidth(r),raise:.115}),walkMat,[pavedMask,walkMask,curbMask],.12,j,'junctionWalkJoins');
  }
  for(const link of graph.pedestrianLinks||[]){pavement(organicRoadRibbon(link,0,link.path.length,{width:link.width,raise:.115,depth:0}),walkMat,{link:true,depth:.12});stats.pedestrianLinks++}
  // Batch by material; all path geometry uses world UVs (except approved existing Palm UV).

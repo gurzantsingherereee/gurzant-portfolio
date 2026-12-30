@@ -48,6 +48,25 @@ try{
   assert(floor&&Math.abs(floor.y-landed.surfaceY)<.25&&pedestrianClear({x:d.x,z:d.z,y:floor.y+.025},m.colliders),d.id+' blocked street/arrival floor');
   checks.push({id:d.id,visibleArrivalMeshes:n,landing:landed.surfaceY,walk:floor.y,sign:m.districtMarkers.has(d.id)});
  }
+ const village=DISTRICTS.find(d=>d.id==='village');
+ assert.equal(village.name,'Harvest Village');
+ const court=m.scene.getObjectByName('Harvest Village courtyard');
+ assert(court&&court.children.length===1,'missing hand-laid courtyard');
+ m.restoreRenderStreams();const ground=m.organicTerrain.ground;ground.updateMatrixWorld(true);court.updateMatrixWorld(true);
+ const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);let samples=0,maxRaise=0;
+ for(let x=village.x-4.5;x<=village.x+4.5;x+=1)for(let z=village.z-4.5;z<=village.z+4.5;z+=1){
+  ray.set(new T.Vector3(x,8,z),down);
+  const a=ray.intersectObject(ground)[0],b=ray.intersectObject(court,true)[0];
+  assert(a&&b,'court does not cover surveyed land');
+  const raise=b.point.y-a.point.y;assert(raise>0&&raise<.04,'court raised or below terrain: '+raise);
+  maxRaise=Math.max(maxRaise,raise);samples++;
+ }
+ const links=[village,...DISTRICTS.filter(d=>d.id!=='village')],restored=[];
+ for(const d of links){const layers=m.cityLife.roadSurface.sampleLayers(d.x,d.z,true);if(layers.some(l=>l.kind==='sidewalk'))restored.push(d.id);}
+ // Inspect the actual pedestrian paving, not just the invisible destination marker.
+ const layers=m.cityLife.roadSurface.sampleLayers(village.x+.10,village.z+.20,true);
+ assert(layers.some(l=>l.kind==='walk' || l.kind==='sidewalk'),'restored village walk approach absent: '+JSON.stringify(layers));
+ console.log(JSON.stringify({courtyardSamples:samples,courtyardMaxRaise:maxRaise,restored,centreWalkLayers:layers.map(l=>({kind:l.kind,y:l.y})),courtTriangles:court.children[0].geometry.attributes.position.count/3}));
  assert.equal(m.cityDetails.campaignMounts.length,projects.filter(p=>p.image).length);assert.equal(new Set(m.cityDetails.campaignMounts.map(p=>p.id)).size,15);assert(m.districtMarkers.size>=6);
  console.log(JSON.stringify({logicalDestinations:checks,campaigns:m.cityDetails.campaignMounts.map(p=>p.id),surveyedWayfindingSigns:m.districtMarkers.size,bakedRoofTrianglesRemoved:downtown.userData.roofHelipadTrianglesRemoved}));
  m.dispose();textures.forEach(t=>t.dispose());logo.dispose();

@@ -53,6 +53,7 @@ import {createCampaignBalloon} from './campaign-balloon.js';
 import {createPalmAvenue,createAvenueRoad} from './palm-avenue.js';
 import {createGreeneryAssets,createGreeneryLayer} from './greenery.js';
 import {createGrassLayer,grassMeshHeight} from './grass-detail.js';
+import {createHarvestCourtyard} from './harvest-courtyard.js';
 import {createForestVegetation,FOREST_PLANT_DIMENSIONS} from './forest-vegetation.js';
 import {createForestCabin} from './forest-cabin.js';
 import {planOrganicLandscape} from './planning/organic-landscape-layout.js';
@@ -390,6 +391,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  const organicTerrain=createOrganicTerrain(scene,ORGANIC_CITY,{profile:terrainProfile,lite,groundTexture:groundTex,waterMaterial:water.material,includeRetainedRiverSurface:false});
  villa?.conformPavedSurfaces?.(organicTerrain.ground,organicTerrain.stats.grid);
  if(villa?.garage)villa.garage.terrainCut=cutEstateTerrain(organicTerrain,villa.site);
+ createHarvestCourtyard(scene,(x,z)=>grassMeshHeight(organicTerrain.ground,organicTerrain.stats.grid,x,z));
  const terrainRenderStream=createStaticTriangleStream(organicTerrain.ground,{tier:lite?'low':'high',size:64});
  groundPBR.bind(organicTerrain.ground.material);citySurface(organicTerrain.ground.material,'terrain',cityWet);
  const distantVista=createDistantVista(scene,terrainProfile,{lite});

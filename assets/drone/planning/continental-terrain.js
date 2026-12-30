@@ -5,6 +5,7 @@ import * as T from 'three';
 import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
 import {createGroundPBR} from '../ground-materials.js';
+import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-material.js';
 import {CONTINENT_BOUNDS,CONTINENT_LAKES,continentGeography,continentBoundsContains} from '../continent-zoning.js';
 export {CONTINENT_BOUNDS};
 export const CAPITAL_TERRAIN_EDGE=840;
@@ -175,7 +176,7 @@ function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=fals
  for(let k=0;k<rim.length;k++){const next=(k+1)%rim.length;ind.push(rim[k],start+k,rim[next],rim[next],start+k,start+next);}
  const groundGeo=geometry(pos,colors,ind),uv=[];for(let n=0;n<pos.length;n+=3){uv.push((pos[n]+ox%40)/40,(pos[n+2]+oz%40)/40);}groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const ground=new T.Mesh(groundGeo,groundMat);ground.name=visualOnly?'Continental aerial horizon (render only)':'Continental terrain (sampled physical floor)';ground.receiveShadow=false;root.add(ground);
- let wetMesh=null;if(water.length){wetMesh=new T.Mesh(geometry(water,null,null),waterMat);wetMesh.name=visualOnly?'Continental aerial water horizon (render only)':'Continental water surface';root.add(wetMesh);}
+ let wetMesh=null;if(water.length){const wetGeometry=geometry(water,null,null),waveUV=[];for(let k=0;k<water.length;k+=3)waveUV.push(...regionalWaterUV(water[k],water[k+2],ox,oz));wetGeometry.setAttribute('airWaterUV',new T.Float32BufferAttribute(waveUV,2));wetMesh=new T.Mesh(wetGeometry,waterMat);wetMesh.name=visualOnly?'Continental aerial water horizon (render only)':'Continental water surface';root.add(wetMesh);}
  return {root,ground,water:wetMesh,ox,oz,i,j,lod,r,treeSites:[],triangles:ind.length/3+water.length/9};
 }
 // Use the project's original botanical alpha atlas and tapered real branch
@@ -252,7 +253,7 @@ function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dis
 export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low'}={}){
  profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
  const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);
- const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterMat=new T.MeshStandardMaterial({color:0x337d87,roughness:.28,metalness:.15,side:T.DoubleSide});
+ const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
  const tiles=new Map(),pending=[],horizonTiles=[],horizonPending=[];let horizonKey='',horizonActive=false;let current=tierName(tier),originX=0,originZ=0,lastKey='',closed=false,built=0,disposed=0,forest=null,groundPBR=null,lastPlayer=null;
  const scheduling={frames:0,prepares:0,updates:0,regularBuilds:0,essentialBuilds:0,horizonBuilds:0,lastRegular:0,lastEssential:0,lastHorizon:0,maxRegular:0,maxEssential:0,maxDiscretionary:0};let frameToken=null,frameBudget=0,firstFrame=true;
  function resources(){if(!groundPBR){
@@ -323,7 +324,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   if(count){frameBudget=0;scheduling.maxEssential=Math.max(scheduling.maxEssential,scheduling.lastEssential);}return count;
  }
  function step(p,options={},pre=false){if(closed||!Number.isFinite(p?.x)||!Number.isFinite(p?.z))return;
-  if(options.tier)setTier(options.tier);beginFrame(options.frameToken);if(pre)scheduling.prepares++;else scheduling.updates++;
+  if(options.tier)setTier(options.tier);if(!pre)waterKit.update(Number.isFinite(options.frameToken)?options.frameToken*.001:0,current);beginFrame(options.frameToken);if(pre)scheduling.prepares++;else scheduling.updates++;
   // Original city central startup remains entirely on its existing meshes.
   const alt=Number.isFinite(p.y)?Math.max(0,p.y-profile.heightAt(p.x,p.z)):0,warm=Math.max(Math.abs(p.x),Math.abs(p.z))>CAPITAL_TERRAIN_EDGE-420||alt>(horizonActive?65:90);
   if(!warm){if(lastKey!=='capital-only'){lastKey='capital-only';for(const tile of tiles.values()){disposeTile(tile);disposed++;}tiles.clear();pending.length=0;forest?.hide();}if(horizonActive){clearHorizon();horizonActive=false;}return;}
@@ -363,5 +364,5 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   physicalTileAt(x,z){const t=tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE)));return t?.lod===1?{hasWater:!!t.water}:null;},
   get regionalWaterMaterial(){return closed?null:waterMat},
   get stats(){const values=[...tiles.values()];return {tier:current,loaded:tiles.size,pending:pending.length,built,disposed,triangles:values.reduce((a,t)=>a+t.triangles,0)+(tiles.size?forest?.stats.triangles||0:0)+horizonTiles.reduce((a,t)=>a+t.triangles,0),horizon:{active:horizonActive,loaded:horizonTiles.length,pending:horizonPending.length,draws:horizonTiles.reduce((n,t)=>n+1+(t.water?1:0),0),triangles:horizonTiles.reduce((n,t)=>n+t.triangles,0),radius:4200,renderOnly:true},trees:values.reduce((a,t)=>a+t.treeSites.length,0),visibleForest:tiles.size?forest?.stats:null,scheduling:{...scheduling},terrainPBR:groundPBR&&!closed?{...groundPBR.stats,albedoSRGB:groundMat.map?.colorSpace===T.SRGBColorSpace,normalLinear:!!groundMat.normalMap&&groundMat.normalMap.colorSpace===T.NoColorSpace,roughnessLinear:!!groundMat.roughnessMap&&groundMat.roughnessMap.colorSpace===T.NoColorSpace,aoLinear:!!groundMat.aoMap&&groundMat.aoMap.colorSpace===T.NoColorSpace,packedAOAndRoughness:!!groundMat.aoMap&&groundMat.aoMap===groundMat.roughnessMap,sceneEnvironment:!!scene.environment}:null,tileMetres:TILE,lodCell:CELL,keys:[...tiles.keys()]};},
-  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterMat.dispose();forest?.dispose();groundPBR?.dispose();}};
+  dispose(){if(closed)return;closed=true;for(const tile of tiles.values())disposeTile(tile);tiles.clear();pending.length=0;clearHorizon();horizonActive=false;profile.clearContinentCache();root.removeFromParent();groundMat.dispose();horizonMat.dispose();waterKit.dispose();forest?.dispose();groundPBR?.dispose();}};
 }

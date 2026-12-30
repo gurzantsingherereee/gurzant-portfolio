@@ -1,0 +1,49 @@
+/* Original AIR cab windshield overlay. Native CSS, no additional render
+   target, gradients in place of texture/image loads. Keep the view generous
+   on a portrait phone and reserve the touch-safe bottom status/exit. */
+.metro-window[data-scenic-transit]{
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ overflow:hidden;
+}
+.metro-window[data-scenic-transit]::before{
+ content:"";position:absolute;inset:0;
+ border:clamp(10px,2.5vw,34px) solid #25333a;
+ border-top-width:clamp(28px,5.2vh,58px);
+ border-bottom-width:clamp(74px,14vh,126px);
+ border-radius:clamp(13px,3.1vw,36px);
+ box-shadow:inset 0 0 0 2px #c6b9a4,inset 0 0 0 5px #41545d;
+ background:linear-gradient(155deg,#d5f1f90b,transparent 29%,transparent 83%,#19262f1a);
+ pointer-events:none;
+}
+.metro-window[data-scenic-transit]::after{
+ content:"AIR  /  TRANSIT";position:absolute;
+ top:clamp(8px,1.5vh,20px);left:clamp(18px,4vw,58px);
+ font-size:clamp(10px,1.4vw,13px);font-weight:700;letter-spacing:.12em;color:#fae8cd;
+ pointer-events:none;
+}
+.metro-window[data-scenic-transit] .metro-frame{
+ bottom:max(12px,env(safe-area-inset-bottom));left:50%;
+ width:max-content;max-width:calc(100% - 24px);gap:8px;flex-wrap:wrap;
+ justify-content:center;white-space:normal;text-align:center;
+ background:#16232c;border:1px solid #bfae8a66;z-index:2;
+ color:#fbe8c8;box-shadow:0 5px 16px #0003;
+}
+.metro-window[data-scenic-transit] .metro-frame [data-train-status]{
+ overflow-wrap:anywhere;min-width:0;font-size:clamp(11px,1.5vw,13px);line-height:1.4;
+}
+.air-transit-view-controls{
+ position:absolute;left:50%;bottom:clamp(60px,10vh,88px);transform:translateX(-50%);
+ pointer-events:auto;display:flex;gap:4px;padding:4px;
+ color:#f9e6cc;background:#16232ce6;border:1px solid #aab9bd55;border-radius:8px;
+ z-index:1;
+}
+.air-transit-view-controls button{min-width:47px;min-height:32px;font-size:11px;line-height:1.1;padding:6px 8px}
+.air-transit-view-controls button[aria-pressed="true"]{color:#202b32;background:#f3b473;border-color:#f3b473}
+@media(max-width:480px){
+ .metro-window[data-scenic-transit]::before{border-bottom-width:clamp(112px,17vh,150px)}
+ .metro-window[data-scenic-transit] .metro-frame{max-width:calc(100% - 18px);padding:5px 7px}
+ .air-transit-view-controls{bottom:clamp(73px,12vh,116px)}
+ .air-transit-view-controls button{min-height:36px;min-width:54px}
+}

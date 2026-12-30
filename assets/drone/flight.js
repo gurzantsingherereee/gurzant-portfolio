@@ -6,7 +6,7 @@ export const DISTRICTS=[
  {id:'tech',name:'Downtown',x:113,z:-90,color:'#75dcf8',letter:'T',description:'Product visualization, electronics, appliances and brand systems.'},
  {id:'drinks',name:'Night District',x:-141,z:32,color:'#c7a1ff',letter:'N',description:'Beverage creative and visual identities.'},
  {id:'studio',name:'Creative Quarter',x:141,z:32,color:'#a4e8bf',letter:'C',description:'Motion, digital products and studio experiments.'},
- {id:'village',name:'Punjab Village',x:-63,z:131,color:'#f2d355',letter:'P',description:'An original Punjabi-inspired village, not a client case study.'}
+ {id:'village',name:'Harvest Village',x:-63,z:131,color:'#f2d355',letter:'V',description:'A fictional Punjabi-inspired farming village with a traditional harvest courtyard, not a client case study.'}
 ];
 export const CONTACT={id:'contact',name:'Hill Viewpoint',x:63,z:131,color:'#ff682e',letter:'H',description:'Sunset deck · Creative collaborations and new projects.'};
 export const LAUNCH={id:'launch',name:'Central Square',x:0,z:5,color:'#ff682e',letter:'L',description:'AIR departure pad'};
@@ -32,7 +32,7 @@ export function advance(s,input,dt,limits=LIMITS){
  s.x=clamp(s.x+s.vx*dt,limits.minX,limits.maxX);s.z=clamp(s.z+s.vz*dt,limits.far,limits.near);s.y+=(s.height-s.y)*blend;
  if(s.x===limits.minX||s.x===limits.maxX)s.vx*=-.16;
  if([limits.far,limits.near].includes(s.z))s.vz*=-.16;
- const strafe=s.vx*r.x+s.vz*r.z,forward=s.vx*f.x+s.vz*f.z;s.roll+=(-strafe*.012+(input.turn||0)*.13-s.roll)*blend;s.pitch+=(-forward*.014-s.pitch)*blend;return s;
+ const strafe=s.vx*r.x+s.vz*r.z,forward=s.vx*f.x+s.vz*f.z;s.roll+=(clamp(-strafe*.012+(input.turn||0)*.13,-.60,.60)-s.roll)*blend;s.pitch+=(clamp(-forward*.014,-.62,.62)-s.pitch)*blend;return s;
 }
 export function routeInput(s,p){const d=distanceToPad(s,p);return {x:(p.x-s.x)/Math.max(d,1),z:(p.z-s.z)/Math.max(d,1),height:0,speed:Math.min(42,d*2.4)}}
 export const CAMERA_MODES=['Follow','Close','First person'];
