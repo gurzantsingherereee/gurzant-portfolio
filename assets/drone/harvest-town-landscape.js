@@ -9,7 +9,7 @@ const rand=(a,b)=>{let k=Math.sin(a*91.137+b*48.81)*41963.47;return k-Math.floor
 // wider exclusion conservatively protects each without touching its plan.
 const farmExclusion=[{minX:SITE.x-142,maxX:SITE.x-75,minZ:SITE.z-99,maxZ:SITE.z+99},{minX:SITE.x+74,maxX:SITE.x+142,minZ:SITE.z-99,maxZ:SITE.z+99}];
 export function planHarvestLandscaping(profile,plan,occupied=[]){
- const vegetation=[],blocked=[...occupied,...plan.houses.map(h=>h.bounds),...plan.props.map(h=>h.bounds),plan.plaza,plan.green,...farmExclusion],roads=plan.roads,walks=plan.paths;let probes=0;
+ const vegetation=[],blocked=[...occupied,...plan.houses.map(h=>h.bounds),...plan.props.map(h=>h.bounds),plan.plaza,plan.green,...farmExclusion,{minX:SITE.x-4.6,maxX:SITE.x+4.6,minZ:SITE.z-340,maxZ:SITE.z-284}],roads=plan.roads,walks=plan.paths;let probes=0;
  const pathClear=(x,z,r,paths,pad)=>paths.every(p=>{for(let i=1;i<p.points.length;i++){const a=p.points[i-1],b=p.points[i],d=p.width/2+pad+r;if(x<Math.min(a.x,b.x)-d||x>Math.max(a.x,b.x)+d||z<Math.min(a.z,b.z)-d||z>Math.max(a.z,b.z)+d)continue;if(segment(x,z,a,b)<d)return false;}return true;});
  function add(u,v,kind,scale,salt){const x=SITE.x+u,z=SITE.z+v,r=FOREST_PLANT_DIMENSIONS[kind].radius*scale,tree=kind==='broadleaf',y=profile.heightAt(x,z);probes++;
   if(!Number.isFinite(y)||blocked.some(b=>boxDist(x,z,b)<r+.5)||!pathClear(x,z,r,roads,1.6)||!pathClear(x,z,r,walks,.5)||vegetation.some(p=>dist({x,z},p)<(r+p.radius)*.76+.4))return false;

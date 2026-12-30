@@ -16,7 +16,7 @@ export function countryRoutePoints(){
  const points=[];for(const curve of curves){curve.arcLengthDivisions=800;curve.updateArcLengths();const length=curve.getLength(),n=Math.ceil(length/STEP);for(let i=points.length?1:0;i<=n;i++){const v=curve.getPointAt(i/n);const p=points.at(-1);points.push({x:v.x,z:v.y,d:p?p.d+Math.hypot(v.x-p.x,v.y-p.z):0});}}
  return points;
 }
-export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),routeId=COUNTRY_CORRIDOR_ID,cutFade=null,terminalTurnaround=true,bridgeSection=null}={}){
+export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),routeId=COUNTRY_CORRIDOR_ID,cutFade=null,terminalTurnaround=true,bridgeSection=null,endHeight=null}={}){
  if(!base?.heightAt||!base?.waterAt||!cedar?.sample)return null;
  const last=points.at(-1),length=last.d,first=points[0],start=cedar.sample(first.x,first.z)?.y;if(!Number.isFinite(start))return null;
  const sections=[];let dryChecks=0,wetChecks=0,bridgeRows=0,maxBridgeLift=0;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
@@ -24,7 +24,7 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
   const bridgeY=bridgeSection?.(p,{dx,dz,base});const bridged=Number.isFinite(bridgeY);if(bridged)bridgeRows++;
   for(const o of [-22,-9,0,9,22]){const x=p.x+dz*o,z=p.z-dx*o,w=base.waterAt(x,z,2);if(w){if(!bridged||w.kind!=='river'||!Number.isFinite(w.level)||bridgeY-w.level<17)return null;wetChecks++;}else dryChecks++;}
   const natural=base.heightAt(p.x,p.z);if(!Number.isFinite(natural))return null;
-  let target=bridged?bridgeY:natural+.62;
+  let target=bridged?bridgeY:natural+.62;if(Number.isFinite(endHeight)&&length-p.d<48)target=mix(natural+(endHeight-base.heightAt(last.x,last.z)),target,smooth((length-p.d)/48));
   if(p.d<42){target=mix(start+.16,target,smooth(p.d/42));for(const o of [-HALF,-HALF/2,0,HALF/2,HALF]){const q=cedar.sample(p.x+dz*o,p.z-dx*o);if(q)target=Math.max(target,q.y+.055);}}
   sections.push({...p,dx,dz,natural,y:target,...(bridged?{bridge:true,bridgeY}:{} )});
  }
@@ -32,7 +32,7 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
  // vertical curve. End surveyed dry canyon remains the natural approach.
  for(let pass=0;pass<4;pass++){for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i],g=(b.d-a.d)*MAX_GRADE;b.y=clamp(b.y,a.y-g,a.y+g);}for(let i=sections.length-2;i>0;i--){const a=sections[i],b=sections[i+1],g=(b.d-a.d)*MAX_GRADE;a.y=clamp(a.y,b.y-g,b.y+g);}}
  for(let pass=0;pass<2;pass++){const h=sections.map(p=>p.y);for(let i=1;i<sections.length-1;i++)if(sections[i].d>45&&length-sections[i].d>35)sections[i].y=(h[i-1]+h[i]*2+h[i+1])/4;}
- let maxGrade=0,maxCut=0;for(let i=0;i<sections.length;i++){const p=sections[i];if(p.bridge){maxBridgeLift=Math.max(maxBridgeLift,p.y-p.natural);if(Math.abs(p.y-p.bridgeY)>.35||p.y<p.natural+.025||maxBridgeLift>48)return null;}else maxCut=Math.max(maxCut,Math.abs(p.y-p.natural));if(i)maxGrade=Math.max(maxGrade,Math.abs(p.y-sections[i-1].y)/(p.d-sections[i-1].d));p.left={x:p.x+p.dz*HALF,z:p.z-p.dx*HALF,y:p.y};p.right={x:p.x-p.dz*HALF,z:p.z+p.dx*HALF,y:p.y};}
+ let maxGrade=0,maxCut=0;for(let i=0;i<sections.length;i++){const p=sections[i];if(p.bridge){maxBridgeLift=Math.max(maxBridgeLift,p.y-p.natural);if(Math.abs(p.y-p.bridgeY)>.35||p.y<p.natural+.025||maxBridgeLift>48)return null;}else maxCut=Math.max(maxCut,Math.abs(p.y-p.natural));if(i)maxGrade=Math.max(maxGrade,Math.abs(p.y-sections[i-1].y)/(p.d-sections[i-1].d));p.left={x:p.x+p.dz*HALF,z:p.z-p.dx*HALF,y:p.y};p.right={x:p.x-p.dz*HALF,z:p.z+p.dx*HALF,y:p.y};if(Number.isFinite(endHeight)&&length-p.d<=48){const e=1-smooth((length-p.d)/48);for(const side of [p.left,p.right])side.y+=e*(base.heightAt(side.x,side.z)-p.natural);}}
  if(maxGrade>.105||maxCut>10)return null;
  const terminal=sections.at(-1),radius=terminalTurnaround?8:6,ring=Array.from({length:32},(_,i)=>({x:terminal.x+Math.cos(i*Math.PI/16)*radius,z:terminal.z+Math.sin(i*Math.PI/16)*radius,y:terminal.y+.008})),endTris=terminalTurnaround?ring.map((a,i)=>[{...terminal,y:terminal.y+.008},a,ring[(i+1)%ring.length]]):[[terminal.left,terminal.right,{...terminal.left,x:terminal.left.x+terminal.dx*4,z:terminal.left.z+terminal.dz*4}],[terminal.right,{...terminal.left,x:terminal.left.x+terminal.dx*4,z:terminal.left.z+terminal.dz*4},{...terminal.right,x:terminal.right.x+terminal.dx*4,z:terminal.right.z+terminal.dz*4}]];
  for(const q of ring)if(base.waterAt(q.x,q.z,2))return null;
