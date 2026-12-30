@@ -12,8 +12,10 @@ export function createStaticInstanceStream(scene,{tier='low',shadowActive=render
  const stats={batches:0,full:0,submitted:0,changed:0,uploads:0,culled:0};
  const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true};
  const sourceTriangles=(o)=>(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
- function add(mesh){
-  if(disposed||!mesh?.isInstancedMesh||mesh.instanceColor||mesh.morphTexture||mesh.material?.transparent||Array.isArray(mesh.material)||mesh.count<minInstances||sourceTriangles(mesh)*mesh.count<minTriangles)return false;
+ // Streaming batches can register before their first populated selection.
+ function add(mesh,{capacity=false}={}){
+  const available=capacity?mesh?.instanceMatrix?.count:mesh?.count;
+  if(disposed||!mesh?.isInstancedMesh||mesh.instanceColor||mesh.morphTexture||mesh.material?.transparent||Array.isArray(mesh.material)||available<minInstances||sourceTriangles(mesh)*available<minTriangles)return false;
   if(entries.has(mesh))return true;
   const a=mesh.instanceMatrix;
   const e={mesh,source:a.array,compact:new a.array.constructor(a.array.length),attribute:a,geometry:null,version:-1,fullCount:-1,worldValid:false,world:new T.Matrix4(),boxes:[],chosen:[],last:[],gpuCompact:false,active:false,fullUpload:false};

@@ -84,3 +84,11 @@ test('native input: textareas, video, links and focused buttons own native keybo
  const button={},dom={closest:q=>q==='button'?button:null};assert(nativeInputOwns({target:dom},{space:true}));assert(!nativeInputOwns({target:dom},{space:true,landButton:button}));assert(!nativeInputOwns({target:dom}));
  assert(nativeInputOwns({target:{isContentEditable:true}}));
 });
+
+test('exact Sylvan shop threshold stays accessible beside a local pedestrian, otherwise talk remains available',()=>{
+ const local={id:'sylvan-riverbank-town-shop-sylvan-inner-20',name:'Lunch counter',type:'scenery',x:1,z:0,y:.1,frontageFocus:true};
+ assert.equal(lead(S({shops:[local],npc}),'key-e').action.type,'scenery.inspect');
+ assert.equal(lead(S({shops:[{...local,frontageFocus:false}],npc}),'key-e').action.type,'npc.talk');
+ assert.equal(lead(S({shops:[{...local,x:2}],npc}),'key-e').action.type,'npc.talk');
+ assert.equal(lead(S({shops:[local,registered],npc}),'key-e').action.type,'room.enter');
+});

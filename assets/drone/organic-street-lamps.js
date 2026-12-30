@@ -7,7 +7,7 @@ import {LAMP_BOUNDS} from './organic-placement.js';
 // the same independently surveyed placement. The derived distant mesh has identical UV material
 // assignments, reuses the real PBR textures and preserves the source silhouette and footprint.
 export const SURVEY_LAMP_EXACT_RADIUS=Object.freeze({low:26,medium:40,high:55});
-export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadLOD=null}={}){
+export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadLOD=null,registerBatch=null}={}){
  const root=new T.Group();root.name='Surveyed street lamps';scene.add(root);root.userData.placements=plan.placements;
  const fallback=new T.Group();fallback.name='Surveyed street lamp geometry fallback';root.add(fallback);
  const owned=[],batches=[],v=new T.Vector3(),q=new T.Quaternion(),s=new T.Vector3(1,1,1),axis=new T.Vector3(0,1,0),matrix=new T.Matrix4(),eye=new T.Vector3();
@@ -21,7 +21,7 @@ export function createSurveyedStreetLamps(scene,plan,{lite=false,load=null,loadL
   if(list.length){o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere()}
  }
  function batch(geo,mat,relative,target,list,name){const o=new T.InstancedMesh(geo,mat,list.length);o.name=name;o.castShadow=tier!=='low';o.receiveShadow=true;target.add(o);batches.push(o);
-  const b={mesh:o,relative};writeBatch(b,list);return b}
+  const b={mesh:o,relative};writeBatch(b,list);registerBatch?.(o);return b}
  const post=new T.CylinderGeometry(.061,.148,LAMP_BOUNDS.headY-.08,9),head=new T.BoxGeometry(LAMP_BOUNDS.w,.16,LAMP_BOUNDS.d),metal=new T.MeshStandardMaterial({color:'#40545a',metalness:.65,roughness:.42}),glow=new T.MeshStandardMaterial({name:'street_lamp_01_glass',color:'#ffe5b4',emissive:'#ffcc82',emissiveIntensity:.55});
  owned.push(post,head,metal,glow);
  for(const [k,{list}] of groups){batch(post,metal,new T.Matrix4().makeTranslation(0,(LAMP_BOUNDS.headY-.08)/2,0),fallback,list,'surveyed-lamp-fallback-post-'+k);batch(head,glow,new T.Matrix4().makeTranslation(0,LAMP_BOUNDS.headY,0),fallback,list,'surveyed-lamp-fallback-head-'+k)}

@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}canvas{display:block}</style>
+<script type="module">
+import * as T from 'three';
+import {buildScene} from '../assets/drone/scene.js';
+import {createArtworkStream} from '../assets/drone/artwork-stream.js';
+import {freshFlight} from '../assets/drone/flight.js';
+import {walkCameraPose} from '../assets/drone/pedestrian.js';
+import {cameraFov} from '../assets/drone/camera-profiles.js';
+import laneCacheURL from '../assets/drone/planning/organic-lane-cache-data.json.gz?url';
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,alpha:false,powerPreference:'low-power'});
+ renderer.setSize(320,260);renderer.setPixelRatio(1);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.enabled=false;document.body.append(renderer.domElement);
+ const bytes=new Uint8Array(await(await fetch(laneCacheURL)).arrayBuffer()),laneCache=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json():JSON.parse(new TextDecoder().decode(bytes));
+ const artwork=createArtworkStream({limit:1,radius:100,size:384}),model=buildScene(renderer,artwork.textures,artwork.logo,true,{deferHDR:true,laneCache});
+ await Promise.allSettled([model.infill.ready,model.surveyedLamps.ready,model.roadMaterial.ready,model.avenueRoad.ready,model.streetDetails.ready,model.avenue.ready].filter(Boolean));
+ const compareStream=model.placementRenderStream;
+ let clock=0;function update(s){const p=walkCameraPose(s);model.camera.position.fromArray(p.position);model.camera.lookAt(...p.target);model.camera.fov=cameraFov('walk',0,{portrait:false,speed:0});model.camera.aspect=320/260;model.camera.updateProjectionMatrix();model.camera.updateMatrixWorld(true);model.drone.visible=false;for(let i=0;i<5;i++)model.update(s,clock+=.30,model.camera);model.scene.updateMatrixWorld(true)}
+ const data=new Uint8Array(320*260*4),hooks=new WeakSet();let renders=[];
+ function frame(tier){compareStream.setTier(tier);renders=[];model.scene.traverse(o=>{if(!o.isMesh||hooks.has(o))return;hooks.add(o);const before=o.onBeforeRender;o.onBeforeRender=function(...args){before?.apply(this,args);const g=this.geometry,count=Math.min(g.drawRange.count,(g.index?.count??g.attributes.position.count)-g.drawRange.start),tri=count/3*(this.isInstancedMesh?this.count:1);let r=this;while(r.parent&&r.parent!==model.scene)r=r.parent;renders.push({root:r.name||'unnamed',mesh:this.name||g.type,tri:Math.round(tri)});}});renderer.render(model.scene,model.camera);model.restoreRenderStreams();const gl=renderer.getContext();gl.readPixels(0,0,320,260,gl.RGBA,gl.UNSIGNED_BYTE,data);if(gl.getError())throw Error('GL error');const roots={};for(const row of renders){const r=roots[row.root]??={tri:0,draws:0};r.tri+=row.tri;r.draws++;}return {tri:renderer.info.render.triangles,draws:renderer.info.render.calls,pixels:data.slice(),frame:renderer.domElement.toDataURL(),roots:Object.entries(roots).sort((a,b)=>b[1].tri-a[1].tri).slice(0,10),stream:{...compareStream.stats}}}
+ function run(x,z,yaw){const s={...freshFlight(),x,z,y:model.terrainProfile.heightAt(x,z)+.025,yaw,walking:true,rideMode:'walk'};compareStream.setTier('high');update(s);const original=model.infill.stats.activeBuildings,full=frame('high'),exact=frame('low'),restored=frame('high');let max=0,diff=0,big=0,rest=0;for(let i=0;i<full.pixels.length;i++){const d=Math.abs(full.pixels[i]-exact.pixels[i]);max=Math.max(max,d);diff+=d;big+=d>2;rest+=full.pixels[i]!==restored.pixels[i]}return {x,z,yaw,original,baseline:full.tri,optimized:exact.tri,draws:[full.draws,exact.draws],fullInfill:full.roots.find(([n])=>n==='original-citywide-infill'),exactInfill:exact.roots.find(([n])=>n==='original-citywide-infill'),fullLamps:full.roots.find(([n])=>n==='Surveyed street lamps'),exactLamps:exact.roots.find(([n])=>n==='Surveyed street lamps'),roots:full.roots,pixels:{max,big,mean:diff/full.pixels.length,rereadDifference:rest},stream:exact.stream,frame:exact.frame};}
+ window.qa={run};window.ready=true;
+}catch(e){window.error=String(e.stack||e);console.error(e)}
+</script>

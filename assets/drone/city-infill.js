@@ -59,7 +59,7 @@ async function loadTowerAsset(){
  const data=await fetchGLB(towerUrl);
  return new GLTFLoader().parseAsync(data,'');
 }
-export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,loadCedarReal=null,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null}={}){
+export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,loadCedarReal=null,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null,registerDetailedBatch=null}={}){
  const root=new T.Group();root.name='original-citywide-infill';scene.add(root);
  let closed=false,tier=lite?'low':'high',lastCamera=null,lastContext={},lastSelection=null;
  const facadeKits=new Map(),sources=new Map(),loading=new Map(),failed=new Set(),batches=[],proxies=[],slot=new Map(),grid=buildInfillBuckets(placements,cellSize),{buckets,placementMatrices}=grid;
@@ -97,7 +97,7 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
     for(const v of slot.values())if(v.kit===kit&&(!source.getObjectByName(v.name)||!CITY_INFILL_MODELS[v.name]))throw Error('Missing original facade '+v.name);
     for(const {name,kit:assetKit,indices} of slot.values()){if(assetKit!==kit)continue;source.getObjectByName(name).traverse(node=>{if(!node.isMesh)return;const relative=inv.clone().multiply(node.matrixWorld),mesh=new T.InstancedMesh(node.geometry,node.material,indices.length);mesh.name='infill-'+name;mesh.castShadow=tier!=='low';mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);const matrices=indices.map(i=>placementMatrices[i].clone().multiply(relative)),triangles=(node.geometry.index?.count??node.geometry.attributes.position.count)/3;
      mesh.count=0;mesh.visible=false;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.userData.assetKit=kit;created.push({mesh,triangles,indices,matrices});});}
-    sources.set(kit,source);for(const b of created){root.add(b.mesh);batches.push(b);stat.totalTriangles+=b.triangles*b.indices.length}
+    sources.set(kit,source);for(const b of created){root.add(b.mesh);batches.push(b);registerDetailedBatch?.(b.mesh);stat.totalTriangles+=b.triangles*b.indices.length}
     stat.instancedMeshes=batches.length;stat.loadedKits=[...sources.keys()];lastSelection=null;select(lastCamera,lastContext,false);return true;
    }catch(err){created.forEach(b=>b.mesh.dispose());disposeSource(source);facadeKit.dispose();facadeKits.delete(kit);throw err}
   }).catch(e=>{if(!closed)console.warn('City chunk original model fallback:',e?.message);failed.add(kit);stat.failedKits=[...failed];return false}).finally(()=>loading.delete(kit));

@@ -6,7 +6,7 @@ import {cedarTrafficCircuits} from './cedar-life-routes.js';
 import {createFleetVisuals} from './vehicle-assets.js';
 import {FLEET_BODY_BOUNDS,FLEET_VARIANTS,trafficVariant} from './fleet-visuals.js';
 import {fitVehicleGrounding} from './vehicle-grounding.js';
-import {applyRideDamage} from './manual-traffic.js';
+import {applyRideDamage,groundShape,RIDE_SHAPES} from './manual-traffic.js';
 import {renderVehicleDamage,clearVehicleDamage} from './vehicle-damage.js';
 const BUDGETS=Object.freeze({low:{count:3,radius:84,detail:17,height:42},medium:{count:5,radius:115,detail:25,height:58},high:{count:8,radius:150,detail:36,height:80}});
 export const REGIONAL_TRAFFIC_BUDGETS=BUDGETS;
@@ -103,15 +103,39 @@ function* scanHarvestTraffic(town,sample,underRoad){
   for(const dir of [1,-1]){const r=yield* surveyedRoute(road.id,center,dir,road.width/4,true,sample,underRoad,4.1);if(r)yield r;}
  }
 }
+// Two real Sylvan loops, sharing the existing inner collector. The northern
+// circuit uses the surveyed regional highway; neither loop adds geometry.
+function* scanSylvanTraffic(town,highway,sample,underRoad){
+ const [west,east,outer,inner]=town?.paths||[];
+ if(!west?.length||!east?.length||!outer?.length||!inner?.length||!highway?.sections?.length)return;
+ const a=west[0],b=east[0],c=inner[0],d=inner.at(-1);
+ const highwaySlice=highway.sections.filter(p=>p.x>Math.min(a.x,b.x)+.001&&p.x<Math.max(a.x,b.x)-.001&&Math.abs(p.z-a.z)<.5).sort((p,q)=>b.x>a.x?q.x-p.x:p.x-q.x);
+ const north=[a,c,d,b,...highwaySlice,a],south=[c,outer[0],outer.at(-1),d,c];
+ for(const [id,center] of [['sylvan-highway-circuit',north],['sylvan-market-circuit',south]])for(const dir of [1,-1]){
+  let r=null;
+  for(const radius of [4.1,3.3,4.9,2.5,5.7]){r=yield* surveyedRoute(id,center,dir,1.8,true,sample,underRoad,radius);if(r)break;}
+  if(r)yield r;
+ }
+}
+export function planSylvanTraffic({sylvanTown,sylvanRoad,sample,underRoad=sample}){return [...scanSylvanTraffic(sylvanTown,sylvanRoad,sample,underRoad)].filter(Boolean);}
 export function planRegionalTraffic(options){return [...scanRegionalTraffic(options)].filter(Boolean);}
 function hull(p,variant){const f=FLEET_BODY_BOUNDS[variant],c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),pitch=Math.abs(p.pitch||0),roll=Math.abs(p.roll||0),raise=Math.sin(pitch)*f.l/2+Math.sin(roll)*f.w/2;
  return{minX:p.x-(c*f.w+s*f.l)/2-.045,maxX:p.x+(c*f.w+s*f.l)/2+.045,minZ:p.z-(s*f.w+c*f.l)/2-.045,maxZ:p.z+(s*f.w+c*f.l)/2+.045,minY:p.y-raise-.03,maxY:p.y+f.h+raise+.08};
 }
 const overlap=(a,b,m=0)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m&&a.minY<b.maxY+.2&&a.maxY>b.minY-.2;
-const playerHull=p=>{const r=(p.rideMode==='walk'||p.walking===true)?.7:p.rideMode==='drone'?.55:2.45;return{minX:p.x-r,maxX:p.x+r,minZ:p.z-r,maxZ:p.z+r,minY:p.y-.5,maxY:p.y+1.8};};
-export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null,harvestTown=null,sample=(x,z)=>harvestTown?.sample(x,z)||cedar?.sample(x,z)||capitalExpansion?.sample(x,z)||highway?.sample(x,z),tier:initial='low',nearObstacles=()=>[],insideCity=()=>false,existingVehicles=()=>[],visualFactory=createFleetVisuals}={}){
- const routes=[];let survey=null,surveyDone=false,harvestSurvey=null,harvestDone=false;const root=new T.Group();root.name='AIR physical regional traffic';scene.add(root);
- const underRoad=(x,z)=>[highway?.sample(x,z),capitalExpansion?.localSample(x,z,false),cedar?.localSample(x,z,false),harvestTown?.sample(x,z)].filter(q=>q?.kind==='road').sort((a,b)=>b.y-a.y)[0]||null;
+const playerHull=p=>{
+ // Match the manual controller's true footprint, conservatively projected to
+ // a world-aligned box. A 4.9m-wide square made properly separated opposing
+ // lanes look occupied and stopped both cars. Keep an extra 5cm clearance,
+ // plus the normal explicit yielding margin used by the caller.
+ const ground=RIDE_SHAPES[p.rideMode]&&!p.walking;
+ if(ground){const f=groundShape(p.rideMode),c=Math.abs(Math.cos(p.yaw||0)),s=Math.abs(Math.sin(p.yaw||0)),x=(c*f.w+s*f.l)/2+.05,z=(s*f.w+c*f.l)/2+.05;
+  return{minX:p.x-x,maxX:p.x+x,minZ:p.z-z,maxZ:p.z+z,minY:p.y-.25,maxY:p.y+f.h+.1};}
+ const r=(p.rideMode==='walk'||p.walking===true)?.7:p.rideMode==='drone'?.55:2.45;return{minX:p.x-r,maxX:p.x+r,minZ:p.z-r,maxZ:p.z+r,minY:p.y-.5,maxY:p.y+1.8};
+};
+export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null,harvestTown=null,sylvanTown=null,sylvanRoad=null,sample=(x,z)=>sylvanTown?.sample(x,z)||sylvanRoad?.sample(x,z)||harvestTown?.sample(x,z)||cedar?.sample(x,z)||capitalExpansion?.sample(x,z)||highway?.sample(x,z),tier:initial='low',nearObstacles=()=>[],insideCity=()=>false,existingVehicles=()=>[],visualFactory=createFleetVisuals}={}){
+ const routes=[];let survey=null,surveyDone=false,harvestSurvey=null,harvestDone=false,sylvanSurvey=null,sylvanDone=false;const root=new T.Group();root.name='AIR physical regional traffic';scene.add(root);
+ const underRoad=(x,z)=>[highway?.sample(x,z),capitalExpansion?.localSample(x,z,false),cedar?.localSample(x,z,false),harvestTown?.sample(x,z),sylvanTown?.sample(x,z),sylvanRoad?.sample(x,z)].filter(q=>q?.kind==='road').sort((a,b)=>b.y-a.y)[0]||null;
  const visuals=visualFactory(),active=new Map(),stats={routes:0,active:0,real:0,stopped:0,draws:0,tier:tier(initial)};let current=tier(initial),closed=false,last=-Infinity,lastSelect=-Infinity,lastP=null,selection=0;
  function remove(a){active.delete(a.id);a.removed=true;clearVehicleDamage(a.obj);a.obj.removeFromParent();}
  function obstacles(p,r=24){return [...active.values()].filter(a=>distance(a.pose,p)<r+3).map(a=>({...a.box,id:a.id,kind:'regional vehicle'}));}
@@ -119,11 +143,12 @@ export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null
  function impactTraffic(id,side,impact){const a=active.get(id);if(!a||!['front','rear','left','right'].includes(side)||!Number.isFinite(impact))return false;a.damage=applyRideDamage(a.damage,side,impact);a.speed=0;a.waitUntil=last+Math.min(2.2,.25+impact*.16);renderVehicleDamage(a.obj,a.damage);return true;}
  function setTier(t){t=tier(t);if(current!==t){current=t;lastSelect=-Infinity;}}
  function candidate(r,d,p){const variant=r.variants[0],pose=fitPose(poseAt(r,d),variant,sample,underRoad);if(!pose||insideCity(pose.x,pose.z)||distance(pose,p)<24)return null;return pose;}
- function select(p,b,t){
+ function select(p,b,t,sylvanLoaded){
   for(const a of [...active.values()])if(distance(a.pose,p)>b.radius+24)remove(a);
   if(active.size>b.count){const far=[...active.values()].sort((a,b)=>distance(b.pose,p)-distance(a.pose,p));for(const a of far.slice(0,active.size-b.count))remove(a);}
   const candidates=[];
   for(const r of routes){
+   if(r.id.startsWith('sylvan-')&&!sylvanLoaded)continue;
    if(!r.closed&&distance(p,poseAt(r,r.length))<b.radius+12)continue;
    // Only the nearby slice is scanned, bounded by actual serviced road
    // length. Deterministic station offsets remain stable across visits.
@@ -133,7 +158,18 @@ export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null
     const pose=candidate(r,d,p);if(pose)candidates.push({r,d,id,range,pose});
    }
   }
-  candidates.sort((a,b)=>a.range-b.range||a.id.localeCompare(b.id));
+  const circuit=r=>r.id; // directional circuit, not just street loop
+  const served=id=>[...active.values()].filter(a=>circuit(a.r)===id).length;
+  const missingSylvan=candidates.find(c=>sylvanLoaded&&c.r.id.startsWith('sylvan-')&&!served(circuit(c.r)));
+  // A survey completes incrementally. If the first local circuit filled the
+  // budget before the second was accepted, admit one car from the newly
+  // surveyed directional circuit by retiring an out-of-detail actor, not by teleporting
+  // an on-screen vehicle or increasing the budget.
+  if(missingSylvan&&active.size>=b.count){
+   const retire=[...active.values()].filter(a=>a.r.id.startsWith('sylvan-')&&served(circuit(a.r))>1&&distance(a.pose,p)>b.detail+5).sort((a,b)=>distance(b.pose,p)-distance(a.pose,p))[0];
+   if(retire)remove(retire);
+  }
+  candidates.sort((a,b)=>(sylvanLoaded&&a.r.id.startsWith('sylvan-')&&b.r.id.startsWith('sylvan-')?(served(circuit(a.r))-served(circuit(b.r))):0)||a.range-b.range||a.id.localeCompare(b.id));
   if(active.size>=b.count&&candidates.length){const far=[...active.values()].sort((a,b)=>distance(b.pose,p)-distance(a.pose,p))[0];if(distance(far.pose,p)>Math.max(2*b.detail,b.radius*.66)&&distance(far.pose,p)-candidates[0].range>28)remove(far);}
   for(const c of candidates){
    if(active.size>=b.count)break;
@@ -158,19 +194,25 @@ export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null
   if(closed||!valid(p)||!Number.isFinite(t))return stats;if(quality)setTier(quality);const b=BUDGETS[current];
   if(insideCity(p.x,p.z)||heightAboveGround>b.height){for(const a of [...active.values()])remove(a);last=t;lastSelect=-Infinity;lastP=null;Object.assign(stats,{active:0,real:0,stopped:0,draws:0,tier:current});return stats;}
   const h=harvestTown?.destination,harvestNearby=!!h&&distance(p,h)<180,harvestLoaded=harvestNearby&&!!harvestTown.sample(h.x,h.z);
-  if(!surveyDone&&!harvestNearby){
-   if(!survey){const all=[...(highway?.mapPaths||[]),...(capitalExpansion?.mapPaths||[]),...(cedar?.mapPaths||[])];if(!all.some(path=>path.some((q,i)=>i%10===0&&distance(p,q)<b.radius+45)))return stats;survey=scanRegionalTraffic({highway,capitalExpansion,cedar,sample,focus:p});}
+  const sylvanNearby=!!sylvanTown?.developmentNear(p.x,p.z,b.radius+30),sylvanLoaded=sylvanNearby&&!!sylvanTown?.stats.loaded;
+  if(!surveyDone&&!harvestNearby&&!sylvanNearby){
+   if(!survey){const all=[...(highway?.mapPaths||[]),...(capitalExpansion?.mapPaths||[]),...(cedar?.mapPaths||[])];if(all.some(path=>path.some((q,i)=>i%10===0&&distance(p,q)<b.radius+45)))survey=scanRegionalTraffic({highway,capitalExpansion,cedar,sample,focus:p});}
    const begin=performance.now();
-   do{const q=survey.next();if(q.done){surveyDone=true;survey=null;break}if(q.value){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
+   if(survey)do{const q=survey.next();if(q.done){surveyDone=true;survey=null;break}if(q.value){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
   }
   if(!harvestLoaded)for(const a of [...active.values()])if(a.r.id.startsWith('harvest-'))remove(a);
   if(!harvestDone&&harvestLoaded){
    harvestSurvey??=scanHarvestTraffic(harvestTown,sample,underRoad);
    const begin=performance.now();do{const q=harvestSurvey.next();if(q.done){harvestDone=true;harvestSurvey=null;break}if(q.value&&!routes.some(r=>r.id===q.value.id)){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
   }else if(!harvestLoaded&&!harvestDone){harvestSurvey=null;}
+  if(!sylvanLoaded)for(const a of [...active.values()])if(a.r.id.startsWith('sylvan-'))remove(a);
+  if(!sylvanDone&&sylvanLoaded){
+   sylvanSurvey??=scanSylvanTraffic(sylvanTown,sylvanRoad,sample,underRoad);
+   const begin=performance.now();do{const q=sylvanSurvey.next();if(q.done){sylvanDone=true;sylvanSurvey=null;break}if(q.value&&!routes.some(r=>r.id===q.value.id)){routes.push(q.value);stats.routes=routes.length;lastSelect=-Infinity;}}while(performance.now()-begin<3.5);
+  }else if(!sylvanLoaded&&!sylvanDone){sylvanSurvey=null;}
   if(lastP&&distance(lastP,p)>100){for(const a of [...active.values()])remove(a);lastSelect=-Infinity;}
   const dt=Number.isFinite(last)?clamp(t-last,0,.10):0;last=t;lastP={x:p.x,z:p.z};
-  if(force||t-lastSelect>.55||t<lastSelect){select(p,b,t);lastSelect=t;}
+  if(force||t-lastSelect>.55||t<lastSelect){select(p,sylvanLoaded?{...b,count:Math.min(b.count,current==='high'?4:current==='medium'?3:2)}:b,t,sylvanLoaded);lastSelect=t;}
   // Stop before another car, visitor, resident or solid object. Advance
   // sequentially but compare both current pose and a forward reservation.
   const visitor=playerHull(p),ordered=[...active.values()].sort((a,b)=>a.id.localeCompare(b.id));
@@ -182,7 +224,10 @@ export function createRegionalTraffic(scene,{highway,capitalExpansion,cedar=null
    const next=fitPose(poseAt(a.r,d),a.variant,sample,underRoad),ahead=fitPose(poseAt(a.r,Math.min(limit,d+3.5)),a.variant,sample,underRoad);
    if(!next||insideCity(next.x,next.z)){a.speed=0;continue;}
    const box=hull(next,a.variant),reserve=ahead?hull(ahead,a.variant):box;
-   const near=nearObstacles(next.x,next.z,9),external=existingVehicles(next,9),blocked=q=>overlap(q,visitor,.45)||near.some(o=>overlap(q,o,.3))||external.some(o=>overlap(q,o,.7))||ordered.some(o=>o!==a&&(overlap(q,o.box,.65)));
+   const near=nearObstacles(next.x,next.z,9),external=existingVehicles(next,9),blocked=q=>{
+    const departing=RIDE_SHAPES[p.rideMode]&&!p.walking&&((p.x-a.pose.x)*-Math.sin(a.pose.yaw)+(p.z-a.pose.z)*-Math.cos(a.pose.yaw))< -2&&Math.hypot(next.x-p.x,next.z-p.z)>Math.hypot(a.pose.x-p.x,a.pose.z-p.z)+.0001;
+    const visitorBlocked=overlap(q,visitor,.45)&&(!departing||overlap(q,visitor));
+    return visitorBlocked||near.some(o=>overlap(q,o,.3))||external.some(o=>overlap(q,o,.7))||ordered.some(o=>o!==a&&(overlap(q,o.box,.65)));};
    if(blocked(box)||blocked(reserve)){a.speed=0;continue;}
    a.pose=next;a.box=box;a.speed=speed;a.d=a.r.closed?d%a.r.length:d;present(a);
    for(const w of a.wheels)w.rotateX(-speed*dt/.28);

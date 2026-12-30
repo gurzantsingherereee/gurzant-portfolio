@@ -145,3 +145,7 @@ Ground photo atlases: official Poly Haven CC0 Grass Path 3, Rocks Ground 02, Gra
 ### Harvest Lantern Circle
 - Original circular tile pattern, local entry path, timber lantern arch, pennants and sign. Original paired left/right step challenge, not a named traditional dance or copied choreography.
 - Reuses already credited Microsoft Rocketbox MIT avatars and the existing original non-musical timing cue. No music downloads or new third-party assets.
+
+### Sylvan bilingual storefront signs
+- Twelve original fictional storefront labels/graphic marks (English and Punjabi) on existing measured façade-mounted planes. No client or real shop attribution claimed. Existing mesh dimensions retained; one shared texture and one draw.
+- Noto Sans Gurmukhi variable font from Google Fonts official repository, pinned source commit `8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5`, path `ofl/notosansgurmukhi/NotoSansGurmukhi[wdth,wght].ttf`, SHA256 `1e6f728fa620e566f842d81e220265813faa12771214765d289c98e035adc5f2`. Copyright 2022 The Noto Project Authors, SIL OFL 1.1. Static weight 600 width 100, Gurmukhi-script and shaping-table subset, renamed AIR Gurmukhi Signage. Distributed 25KB local TTF; full licence at `public/licenses/noto-gurmukhi-ofl.txt`. Loaded lazily only for the streamed Sylvan village; English fallback if load fails.

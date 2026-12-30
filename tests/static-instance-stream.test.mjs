@@ -32,3 +32,16 @@ test('scene hooks restore source even when camera differs for reflected pass or 
  scene.position.x=1000;camera.position.x+=1000;scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);scene.onBeforeRender({},scene,camera);assert(mesh.count>0&&mesh.count<40);stream.restore();assert.equal(mesh.count,40);
  stream.dispose();assert.equal(mesh.instanceMatrix.array,source);
 });
+test('register streamed empty batches at capacity; preserve updated placement bytes after exact submission',()=>{
+ const scene=new T.Scene(),mesh=new T.InstancedMesh(new T.BoxGeometry(1,2,1),new T.MeshStandardMaterial(),32),m=new T.Matrix4();
+ mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);
+ const camera=new T.PerspectiveCamera(50,1,.1,100);camera.position.set(0,0,8);camera.lookAt(0,0,0);camera.updateMatrixWorld();scene.updateMatrixWorld();
+ const stream=createStaticInstanceStream(scene,{minTriangles:1,minInstances:1}),source=mesh.instanceMatrix.array;
+ assert(!stream.add(mesh));assert(stream.add(mesh,{capacity:true}));stream.prepare({},camera);assert.equal(mesh.count,0);stream.restore();
+ for(const points of [[75],[0,75],[75,0],[75,80],[0]]){
+  mesh.visible=true;mesh.count=points.length;for(let i=0;i<points.length;i++)mesh.setMatrixAt(i,m.makeTranslation(points[i],0,0));mesh.instanceMatrix.needsUpdate=true;
+  const original=source.slice();stream.prepare({},camera);assert.equal(mesh.count,points.filter(x=>x===0).length);if(mesh.count)assert.equal(mesh.instanceMatrix.array[12],0);
+  stream.restore();assert.equal(mesh.count,points.length);assert.equal(mesh.instanceMatrix.array,source);assert.deepEqual(source,original);
+ }
+ stream.setTier('high');stream.prepare({},camera);assert.equal(mesh.count,1);stream.restore();stream.dispose();
+});
