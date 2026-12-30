@@ -19,3 +19,10 @@ Actual Three.js geometry, actual terrain/road planning, real pedestrian controll
 - East Reach continuation and national network beyond this station remain pending. Rail is not equivalent to teleporting to a town.
 
 Files: assets/drone/sandstone-rail.js, assets/drone/mountain-rail.js (bounded streaming opt-in), tests/sandstone-rail-proof.mjs, tests/sandstone-rail-playable-proof.mjs. No production deployment.
+
+## Final-world junction correction (supersedes earlier approach endpoint)
+The earlier standalone fixture did not include the actual Sandstone–East Reach highway. In full game initialization that highway crosses the proposed east-offset track at approximately z19635.49, so the original planner correctly rejected the unsafe proposal and selected a milepost. The correction retains the actual road, derives the terminal from its existing junction, stops 100m south of the road tie, and uses evenly subdivided interior alignment samples to avoid a short residual segment. No physical clearance, grade, or curvature threshold was lowered.
+
+The corrected **Sandstone South approach rail station** is at x20022.718,z19513.859, platform y73.565, with actual roadway access x19999.527,z19553.484,y72.001. Final-profile initialization accepted the first survey in 1,179ms: 26,661.239m dual track, 26,633.239m station-to-station (approximately 606 seconds plus dwell), 435.106m of existing road remains to the original Hamlet road endpoint (approximately 421m from the station access tie). The route is intentionally a South approach, not town-center rail. No road crossing or grade compromise was permitted.
+
+The previous standalone proof results above are explicitly historical for the earlier alignment. Updated exact-profile physical fixture includes both roads, and full UI proof reads the actual selected station/ramp geometry. Complete current journey and device FPS remain pending until those runs complete. No production deployment.
