@@ -96,7 +96,7 @@ export function createMountainRail(scene,opts){
  const plan=opts.plan||planMountainRail(opts);if(!plan)return null;const {rows,stations,approaches}=plan;
  const root=new T.Group();root.name=plan.rootName||'AIR Mountain Foothills scenic railway · surveyed open guideway';scene.add(root);
  const mats=[],geos=[],textures=[],solids=[],surfaces=[];
- const chunkMetres=plan.chunkMetres||0,railChunks=[];
+ const chunkMetres=plan.chunkMetres||0,railChunks=[],streamRail=!!plan.streamRail,liveRailChunks=new Map();
  if(chunkMetres>0){let a=[rows[0]];for(let i=1;i<rows.length;i++){a.push(rows[i]);if(rows[i].d-a[0].d>=chunkMetres||i===rows.length-1){railChunks.push(a);a=[rows[i]]}}}else railChunks.push(rows);
  const bounds={minX:Math.min(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),maxX:Math.max(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),minZ:Math.min(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z))),maxZ:Math.max(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z)))};
  const mat=(color,roughness=.85,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});mats.push(m);return m};
@@ -106,24 +106,40 @@ export function createMountainRail(scene,opts){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const k=(y*N+x)*4,coarse=hash(Math.floor(x/3)*3,Math.floor(y/3)*3),fine=hash(x,y),crack=coarse<.12?-.22:0,shade=Math.max(.36,Math.min(.95,.58+.26*coarse+.12*fine+crack));data[k]=Math.round(255*shade);data[k+1]=Math.round(255*shade*.97);data[k+2]=Math.round(255*shade*.92);data[k+3]=255;}
  const ballastTex=new T.DataTexture(data,N,N,T.RGBAFormat);ballastTex.colorSpace=T.SRGBColorSpace;ballastTex.wrapS=ballastTex.wrapT=T.RepeatWrapping;ballastTex.magFilter=T.LinearFilter;ballastTex.minFilter=T.LinearMipmapLinearFilter;ballastTex.generateMipmaps=true;ballastTex.needsUpdate=true;ballast.map=ballastTex;textures.push(ballastTex);
  const unit=new T.BoxGeometry(1,1,1);geos.push(unit);function mesh(parent,x,y,z,w,h,d,m,name){const o=new T.Mesh(unit,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;parent.add(o);return o}
- function meshTris(tris,m,name){const g=geom(tris);geos.push(g);const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;root.add(o);return o}
- function batch(items,m,name,split=true){if(!items.length)return;if(chunkMetres>0&&split&&items.length>20){const groups=new Map();for(const p of items){const k=Math.floor(p.x/chunkMetres)+','+Math.floor(p.z/chunkMetres),a=groups.get(k)||[];a.push(p);groups.set(k,a)}for(const a of groups.values())batch(a,m,name,false);return;}const o=new T.InstancedMesh(unit,m,items.length),d=new T.Object3D();items.forEach((p,i)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.w,p.h,p.depth);d.rotation.set(0,p.yaw||0,0);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.name=name;root.add(o)}
+ function meshTris(tris,m,name,parent=root){const g=geom(tris);if(parent===root)geos.push(g);const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;parent.add(o);return o}
+ function batch(items,m,name,split=true,parent=root){if(!items.length)return;if(chunkMetres>0&&split&&items.length>20){const groups=new Map();for(const p of items){const k=Math.floor(p.x/chunkMetres)+','+Math.floor(p.z/chunkMetres),a=groups.get(k)||[];a.push(p);groups.set(k,a)}for(const a of groups.values())batch(a,m,name,false,parent);return;}const o=new T.InstancedMesh(unit,m,items.length),d=new T.Object3D();items.forEach((p,i)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.w,p.h,p.depth);d.rotation.set(0,p.yaw||0,0);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.name=name;parent.add(o)}
  function spanBox(a,b,half,low,high,kind){const corners=[sidePoint(a,-half),sidePoint(a,half),sidePoint(b,-half),sidePoint(b,half)];return {minX:Math.min(...corners.map(p=>p.x)),maxX:Math.max(...corners.map(p=>p.x)),minZ:Math.min(...corners.map(p=>p.z)),maxZ:Math.max(...corners.map(p=>p.z)),minY:Math.min(a.y,b.y)+low,maxY:Math.max(a.y,b.y)+high,kind}}
  function fascia(rows,off,top,depth){const t=[];for(let i=1;i<rows.length;i++){const a=sidePoint(rows[i-1],off,top),b=sidePoint(rows[i],off,top),c={...a,y:a.y-depth},d={...b,y:b.y-depth};t.push([a,c,b],[b,c,d])}return t}
- for(const part of railChunks){meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
+ if(!streamRail)for(const part of railChunks){meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
  for(const side of [-1,1])meshTris(fascia(part,side*5.45,-.07,.57),stone,'Grounded stone guideway fascia');}
  for(let i=1;i<rows.length;i+=3){const a=rows[i-1],b=rows[Math.min(rows.length-1,i+2)];solids.push(spanBox(a,b,5.45,-.64,-.07,'Mountain rail bed'))}
  for(const lane of [-LANE,LANE]){
-  for(const part of railChunks)meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
-  const ties=[];for(let d=.25;d<plan.length;d+=.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers');
+  if(!streamRail)for(const part of railChunks)meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
+  const ties=[];if(!streamRail)for(let d=.25;d<plan.length;d+=.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers');
   for(const gauge of [-.72,.72]){
-   const off=lane+gauge;for(const part of railChunks){meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
+   const off=lane+gauge;if(!streamRail)for(const part of railChunks){meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
    for(const side of [-1,1])meshTris(fascia(part,off+side*.055,.232,.115),rail,'Running rail web');}
   }
   for(const end of [rows[0],rows.at(-1)]){const q=sidePoint(end,lane),b=mesh(root,q.x,q.y+.65,q.z,.46,1.10,2.30,rail,'Terminal buffer stop');b.rotation.y=Math.atan2(-end.dz,end.dx);solids.push(box(q.x,q.y+.65,q.z,Math.abs(end.dx)*.46+Math.abs(end.dz)*2.30,1.10,Math.abs(end.dz)*.46+Math.abs(end.dx)*2.30,'Rail buffer stop'))}
  }
  const piers=[],pierWidth=plan.pierWidth||1.4,pierDepth=plan.pierWidth||1.45,pierDs=plan.pierDs||Array.from({length:Math.ceil(plan.length/7.5)},(_,i)=>4+i*7.5).filter(d=>d<plan.length);for(const d of pierDs){const p=sampleRows(rows,d),ground=opts.profile.heightAt(p.x,p.z)-.16,h=p.y-.64-ground;if(h>.08){piers.push({x:p.x,y:ground+h/2,z:p.z,w:pierWidth,h,depth:pierDepth});solids.push(box(p.x,ground+h/2,p.z,pierWidth,h,pierDepth,'Surveyed masonry rail pier'))}}
- batch(piers,stone,'Actual ground-supported mountain railway piers');
+ if(!streamRail)batch(piers,stone,'Actual ground-supported mountain railway piers');
+ // Geometry is created only for nearby surveyed sections and disposed when
+ // left behind. The immutable floor/reserve/collision index remains queryable.
+ const chunkMeta=railChunks.map((r,i)=>({r,i,x:(r[0].x+r.at(-1).x)/2,z:(r[0].z+r.at(-1).z)/2,piers:[]}));
+ if(streamRail){let k=0;for(const p of piers){while(k+1<chunkMeta.length&&Math.hypot(p.x-chunkMeta[k+1].x,p.z-chunkMeta[k+1].z)<Math.hypot(p.x-chunkMeta[k].x,p.z-chunkMeta[k].z))k++;chunkMeta[k].piers.push(p)}}
+ let builtRailChunks=0,removedRailChunks=0,lastChunkKey='';
+ function loadRailChunk(c){const g=new T.Group();g.name='Streamed railway physical chunk '+c.i;root.add(g);const part=c.r;
+  meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed',g);
+  for(const sign of [-1,1])meshTris(fascia(part,sign*5.45,-.07,.57),stone,'Grounded stone guideway fascia',g);
+  for(const lane of [-LANE,LANE]){meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast',g);
+   const ties=[];for(let i=Math.max(0,Math.ceil((part[0].d-.25)/.62)),d=.25+i*.62;d<part.at(-1).d;d=.25+(++i)*.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers',false,g);
+   for(const gauge of [-.72,.72]){const off=lane+gauge;meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail',g);for(const sign of [-1,1])meshTris(fascia(part,off+sign*.055,.232,.115),rail,'Running rail web',g)}
+  }batch(c.piers,stone,'Actual ground-supported mountain railway piers',false,g);liveRailChunks.set(c.i,g);builtRailChunks++;
+ }
+ function dropRailChunk(id){const g=liveRailChunks.get(id);if(!g)return;g.removeFromParent();g.traverse(o=>{if(o.geometry&&o.geometry!==unit)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()});liveRailChunks.delete(id);removedRailChunks++}
+ function streamAt(p){if(!streamRail||!p)return;const k=Math.floor(p.x/160)+','+Math.floor(p.z/160);if(k===lastChunkKey)return;lastChunkKey=k;const want=new Set();for(const c of chunkMeta)if(Math.hypot(c.x-p.x,c.z-p.z)<1700)want.add(c.i);for(const id of liveRailChunks.keys())if(!want.has(id))dropRailChunk(id);for(const id of want)if(!liveRailChunks.has(id))loadRailChunk(chunkMeta[id]);}
+
  function platformRows(i){const sub=i?rows.filter(p=>p.d>=plan.length-28):rows.filter(p=>p.d<=28),p=i?rows.at(-1):rows[0],extra={...p,x:p.x+p.dx*(i?3.7:-3.7),z:p.z+p.dz*(i?3.7:-3.7)};return i?[...sub,extra]:[extra,...sub]}
  for(const s of stations){const pr=platformRows(s.index),tri=strip(pr,-PLAT,PLAT,.91);meshTris(tri,paving,'Mountain station physical island');surfaces.push({triangles:tri,kind:'regional rail platform'});for(const side of [-1,1]){meshTris(fascia(pr,side*PLAT,.91,.48),stone,'Physical platform fascia');meshTris(strip(pr,side*(PLAT-.18)-.055,side*(PLAT-.18)+.055,.925),yellow,'Platform tactile warning edge')}
   const c={...s,y:s.platformY};for(const along of [-9,9]){
@@ -158,7 +174,7 @@ export function createMountainRail(scene,opts){
   for(const [m,list] of groups){if(list.length<2)continue;const o=new T.InstancedMesh(unit,m,list.length);list.forEach((p,i)=>{p.updateMatrix();o.setMatrixAt(i,p.matrix);g.remove(p)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();g.add(o)}
  }
  const u=new T.Vector3(0,1,0),f=new T.Vector3(),up=new T.Vector3(),r=new T.Vector3(),mx=new T.Matrix4();let clock=0,closed=false;
- function update(t,state){if(Number.isFinite(t))clock=t;root.visible=!state||hitBox(state.x,state.z,bounds,900);if(!root.visible)return;for(let i=0;i<2;i++){const train=mountainTrainState(plan,clock,i),g=trains[i];g.position.set(train.x,train.y,train.z);f.set(train.dx,train.grade,train.dz).normalize();r.crossVectors(f,u).normalize();up.crossVectors(r,f).normalize();mx.makeBasis(f,up,r);g.quaternion.setFromRotationMatrix(mx);
+ function update(t,state){if(Number.isFinite(t))clock=t;root.visible=!state||hitBox(state.x,state.z,bounds,900);if(streamRail)streamAt(state);if(!root.visible)return;for(let i=0;i<2;i++){const train=mountainTrainState(plan,clock,i),g=trains[i];g.position.set(train.x,train.y,train.z);f.set(train.dx,train.grade,train.dz).normalize();r.crossVectors(f,u).normalize();up.crossVectors(r,f).normalize();mx.makeBasis(f,up,r);g.quaternion.setFromRotationMatrix(mx);
    const b=doorBatches[i];if(b.last!==train.door){b.last=train.door;b.doors.forEach((d,j)=>{const px=d.home+d.d*.60*(d.open?train.door:0),o=b.dummy;o.position.set(px,1.60,d.side*(WIDTH/2+.02));o.scale.set(.595,1.40,.05);o.updateMatrix();b.leaves.setMatrixAt(j,o.matrix);o.position.set(px,1.88,d.side*(WIDTH/2+.05));o.scale.set(.43,.52,.035);o.updateMatrix();b.windows.setMatrixAt(j,o.matrix)});for(const o of [b.leaves,b.windows]){o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere()}}
   }}
  // Fixed local walkable triangle buckets: queries elsewhere in the country cost
@@ -181,5 +197,5 @@ export function createMountainRail(scene,opts){
   for(let k=0;k<slices;k++){const along=(k+.5-slices/2)*span,b=box(p.x+p.dx*along,p.y+p.grade*along+HEIGHT/2,p.z+p.dz*along,w,HEIGHT+Math.abs(p.grade)*span,d,'Mountain passenger train');if(hitBox(x,z,b,m))out.push(b)}
  }return out}
  update(0);
- return {root,plan,stations,mapPaths:[rows],destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(q=>q.id===spot?.station?.id)),stationNear,planJourney:(spot,dest,t)=>mountainJourney(plan,spot,dest,t),journeyPose:(j,t)=>mountainJourneyPose(plan,j,t),walkSurface,nearObstacles,reserve,update,dispose(){if(closed)return;closed=true;root.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())},stats:{stations:2,guidewayTracks:2,trainCount:2,length:plan.length,serviceLength:plan.serviceLength,walkMetres:approaches.reduce((n,a)=>n+a.length,0),maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,scenery:plan.scenery,probes:plan.probes,underground:false,railChunks:railChunks.length,sourceDraws:(()=>{let n=0;root.traverse(o=>{if(o.isMesh)n++});return n})()}};
+ return {root,plan,stations,mapPaths:[rows],destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(q=>q.id===spot?.station?.id)),stationNear,planJourney:(spot,dest,t)=>mountainJourney(plan,spot,dest,t),journeyPose:(j,t)=>mountainJourneyPose(plan,j,t),walkSurface,nearObstacles,reserve,update,dispose(){if(closed)return;closed=true;for(const id of [...liveRailChunks.keys()])dropRailChunk(id);root.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())},stats:{stations:2,guidewayTracks:2,trainCount:2,length:plan.length,serviceLength:plan.serviceLength,walkMetres:approaches.reduce((n,a)=>n+a.length,0),maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,scenery:plan.scenery,probes:plan.probes,underground:false,railChunks:railChunks.length,get activeChunks(){return streamRail?liveRailChunks.size:railChunks.length},get activeGeometryBytes(){let n=0;for(const g of liveRailChunks.values())g.traverse(o=>{if(o.geometry&&o.geometry!==unit){for(const a of Object.values(o.geometry.attributes))n+=a.array.byteLength;n+=o.geometry.index?.array.byteLength||0}if(o.isInstancedMesh)n+=o.instanceMatrix.array.byteLength});return n},get activeRailMeshes(){let n=0;for(const g of liveRailChunks.values())g.traverse(o=>{if(o.isMesh)n++});return n},get builtChunks(){return builtRailChunks},get removedChunks(){return removedRailChunks},sourceDraws:(()=>{let n=0;root.traverse(o=>{if(o.isMesh)n++});return n})()}};
 }

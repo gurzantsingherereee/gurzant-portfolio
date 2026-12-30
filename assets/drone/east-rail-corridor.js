@@ -76,3 +76,6 @@ export function planEastRailCorridor({profile,roadSample,countryCorridor,existin
  return null;
 }
 export function createEastRailCorridor(scene,opts){const plan=planEastRailCorridor(opts);return plan?createMountainRail(scene,{...opts,plan}):null}
+
+// Shared exact polyline/ramp geometry for continued surveyed country lines.
+export {at as sampleCountryRailRows,side as countryRailSide,tangentRows as countryRailTangents,ramp as planCountryRailRamp};
