@@ -4,6 +4,7 @@
 // and station approaches. Two trains follow the actual curved rail alignment.
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {createRegionalStationArchitecture} from './regional-station-architecture.js';
 const LANE=3.2,PLAT=1.75,LENGTH=10,WIDTH=2.32,HEIGHT=2.65,DWELL=7,MAX_GRADE=.045,STEP=1.5;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},mod=(x,n)=>((x%n)+n)%n;
 const finite=p=>[p?.x,p?.y,p?.z].every(Number.isFinite);
@@ -143,12 +144,11 @@ export function createMountainRail(scene,opts){
  function platformRows(i){const sub=i?rows.filter(p=>p.d>=plan.length-28):rows.filter(p=>p.d<=28),p=i?rows.at(-1):rows[0],extra={...p,x:p.x+p.dx*(i?3.7:-3.7),z:p.z+p.dz*(i?3.7:-3.7)};return i?[...sub,extra]:[extra,...sub]}
  for(const s of stations){const pr=platformRows(s.index),tri=strip(pr,-PLAT,PLAT,.91);meshTris(tri,paving,'Mountain station physical island');surfaces.push({triangles:tri,kind:'regional rail platform'});for(const side of [-1,1]){meshTris(fascia(pr,side*PLAT,.91,.48),stone,'Physical platform fascia');meshTris(strip(pr,side*(PLAT-.18)-.055,side*(PLAT-.18)+.055,.925),yellow,'Platform tactile warning edge')}
   const c={...s,y:s.platformY};for(const along of [-9,9]){
-   const p={...c,x:c.x+c.dx*along,z:c.z+c.dz*along},q=sidePoint(p,-1.34,1.55);mesh(root,q.x,q.y,q.z,.18,3.1,.18,rail,'Station canopy column');solids.push(box(q.x,q.y,q.z,.20,3.1,.20,'Station canopy column'));
+   const p={...c,x:c.x+c.dx*along,z:c.z+c.dz*along},q=sidePoint(p,-1.34,1.55);solids.push(box(q.x,q.y,q.z,.20,3.1,.20,'Station canopy column'));
   }
-  const roof=mesh(root,c.x,c.y+3.15,c.z,24,.18,3.55,blue,'Blue mountain station canopy');roof.rotation.y=Math.atan2(-s.dz,s.dx);solids.push(box(c.x,c.y+3.15,c.z,Math.abs(s.dx)*24+Math.abs(s.dz)*3.55,.18,Math.abs(s.dz)*24+Math.abs(s.dx)*3.55,'Station canopy roof'));
-  const sign=mesh(root,c.x,c.y+2.78,c.z,7,.48,.14,blue,s.name);sign.rotation.y=Math.atan2(-s.dz,s.dx);
-  // Clear physical station signs where browser Canvas is available.
-  try{const canvas=document.createElement('canvas');canvas.width=512;canvas.height=100;const ctx=canvas.getContext('2d');ctx.fillStyle='#194364';ctx.fillRect(0,0,512,100);ctx.fillStyle='#fff6de';ctx.textAlign='center';ctx.font='bold 30px sans-serif';ctx.fillText(plan.serviceId?s.name.replace(/ rail station$/i,'').toUpperCase():(s.index?'MOUNTAIN OVERLOOK':'MOUNTAIN FOOTHILLS'),256,48,496);ctx.font='17px sans-serif';ctx.fillText(plan.serviceId?'AIR REGIONAL RAIL · OPEN GUIDEWAY':'AIR SCENIC RAIL · OPEN GUIDEWAY',256,77,496);const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;textures.push(t);const m=new T.MeshBasicMaterial({map:t,side:T.DoubleSide});mats.push(m);const g=new T.PlaneGeometry(7,.68);geos.push(g);const o=new T.Mesh(g,m);o.position.set(c.x,c.y+2.78,c.z);o.rotation.y=Math.atan2(-s.dz,s.dx);root.add(o)}catch{}
+  // Same conservative physical envelope; only the original visual kit changes.
+  solids.push(box(c.x,c.y+3.15,c.z,Math.abs(s.dx)*24+Math.abs(s.dz)*3.55,.18,Math.abs(s.dz)*24+Math.abs(s.dx)*3.55,'Station canopy roof'));
+  const stationVisual=createRegionalStationArchitecture(s,plan);root.add(stationVisual.root);mats.push(...stationVisual.materials);geos.push(...stationVisual.geometries);textures.push(...stationVisual.textures);
  }
  for(const a of approaches){meshTris(a.triangles,paving,'Physical mountain station approach');surfaces.push(a);
   for(const side of [-1,1])meshTris(fascia(a.points,side*1.10,0,.25),stone,'Ramp stone edge');
