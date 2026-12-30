@@ -276,23 +276,35 @@ const farmMask=(u,v)=>inEllipse(u,v,688,479,192,235,-.28)||
 const mountainMask=(u,v)=>inEllipse(u,v,570,134,380,85,-.13)||
   inEllipse(u,v,305,170,110,105,.2)||inEllipse(u,v,1051,157,120,73,.1);
 
+// The L-infinity distance is a conservative lower bound for Euclidean
+// distance. Precompute the immutable catchment denominators; preserve original
+// candidate order and exact Math.hypot/division for every possible winner.
+// A small outward floating point margin avoids discarding near ties.
+const regionCandidates=CONTINENT_DESTINATIONS.filter(r=>r.regionType!=='desert')
+  .map(r=>({r,denominator:50000+Math.min(r.metroRadius,90000)*.35}));
+const metroCandidates=CONTINENT_DESTINATIONS.filter(s=>s.metroRadius)
+  .map(s=>({s,radius:Math.min(s.metroRadius*.13,18000)}));
 const nearestRegion=(x,z)=>{
   let best=CONTINENT_DESTINATIONS[0],score=Infinity;
-  for(const r of CONTINENT_DESTINATIONS){
-    // Moderately larger catchment for metropolitan centers. No hard urban mesh
-    // placement; region ID is descriptive and deterministic.
-    const d=Math.hypot(x-r.x,z-r.z)/(50000+Math.min(r.metroRadius,90000)*.35);
-    if(r.regionType!=='desert'&&d<score){score=d;best=r;}
+  for(const {r,denominator} of regionCandidates){
+    const dx=x-r.x,dz=z-r.z,reach=score*denominator;
+    if(Math.max(Math.abs(dx),Math.abs(dz))>reach+Math.max(1,reach)*1e-12)continue;
+    const d=Math.hypot(dx,dz)/denominator;
+    if(d<score){score=d;best=r;}
   }
   return best;
 };
+const nearMetro=(x,z)=>metroCandidates.some(({s,radius})=>{
+  const dx=x-s.x,dz=z-s.z;
+  return Math.abs(dx)<radius&&Math.abs(dz)<radius&&Math.hypot(dx,dz)<radius;
+});
 export function continentGeography(x,z){
   const w=continentWater(x,z),isDesert=Math.hypot(x-DESERT_SITE.x,z-DESERT_SITE.z)<DESERT_SITE.radius,r=isDesert?destinationById.get(DESERT_SITE.id):nearestRegion(x,z),[u,v]=toPixel(x,z);
   let biome,agricultural=false;
   if(w.kind){biome=w.kind;}
   else if(isDesert){biome='desert';}
   else if(w.coastDistance<3600){biome='coast';}
-  else if(CONTINENT_DESTINATIONS.some(s=>s.metroRadius&&Math.hypot(x-s.x,z-s.z)<Math.min(s.metroRadius*.13,18000))){
+  else if(nearMetro(x,z)){
     // Designed metropolitan catchment, not a claim that distant city scenes exist.
     biome='urban';
   }else if(farmMask(u,v)||r.regionType==='farmland'){biome='farmland';agricultural=true;}

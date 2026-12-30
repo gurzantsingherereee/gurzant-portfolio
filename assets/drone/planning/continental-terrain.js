@@ -13,6 +13,7 @@ import {desertMesaHeight,desertRockTone} from '../desert-relief.js';
 import {sculptCoralCoast,coralCoastDepth} from '../coral-coast-geography.js';
 import {createCoralShoreSpray} from '../coral-shore-spray.js';
 import {sculptWoodlandRelief,woodlandGroundTone,woodlandLandscapeAt} from '../woodland-relief.js';
+import {corridorMeadowWeight,corridorGroundTone} from '../corridor-meadow.js';
 import {createWoodlandShoreDetail} from '../woodland-shore-detail.js';
 import {CONTINENT_BOUNDS,CONTINENT_LAKES,continentGeography,continentBoundsContains} from '../continent-zoning.js';
 export {CONTINENT_BOUNDS};
@@ -168,6 +169,7 @@ function landColor(s,x,z){
  if(s.biome==='desert'&&s.distance>12){const ripples=.5+.5*Math.sin(x*.14+z*.052+noise(x,z,150,221)*3.9);c.lerp(new T.Color(0xe8bf88),ripples*.18);const t=desertRockTone(x,z,s.height);c.lerp(new T.Color(t.layer>.5?0xad704e:0xc38b65),t.rock);c.multiplyScalar(1-t.seam*t.rock*.16);}
  if(s.biome==='forest'&&s.distance>12){const patch=noise(x,z,58,812),moss=new T.Color(0x789c52),litter=new T.Color(0xa29b6c);c.lerp(patch>.28?moss:litter,.34);}
  if(s.biome==='farmland'&&s.distance>30){const row=Math.floor((x+z*.14)/44),col=Math.floor((z-x*.14)/70),v=hash(row,col,777);c.lerp(new T.Color(v<.4?0xb8ae64:v<.7?0x83934b:0xb4a46a),.54);}
+ const meadow=corridorGroundTone(x,z,s);if(meadow){const tint=new T.Color('#a1a064').lerp(new T.Color('#658448'),meadow.green).lerp(new T.Color('#aa9460'),meadow.straw*.65).lerp(new T.Color('#8d866a'),meadow.shore*.74);c.lerp(tint,meadow.weight).multiplyScalar(.90+meadow.grain*.21);}
  return c.multiplyScalar(.84+noise(x,z,70,555)*.20+noise(x,z,480,334)*.13);
 }
 // Clip a triangle against wet distance and the old ocean rectangle. This
@@ -293,8 +295,8 @@ function createRegionalForest(root,{photoFoliage=true}={}){
  const mountainAssets=createMountainForestAssets(group);
  const dummy=new T.Object3D(),tint=new T.Color();let signature='',visibleIds=new Set(),stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0,shadowTriangles:0,shadowDraws:0};
  function update(tiles,p,profile,tier,originX,originZ,epoch){
-  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;const localWood=woodlandForestWeight(profile,p.x,p.z)>.08;if(localWood&&!aerial)loadBark();applyBark(localWood,tier);
-  const photoActive=photoFoliage&&(localWood||aerial&&!!woodlandLandscapeAt(p.x,p.z));if(photoActive)loadPhoto(tier);const wantedLeaf=photoActive&&photo?photo:atlas;if(leaf.map!==wantedLeaf){leaf.map=wantedLeaf;leaf.needsUpdate=true;}leaf.alphaTest=photoActive&&photo?.isTexture? .22:.31;
+  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;const localWood=woodlandForestWeight(profile,p.x,p.z)>.08,meadowView=corridorMeadowWeight(p.x,p.z)>.5;if((localWood||meadowView&&tier!=='low')&&!aerial)loadBark();applyBark(localWood||meadowView&&tier!=='low',tier);
+  const photoActive=photoFoliage&&(localWood||meadowView||aerial&&!!woodlandLandscapeAt(p.x,p.z));if(photoActive)loadPhoto(tier);const wantedLeaf=photoActive&&photo?photo:atlas;if(leaf.map!==wantedLeaf){leaf.map=wantedLeaf;leaf.needsUpdate=true;}leaf.alphaTest=photoActive&&photo?.isTexture? .22:.31;
   const scenicAerial=aerial&&!!woodlandLandscapeAt(p.x,p.z),list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<(scenicAerial?Math.max(qual.radius,850):qual.radius))list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
   const selected={near:[],mid:[],far:[],under:[]};
   if(scenicAerial){
@@ -311,10 +313,10 @@ function createRegionalForest(root,{photoFoliage=true}={}){
     const [ix,iz]=s.id.split(':').map(Number);if(d<105||d<250&&hash(ix,iz,841)>.54||d>=250&&hash(ix,iz,841)>.83)selected.far.push(s);
    }
   }
-  if(!aerial&&(['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||woodlandForestWeight(profile,p.x,p.z)>.08)){
-   const r=25,step=woodlandForestWeight(profile,p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
-    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
-    selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
+  if(!aerial&&(meadowView||['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||woodlandForestWeight(profile,p.x,p.z)>.08)){
+   const r=meadowView?37:25,step=woodlandForestWeight(profile,p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);const meadow=meadowView&&corridorMeadowWeight(x,z)>.5&&['grassland','forest','farmland','urban'].includes(s.biome)&&!profile.capitalDevelopmentNear?.(x,z,3.0)&&!profile.continentalRoadNear?.(x,z,2.5)&&s.distance>3;if(meadowView&&!meadow||!meadow&&!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||meadow&&hash(ix,iz,10)<.3||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
+    selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:meadow?.38+hash(ix,iz,284)*.42:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
   const used=mountainAssets.update(selected.under,p,profile,tier,originX,originZ,height);if(used.size)selected.under=selected.under.filter(s=>!used.has(s.id));

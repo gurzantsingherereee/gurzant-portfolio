@@ -1,6 +1,7 @@
 // AIR original physically connected wilderness settlements. Terrain is never
 // flattened; ribbons and walkable interiors use the actual rendered triangles.
 import * as T from 'three';import {createHumanUpgrader} from './rocketbox-human.js';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createWoodlandBuildingMaps,woodlandMeterUV} from './woodland-architecture-materials.js';
 import {WOODLAND_HAMLET_ANCHOR as A,WOODLAND_HAMLET_BOUNDS,woodlandHamletNear,nearestWoodlandRoad,woodlandRoadNear,surveyWoodlandHamlets} from './woodland-hamlets-layout.js';
 const inside=(b,x,z,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r,C=t=>Math.max(0,Math.min(1,t));
 const h=(x,z,k)=>{const v=Math.sin(x*127.1+z*311.7+k*67.11)*43758.5453;return v-Math.floor(v);};
@@ -15,8 +16,8 @@ function makePaving(plan,profile){const P={road:[],walk:[],floor:[]},UV={road:[]
  const geometries={};for(const k of Object.keys(P)){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P[k],3));g.setAttribute('uv',new T.Float32BufferAttribute(UV[k],2));g.computeVertexNormals();g.computeBoundingSphere();geometries[k]=g;}
  function sample(x,z){let best=null;for(const q of bins.get(Math.floor(x/C)+':'+Math.floor(z/C))||[]){if(!inside(q,x,z,.00001))continue;const [a,b,c]=[q.a,q.b,q.c],u=b[0]-a[0],v=b[2]-a[2],w=c[0]-a[0],t=c[2]-a[2],det=u*t-v*w;if(Math.abs(det)<1e-9)continue;const f=((x-a[0])*t-(z-a[2])*w)/det,g=(u*(z-a[2])-v*(x-a[0]))/det;if(f<-.00001||g<-.00001||f+g>1.00001)continue;const y=a[1]+f*(b[1]-a[1])+g*(c[1]-a[1]);if(!best||y>best.y)best={y,kind:q.kind==='road'?'road':q.kind==='walk'?'sidewalk':'ground',material:q.kind==='road'?'gravel':q.kind==='walk'?'paving':'wood',road:q.id,route:q.id};}return best;}
  return{geometries,sample,triangles};}
-function buildArchitecture(group,plan,tier,profile){const maps={wood:texture('wood'),roof:texture('roof'),stone:texture('stone')},materials=new Map(),batches=new Map(),solids=[],obj=new T.Object3D();
- const mat=(name,c,map)=>{if(!materials.has(name))materials.set(name,new T.MeshStandardMaterial({color:c,map:maps[map]||null,roughness:name==='glass'?.28:.9,metalness:name==='glass'?.09:0}));return materials.get(name);};
+function buildArchitecture(group,plan,tier,profile){const maps=createWoodlandBuildingMaps(),materials=new Map(),batches=new Map(),solids=[],obj=new T.Object3D();
+ const mat=(name,c,map)=>{if(!materials.has(name))materials.set(name,new T.MeshStandardMaterial({color:c,map:maps[map]?.map||null,roughness:name==='glass'?.28:.9,metalness:name==='glass'?.09:0}));const m=materials.get(name);m.userData.woodlandMaterial=map;return m;};
  const palette={timber:['#b99468','#4c4a42'],slate:['#899d9c','#495867'],stone:['#b7ae9b','#6e6457'],green:['#8a9b76','#4b5b4b'],cream:['#d8c7a8','#994b32']};
  const trim=mat('trim','#694d36','wood'),foundation=mat('foundation','#8d8d82','stone'),glass=mat('glass','#6f9eaa'),insideM=mat('interior','#e6d0ae','wood'),door=mat('door','#56473b','wood'),wood=mat('bench','#a28157','wood'),dark=mat('dark','#45453d'),warm=mat('warm','#eeb878');
  function add(g,m,x,y,z,rx=0,ry=0,rz=0){obj.position.set(x-A.x,y,z-A.z);obj.rotation.set(rx,ry,rz);obj.updateMatrix();const q=g.index?g.toNonIndexed():g.clone();g.dispose();q.applyMatrix4(obj.matrix);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(q)}
@@ -36,11 +37,22 @@ function buildArchitecture(group,plan,tier,profile){const maps={wood:texture('wo
   // rhythm for lodge, clinic, cabins and workshop.
   for(const s of [-1,1]){const xx=x+s*w*.29,wy=floor+1.7,zz=front+face*.145,ww=Math.min(1.52,w*.22);box(glass,xx,wy,zz,ww,1.06,.04);for(const dx of [-ww/2,0,ww/2])box(trim,xx+dx,wy,zz+face*.035,.075,1.2,.10);for(const dy of [-.55,0,.55])box(trim,xx,wy+dy,zz+face*.035,ww+.14,.065,.10);box(trim,xx,wy-.63,zz+face*.06,ww+.22,.12,.28);const bx=x+s*w*.26;box(glass,bx,wy,back-face*.15,ww,.94,.04);box(trim,bx,wy-.52,back-face*.2,ww+.14,.09,.20);}
   for(const s of [-1,1]){const xx=x+s*(w/2+.145);box(glass,xx,floor+1.65,z,.04,1.02,1.20);for(const zz of [-.62,.62])box(trim,xx+s*.03,floor+1.65,z+zz,.09,1.18,.075);for(const dy of [-.54,.54])box(trim,xx+s*.03,floor+1.65+dy,z,.09,.075,1.32);}
+  // Real recessed-style timber casings and ornamental panels share the
+  // existing window/door depth, outside the visitor lane. The different
+  // façades get shutters, cross-braced gables or exposed timber posts.
+  for(const s of [-1,1]){const xx=x+s*w*.29,wy=floor+1.7,zz=front+face*.16,ww=Math.min(1.52,w*.22);
+   if(style==='timber'||style==='green'||style==='cream'){for(const side of [-1,1]){const sx=xx+side*(ww*.37);box(trim,sx,wy,zz,.26,.94,.07);for(let k=0;k<4;k++)box(wood,sx,wy-.34+k*.22,zz+face*.035,.22,.058,.025);}}
+   else {for(const sy of [-1,1])box(wood,xx,wy+sy*.4,zz,ww*.86,.05,.045);box(trim,xx,wy+.63,zz,ww+.23,.08,.17);}
+   box(trim,x+s*(w/2-.16),floor+height/2,front+face*.035,.14,height-.10,.12);
+  }
   // Different roof pitch/rise/ridge character by building type, actual
   // triangular gables, fascia, rafters and varied brick chimneys.
   const rr=style==='slate'?1.42:style==='cream'?1.10:style==='stone'?1.20:1.62,half=w/2+.43,len=Math.hypot(half,rr),angle=Math.atan2(rr,half);
   for(const s of [-1,1]){box(roof,x+s*half/2,top+rr/2,z,len,.12,d+.70,-s*angle);box(trim,x+s*half,top,z,.14,.16,d+.78);for(let k=0;k<7;k++)box(trim,x+s*half,top-.13,z-d/2+k*d/6,.24,.14,.13);}
   box(trim,x,top+rr+.08,z,.19,.17,d+.76);
+  if(style==='slate'||style==='stone'){for(const s of [-1,1])for(let k=1;k<=5;k++){const zz=z-d/2+k*d/6;box(trim,x+s*half/2,top+rr/2+.065,zz,len*.96,.04,.028,-s*angle);}}
+  else{for(const side of [-1,1]){const zz=z+side*(d/2+.055);box(trim,x,top+.12,zz,w*.91,.14,.10);box(trim,x,top+rr*.42,zz,.11,rr*.75,.10);for(const sign of [-1,1])box(trim,x+sign*w*.17,top+rr*.24,zz,Math.hypot(w*.31,rr*.53),.11,.10,sign*.42);}}
+
   for(const s of [-1,1]){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-w/2,0,0,w/2,0,0,0,rr,0,0,rr,0,w/2,0,0,-w/2,0,0],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,.5,1,.5,1,1,0,0,0],2));g.computeVertexNormals();add(g,wall,x,top,z+s*d/2,0,0,0);}
   solid(id+'-roof',x,top+rr*.55,z,w+.65,rr+.17,d+.60);if(style!=='slate'){const xx=x+w*.26,zz=z-d*.25;box(foundation,xx,top+rr*.77,zz,.48,1.45,.47);box(trim,xx,top+rr*.77+.78,zz,.62,.13,.61);solid(id+'-chimney',xx,top+rr*.77,zz,.49,1.58,.49);}
   // Real sheltered entry porches and clear stair-free ramp (surface mesh).
@@ -59,14 +71,15 @@ function buildArchitecture(group,plan,tier,profile){const maps={wood:texture('wo
  // awnings outside house paths. Furniture is physically collidable.
  for(const cx of [-150,150])for(const side of [-1,1]){const x=A.x+cx+side*34,z=A.z+52,y=profile.heightAt(x,z);box(roofFor(cx),x,y+2.25,z,2.5,.13,2.1,.06);for(const s of [-1,1])box(trim,x+s*.97,y+1.08,z,.10,2.2,.12);box(wood,x,y+.55,z,1.90,.12,.57);solid('woodland-market-bench-'+cx+side,x,y+.35,z,1.9,.7,.6);}
  function roofFor(cx){return mat(cx<0?'roof-green':'roof-cream',cx<0?'#4b5b4b':'#994b32','roof')}
- const meshes=[];for(const [m,gs] of batches){const g=mergeGeometries(gs);gs.forEach(g=>g.dispose());if(!g)continue;g.computeBoundingSphere();const o=new T.Mesh(g,m);o.name='Woodland original detailed '+m.color.getHexString();o.receiveShadow=tier!=='low';o.castShadow=tier==='high';group.add(o);meshes.push(o);}
+ const meshes=[];for(const [m,gs] of batches){const g=mergeGeometries(gs);gs.forEach(g=>g.dispose());if(!g)continue;if(m.userData.woodlandMaterial)woodlandMeterUV(g,m.userData.woodlandMaterial);g.computeBoundingSphere();const o=new T.Mesh(g,m);o.name='Woodland original detailed '+m.color.getHexString();o.receiveShadow=tier!=='low';o.castShadow=tier==='high';group.add(o);meshes.push(o);}
  let signTexture=null,signMaterial=null;if(typeof document!=='undefined'){
   const canvas=document.createElement('canvas');canvas.width=1024;const rows=Math.ceil(plan.houses.length/2);canvas.height=rows*128;const ctx=canvas.getContext('2d');if(ctx){
    const positions=[],uv=[];for(let i=0;i<plan.houses.length;i++){const q=plan.houses[i],col=i%2,row=Math.floor(i/2),sx=col*512,sy=row*128;ctx.fillStyle=q.x<A.x?'#384a3c':'#3d5b61';ctx.fillRect(sx,sy,512,128);ctx.strokeStyle='#d3bd92';ctx.lineWidth=5;ctx.strokeRect(sx+8,sy+8,496,112);ctx.fillStyle='#f9e9c9';ctx.font='bold 36px Georgia';ctx.textAlign='center';ctx.fillText(q.label,sx+256,sy+75,470);const w=3.28,height=.44,z=q.front+q.face*1.72,y=q.y+.08+2.69,xx=q.x-A.x,zz=z-A.z,pts=[[xx-w/2,y-height/2,zz],[xx+w/2,y-height/2,zz],[xx+w/2,y+height/2,zz],[xx-w/2,y+height/2,zz]];for(const k of q.face===1?[0,1,2,0,2,3]:[1,0,3,1,3,2]){positions.push(...pts[k]);const u=k===1||k===2?1:0,v=k>=2?1:0;uv.push((col+(q.face===1?u:1-u))*.5,1-(row+1-v)/rows);}}
    signTexture=new T.CanvasTexture(canvas);signTexture.colorSpace=T.SRGBColorSpace;signMaterial=new T.MeshStandardMaterial({map:signTexture,roughness:.82,side:T.DoubleSide});const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();const m=new T.Mesh(g,signMaterial);m.name='Woodland original ranger and lakeside shop names';group.add(m);meshes.push(m);
   }
  }
- return{solids,meshes,dispose(){signTexture?.dispose();signMaterial?.dispose();for(const o of meshes){o.removeFromParent();o.geometry.dispose();}materials.forEach(m=>m.dispose());Object.values(maps).forEach(t=>t.dispose())}};
+ function finish(next){for(const m of materials.values()){const kit=maps[m.userData.woodlandMaterial];if(!kit)continue;m.normalMap=next==='low'?null:kit.normal;m.roughnessMap=next==='low'?null:kit.arm;m.aoMap=next==='high'?kit.arm:null;m.aoMapIntensity=.45;m.normalScale.set(.55,.55);m.needsUpdate=true;}}finish(tier);
+ return{solids,meshes,finish,dispose(){signTexture?.dispose();signMaterial?.dispose();for(const o of meshes){o.removeFromParent();o.geometry.dispose();}materials.forEach(m=>m.dispose());Object.values(maps).forEach(kit=>Object.values(kit).forEach(t=>t.dispose()))}};
 }
 export function createWoodlandHamlets(scene,{profile,tier='low',physicalTileAt=()=>null}={}){const plan=surveyWoodlandHamlets(profile);if(!plan)return null;const root=new T.Group();root.name='Pinewatch and Willow Bay · physically linked woodland villages';scene.add(root);let active=null,current=tier,origin={x:0,z:0},closed=false;
  const pav=makePaving(plan,profile),solidPlots=plan.houses.map(q=>q.bounds);
@@ -91,7 +104,7 @@ export function createWoodlandHamlets(scene,{profile,tier='low',physicalTileAt=(
  function nearObstacles(x,z,r=12){const a=active?.arch.solids.filter(q=>inside(q,x,z,r))||[],b=residentObstacle();if(b&&inside(b,x,z,r))a.push(b);return a;}
  function nearestRoad(p){if(!active||!woodlandHamletNear(p.x,p.z,16))return null;const q=nearestWoodlandRoad(p.x,p.z);if(!q||q.distance>26)return null;const s=sample(q.x,q.z);return s?{...q,...s}:null;}
  function developmentNear(x,z,r=0){if(!woodlandHamletNear(x,z,r+2))return false;if(woodlandRoadNear(x,z,r+1.5)||solidPlots.some(b=>inside(b,x,z,r+1.15))||plan.houses.some(q=>inside(q.porch,x,z,r+1)))return true;for(const path of plan.paths){for(let i=1;i<path.points.length;i++){const a=path.points[i-1],b=path.points[i],dx=b.x-a.x,dz=b.z-a.z,t=C(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1));if(Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<path.width/2+r+1)return true;}}return false;}
- function setTier(t){current=t;if(active){for(const m of active.arch.meshes){m.castShadow=t==='high';m.receiveShadow=t!=='low';}}}
+ function setTier(t){current=t;if(active){active.arch.finish(t);for(const m of active.arch.meshes){m.castShadow=t==='high';m.receiveShadow=t!=='low';}}}
  const extended={...profile,continentalRoadNear:(x,z,r=0)=>woodlandRoadNear(x,z,r)||!!profile.continentalRoadNear?.(x,z,r),capitalDevelopmentNear:(x,z,r=0)=>developmentNear(x,z,r)||!!profile.capitalDevelopmentNear?.(x,z,r),roadAt(x,z,opts){const q=sample(x,z);return q?.kind==='road'?q:profile.roadAt?.(x,z,opts)||null;},surfaceAt(x,z,opts={}){const q=sample(x,z);if(q&&(!Number.isFinite(opts.priorY)||Math.abs(q.y-opts.priorY)<.8))return q;return profile.surfaceAt(x,z,opts);},groundMaterialAt(x,z){return sample(x,z)?.material??profile.groundMaterialAt(x,z)},placeFlight(p,c=2.6){const q=profile.placeFlight(p,c),s=sample(p.x,p.z);if(!s)return q;const y=Math.max(q.y,s.y+c);return {...q,y,height:Math.max(q.height??q.y,y)};}};
  return{root,plan,profile:extended,plotBounds:solidPlots,mapPaths:plan.roads.map(r=>r.points.map(p=>({...p,y:profile.heightAt(p.x,p.z)+.085}))),localWalks:plan.paths.map(p=>p.points),destinations:plan.destinations,bounds:WOODLAND_HAMLET_BOUNDS,sample,nearestRoad,roadNear:woodlandRoadNear,developmentNear,nearObstacles,nearestResident,residentPriority,zoneAt,update,setTier,setOrigin(x,z){origin=typeof x==='object'?x:{x,z};if(active)active.group.position.set(A.x-origin.x,0,A.z-origin.z)},get stats(){let draws=0,triangles=0;active?.group.traverseVisible(o=>{if(o.isMesh){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3}});return{loaded:!!active,houses:active?plan.houses.length:0,interiors:active?plan.houses.filter(q=>q.open).length:0,draws,triangles,roadTriangles:pav.triangles,solids:active?.arch.solids.length||0,residents:actual()?1:0}},dispose(){if(closed)return;closed=true;unload();residentKit?.dispose();Object.values(pav.geometries).forEach(g=>g.dispose());root.removeFromParent()}};
 }
