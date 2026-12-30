@@ -68,13 +68,17 @@ try{
   assert(Math.abs(diff(targetHeading,h))<3.5,'heading '+h+' target '+targetHeading);
  }
  const village=rendererStats.scene.getObjectByName('AIR actual Sylvan Riverside');assert(village&&village.children.length>0);let detailed=false;for(let i=0;i<120&&!detailed;i++){await sleep(30);step(130);village.traverse(o=>{if(o.isInstancedMesh&&o.name.includes('House_'))detailed=true});}assert(detailed,'original detailed exterior meshes loaded');
- turn(90);click('[data-menu]');click('[data-ride]');click('[data-ride-id=car]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'car');const before=state();down('w');for(let i=0;i<65&&state().x<-23072;i++)step(130);up('w');for(let i=0;i<22;i++)step(130);const driven=state();assert(driven.x>before.x+25&&driven.x<-23042&&Math.abs(driven.z+8090)<3.7,JSON.stringify({before,driven}));
+ // The expanded high street is reached physically from the original Places
+ // arrival via the already connected east junction—never a new teleport.
+ const inner=process.argv.includes('--inner');
+ turn(90);click('[data-menu]');click('[data-ride]');click('[data-ride-id=car]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'car');const before=state();down('w');for(let i=0;i<(inner?130:65)&&state().x<(inner?-23045:-23072);i++)step(130);up('w');for(let i=0;i<22;i++)step(130);const driven=state();assert(driven.x>before.x+(inner?48:25)&&driven.x<-23037&&Math.abs(driven.z+8090)<3.7,JSON.stringify({before,driven}));
  click('[data-menu]');click('[data-walk]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'walk');const walkStart=state();
- // Actual shop frontage on southern side at x=-23073, z=-8073.
- for(let tries=0;tries<22;tries++){const p=state(),dx=-23073-p.x;if(Math.abs(dx)<1.2)break;turn(dx>0?90:270);down('w');for(let j=0;j<Math.min(16,Math.max(1,Math.round(Math.abs(dx)/.36)));j++)step(130);up('w');for(let j=0;j<7;j++)step(130);}
- turn(180);down('w');for(let i=0;i<80&&state().z<-8079;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);const market=state();assert(Math.hypot(market.x+23073,market.z+8078)<3,JSON.stringify({walkStart,market}));
- // This frontage is a real shop, not a simulated portal.
- assert(!q('[data-interact]').hidden);down('e');step(130);up('e');for(let i=0;i<4;i++)step(130);assert(!q('[data-dialog]').hidden);down('Escape');step(130);up('Escape');
+ function axis(key,target){for(let tries=0;tries<75;tries++){const p=state(),d=target-p[key];if(Math.abs(d)<1.1)return;turn(key==='x'?(d>0?90:270):(d>0?180:0));down('w');for(let j=0;j<Math.min(30,Math.max(1,Math.round(Math.abs(d)/.36)));j++)step(130);up('w');for(let j=0;j<7;j++)step(130);}assert(Math.abs(state()[key]-target)<1.2,JSON.stringify({key,target,actual:state()}));}
+ if(inner){axis('x',-23040);axis('z',-8044);axis('x',-23056);axis('z',-8035.1);}else{axis('x',-23073);turn(180);down('w');for(let i=0;i<80&&state().z<-8079;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);}
+ const market=state();assert(Math.hypot(market.x+(inner?23056:23073),market.z+(inner?8035.1:8078))<3,JSON.stringify({walkStart,market}));
+ assert(!q('[data-interact]').hidden);down('e');step(130);up('e');for(let i=0;i<4;i++)step(130);assert(!q('[data-dialog]').hidden);
+ if(inner)assert(/Lunch counter/.test(q('[data-dialog]').textContent),q('[data-dialog]').textContent);
+ down('Escape');step(130);up('Escape');
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
- console.log(JSON.stringify({status:'actual public Sylvan Riverside entry / road / shop interaction PASS',test:'CPU renderer double only, no physical hardware FPS claim',arrived,before,driven,walkStart,market,reset:true,exit:true}));
+ console.log(JSON.stringify({status:'actual public Sylvan Riverside entry / road / shop interaction PASS',test:'CPU renderer double only, no physical hardware FPS claim',inner,arrived,before,driven,walkStart,market,reset:true,exit:true}));
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
