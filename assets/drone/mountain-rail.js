@@ -23,7 +23,42 @@ function tangentRows(points){let d=0;return points.map((p,i)=>{const a=points[Ma
 function lineRows(controls){const pts=[{...controls[0]}];for(let i=1;i<controls.length;i++){const a=controls[i-1],b=controls[i],n=Math.ceil(distance(a,b)/1.0);for(let j=1;j<=n;j++){const t=j/n;pts.push({x:mix(a.x,b.x,t),z:mix(a.z,b.z,t)})}}return tangentRows(pts);}
 function strip(rows,lo,hi,h=0){const tris=[];for(let i=1;i<rows.length;i++){const a=rows[i-1],b=rows[i],al=sidePoint(a,lo,h),ar=sidePoint(a,hi,h),bl=sidePoint(b,lo,h),br=sidePoint(b,hi,h);tris.push([al,bl,ar],[ar,bl,br]);}return tris}
 function triangleY(x,z,a,b,c){const ux=b.x-a.x,uz=b.z-a.z,vx=c.x-a.x,vz=c.z-a.z,D=ux*vz-uz*vx;if(Math.abs(D)<1e-8)return null;const u=((x-a.x)*vz-(z-a.z)*vx)/D,v=(ux*(z-a.z)-uz*(x-a.x))/D;return u>=-1e-6&&v>=-1e-6&&u+v<=1.000001?a.y+u*(b.y-a.y)+v*(c.y-a.y):null}
-function geom(tris){const pos=[],uv=[];for(const [a,b,c] of tris){const rows=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b];for(const p of rows){pos.push(p.x,p.y,p.z);uv.push(p.x/4,p.z/4)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g}
+// Preserve the original winding decision in double precision, then write
+// exactly the same Float32 position/UV bytes directly into owned GPU buffers.
+// Rail strips and stone fascia have fixed triangle counts; no intermediary
+// point/triangle objects or resizable JS coordinate arrays are needed.
+function railGeometryWriter(triangles){
+ const pos=new Float32Array(triangles*9),uv=new Float32Array(triangles*6);let pi=0,ui=0;
+ function vertex(x,y,z){pos[pi++]=x;pos[pi++]=y;pos[pi++]=z;uv[ui++]=x/4;uv[ui++]=z/4}
+ function tri(ax,ay,az,bx,by,bz,cx,cy,cz){
+  vertex(ax,ay,az);
+  if((bz-az)*(cx-ax)-(bx-ax)*(cz-az)>=0){vertex(bx,by,bz);vertex(cx,cy,cz)}
+  else{vertex(cx,cy,cz);vertex(bx,by,bz)}
+ }
+ function finish(){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g}
+ return{tri,finish};
+}
+function geom(tris){const w=railGeometryWriter(tris.length);for(const [a,b,c] of tris)w.tri(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);return w.finish()}
+function stripGeometry(rows,lo,hi,h=0){
+ const w=railGeometryWriter(Math.max(0,rows.length-1)*2);
+ for(let i=1;i<rows.length;i++){
+  const a=rows[i-1],b=rows[i],ay=a.y+h,by=b.y+h,
+   axl=a.x+a.dz*lo,azl=a.z-a.dx*lo,axr=a.x+a.dz*hi,azr=a.z-a.dx*hi,
+   bxl=b.x+b.dz*lo,bzl=b.z-b.dx*lo,bxr=b.x+b.dz*hi,bzr=b.z-b.dx*hi;
+  w.tri(axl,ay,azl,bxl,by,bzl,axr,ay,azr);
+  w.tri(axr,ay,azr,bxl,by,bzl,bxr,by,bzr);
+ }
+ return w.finish();
+}
+function fasciaGeometry(rows,off,top,depth){
+ const w=railGeometryWriter(Math.max(0,rows.length-1)*2);
+ for(let i=1;i<rows.length;i++){
+  const a=rows[i-1],b=rows[i],ax=a.x+a.dz*off,az=a.z-a.dx*off,bx=b.x+b.dz*off,bz=b.z-b.dx*off,ay=a.y+top,by=b.y+top;
+  w.tri(ax,ay,az,ax,ay-depth,az,bx,by,bz);
+  w.tri(bx,by,bz,ax,ay-depth,az,bx,by-depth,bz);
+ }
+ return w.finish();
+}
 function nearestSection(road,z){return road.reduce((a,b)=>Math.abs(b.z-z)<Math.abs(a.z-z)?b:a)}
 function surveyApproach({profile,roadSample,solids,road,endpoint,dir}){
  // Access approaches come from beyond the physical rail buffers, never over
@@ -100,7 +135,8 @@ export function createMountainRail(scene,opts){
  const mats=[],geos=[],textures=[],solids=[],surfaces=[];
  const chunkMetres=plan.chunkMetres||0,railChunks=[],streamRail=!!plan.streamRail,liveRailChunks=new Map();
  if(chunkMetres>0){let a=[rows[0]];for(let i=1;i<rows.length;i++){a.push(rows[i]);if(rows[i].d-a[0].d>=chunkMetres||i===rows.length-1){railChunks.push(a);a=[rows[i]]}}}else railChunks.push(rows);
- const bounds={minX:Math.min(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),maxX:Math.max(...rows.map(p=>p.x),...approaches.flatMap(a=>a.points.map(p=>p.x))),minZ:Math.min(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z))),maxZ:Math.max(...rows.map(p=>p.z),...approaches.flatMap(a=>a.points.map(p=>p.z)))};
+ const bounds={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
+ for(const list of [rows,...approaches.map(a=>a.points)])for(const p of list){bounds.minX=Math.min(bounds.minX,p.x);bounds.maxX=Math.max(bounds.maxX,p.x);bounds.minZ=Math.min(bounds.minZ,p.z);bounds.maxZ=Math.max(bounds.maxZ,p.z);}
  const mat=(color,roughness=.85,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});mats.push(m);return m};
  const concrete=mat(0x8c8d80),stone=mat(0x66675d),ballast=mat(0x888477),rail=mat(0x909a9e,.32,.72),sleeper=mat(0x51504a),paving=mat(0xc2bba9),yellow=mat(0xe0c253),blue=mat(0x214d7c,.45,.25),body=mat(0xb5bbb0,.38,.20),dark=mat(0x2d3336),glass=mat(0x4a788c,.26,.35),lamp=mat(0xf1e6be);
  // Original neutral pebble microtexture, tileable, no new texture fetch.
@@ -108,19 +144,23 @@ export function createMountainRail(scene,opts){
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const k=(y*N+x)*4,coarse=hash(Math.floor(x/3)*3,Math.floor(y/3)*3),fine=hash(x,y),crack=coarse<.12?-.22:0,shade=Math.max(.36,Math.min(.95,.58+.26*coarse+.12*fine+crack));data[k]=Math.round(255*shade);data[k+1]=Math.round(255*shade*.97);data[k+2]=Math.round(255*shade*.92);data[k+3]=255;}
  const ballastTex=new T.DataTexture(data,N,N,T.RGBAFormat);ballastTex.colorSpace=T.SRGBColorSpace;ballastTex.wrapS=ballastTex.wrapT=T.RepeatWrapping;ballastTex.magFilter=T.LinearFilter;ballastTex.minFilter=T.LinearMipmapLinearFilter;ballastTex.generateMipmaps=true;ballastTex.needsUpdate=true;ballast.map=ballastTex;textures.push(ballastTex);
  const unit=new T.BoxGeometry(1,1,1);geos.push(unit);function mesh(parent,x,y,z,w,h,d,m,name){const o=new T.Mesh(unit,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.name=name;parent.add(o);return o}
- function meshTris(tris,m,name,parent=root){const g=geom(tris);if(parent===root)geos.push(g);const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;parent.add(o);return o}
+ function meshGeometry(g,m,name,parent=root){if(parent===root)geos.push(g);const o=new T.Mesh(g,m);o.name=name;o.receiveShadow=true;parent.add(o);return o}
+ function meshTris(tris,m,name,parent=root){return meshGeometry(geom(tris),m,name,parent)}
  function batch(items,m,name,split=true,parent=root){if(!items.length)return;if(chunkMetres>0&&split&&items.length>20){const groups=new Map();for(const p of items){const k=Math.floor(p.x/chunkMetres)+','+Math.floor(p.z/chunkMetres),a=groups.get(k)||[];a.push(p);groups.set(k,a)}for(const a of groups.values())batch(a,m,name,false,parent);return;}const o=new T.InstancedMesh(unit,m,items.length),d=new T.Object3D();items.forEach((p,i)=>{d.position.set(p.x,p.y,p.z);d.scale.set(p.w,p.h,p.depth);d.rotation.set(0,p.yaw||0,0);d.updateMatrix();o.setMatrixAt(i,d.matrix)});o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();o.name=name;parent.add(o)}
- function spanBox(a,b,half,low,high,kind){const corners=[sidePoint(a,-half),sidePoint(a,half),sidePoint(b,-half),sidePoint(b,half)];return {minX:Math.min(...corners.map(p=>p.x)),maxX:Math.max(...corners.map(p=>p.x)),minZ:Math.min(...corners.map(p=>p.z)),maxZ:Math.max(...corners.map(p=>p.z)),minY:Math.min(a.y,b.y)+low,maxY:Math.max(a.y,b.y)+high,kind}}
- function fascia(rows,off,top,depth){const t=[];for(let i=1;i<rows.length;i++){const a=sidePoint(rows[i-1],off,top),b=sidePoint(rows[i],off,top),c={...a,y:a.y-depth},d={...b,y:b.y-depth};t.push([a,c,b],[b,c,d])}return t}
- if(!streamRail)for(const part of railChunks){meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
- for(const side of [-1,1])meshTris(fascia(part,side*5.45,-.07,.57),stone,'Grounded stone guideway fascia');}
+ function spanBox(a,b,half,low,high,kind){
+  const axl=a.x+a.dz*-half,axr=a.x+a.dz*half,bxl=b.x+b.dz*-half,bxr=b.x+b.dz*half,
+   azl=a.z-a.dx*-half,azr=a.z-a.dx*half,bzl=b.z-b.dx*-half,bzr=b.z-b.dx*half;
+  return {minX:Math.min(axl,axr,bxl,bxr),maxX:Math.max(axl,axr,bxl,bxr),minZ:Math.min(azl,azr,bzl,bzr),maxZ:Math.max(azl,azr,bzl,bzr),minY:Math.min(a.y,b.y)+low,maxY:Math.max(a.y,b.y)+high,kind}
+ }
+ if(!streamRail)for(const part of railChunks){meshGeometry(stripGeometry(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed');
+ for(const side of [-1,1])meshGeometry(fasciaGeometry(part,side*5.45,-.07,.57),stone,'Grounded stone guideway fascia');}
  for(let i=1;i<rows.length;i+=3){const a=rows[i-1],b=rows[Math.min(rows.length-1,i+2)];solids.push(spanBox(a,b,5.45,-.64,-.07,'Mountain rail bed'))}
  for(const lane of [-LANE,LANE]){
-  if(!streamRail)for(const part of railChunks)meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
+  if(!streamRail)for(const part of railChunks)meshGeometry(stripGeometry(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast');
   const ties=[];if(!streamRail)for(let d=.25;d<plan.length;d+=.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers');
   for(const gauge of [-.72,.72]){
-   const off=lane+gauge;if(!streamRail)for(const part of railChunks){meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
-   for(const side of [-1,1])meshTris(fascia(part,off+side*.055,.232,.115),rail,'Running rail web');}
+   const off=lane+gauge;if(!streamRail)for(const part of railChunks){meshGeometry(stripGeometry(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail');
+   for(const side of [-1,1])meshGeometry(fasciaGeometry(part,off+side*.055,.232,.115),rail,'Running rail web');}
   }
   for(const end of [rows[0],rows.at(-1)]){const q=sidePoint(end,lane),b=mesh(root,q.x,q.y+.65,q.z,.46,1.10,2.30,rail,'Terminal buffer stop');b.rotation.y=Math.atan2(-end.dz,end.dx);solids.push(box(q.x,q.y+.65,q.z,Math.abs(end.dx)*.46+Math.abs(end.dz)*2.30,1.10,Math.abs(end.dz)*.46+Math.abs(end.dx)*2.30,'Rail buffer stop'))}
  }
@@ -132,18 +172,18 @@ export function createMountainRail(scene,opts){
  if(streamRail){let k=0;for(const p of piers){while(k+1<chunkMeta.length&&Math.hypot(p.x-chunkMeta[k+1].x,p.z-chunkMeta[k+1].z)<Math.hypot(p.x-chunkMeta[k].x,p.z-chunkMeta[k].z))k++;chunkMeta[k].piers.push(p)}}
  let builtRailChunks=0,removedRailChunks=0,lastChunkKey='';
  function loadRailChunk(c){const g=new T.Group();g.name='Streamed railway physical chunk '+c.i;root.add(g);const part=c.r;
-  meshTris(strip(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed',g);
-  for(const sign of [-1,1])meshTris(fascia(part,sign*5.45,-.07,.57),stone,'Grounded stone guideway fascia',g);
-  for(const lane of [-LANE,LANE]){meshTris(strip(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast',g);
+  meshGeometry(stripGeometry(part,-5.45,5.45,-.07),concrete,'Continuous actual mountain rail bed',g);
+  for(const sign of [-1,1])meshGeometry(fasciaGeometry(part,sign*5.45,-.07,.57),stone,'Grounded stone guideway fascia',g);
+  for(const lane of [-LANE,LANE]){meshGeometry(stripGeometry(part,lane-1.42,lane+1.42,.015),ballast,'Curved gravel ballast',g);
    const ties=[];for(let i=Math.max(0,Math.ceil((part[0].d-.25)/.62)),d=.25+i*.62;d<part.at(-1).d;d=.25+(++i)*.62){const p=sampleRows(rows,d),q=sidePoint(p,lane,.075);ties.push({...q,w:.19,h:.12,depth:2.23,yaw:Math.atan2(-p.dz,p.dx)})}batch(ties,sleeper,'Curved rail sleepers',false,g);
-   for(const gauge of [-.72,.72]){const off=lane+gauge;meshTris(strip(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail',g);for(const sign of [-1,1])meshTris(fascia(part,off+sign*.055,.232,.115),rail,'Running rail web',g)}
+   for(const gauge of [-.72,.72]){const off=lane+gauge;meshGeometry(stripGeometry(part,off-.055,off+.055,.232),rail,'Actual continuous curved running rail',g);for(const sign of [-1,1])meshGeometry(fasciaGeometry(part,off+sign*.055,.232,.115),rail,'Running rail web',g)}
   }batch(c.piers,stone,'Actual ground-supported mountain railway piers',false,g);liveRailChunks.set(c.i,g);builtRailChunks++;
  }
  function dropRailChunk(id){const g=liveRailChunks.get(id);if(!g)return;g.removeFromParent();g.traverse(o=>{if(o.geometry&&o.geometry!==unit)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()});liveRailChunks.delete(id);removedRailChunks++}
  function streamAt(p){if(!streamRail||!p)return;const k=Math.floor(p.x/160)+','+Math.floor(p.z/160);if(k===lastChunkKey)return;lastChunkKey=k;const want=new Set();for(const c of chunkMeta)if(Math.hypot(c.x-p.x,c.z-p.z)<1700)want.add(c.i);for(const id of liveRailChunks.keys())if(!want.has(id))dropRailChunk(id);for(const id of want)if(!liveRailChunks.has(id))loadRailChunk(chunkMeta[id]);}
 
  function platformRows(i){const sub=i?rows.filter(p=>p.d>=plan.length-28):rows.filter(p=>p.d<=28),p=i?rows.at(-1):rows[0],extra={...p,x:p.x+p.dx*(i?3.7:-3.7),z:p.z+p.dz*(i?3.7:-3.7)};return i?[...sub,extra]:[extra,...sub]}
- for(const s of stations){const pr=platformRows(s.index),tri=strip(pr,-PLAT,PLAT,.91);meshTris(tri,paving,'Mountain station physical island');surfaces.push({triangles:tri,kind:'regional rail platform'});for(const side of [-1,1]){meshTris(fascia(pr,side*PLAT,.91,.48),stone,'Physical platform fascia');meshTris(strip(pr,side*(PLAT-.18)-.055,side*(PLAT-.18)+.055,.925),yellow,'Platform tactile warning edge')}
+ for(const s of stations){const pr=platformRows(s.index),tri=strip(pr,-PLAT,PLAT,.91);meshTris(tri,paving,'Mountain station physical island');surfaces.push({triangles:tri,kind:'regional rail platform'});for(const side of [-1,1]){meshGeometry(fasciaGeometry(pr,side*PLAT,.91,.48),stone,'Physical platform fascia');meshGeometry(stripGeometry(pr,side*(PLAT-.18)-.055,side*(PLAT-.18)+.055,.925),yellow,'Platform tactile warning edge')}
   const c={...s,y:s.platformY};for(const along of [-9,9]){
    const p={...c,x:c.x+c.dx*along,z:c.z+c.dz*along},q=sidePoint(p,-1.34,1.55);solids.push(box(q.x,q.y,q.z,.20,3.1,.20,'Station canopy column'));
   }
@@ -152,7 +192,7 @@ export function createMountainRail(scene,opts){
   const stationVisual=createRegionalStationArchitecture(s,plan);root.add(stationVisual.root);mats.push(...stationVisual.materials);geos.push(...stationVisual.geometries);textures.push(...stationVisual.textures);
  }
  for(const a of approaches){meshTris(a.triangles,paving,'Physical mountain station approach');surfaces.push(a);
-  for(const side of [-1,1])meshTris(fascia(a.points,side*1.10,0,.25),stone,'Ramp stone edge');
+  for(const side of [-1,1])meshGeometry(fasciaGeometry(a.points,side*1.10,0,.25),stone,'Ramp stone edge');
   const props=[];for(let i=3;i<a.points.length-2;i+=5){const p=a.points[i],ground=opts.profile.heightAt(p.x,p.z)-.12,h=p.y-.24-ground;if(h>.1){props.push({x:p.x,y:ground+h/2,z:p.z,w:.35,h,depth:.35});solids.push(box(p.x,ground+h/2,p.z,.35,h,.35,'Actual ramp support'))}}batch(props,stone,'Mountain pedestrian ramp supports');
  }
  const cabGeo=new RoundedBoxGeometry(.24,1.55,WIDTH,2,.10),roofGeo=new RoundedBoxGeometry(LENGTH-.12,.20,WIDTH+.06,2,.086);geos.push(cabGeo,roofGeo);

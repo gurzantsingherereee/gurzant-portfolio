@@ -2,6 +2,7 @@
 // No world teleport: endpoints are distinct physical station platforms.
 import * as T from 'three';
 import {createMountainRail} from './mountain-rail.js';
+import {createColliderQuery} from './spatial-colliders.js';
 const STEP=3,HALF=5.65,MAX_GRADE=.045,PLATFORM=.91,DWELL=7;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 function rowsOf(points){let d=0;return points.map((p,i)=>{const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=dist(a,b)||1;if(i)d+=dist(p,points[i-1]);return {...p,d,dx:(b.x-a.x)/l,dz:(b.z-a.z)/l};});}
@@ -23,9 +24,42 @@ function walk({profile,roadSample,existing,occupied,controls,startY,endY,allowSt
  points[0].y=startY;points.at(-1).y=endY;for(let i=points.length-2;i>0;i--)points[i].y=Math.max(points[i].y,points[i+1].y-(points[i+1].d-points[i].d)*.19);for(let i=1;i<points.length-1;i++)points[i].y=Math.max(points[i].y,points[i-1].y-(points[i].d-points[i-1].d)*.19);
  if(points.some((p,i)=>i&&Math.abs(p.y-points[i-1].y)>.19*(p.d-points[i-1].d)+.025))return fail('walk grade',{startY,endY,length});return{points,triangles:strip(points,1.1),start:points[0],end:points.at(-1),length,kind:'regional rail approach'};
 }
-export function planWestRidgeRail({profile,roadSample,existingShuttle:existing,westCorridor:road,westMarket:market,nearObstacles=()=>[],solidBounds=[],debug}={}){
+// Immutable survey-only broad phase. Do not use this index for the moving
+// obstacle callback: only the original two static bounds groups are indexed.
+const contacts=(b,x,z,r)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
+function staticSurvey(bounds){
+ // Out-of-range, degenerate/inverted and unbounded data stay on the
+ // original predicate path. Actual world coordinates fit well inside this
+ // limit; it also bounds the existing grid's integer cell loops.
+ const ordinary=[],fallback=[],limit=1e9,ext={minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity};
+ for(const b of bounds){
+  if(!b)return (x,z,r)=>bounds.some(q=>contacts(q,x,z,r));
+  if(![b.minX,b.maxX,b.minZ,b.maxZ].every(v=>Number.isFinite(v)&&Math.abs(v)<=limit)||b.minX>b.maxX||b.minZ>b.maxZ){fallback.push(b);continue;}
+  ordinary.push(b);ext.minX=Math.min(ext.minX,b.minX);ext.maxX=Math.max(ext.maxX,b.maxX);ext.minZ=Math.min(ext.minZ,b.minZ);ext.maxZ=Math.max(ext.maxZ,b.maxZ);
+ }
+ const index=ordinary.length>=64?createColliderQuery({cell:16}):null;index?.sync(ordinary);
+ return (x,z,r)=>{
+  if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(r)||r<0||Math.max(Math.abs(x),Math.abs(z),r)>limit)return bounds.some(b=>contacts(b,x,z,r));
+  // The capital and market have separate envelopes, not a single AABB
+  // that unnecessarily spans kilometres of clear country track.
+  if(ordinary.length&&contacts(ext,x,z,r)){
+   // Conservative broad-phase padding covers rearranged floating point
+   // additions at exact contacts; the original inclusive test is final.
+   const pad=r+Math.max(1e-7,4*Number.EPSILON*(Math.abs(x)+Math.abs(z)+r));
+   if((index?index.near(x,z,pad):ordinary).some(b=>contacts(b,x,z,r)))return true;
+  }
+  return fallback.some(b=>contacts(b,x,z,r));
+ };
+}
+export function createWestRidgeOccupied(solidBounds,marketBounds,nearObstacles=()=>[],indexed=true){
+ const dynamic=(x,z,r)=>nearObstacles(x,z,r).some(b=>contacts(b,x,z,r));
+ if(!indexed){const local=[...solidBounds,...marketBounds];return (x,z,r)=>local.some(b=>contacts(b,x,z,r))||dynamic(x,z,r);}
+ const capital=staticSurvey(solidBounds),market=staticSurvey(marketBounds);
+ return (x,z,r)=>capital(x,z,r)||market(x,z,r)||dynamic(x,z,r);
+}
+export function planWestRidgeRail({profile,roadSample,existingShuttle:existing,westCorridor:road,westMarket:market,nearObstacles=()=>[],solidBounds=[],debug,indexedSolids=true}={}){
  const old=existing?.stations.find(s=>s.id==='rail-north-ridge-road');if(!old||!road||!market||!profile)return null;
- const local=[...solidBounds,...market.solids],occupied=(x,z,r)=>local.some(b=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r)||nearObstacles(x,z,r).some(b=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r);
+ const occupied=createWestRidgeOccupied(solidBounds,market.solids,nearObstacles,indexedSolids);
  const start={x:-155,z:-2650},offset=130,rows=alignment(road,start,offset),length=rows.at(-1).d;
  const fail=(reason,p)=>{debug?.push({reason,...p});return null;};
  let probes=0,maxGrade=0,maxSupport=0,maxCurvature=0,minClear=Infinity;
