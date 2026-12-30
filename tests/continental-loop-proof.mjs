@@ -52,9 +52,10 @@ while(now<260&&target<targets.length){
  const yaw=Math.atan2(-(q.x-s.x),-(q.z-s.z)),angle=Math.atan2(Math.sin(yaw-s.yaw),Math.cos(yaw-s.yaw)),old={x:s.x,z:s.z};
  const closeTurn=target>targets.length-highway.sections.filter(p=>p.z<loop.center.z-6&&p.z>-1198).length-17&&target<targets.length-highway.sections.filter(p=>p.z<loop.center.z-6&&p.z>-1198).length+3;
  let throttle=closeTurn?(s.groundSpeed>3.4?-.25:.42):Math.abs(angle)>.30?.45:1;
- advanceGroundRide(s,{forward:throttle,turn:Math.max(-1,Math.min(1,angle*2.8))},1/60,{mode:'car',surfaceAt,nearestRoad:p=>highway.nearestRoad(p),now});now+=1/60;distance+=Math.hypot(s.x-old.x,s.z-old.z);maxX=Math.max(maxX,s.x);if(s.rideCollision)collisions++;
+ advanceGroundRide(s,{forward:throttle,turn:Math.max(-1,Math.min(1,angle*2.8))},1/60,{mode:'car',surfaceAt,nearestRoad:p=>highway.nearestRoad(p),staticBoxes:highway.nearObstacles(s.x,s.z,18),now});now+=1/60;distance+=Math.hypot(s.x-old.x,s.z-old.z);maxX=Math.max(maxX,s.x);if(s.rideCollision)collisions++;
 }
 assert(target>targets.length-2&&s.z<-1190&&s.x<-99&&maxX>25,'car did not complete full connected circuit: '+JSON.stringify({s,target,total:targets.length,now,collisions,distance,maxX}));
 assert.equal(collisions,0);
 console.log(JSON.stringify({status:'PASS',loop:loop.stats,connector:highway.stats.length,roadMatches,samples,minClearance:clearance,obstacleCount,actualCar:{seconds:now,z:s.z,x:s.x,distance,collisions,maxX,target,total:targets.length},stream:stream.stats},null,2));
+const roadside=highway.nearObstacles(-50,-1050,500);assert(roadside.length>=50&&highway.stats.finish.draws<=6);for(const b of roadside)for(const x of [b.minX,(b.minX+b.maxX)/2,b.maxX])for(const z of [b.minZ,(b.minZ+b.maxZ)/2,b.maxZ])assert(!highway.sample(x,z),'roadside prop footprint enters road '+b.id);console.log(JSON.stringify({roadside:highway.stats.finish,footprintChecks:roadside.length*9}));
 stream.dispose();highway.dispose();original.dispose();

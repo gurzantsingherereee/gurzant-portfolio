@@ -1,0 +1,65 @@
+[
+  {
+    "asset": "grass_path_3",
+    "kind": "Diffuse",
+    "size": 646551,
+    "md5": "c4a7eb198fdc7773e56abd8b640a98c8",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_3/grass_path_3_diff_1k.jpg"
+  },
+  {
+    "asset": "grass_path_3",
+    "kind": "nor_gl",
+    "size": 829401,
+    "md5": "f02d1a46aa4da024741e00deac01e7d8",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_3/grass_path_3_nor_gl_1k.jpg"
+  },
+  {
+    "asset": "grass_path_3",
+    "kind": "arm",
+    "size": 347886,
+    "md5": "2614087cb51c9f2f643c048f4cf51d3a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_3/grass_path_3_arm_1k.jpg"
+  },
+  {
+    "asset": "rocks_ground_02",
+    "kind": "Diffuse",
+    "size": 881510,
+    "md5": "e13bff613fb440add6d9502b2be35901",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_02/rocks_ground_02_col_1k.jpg"
+  },
+  {
+    "asset": "rocks_ground_02",
+    "kind": "nor_gl",
+    "size": 1466816,
+    "md5": "c9858a7f2d625ee40f30ddd9a7ca714a",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_02/rocks_ground_02_nor_gl_1k.jpg"
+  },
+  {
+    "asset": "rocks_ground_02",
+    "kind": "arm",
+    "size": 278244,
+    "md5": "266c0cf01c51817a2cd89c0c1c67caef",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocks_ground_02/rocks_ground_02_arm_1k.jpg"
+  },
+  {
+    "asset": "gravel_ground_01",
+    "kind": "Diffuse",
+    "size": 954257,
+    "md5": "ee99ef89fb50cfeb198db369bb7151f0",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_diff_1k.jpg"
+  },
+  {
+    "asset": "gravel_ground_01",
+    "kind": "nor_gl",
+    "size": 1314248,
+    "md5": "8a54072ce38665da29081d57dc10cb69",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_nor_gl_1k.jpg"
+  },
+  {
+    "asset": "gravel_ground_01",
+    "kind": "arm",
+    "size": 151288,
+    "md5": "1d4ee24a4dc226c24a2e8b5701c31797",
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_ground_01/gravel_ground_01_arm_1k.jpg"
+  }
+]

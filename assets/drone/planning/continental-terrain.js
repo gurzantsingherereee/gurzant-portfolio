@@ -4,8 +4,10 @@
 import * as T from 'three';
 import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
+import {mountainForestWeight,mountainForestSlopeSafe,mountainForestClear,scenicCrownGeometry,createMountainForestAssets} from '../mountain-forest-detail.js';
 import {createGroundPBR} from '../ground-materials.js';
 import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-material.js';
+import {mountainCorridorRelief,mountainRockStyle,inMountainDetail,mountainDetailTile,MOUNTAIN_DETAIL_CELL} from '../mountain-corridor-relief.js';
 import {desertMesaHeight,desertRockTone} from '../desert-relief.js';
 import {sculptCoralCoast,coralCoastDepth} from '../coral-coast-geography.js';
 import {createCoralShoreSpray} from '../coral-shore-spray.js';
@@ -55,9 +57,9 @@ function gridCell(extras,q,step=CELL){let lo=Math.floor(q/step)*step,hi=lo+step;
 /** Preserve the exact original city query semantics and data objects. Outside
  * the city, heightAt follows the same fixed 14m triangulation as near render
  * tiles, not an unrelated invisible physics plane. Distant LOD has skirts. */
-export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true}={}){
+export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true,mountainDetail=true}={}){
  if(!base?.heightAt||!base?.waterAt)throw new TypeError('existing capital terrain profile is required');
- const cache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
+ const cache=new Map(),detailCache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
  // Existing geography contains a discontinuous analytical sea bank beyond
  // the old gameplay boundary. The existing renderer already triangulates it.
  // Use that exact outer grid beyond the old playable area, preserving every authored city
@@ -88,16 +90,33 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   }else v=raw(x,z);
   if(cache.size>=16000)cache.clear();cache.set(k,v);return v;
  }
- function surfaceSample(x,z){
+ function gridSample(x,z,step,source){
   if(inCapitalTerrain(x,z))return vertex(x,z);
-  const [x0,x1]=gridCell(capitalSampler?.xs,x),[z0,z1]=gridCell(capitalSampler?.zs,z),u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0);
-  const a=vertex(x0,z0);if(Math.abs(u)<1e-9&&Math.abs(v)<1e-9)return a;
-  const b=vertex(x1,z0),c=vertex(x0,z1),d=vertex(x1,z1);
+  const [x0,x1]=gridCell(capitalSampler?.xs,x,step),[z0,z1]=gridCell(capitalSampler?.zs,z,step),u=(x-x0)/(x1-x0),v=(z-z0)/(z1-z0);
+  const a=source(x0,z0);if(Math.abs(u)<1e-9&&Math.abs(v)<1e-9)return a;
+  const b=source(x1,z0),c=source(x0,z1),d=source(x1,z1);
   const pick=(f)=>triangleBlend(a[f],b[f],c[f],d[f],u,v),selected=u<.5?(v<.5?a:c):(v<.5?b:d);
   const metric=pick('distance'),height=pick('height'),level=pick('level'),wet=height<level;
   // Mesh shoreline uses the same interpolated bed-to-level comparison.
   const distance=Math.abs(metric)*(wet?-1:1);
   return {...selected,height,level,distance,kind:wet?selected.kind||[a,b,c,d].find(q=>q.kind)?.kind||'sea':null};
+ }
+ const coarseSample=(x,z)=>gridSample(x,z,CELL,vertex);
+ function detailVertex(x,z){
+  const k=key(x,z);if(detailCache.has(k))return detailCache.get(k);
+  const b=coarseSample(x,z),uplift=mountainCorridorRelief(x,z,b);
+  // Never modify water/signed shore distances. Forest grows only on the
+  // lower talus where slope-aware placement permits it.
+  const rel=uplift>0?{...b,height:b.height+uplift,mountainRelief:uplift,biome:uplift>34?'mountain':uplift>3?'forest':b.biome}:b;
+  if(detailCache.size>18000)detailCache.clear();detailCache.set(k,rel);return rel;
+ }
+ function surfaceSample(x,z){
+  const coarse=coarseSample(x,z);
+  if(!mountainDetail||!inMountainDetail(x,z)||inCapitalTerrain(x,z)||(x>=-185&&z>=-1360))return coarse;
+  const fine=gridSample(x,z,MOUNTAIN_DETAIL_CELL,detailVertex);
+  // Preserve exact old grade/wet semantics on the original access.
+  if(!fine.mountainRelief&&Math.abs(fine.height-coarse.height)<.001)return coarse;
+  return {...fine,level:coarse.level,distance:coarse.distance,kind:coarse.kind};
  }
  function heightAt(x,z){return inCapitalTerrain(x,z)?capitalHeight(x,z):surfaceSample(x,z).height;}
  function waterAt(x,z,radius=0){
@@ -129,12 +148,14 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   naturalHeightAt:(x,z)=>inCapitalTerrain(x,z)?base.naturalHeightAt?.(x,z)??base.heightAt(x,z):heightAt(x,z),
   playableBounds:CONTINENT_BOUNDS,capitalPlayableBounds:base.playableBounds,continental:true,
   continentSample:surfaceSample,continentVertex:vertex,continentGeography:geography,
+  mountainDetailTile:r=>mountainDetail&&mountainDetailTile(r),
   continentAxes(min,max,stride,axis){const extras=axis==='x'?capitalSampler?.xs:capitalSampler?.zs;return [...new Set([...axes(min,max,stride),...(extras||[]).filter(v=>v>min&&v<max)])].sort((a,b)=>a-b);},
-  clearContinentCache(){cache.clear()},
+  clearContinentCache(){cache.clear();detailCache.clear()},
   get continentalCacheSize(){return cache.size;}};
 }
 const palette={desert:0xd7af77,grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
 function landColor(s,x,z){
+ if(s.mountainRelief>2){const t=mountainRockStyle(x,z,s.height,s.mountainRelief),stone=new T.Color('#777b79').lerp(new T.Color('#aaa497'),t.stratum*.7),lichen=new T.Color('#73845b').lerp(new T.Color('#989678'),t.grain*.66);return lichen.lerp(stone,t.rock).multiplyScalar(.91+t.grain*.16);}
  if(s.coastStyle==='cliff'){const stripe=.5+.5*Math.sin(s.height*.66+noise(x,z,48,663)*2.4);return new T.Color('#969286').lerp(new T.Color('#d3c8ac'),stripe*.70).multiplyScalar(.9+noise(x,z,43,662)*.22);}
  if(s.coastStyle==='canopy')return new T.Color('#668345').lerp(new T.Color('#98a765'),noise(x,z,45,711)*.75);
  if(s.coastStyle==='sand')return new T.Color('#e6cf9d').lerp(new T.Color('#cdb386'),noise(x,z,27,412)*.25);
@@ -162,7 +183,7 @@ const validRect=r=>r.maxX>r.minX&&r.maxZ>r.minZ;
 const capitalTile=(i,j)=>i>=-3&&i<3&&j>=-3&&j<3;
 function axes(min,max,stride){const a=[min];for(let v=(Math.floor(min/stride)+1)*stride;v<max-1e-8;v+=stride)a.push(v);if(max>min)a.push(max);return a;}
 function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=false}={}){
- const r=rect??tileRect(i,j),xs=visualOnly?axes(r.minX,r.maxX,CELL*lod):profile.continentAxes?.(r.minX,r.maxX,CELL*lod,'x')??axes(r.minX,r.maxX,CELL*lod),zs=visualOnly?axes(r.minZ,r.maxZ,CELL*lod):profile.continentAxes?.(r.minZ,r.maxZ,CELL*lod,'z')??axes(r.minZ,r.maxZ,CELL*lod),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
+ const r=rect??tileRect(i,j),stride=(!visualOnly&&profile.mountainDetailTile?.(r)?MOUNTAIN_DETAIL_CELL:CELL)*lod,xs=visualOnly?axes(r.minX,r.maxX,stride):profile.continentAxes?.(r.minX,r.maxX,stride,'x')??axes(r.minX,r.maxX,stride),zs=visualOnly?axes(r.minZ,r.maxZ,stride):profile.continentAxes?.(r.minZ,r.maxZ,stride,'z')??axes(r.minZ,r.maxZ,stride),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
  const pos=[],colors=[],styles=[],ind=[],points=[],water=[],depth=[],root=new T.Group();root.name=visualOnly?`Continental aerial horizon strip ${i}`:`Continental physical tile ${i},${j} L${lod}`;
  for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);styles.push(s.coastStyle==='cliff'?1:0,s.coastStyle==='sand'?1:0,s.coastStyle==='canopy'?1:0);points.push({...s,x,z});}
  function emitWater(tri){const wet=clip(tri,p=>p.level-p.height);if(wet.length<3)return;// Existing city ocean covers the inner square at SEA. Preserve only
@@ -211,10 +232,19 @@ function treeSites(tile,profile){
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
   if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
   const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='desert'||s.biome==='coast'||s.height>1000)continue;
-  const coastalCanopy=s.coastStyle==='canopy',density=coastalCanopy?1.2:s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster))continue;
-  const v=hash(gix,giz,68),kind=coastalCanopy?'broadleaf':s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
-  const scale=(.65+Math.pow(hash(gix,giz,98),.8)*.80)*(coastalCanopy?1.25:1),angle=hash(gix,giz,44)*Math.PI*2;
+  const coastalCanopy=s.coastStyle==='canopy',scenic=mountainForestWeight(x,z),density=coastalCanopy?1.2:scenic>.05?(.25+1.10*scenic):s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster)||scenic>.05&&!mountainForestSlopeSafe(profile,x,z))continue;
+  const v=hash(gix,giz,68),kind=coastalCanopy?'broadleaf':scenic>.05?(v<.40?'pine':v<.68?'fir':'broadleaf'):s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
+  const scale=(.65+Math.pow(hash(gix,giz,98),.8)*.80)*(coastalCanopy?1.25:scenic>.05?1.15:1),angle=hash(gix,giz,44)*Math.PI*2;
   out.push({id:`${gix}:${giz}`,x,z,y:s.height,kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
+  // Local second slot on actual dry surveyed valley floor. Far LOD uses
+  // the same cell and never invents different trunk coordinates.
+  if(scenic>.28&&hash(gix,giz,698)<scenic*.83){
+   const xx=(gix+.18+hash(gix,giz,698)*.14)*TREE_CELL,zz=(giz+.70+hash(gix,giz,699)*.15)*TREE_CELL;
+   if(xx>=r.minX&&xx<r.maxX&&zz>=r.minZ&&zz<r.maxZ&&Math.hypot(xx-x,zz-z)>3.0&&mountainForestClear(profile,xx,zz,3.3)){
+    const q=profile.continentSample(xx,zz),a=hash(gix,giz,701),sk=a<.44?'pine':a<.71?'fir':'broadleaf',sc=.80+hash(gix,giz,702)*.55;
+    out.push({id:gix+':'+giz+':mountain',x:xx,z:zz,y:q.height,kind:sk,scale:sc,angle:a*Math.PI*2,radius:.34*sc,height:FOREST_PLANT_DIMENSIONS[sk].height*sc});
+   }
+  }
   // Dense coastal canopy uses a deterministic second broadleaf slot only in
   // actual local wooded crowns. The normal forest LOD and collision budget
   // still select the identical physical trunks, no full-country density rise.
@@ -237,9 +267,11 @@ function createRegionalForest(root){
    const mesh=new T.InstancedMesh(geo,part==='wood'?wood:leaf,capacity);mesh.name=`Continental forest ${kind} ${lod} ${part}`;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(mesh);batches.push({mesh,kind,lod,part});
   }
  }}
+ const crowns=TREE_KINDS.map(kind=>{const g=scenicCrownGeometry(kind),mesh=new T.InstancedMesh(g,leaf,DETAIL_BUDGET.high.near+DETAIL_BUDGET.high.mid);mesh.name='Northern approach layered '+kind+' crown';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;group.add(mesh);return {kind,mesh}});
+ const mountainAssets=createMountainForestAssets(group);
  const dummy=new T.Object3D(),tint=new T.Color();let signature='',visibleIds=new Set(),stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0,shadowTriangles:0,shadowDraws:0};
  function update(tiles,p,profile,tier,originX,originZ,epoch){
-  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch].join(':');if(signature===nextSignature)return;signature=nextSignature;
+  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;
   const list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<qual.radius)list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
   const selected={near:[],mid:[],far:[],under:[]};for(const {s,d} of list){
    if(!aerial&&d<27&&selected.near.length<qual.near)selected.near.push(s);else if(!aerial&&d<76&&selected.mid.length<qual.mid)selected.mid.push(s);else if(selected.far.length<qual.far){
@@ -247,12 +279,13 @@ function createRegionalForest(root){
     const [ix,iz]=s.id.split(':').map(Number);if(d<105||d<250&&hash(ix,iz,841)>.54||d>=250&&hash(ix,iz,841)>.83)selected.far.push(s);
    }
   }
-  if(!aerial&&['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)){
-   const r=25,step=4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
-    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)||hash(ix,iz,52)>.82)continue;
+  if(!aerial&&(['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||mountainForestWeight(p.x,p.z)>.08)){
+   const r=25,step=mountainForestWeight(p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||mountainForestWeight(x,z)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
     selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
+  const used=mountainAssets.update(selected.under,p,profile,tier,originX,originZ,height);if(used.size)selected.under=selected.under.filter(s=>!used.has(s.id));
   visibleIds=new Set([...selected.near,...selected.mid,...selected.far].map(s=>s.id));
   let tris=0,draws=0,shadowTriangles=0,shadowDraws=0;for(const b of batches){if(b.lod==='far')b.mesh.geometry=prototypes.get(b.kind)[aerial?'farAerial':'far'].leaf;
    let n=0;for(const s of selected[b.lod]){if(s.kind!==b.kind)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=b.lod==='far'&&!aerial?Math.atan2(p.x-s.x,p.z-s.z):s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);
@@ -264,9 +297,12 @@ function createRegionalForest(root){
    b.mesh.castShadow=tier==='high'&&b.lod==='near';b.mesh.receiveShadow=tier!=='low'&&b.lod==='near';
    if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;const count=n*(b.mesh.geometry.index?.count??b.mesh.geometry.attributes.position.count)/3;tris+=count;if(b.mesh.castShadow){shadowTriangles+=count;shadowDraws++;}}
   }
-  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0),triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length,shadowTriangles,shadowDraws};
+  for(const b of crowns){let n=0;for(const s of [...selected.near,...selected.mid]){if(s.kind!==b.kind||mountainForestWeight(s.x,s.z)<.08)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);b.mesh.setColorAt(n,new T.Color(.96,1,.93));n++;}
+   b.mesh.count=n;b.mesh.visible=n>0;b.mesh.castShadow=tier==='high';b.mesh.receiveShadow=tier!=='low';if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*b.mesh.geometry.attributes.position.count/3;if(b.mesh.castShadow){shadowDraws++;shadowTriangles+=n*b.mesh.geometry.attributes.position.count/3;}}}
+  const detail=mountainAssets.stats;tris+=detail.fernTriangles+detail.floorTriangles;draws+=detail.draws;
+  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0)+detail.ferns,triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length+detail.ferns,shadowTriangles,shadowDraws,mountain:detail};
  }
- return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
+ return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;mountainAssets.hide();visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){mountainAssets.dispose();for(const b of crowns){b.mesh.dispose();b.mesh.geometry.dispose();}group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
 }
 function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dispose();tile.water?.geometry.dispose();}
 /** Chunk stream for the existing scene. The current and next-nearest tile are
@@ -306,7 +342,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   // Three's StandardMaterial inherits the scene's actual PMREM/HDRI map.
   // Low uses only albedo and vertex biome/noise colour; medium/high activate
   // normal and packed ARM without allocating extra geometries or passes.
-  groundPBR=createGroundPBR({tier:current,geometryTileMetres:40});groundPBR.bind(groundMat);
+  groundPBR=createGroundPBR({tier:current,geometryTileMetres:40,photo:true});groundPBR.bind(groundMat);
   groundMat.name='AIR continental turf: procedural albedo + tiered normal/roughness/AO';
   groundMat.userData.pbr={source:'Original deterministic soil/turf',tileMetres:8,aoChannel:'R',roughnessChannel:'G',normal:'tangent-space',environment:'inherited scene PMREM/HDRI when enabled'};
  }}

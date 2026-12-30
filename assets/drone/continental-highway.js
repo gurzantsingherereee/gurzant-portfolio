@@ -6,6 +6,7 @@ import { MOUNTAIN_ROADS, mountainRoadHit } from './planning/mountain-geography.j
 import { ORGANIC_CITY } from './planning/organic-plan.js';
 import { grassMeshHeight } from './grass-detail.js';
 import {createContinentalLoop} from './continental-loop.js';
+import {createNorthernRoadFinish} from './northern-road-finish.js';
 const W=6, MAX_GRADE=.105, ROAD_ID='continental-north-connector';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -144,7 +145,8 @@ export function createContinentalHighway(scene,{terrain,groundMesh=null,material
  }
  if(changes.length){pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere()}}
  const loop=createContinentalLoop(scene,plan,{material:roadMat});
- const stats={loop:loop?.stats??null,length:plan.length,vertices:mesh.geometry.attributes.position.count,triangles:asphalt.length,terrainChangedVertices:changes.length,maxGrade:Math.max(...sections.slice(1).map((p,i)=>Math.abs(p.y-sections[i].y)/(p.d-sections[i].d))),end:{x:plan.last.x,z:plan.last.z,y:plan.last.y},junction:plan.joint};
+ const finish=createNorthernRoadFinish(plan,loop);root.add(finish.root);
+ const stats={finish:finish.stats,loop:loop?.stats??null,length:plan.length,vertices:mesh.geometry.attributes.position.count,triangles:asphalt.length,terrainChangedVertices:changes.length,maxGrade:Math.max(...sections.slice(1).map((p,i)=>Math.abs(p.y-sections[i].y)/(p.d-sections[i].d))),end:{x:plan.last.x,z:plan.last.z,y:plan.last.y},junction:plan.joint};
  // Old surveyed tree and fern positions are retained horizontally. Re-seat
  // roots and physical boxes to actual cut/fill mesh, never leave floating trees.
  function regradeForest(model){
@@ -158,5 +160,5 @@ export function createContinentalHighway(scene,{terrain,groundMesh=null,material
   }
   model.forestVegetation?.regrade?.(yAt,accept);if(loop?.signage&&model.colliders&&!model.colliders.some(b=>b.id===loop.signage.id))model.colliders.push(loop.signage);stats.regradedForestRoots=changed;return changed;
  }
- return {...plan,...(loop?{profile:loop.profile,sample:loop.sample,nearestRoad:loop.nearestRoad,roadNear:loop.roadNear}:{}),root,mesh,stats,regradeForest,loop,loopSections:loop?.sections||[],mapPaths:[plan.sections,...(loop?[loop.sections]:[])],dispose(){loop?.dispose();if(pos&&changes.length){for(const [i,y] of changes)pos.setY(i,y);pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere()}root.removeFromParent();for(const o of root.children)o.geometry.dispose();white.dispose();yellow.dispose();if(ownMat)roadMat.dispose()}};
+ return {...plan,...(loop?{profile:loop.profile,sample:loop.sample,nearestRoad:loop.nearestRoad,roadNear:loop.roadNear}:{}),root,mesh,stats,regradeForest,finish,nearObstacles:finish.nearObstacles,loop,loopSections:loop?.sections||[],mapPaths:[plan.sections,...(loop?[loop.sections]:[])],dispose(){finish.dispose();loop?.dispose();if(pos&&changes.length){for(const [i,y] of changes)pos.setY(i,y);pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere()}root.removeFromParent();for(const o of root.children)o.geometry.dispose();white.dispose();yellow.dispose();if(ownMat)roadMat.dispose()}};
 }

@@ -2,6 +2,7 @@
 // mesh's biome vertex colours remain authoritative, including shore and dirt.
 // No external image, added geometry, draw calls, or guessed terrain height.
 import * as T from 'three';
+import {createPhotographicGround} from './ground-photo.js';
 const N=256,TILE_METRES=8;
 const mod=(x,n)=>(x%n+n)%n,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 function hash(x,y,seed=0){let n=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(seed,1274126177);n=Math.imul(n^(n>>>13),1274126177);return((n^(n>>>16))>>>0)/4294967295;}
@@ -32,20 +33,22 @@ function tex(data,srgb,name,repeat){
 }
 // Geometry UVs retain their existing 40m scale; texture transforms choose an
 // 8m repeat without touching shared terrain/road coordinates.
-export function createGroundPBR({tier='low',geometryTileMetres=40}={}){
+export function createGroundPBR({tier='low',geometryTileMetres=40,photo=false,photoLoad=undefined}={}){
  const data=generateGroundTiles(),repeat=geometryTileMetres/TILE_METRES;
  const map=tex(data.base,true,'AIR original soil/turf albedo',repeat),normal=tex(data.normal,false,'AIR original soil/turf normal',repeat),arm=tex(data.arm,false,'AIR original soil/turf AO and roughness',repeat);
- let quality=tier,material=null,closed=false;
- function bind(m){if(material!==m)boundDetail=null;material=m;m.map=map;m.metalness=0;m.normalScale.set(.55,.55);m.aoMapIntensity=.57;m.userData.cityNearNormal=true;apply();return m}
- let boundDetail=null;
- function apply(){
+ let quality=tier,material=null,closed=false,boundDetail=null,boundPhoto=false;
+ const photographic=photo?createPhotographicGround({repeat,load:photoLoad,notify:()=>{if(closed)return;boundDetail=null;apply()}}):null;
+ function bind(m){if(material!==m)boundDetail=null;material=m;photographic?.bind(m);m.map=map;m.metalness=0;m.normalScale.set(.55,.55);m.aoMapIntensity=.57;m.userData.cityNearNormal=true;apply();return m}
+  function apply(){
   if(!material||closed)return;const detail=quality!=='low';if(boundDetail===detail)return;
-  const release=boundDetail===true&&!detail;boundDetail=detail;
-  material.normalMap=detail?normal:null;material.roughnessMap=detail?arm:null;material.aoMap=detail?arm:null;material.roughness=detail?1:.94;material.needsUpdate=true;
+  const release=boundDetail===true&&!detail;boundDetail=detail;const active=photographic?.maps;
+  const [baseMap,normalMap,armMap]=active||[map,normal,arm];
+  material.map=baseMap;material.normalMap=detail?normalMap:null;material.roughnessMap=detail?armMap:null;material.aoMap=detail?armMap:null;
+  if(active&&!boundPhoto){boundPhoto=true;map.dispose();normal.dispose();arm.dispose();}material.roughness=detail?1:.94;material.needsUpdate=true;
   // Release previously uploaded GPU detail maps on a genuine downgrade. The
   // immutable CPU pixels survive and are reuploaded if the user upgrades.
-  if(release){normal.dispose();arm.dispose();}
-  if(detail){normal.needsUpdate=true;arm.needsUpdate=true;}
+  if(release){normalMap.dispose();armMap.dispose();}
+  if(detail){normalMap.needsUpdate=true;armMap.needsUpdate=true;}
  }
- return{map,normal,arm,bind,setTier(next){if(closed||next===quality)return;quality=next;apply();},get stats(){const n=quality==='low'?1:3,bytes=N*N*4;return{tier:quality,decodedBytes:3*bytes,activeGPUTextures:n,estimatedActiveMipBytes:Math.round(n*bytes*4/3),tileMetres:TILE_METRES}},dispose(){if(closed)return;closed=true;map.dispose();normal.dispose();arm.dispose();material=null}};
+ return{map,normal,arm,bind,photoReady:photographic?.ready,setTier(next){if(closed||next===quality)return;quality=next;apply();},get stats(){const n=quality==='low'?1:3,bytes=(boundPhoto?1024: N)**2*4;return{tier:quality,decodedBytes:3*bytes,activeGPUTextures:n,estimatedActiveMipBytes:Math.round(n*bytes*4/3),tileMetres:TILE_METRES,...(photographic?{photoStatus:photographic.status}:{})}},dispose(){if(closed)return;closed=true;photographic?.dispose();if(!boundPhoto){map.dispose();normal.dispose();arm.dispose();}material=null}};
 }

@@ -1,0 +1,20 @@
+{
+  "CafeSet": {
+    "source": "outdoor_table_chair_set_01",
+    "sourceTriangles": 9828,
+    "triangles": 4519,
+    "width": 0.7420395612716675,
+    "depth": 1.717845857143402,
+    "height": 0.8586145280860364,
+    "materials": 2
+  },
+  "StreetBench": {
+    "source": "modular_street_seating",
+    "sourceTriangles": 12500,
+    "triangles": 5038,
+    "width": 2.4526394456624985,
+    "depth": 0.6704021692276001,
+    "height": 0.8669145134765819,
+    "materials": 4
+  }
+}

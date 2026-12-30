@@ -1,6 +1,7 @@
 // Review-only organic city terrain and water. Shared world meters, no normal-site mounting.
 // Pure profile functions are used by renderer, walk/drive/flight collision and placement audits.
 import * as THREE from 'three';
+import {createMountainReservoirFinish,createDeferredMountainReservoirFinish} from '../mountain-reservoir-visual.js';
 import {MOUNTAIN_PLAY_BOUNDS,MOUNTAIN_LAKE,LAKE_RESERVOIR_SHORE,FOREST_CABIN_SITE,MOUNTAIN_ROADS,reservoirSigned,mountainLandHeight,mountainRoadHit} from './mountain-geography.js';
 import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec} from './organic-geography-v3.js';
 export const WATER_LEVELS=Object.freeze({sea:-.35,river:-.04,lake:.055});
@@ -383,7 +384,7 @@ function channelGeometry(bank){
  * assets/textures created by caller are not disposed here. Terrain near city uses fine grid; afar LOD
  * is a coarser grid connected at the same vertices (no floating platform and no seam).
  */
-export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainProfile(plan),lite=false,groundTexture=null,waterMaterial=null,includeRetainedRiverSurface=false}={}){
+export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainProfile(plan),lite=false,groundTexture=null,waterMaterial=null,includeRetainedRiverSurface=false,reservoirVisuals=true,lazyReservoir=false}={}){
  const root=new THREE.Group();root.name='AIR organic natural geography';scene.add(root);const owned=new Set(),materials=new Set();
  const step=lite?4:2.5,max=840,b=plan.bounds||{minX:-232,maxX:232,minZ:-252,maxZ:232};
  const gridX=axis(-max,max,Math.min(-300,b.minX-48),Math.max(355,b.maxX+57),step),baseZ=axis(-max,max,Math.min(-350,b.minZ-48),Math.max(310,b.maxZ+55),step);
@@ -452,6 +453,7 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
  // One combined instanced blade kit and one low-poly stone kit, rooted in
  // shallow water only, leaving the entire dry path clear for visitors.
  const waterMeshes=root.children.length-1;
+ const reservoirFinish=profile.mountain&&reservoirVisuals?(lazyReservoir?createDeferredMountainReservoirFinish:createMountainReservoirFinish)(root,{profile,ground,grid:[nx,nz],waterMaterial:wm,tier:lite?'low':'high'}):null;
  const bladePositions=[],bladeColors=[];
  const hash=i=>{const h=Math.sin(i*127.1+311.7)*43758.5453;return h-Math.floor(h);};
  for(let b=0;b<6;b++){
@@ -502,5 +504,5 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(land-sea,.28,2.1),pierMat);
   owned.add(mesh.geometry);mesh.position.set((land+sea)/2,WATER_LEVELS.sea+.29,z);mesh.name='Marina pontoon / connected shore pier';root.add(mesh);marinaPiers++;
  }
- return{root,ground,profile,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?2:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
+ return{root,ground,profile,reservoirFinish,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?2:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){reservoirFinish?.dispose();root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
 }

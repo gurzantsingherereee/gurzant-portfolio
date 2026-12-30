@@ -28,7 +28,7 @@ while(now<180&&target<road.sections.length-4){
  const q=road.sections[target],dist=Math.hypot(q.x-s.x,q.z-s.z);
  if(dist<3){target++;continue;}
  const yaw=Math.atan2(-(q.x-s.x),-(q.z-s.z)),angle=Math.atan2(Math.sin(yaw-s.yaw),Math.cos(yaw-s.yaw));
- advanceGroundRide(s,{forward:1,turn:Math.max(-1,Math.min(1,angle*2.5))},1/30,{mode:'car',surfaceAt,nearestRoad:p=>road.nearestRoad(p),now});now+=1/30;
+ advanceGroundRide(s,{forward:1,turn:Math.max(-1,Math.min(1,angle*2.5))},1/30,{mode:'car',surfaceAt,nearestRoad:p=>road.nearestRoad(p),staticBoxes:road.nearObstacles(s.x,s.z,18),now});now+=1/30;
  if(s.rideCollision)collisions++;
 }
 assert(s.z<-1180,'actual car cannot drive across streamed seam: '+JSON.stringify({s,target,now,collisions}));assert.equal(collisions,0);

@@ -1,0 +1,17 @@
+# Downtown licensed street detail review
+
+Existing Downtown street, not a detached new scene. Two genuine Poly Haven artist meshes (CC0) now occupy five measured sidewalk sites: two café seating sets and three straight street benches. Their original geometry, UVs and texture colors were preserved as far as practical during offline simplification. A single local 928 KiB GLB (see exact bytes below) bundles 512 px base, normal and packed material textures. Runtime is lazy on actual Downtown district decode only, batches six instanced material draws, retains the same physical models on Low/Medium/High, disables optional maps and releases their GPU resources on Low. All five furniture obstacle volumes register only after the real visible model mounts.
+
+The authored Downtown asphalt and paving geometry now reuse the existing adjoining city asphalt and paver material with global metre UV projection; no geometry/road grade, traffic tag, collider, art or project media replacement. The asphalt is **Poly Haven Asphalt 01 CC0**, Charlotte Baglioni (photography), Dario Barresi (processing), already shipped in avenue/asphalt_*_512.webp. Paver texture is original existing project art (not a new external image).
+
+## Sources
+- [Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01), James Ray Cock, CC0 (source 9,828 triangles → 4,519).
+- [Modular Street Seating](https://polyhaven.com/a/modular_street_seating), Stuart Attenborrow, CC0 (selected straight bench 12,500 triangles → 5,038).
+- [Poly Haven asset license](https://polyhaven.com/license). Official 1K glTF source download API and exact MD5 lock recorded under assets/drone/downtown/street-furniture. The source downloads and unused kit pieces are not bundled.
+
+## Verification
+- Actual game entry → Downtown → existing landing/project panel → take-off → W walking 3.4789 m → Reset → Exit passed in full CPU Three/DOM scene with Rapier. Five planned/visible licensed furniture instances, 320 actual authored pavement footing rays, zero rejected footings, minimum actual road-edge clear strip 1.614 m. All physical colliders exist only for mounted instances; real movement collision predicate blocks furniture and retains adjacent walking strip. Original road/paver shared maps and original vertex/UV counts verified.
+- Instancing: +6 material draws, 24,152 triangles, 15 unique 512px texture images. All five groups retained through real tier change; Low uses base-color maps only. No need to load 1K/4K source or duplicate models.
+- All seven campaign displays remain unobstructed in actual decoded geometry, including the new street furniture in four Downtown panel ray sets: 22,743 multi-view rays, 28 anchors, zero blocked.
+- Native WebGL fixture: actual decoded original district + licensed model instances, no GL/page/console errors across street, café and bench and High/Low. Street comparison with props toggled only, same new pavement and lighting: 52 →58 material draws, High 200,508 triangles including furniture (shadow/deck visibility can vary slightly by source camera); Low 129,769 triangles. This fixture is not the complete running city and does not measure physical-device FPS. New detailed street props and texture improvements are visible but still far from the supplied photorealistic city reference: density, tower silhouette variety, real characters, skyline, lighting and signage remain staged quality work.
+950008 bytes
