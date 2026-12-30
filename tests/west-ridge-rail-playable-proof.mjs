@@ -2,6 +2,7 @@
 // landscape/portrait or desktop cadence (--desktop). Renderer is an instrumented
 // CPU double; ideal RAF timestamps test scheduling, not GPU or device FPS.
 import assert from 'node:assert/strict';
+import * as T from 'three';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
@@ -50,6 +51,18 @@ try{
  click('[data-places]');assert(q('[data-place=rail-north-ridge-westbound]'),'new physical station must be in Places');click('[data-place=rail-north-ridge-westbound]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<20;i++)step(130);assert.equal(overlay.dataset.playerPhase,'flying');
  const arrival=state();console.log('actual Places arrival',arrival);assert(Math.hypot(arrival.x+117.9047,arrival.z+2612)<1);
  const rail=rendererStats.scene.getObjectByName('AIR actual West Ridge Market regional railway');assert(rail,'actual new regional line mounted');
+ // Reconstruct the actual authored 2.2m-wide walkway centreline from each
+ // physical pair of strip triangles (not a fixture's guessed coordinates).
+ // Positions read from loaded mesh geometry; input simulation remains normal.
+ function approachCentreline(mesh){
+  const a=mesh.geometry.attributes.position,pts=[],point=i=>new T.Vector3().fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld);
+  assert(a.count%6===0);
+  for(let i=0;i<a.count;i+=6){const al=point(i),ar=point(i+3),bl=point(i+1).distanceTo(ar)<.0001?point(i+2):point(i+1),br=point(i+4).distanceTo(bl)<.0001?point(i+5):point(i+4);const start=al.clone().add(ar).multiplyScalar(.5),end=bl.clone().add(br).multiplyScalar(.5);if(i===0)pts.push(start);else assert(pts.at(-1).distanceTo(start)<.004,'ramp continuity');pts.push(end);}
+  return pts;
+ }
+ rail.updateMatrixWorld(true);const approachMeshes=[];rail.traverse(o=>{if(o.isMesh&&o.name==='Physical mountain station approach')approachMeshes.push(o)});assert.equal(approachMeshes.length,2);
+ const approaches=approachMeshes.map(approachCentreline).sort((a,b)=>a[0].distanceTo(new T.Vector3(arrival.x,arrival.y-5,arrival.z))-b[0].distanceTo(new T.Vector3(arrival.x,arrival.y-5,arrival.z)));
+ const originApproach=approaches[0],marketApproach=approaches[1];assert(Math.hypot(arrival.x-originApproach[0].x,arrival.z-originApproach[0].z)<1,'Places reaches actual approach');
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<16;i++)step(130);assert.equal(state().rideMode,'walk');
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk');assert(avatar());
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
@@ -66,7 +79,15 @@ try{
  }
 
 
- const access={x:-117.9047,z:-2612},north={x:-155,z:-2664};walkControls([access,{x:access.x-2,z:access.z-7},{x:access.x-12,z:access.z-17},{x:-155,z:-2640.5},{x:-155,z:-2646.5},north],'Actual North Ridge road to westbound island');
+ const north={x:-155,z:-2664};walkControls([...originApproach,north],'Actual North Ridge road to westbound island');
  click('[data-menu]');click('[data-metro]');const d=q('[aria-label="Metro destination station"]');assert(d);assert.deepEqual(Array.from(d.options).map(o=>o.value),['rail-west-ridge-market']);d.value='rail-west-ridge-market';const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');let aboard=0;for(let n=0;n<4800;n++){step(130);if(q('[data-train-view=forward]')){aboard++;assert(q('[data-train-arrive]').hidden)}if(overlay.dataset.playerPhase==='flying')break;}assert(aboard>3000,'full actual train motion');assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);const end=state();console.log('Actual West Ridge Market platform exit',end,'aboardFrames',aboard);assert.equal(end.rideMode,'walk');assert(Math.hypot(end.x+18630.24279,end.z+7899.31328)<.7);
- click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Actual integrated 19km West Ridge Market service: road access, station-only ride, arrived at real westbound platform, Reset and Exit PASS (CPU renderer).');
+ // After the train opens doors at the *real* destination, leave its island,
+ // walk every actual ramp segment using keyboard and reach the original town
+ // sidewalk. No new Places jump, offset or success threshold.
+ walkControls([end,...marketApproach.slice().reverse()],'Actual West Ridge platform to public market sidewalk');
+ const exit=avatar().position.clone(),entry=marketApproach[0];assert(Math.hypot(exit.x-entry.x,exit.z-entry.z)<.36);
+ rendererStats.scene.updateMatrixWorld(true);const actualSidewalk=[];rendererStats.scene.traverse(o=>{if(o.isMesh&&o.name==='West Ridge actual walk')actualSidewalk.push(o)});assert(actualSidewalk.length>0,'actual West Ridge public sidewalk mounted');
+ const ray=new T.Raycaster(new T.Vector3(exit.x,exit.y+4,exit.z),new T.Vector3(0,-1,0));const hit=ray.intersectObjects(actualSidewalk,false)[0];assert(hit&&Math.abs(hit.point.y-exit.y)<.45,'walk exit stands on actual market sidewalk mesh');
+ console.log('Actual market public sidewalk',JSON.stringify({player:exit,sidewalkY:hit.point.y,approachMetres:marketApproach.slice(1).reduce((n,p,i)=>n+p.distanceTo(marketApproach[i]),0)}));
+ click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Actual integrated 19km West Ridge Market service: road access, station-only ride, arrived and walked actual market sidewalk, Reset and Exit PASS (CPU renderer).');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
