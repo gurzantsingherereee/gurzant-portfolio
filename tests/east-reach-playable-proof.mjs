@@ -51,7 +51,22 @@ try{
  click('[data-menu]');click('[data-places]');click('[data-place=sandstone-hamlet]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<15;i++)step(130);const arrived=state();assert(Math.abs(arrived.x-20000)<2&&Math.abs(arrived.z-20000)<2,JSON.stringify(arrived));
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
  const heading=()=>Number(q('[data-regional-player]').getAttribute('transform').match(/rotate\(([-\d.]+)\)/)?.[1]),diff=(target,h)=>((target-h+540)%360)-180;
- function turn(target){let h=heading();for(let i=0;i<250&&Math.abs(diff(target,h))>1.2;i++){const key=diff(target,h)>0?'d':'a';down(key);step(17);up(key);step(110);h=heading();}assert(Math.abs(diff(target,h))<3.5,'heading '+h+' target '+target);}
+ // Input is sampled on accepted render/simulation ticks. A 17ms press
+ // between two lagged 30Hz frames is released before the game can consume
+ // it. Hold across the actual device cadence and assert a draw occurred
+ // while down; then allow the public minimap's >130ms update deadline.
+ function turn(targetHeading){
+  let h=heading();const turnFrame=1000/target+.5;
+  for(let i=0;i<250&&Math.abs(diff(targetHeading,h))>1.2;i++){
+   const old=diff(targetHeading,h),key=old>0?'d':'a',draws=rendererStats.renders;
+   down(key);step(turnFrame);up(key);assert(rendererStats.renders>draws,'turn input must span an accepted simulation frame');
+   step(150);h=heading();const error=diff(targetHeading,h);
+   // At 30Hz yaw is quantized to two 60Hz fixed substeps. Once the target
+   // is crossed inside the original 3.5-degree assertion, stop oscillating.
+   if(old*error<0&&Math.abs(error)<3.5)break;
+  }
+  assert(Math.abs(diff(targetHeading,h))<3.5,'heading '+h+' target '+targetHeading);
+ }
  const roadRoot=rendererStats.scene.getObjectByName('AIR Sandstone–East Reach streamed physical highway');assert(roadRoot&&roadRoot.children.length>0&&roadRoot.children.length<=9);assert(q('[data-air-debug]').textContent.includes('East Reach '));
  turn(0);down('w');for(let i=0;i<260&&state().z>19655;i++){step(130);if(i%18===0&&i>0){const p=state();if(Math.abs(p.x-20000)>1.5){up('w');turn(p.x>20000?358:2);down('w');}}}up('w');for(let i=0;i<12;i++)step(130);
  // Fine correction using actual keyboard flight, no private state mutation.
