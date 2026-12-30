@@ -5,6 +5,9 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV} from './coastal-villa-finish.js';
 import {createForestVegetation} from './forest-vegetation.js';
+import {makePerson} from './npc-characters.js';
+import {createLicensedDanceCast} from './dance-session.js';
+export const CEDAR_FOLK_STAGE=Object.freeze({id:'cedar-folk-steps',name:'Cedar Courtyard Steps',x:685,z:-1214.2,minX:682.1,maxX:687.9,minZ:-1218.4,maxZ:-1211.4});
 const X=780,Z=-1200;
 export const CEDAR_CIVIC_SITES=Object.freeze({
  clinic:Object.freeze({id:'cedar-clinic',name:'Cedar Community Clinic',x:780,z:-1200,entryX:780,entryZ:-1210.4,bounds:{minX:760,maxX:800,minZ:-1220,maxZ:-1180}}),
@@ -135,6 +138,20 @@ export function createCedarCivic(scene,{profile,tier='low',physicalTileAt=()=>tr
   for(let k=0;k<16;k++){const a=k*2.399;part(new T.IcosahedronGeometry(.26,1),k%3?leaf:flower,px+8+Math.sin(a)*(k%5)*.33,gardenY+.61,pz-6+Math.cos(a)*(k%5)*.33,0,a,0);}
   sign('CEDAR CENTRAL PARK','PUBLIC GARDEN  /  OPEN WALKWAYS',px-6,yAt(px-6,pz-17)+1.65,pz-17,5.0,1.0,Math.PI);box(px-8.2,yAt(px-8.2,pz-17)+.74,pz-17,.10,1.48,.14,metal,'park-signpost');
   interactions.push({id:'cedar-park-information',name:'Cedar Central Park',text:'A quiet public green space with connected footpaths and shaded seats.',x:px-3,y:yAt(px-3,pz-16),z:pz-16,range:2.8});
+  // Original outdoor community step courtyard, contiguous with the existing
+  // central park footpath. All floor triangles follow the surveyed grade.
+  const dance=CEDAR_FOLK_STAGE,stageMat=mat('#8d5639',.82,0,villaMaterialMaps(fin.wood,.3)),stageTrim=mat('#e4b65b',.85),stageTeal=mat('#355c54',.78);
+  patch(dance.minX,dance.maxX,dance.minZ,dance.maxZ,natural,stageMat,'park-step-courtyard',.55);
+  patch(px+1.6,dance.minX,dance.z-.95,dance.z+.95,natural,paving,'park-step-access',.5);
+  for(const x of [dance.minX+.17,dance.maxX-.17])patch(x-.06,x+.06,dance.minZ+.15,dance.maxZ-.15,(x,z)=>natural(x,z)+.012,stageTrim,'park-stage-edge-'+x,.55,false);
+  for(const z of [dance.minZ+.18,dance.maxZ-.18])patch(dance.minX+.16,dance.maxX-.16,z-.06,z+.06,(x,z)=>natural(x,z)+.012,stageTrim,'park-stage-edge-'+z,.55,false);
+  // Two distinct inlaid step squares, no collision geometry in the footway.
+  for(const x of [dance.x-.83,dance.x+.83])patch(x-.57,x+.57,dance.z-.62,dance.z+.54,(x,z)=>natural(x,z)+.014,stageTeal,'park-step-square-'+x,.28,false);
+  const archZ=dance.minZ-.24;
+  for(const x of [dance.minX+.15,dance.maxX-.15]){const y=yAt(x,archZ);box(x,y+1.65,archZ,.19,3.3,.22,wood,'park-folk-post-'+x);box(x,y+.24,archZ,.52,.48,.52,stone);}
+  const archY=Math.max(yAt(dance.minX,archZ),yAt(dance.maxX,archZ))+3.28;
+  box(dance.x,archY,archZ,dance.maxX-dance.minX,.24,.27,wood);sign('CEDAR COURTYARD STEPS','COMMUNITY DANCE  /  WALK ONTO THE MARKED FLOOR',dance.x,archY-.36,archZ+.12,5.20,.72,0,'#355c54');
+  for(let i=0;i<13;i++){const x=dance.minX+.2+i*.45,y=archY-.73-.28*Math.sin(i*Math.PI/12);box(x,y,archZ,.045,.40,.045,metal);part(new T.SphereGeometry(.065,8,5),light,x,y-.24,archZ);for(let j=0;j<3;j++)box(x,archY-.1-j*.11,archZ+.09,.18,.08,.026,[stageTrim,terracotta,stageTeal][(i+j)%3]);}
   // MARKET: four walk-up stalls face a real open central aisle, with roof
   // framing, readable product signs, display shelving, crates and produce.
   const mx=market.x,mz=market.z;
@@ -163,10 +180,13 @@ export function createCedarCivic(scene,{profile,tier='low',physicalTileAt=()=>tr
   interactions.push({id:'cedar-bus-information',name:'Cedar Junction Bus Stop',text:'Public roadside waiting shelter. Use the connected town streets and existing transit routes to continue exploring.',x:bx,y:by,z:bz-.75,range:2.6});
   for(const [m,gs] of batches){const g=mergeGeometries(gs,false);gs.forEach(q=>q.dispose());if(!g)continue;g.computeBoundingSphere();const mesh=new T.Mesh(g,m);mesh.name='Cedar civic material '+m.uuid.slice(0,8);mesh.castShadow=quality!=='low';mesh.receiveShadow=true;root.add(mesh);manualMeshes.push(mesh);}
   const vegetation=treeSites.length?createForestVegetation(root,treeSites,{tier:quality}):null;
-  active={mats,textures,floors,solids,signs,interactions,vegetation,manualMeshes};stats.loaded=true;stats.solids=solids.length;stats.floors=floors.length;stats.signs=signs.length;stats.parkTrees=treeSites.length;stats.marketStalls=4;stats.clinicRooms=1;
+  active={mats,textures,floors,solids,signs,interactions,vegetation,manualMeshes,cast:null,people:[]};stats.loaded=true;stats.solids=solids.length;stats.floors=floors.length;stats.signs=signs.length;stats.parkTrees=treeSites.length;stats.marketStalls=4;stats.clinicRooms=1;
  }
  function calculate(){let draws=0,triangles=0;root.traverse(o=>{if(o.isMesh&&o.visible){draws++;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.isInstancedMesh?o.count:1)}});stats.draws=draws;stats.triangles=triangles;}
- function unload(){if(!active)return;const a=active;active=null;a.vegetation?.dispose();for(const o of a.manualMeshes){o.geometry.dispose();o.removeFromParent();}a.mats.forEach(m=>m.dispose());a.textures.forEach(t=>t.dispose());Object.assign(stats,{loaded:false,draws:0,triangles:0,solids:0,floors:0,signs:0,parkTrees:0,marketStalls:0,clinicRooms:0});}
+ function unload(){if(!active)return;const a=active;releaseDanceCast(a);active=null;a.vegetation?.dispose();for(const o of a.manualMeshes){o.geometry.dispose();o.removeFromParent();}a.mats.forEach(m=>m.dispose());a.textures.forEach(t=>t.dispose());Object.assign(stats,{loaded:false,draws:0,triangles:0,solids:0,floors:0,signs:0,parkTrees:0,marketStalls:0,clinicRooms:0});}
+ function releaseDanceCast(a){a.cast?.dispose();a.cast=null;for(const o of a.people)o.removeFromParent();a.people=[];}
+ function updateDance(p,t=0,round=null,reduced=false){if(!active)return;const d=CEDAR_FOLK_STAGE,dy=(p.y??0)-profile.heightAt(p.x,p.z);if(Math.hypot(p.x-d.x,p.z-d.z)>(active.cast?35:24)||dy>18){if(active.cast)releaseDanceCast(active);return;}if(!active.cast){for(const [x,z,variant] of [[d.x-1.8,d.minZ+1.3,'performer'],[d.x+1.8,d.minZ+1.3,'photographer']]){const o=makePerson(variant);o.position.set(x-X,profile.heightAt(x,z)+.08,z-Z);o.rotation.y=Math.PI;root.add(o);active.people.push(o);}active.cast=createLicensedDanceCast(active.people,active.people);}active.cast.update(t,round,reduced);}
+ function danceContext(p){const d=CEDAR_FOLK_STAGE;if(!active||!inside(p.x,p.z,d,-.38)||Math.abs(p.y-profile.heightAt(p.x,p.z))>1.4)return null;return{...d,y:profile.heightAt(d.x,d.z)+.075,range:3.2,type:'dance',label:'Join courtyard steps'};}
  function update(p){if(closed||!site)return false;const d=Math.hypot(p.x-780,p.z+1170),ready=Object.values(site.sites).every(q=>physicalTileAt(q.x,q.z));if(d>(active?285:240)||!ready){unload();return false;}
   if(!active){
    const overlap=(a,b)=>a.minX<b.maxX+.14&&a.maxX>b.minX-.14&&a.minZ<b.maxZ+.14&&a.maxZ>b.minZ-.14;
@@ -178,5 +198,5 @@ export function createCedarCivic(scene,{profile,tier='low',physicalTileAt=()=>tr
  function floorAt(x,z,opts={}){if(!active)return null;let best=-Infinity,id;for(const f of active.floors){if(!inside(x,z,f))continue;const y=f.y(x,z);if(y>best){best=y;id=f.id;}}if(!Number.isFinite(best)||Number.isFinite(opts.priorY)&&Math.abs(opts.priorY-best)>.77||Number.isFinite(opts.spawnFromY)&&best>opts.spawnFromY+.15)return null;return {y:best,kind:'cedar-civic',id};}
  function near(x,z,r=12){return active?active.solids.filter(b=>x+r>b.minX&&x-r<b.maxX&&z+r>b.minZ&&z-r<b.maxZ):[];}
  function interactionAt(p,r=3.2){if(!active)return null;return active.interactions.filter(o=>Math.hypot(o.x-p.x,o.z-p.z)<=Math.min(r,o.range)&&Math.abs(o.y-p.y)<2.2).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]??null;}
- return {root,site,stats,update,setTier(t){quality=t;if(active){active.vegetation?.setTier(t);for(const o of active.manualMeshes)o.castShadow=t!=='low';}},floorAt,nearObstacles:near,interactionAt,dispose(){closed=true;unload();root.removeFromParent();}};
+ return {root,site,stats,update,setTier(t){quality=t;if(active){active.vegetation?.setTier(t);for(const o of active.manualMeshes)o.castShadow=t!=='low';}},floorAt,nearObstacles:near,interactionAt,danceContext,updateDance,danceStats:()=>active?.cast?.stats()||{licensed:0,activeRig:0,poses:0},dispose(){closed=true;unload();root.removeFromParent();}};
 }

@@ -39,9 +39,21 @@ function segmentHit(x,z,a,b){
 function polySigned(x,z,polygon){
  let inside=false,best=Infinity;
  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
-  const a=polygon[j],b=polygon[i];
-  if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
-  best=Math.min(best,segmentHit(x,z,{x:a[0],z:a[1]},{x:b[0],z:b[1]}).d);
+  const a=polygon[j],b=polygon[i],ax=a[0],az=a[1],bx=b[0],bz=b[1];
+  if((az>z)!==(bz>z)&&x<(bx-ax)*(z-az)/(bz-az)+ax)inside=!inside;
+  // A segment cannot improve the minimum if either axis of its bounding
+  // rectangle is farther than the current exact distance. Keep a conservative
+  // rounding guard: projected endpoints may differ by a few ulps, and never
+  // cull non-finite or extreme coordinates. The ray-parity test always runs.
+  if(Number.isFinite(best)&&Math.abs(x)<1e6&&Math.abs(z)<1e6&&Math.abs(ax)<1e6&&Math.abs(az)<1e6&&Math.abs(bx)<1e6&&Math.abs(bz)<1e6){
+   const margin=best+1e-7;
+   if(x<Math.min(ax,bx)-margin||x>Math.max(ax,bx)+margin||z<Math.min(az,bz)-margin||z>Math.max(az,bz)+margin)continue;
+  }
+  // Same arithmetic and ordering as segmentHit; no point/segment allocations.
+  const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz;
+  if(L<1e-10){best=Math.min(best,Math.hypot(x-ax,z-az));continue;}
+  const t=clamp(((x-ax)*dx+(z-az)*dz)/L,0,1),xx=ax+dx*t,zz=az+dz*t;
+  best=Math.min(best,Math.hypot(x-xx,z-zz));
  }
  return inside?-best:best;
 }

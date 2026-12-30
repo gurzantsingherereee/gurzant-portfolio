@@ -208,7 +208,7 @@ export function nearContext(s,{npc=null,vehicles=[],shops=[],stations=[],pads:de
   // than opening the room while crossing the opposite carriageway. Existing
   // authored entrances remain backward compatible.
   if(registered&&Number.isFinite(shop.nx)&&Number.isFinite(shop.nz)&&((s.x-shop.x)*shop.nx+(s.z-shop.z)*shop.nz)<-.65)continue;
-  add('shop','Inspect '+shop.name,shop,registered?2.8:5.7,shop,room?0:2);
+  add('shop',shop.type==='dance'?shop.label:'Inspect '+shop.name,shop,shop.type==='dance'?4.5:registered?2.8:5.7,shop,shop.type==='dance'?-1:room?0:2);
  }
  for(const station of stations)add('metro','Metro / '+station.name,station,5,station,0);
  for(const p of destinations)add('district','Explore '+p.name,p,5.2,p,0);

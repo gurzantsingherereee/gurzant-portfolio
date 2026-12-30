@@ -137,3 +137,7 @@ Ground photo atlases: official Poly Haven CC0 Grass Path 3, Rocks Ground 02, Gra
 ### Night District step session
 - Original deterministic left/right step challenge, original authored skeletal joint choreography and filtered-noise metronome cue. No new music, recordings, or external choreography. The round temporarily pauses existing game audio and restores its selected station afterward.
 - Existing Microsoft Rocketbox MIT avatar models and idle poses are reused for the DJ and two dancers; see the existing `assets/drone/humans/` source credits and MIT license. No new downloaded human assets.
+
+### Cedar Courtyard Steps
+- Original courtyard paving, inlaid dance markings, timber arch, signs and bunting, generated with existing civic surface geometry and materials. Original paired step pattern; no representation of a traditional dance form or copied choreography.
+- Reuses the already credited MIT Microsoft Rocketbox dancer rigs and original timing cue from Night Session. No new music, recording or other third-party assets.

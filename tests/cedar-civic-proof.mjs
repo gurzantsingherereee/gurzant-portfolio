@@ -12,7 +12,7 @@ import {advanceWalk,pedestrianClear} from '../assets/drone/pedestrian.js';
 const scene=new T.Scene(),base=createContinentalProfile(createOrganicTerrainProfile(ORGANIC_CITY)),highway=createContinentalHighway(scene,{terrain:base}),capital=createCapitalNetwork(scene,{highway}),town=createCedarJunction(scene,{base:capital});
 assert(town?.profile);
 const q=createCedarCivic(scene,{profile:town.profile,tier:'low'}),p={x:780,z:-1234.6,y:town.localSample(780,-1234.6).y+.025,yaw:Math.PI,vx:0,vz:0};
-assert(q.update(p));assert(q.stats.solids>70&&q.stats.signs===9&&q.stats.parkTrees===8&&q.stats.marketStalls===4);
+assert(q.update(p));assert(q.stats.solids>70&&q.stats.signs===10&&q.stats.parkTrees===8&&q.stats.marketStalls===4);
 const floor=(x,z,opts)=>q.floorAt(x,z,opts)??town.profile.surfaceAt(x,z,opts);
 assert(Math.abs(q.floorAt(p.x,p.z).y-town.localSample(p.x,p.z).y)<1e-5);
 const all=q.nearObstacles(780,-1170,300),overlap=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;let grounded=0,roadChecks=0;
