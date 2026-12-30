@@ -24,7 +24,7 @@ try{
  const {planCapitalArchitecture,createCapitalArchitecture,CAPITAL_ARCH_TRIANGLES,CAPITAL_ARCH_BUDGETS}=await server.ssrLoadModule('/assets/drone/capital-architecture.js');
  const enrich=prepareCedarArchitecturePlots(cedar.plots),combinedPlots=[...network.plots,...enrich],old=planCapitalArchitecture(network.plots,network.profile),logical=planCapitalArchitecture(combinedPlots,cedar.profile);
  const idx=logical.placements.flatMap((p,i)=>p.architectureDistrict==='cedar-junction'?[i]:[]),newBuildings=idx.map(i=>logical.placements[i]),roles=newBuildings.reduce((a,p)=>(a[p.kind]=(a[p.kind]||0)+1,a),{});
- assert(idx.length>=30&&idx.length===enrich.length,JSON.stringify(logical.skipped));assert(new Set(newBuildings.map(p=>p.model)).size>=12);assert(roles.retail>=7&&roles.residential>=10&&roles.office>=4);assert.equal(newBuildings.filter(p=>p.model==='EastBankCrown').length,1);
+ assert(idx.length===66&&idx.length===enrich.length,JSON.stringify(logical.skipped));assert(new Set(newBuildings.map(p=>p.model)).size>=12);assert(roles.retail>=7&&roles.residential>=10&&roles.office>=4);assert.equal(newBuildings.filter(p=>p.model==='EastBankCrown').length,1);
  const outside=(a,b,m=0)=>a.minX>=b.maxX+m||a.maxX<=b.minX-m||a.minZ>=b.maxZ+m||a.maxZ<=b.minZ-m;
  // Original model selection and source placement dimensions are unchanged
  // even if the road planner must locally regrade its approach foundations.
@@ -100,7 +100,7 @@ try{
   const visible=new Set();layer.root.traverse(o=>{if(o.isInstancedMesh&&o.visible)for(const k of o.userData.placementIndices||[])visible.add(k)});
   assert(visible.has(i),'no invisible building collider '+b.id);
  }
- assert(!layer.parkPlan.sites.some(p=>p.x>=610&&p.x<=930&&p.z>=-1287&&p.z<=-1060),'legacy park must not occupy Cedar civic reserve');
+ assert(!layer.parkPlan.sites.some(p=>p.x>=610&&p.x<=930&&p.z>=-1287&&p.z<=-900),'legacy park must not occupy Cedar civic reserve');
  layer.prepare({x:-5000,y:20,z:-5000},camera);assert(!layer.stats.loaded&&!layer.nearObstacles(p.x,p.z,6).length);
  console.log(JSON.stringify({plots:idx.length,roles,models:new Set(newBuildings.map(p=>p.model)).size,heights:[Math.min(...newBuildings.map(p=>p.h)),Math.max(...newBuildings.map(p=>p.h))],meshes,terrainProbes,maxFoundation,frontages,frontageLengths,minRoadClear,frontageRamps:frontageLayer.plan.ramps.length,rampRays,walkGradeMax,budgets,sharedLoads:[requests,towerRequests],oldGradeChanges,oldCount:old.placements.length,oldAfter:logical.placements.length-idx.length,physicalDeviceFPS:'not tested'}));
 }finally{frontageLayer?.dispose();layer?.dispose();stream.dispose();cedar.dispose();network.dispose();highway.dispose();original.dispose();await server.close();}

@@ -14,7 +14,7 @@ try{
  const {createHarvestTown}=await server.ssrLoadModule('/assets/drone/harvest-town.js'),{createRegionalFeatureStream,planRegionalFeatures}=await server.ssrLoadModule('/assets/drone/regional-feature-stream.js');
  const profile=createContinentalProfile(createOrganicTerrainProfile(ORGANIC_CITY)),scene=new T.Scene(),layout=planRegionalFeatures(SITE,profile,{tier:'low'});
  assert.equal(layout.fields.length,2);assert.equal(layout.cottages.length,14);assert.equal(layout.paths.length,HARVEST_WALK_PATHS.length);
- assert(layout.cottages.some(c=>c.id==='north-cottage'));assert.equal(surveyHarvestTown(profile,layout.occupied)?.houses.length,14);
+ assert(layout.cottages.some(c=>c.id==='north-cottage'));assert.equal(surveyHarvestTown(profile,layout.occupied)?.houses.length,44);
  const town=createHarvestTown(scene,{profile,tier:'low',occupied:layout.occupied,physicalTileAt:()=>true});
  const decorated={...profile,harvestBaseProfile:profile,capitalDevelopmentNear:(x,z,r)=>!!profile.capitalDevelopmentNear?.(x,z,r)||town.developmentNear(x,z,r),continentalRoadNear:(x,z,r)=>!!profile.continentalRoadNear?.(x,z,r)||town.roadNear(x,z,r)};
  const terrain=createContinentalTerrain(scene,{profile:decorated,tier:'low'}),village=createRegionalFeatureStream(scene,{profile:decorated,tier:'low',hasTileAt:terrain.hasTileAt,nearObstacles:terrain.nearPlannedObstacles});

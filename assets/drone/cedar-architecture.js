@@ -2,6 +2,7 @@
 // Its input is exclusively the real highway planner's surveyed parcels;
 // no invented buildings, roads or competing civic footprint coordinates.
 import {CITY_INFILL_MODELS} from './city-infill.js';
+import {createCedarNeighborhoodLandmarks,cedarLandmarkReserved} from './cedar-neighborhood-landmarks.js';
 import {createCapitalRoadsidePolish} from './capital-roadside-polish.js';
 
 const roleModels=Object.freeze({
@@ -36,7 +37,8 @@ export function prepareCedarArchitecturePlots(plots=[]){
   const c=Math.abs(Math.cos(p.yaw)),s=Math.abs(Math.sin(p.yaw)),w=(dims.max[0]-dims.min[0])*c+(dims.max[2]-dims.min[2])*s,d=(dims.max[0]-dims.min[0])*s+(dims.max[2]-dims.min[2])*c;
   const fitX=2*Math.min(p.x-p.bounds.minX,p.bounds.maxX-p.x)-1.25,fitZ=2*Math.min(p.z-p.bounds.minZ,p.bounds.maxZ-p.z)-1.25;
   // Uniform metre scale (never distort doors/windows or stretch facade UVs).
-  const preferred=scaleByModel[model]*(.94+.12*hash(p.id+'cedar-uniform-scale')),scale=Math.min(preferred,fitX/w,fitZ/d);
+  const character=p.neighborhood==='cedar-south-grove'&&kind==='residential'?.94:p.neighborhood==='cedar-main-street'&&kind==='retail'?1.04:1;
+  const preferred=scaleByModel[model]*character*(.94+.12*hash(p.id+'cedar-uniform-scale')),scale=Math.min(preferred,fitX/w,fitZ/d);
   result.set(p.id,{...p,kind,architectureDistrict:'cedar-junction',architectureModel:model,architectureScale:scale,civicLandscapeOwned:true});
  }
  // Preserve exact source order and IDs for lane, residency and collision
@@ -57,8 +59,13 @@ export function createCedarFrontages(scene,{cedar,architecture,tier='low'}={}){
  const bounds=colliders.reduce((b,c)=>({minX:Math.min(b.minX,c.minX),maxX:Math.max(b.maxX,c.maxX),minZ:Math.min(b.minZ,c.minZ),maxZ:Math.max(b.maxZ,c.maxZ)}),{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
  // No duplicate generic park or random parcels. Cedar junction paint is
  // owned by the road plan; optional crossing bars deliberately omitted here.
- const expansion={...cedar,aprons:[],plots:prepareCedarArchitecturePlots(cedar.plots)};
+ const expansion={...cedar,aprons:[],plots:prepareCedarArchitecturePlots(cedar.plots),roadNear:(x,z,m=0)=>cedar.roadNear(x,z,m)||cedarLandmarkReserved(x,z,m)};
  const result=createCapitalRoadsidePolish(scene,{expansion,architecture:{placements,colliders,foundations,bounds},tier});
- if(result)result.root.name='Cedar Junction surveyed building frontage paths';
- return result;
+ if(!result)return null;result.root.name='Cedar Junction surveyed building frontage paths';
+ const landmarks=createCedarNeighborhoodLandmarks(result.root,{cedar,architecture:{colliders},frontages:result.plan,tier});if(!landmarks)return result;
+ const sample=(x,z)=>{const a=result.sample(x,z),b=landmarks.sample(x,z);return !a?b:!b?a:b.y>a.y?b:a;};
+ const update=p=>{result.update(p);landmarks.update(p)};
+ // Existing world surface/obstacle contract: no new global scene hooks. Only
+ // mounted public sites contribute local gameplay collision/floor samples.
+ return {...result,plan:{...result.plan,solids:[...result.plan.solids,...landmarks.plan.solids],landmarks:landmarks.plan.plans},stats:{...result.stats,landmarks:landmarks.stats},landmarks,sample,update,prepare:update,setTier:t=>{result.setTier(t);landmarks.setTier(t)},grassAllowed:(x,z)=>result.grassAllowed(x,z)&&!cedarLandmarkReserved(x,z,.45),nearObstacles:(x,z,r=12)=>[...result.nearObstacles(x,z,r),...landmarks.nearObstacles(x,z,r)],dispose(){landmarks.dispose();result.dispose()}};
 }

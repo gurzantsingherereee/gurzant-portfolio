@@ -16,6 +16,9 @@ export function cedarTrafficCircuits(cedar,capitalExpansion){
  const n=(a,b)=>node(X[a],Z[b]);
  add('cedar-perimeter-circuit',stitch(paths,[n(0,0),n(1,0),n(2,0),n(3,0),n(3,1),n(3,2),n(2,2),n(1,2),n(0,2),n(0,1),n(0,0)]));
  add('cedar-market-circuit',stitch(paths,[n(2,1),n(3,1),n(3,2),n(2,2),n(2,1)]));
+ const low=(x,z)=>node(x,z);
+ add('cedar-south-grove-circuit',stitch(paths,[n(0,2),n(1,2),low(730,-1000),low(630,-1000),n(0,2)]));
+ add('cedar-south-market-circuit',stitch(paths,[low(730,-1000),low(830,-1000),low(830,-920),low(730,-920),low(730,-1000)]));
  // Inter-town loop: actual twin links plus the existing East Gardens edge.
  // Existing path may contain a junction endpoint in its middle, so cut at
  // closest physical section only if <2.5m from the delivered approach.

@@ -11,27 +11,27 @@ const hash=(a,b)=>{let q=Math.sin(a*117.3+b*83.51)*31783.13;return q-Math.floor(
 const overlap=(a,b,m=.25)=>a.minX<b.maxX+m&&a.maxX>b.minX-m&&a.minZ<b.maxZ+m&&a.maxZ>b.minZ-m;
 const hit=(a,x,z,r=.15)=>x>=a.minX-r&&x<=a.maxX+r&&z>=a.minZ-r&&z<=a.maxZ+r;
 const dry=(p,x,z,r=.18)=>Number.isFinite(p.heightAt(x,z))&&p.continentSample(x,z)?.biome==='desert'&&!p.waterAt(x,z,r)&&!p.continentalRoadNear?.(x,z,r)&&!p.roadAt?.(x,z,{radius:r});
-export function planSandstoneStreet(profile,old=[]){const buildings=[],props=[],palms=[],all=[...old];let probes=0;
- for(const [i,[u,v,w,d,h,yaw,sign,style]] of plots.entries()){
-  const x=SITE.x+u,z=SITE.z+v,c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),rx=(w/2+.36)*c+(d/2+1.0)*s,rz=(w/2+.36)*s+(d/2+1.0)*c,bounds={id:'sandstone-frontage-'+i,kind:'sandstone-shop',minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};
+export function planSandstoneStreet(profile,old=[],design=null){const buildings=[],props=[],palms=[],all=[...old];let probes=0;
+ for(const [i,[u,v,w,d,h,yaw,sign,style]] of (design?.plots||plots).entries()){
+  const x=SITE.x+u,z=SITE.z+v,c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw)),rx=(w/2+.36)*c+(d/2+1.0)*s,rz=(w/2+.36)*s+(d/2+1.0)*c,bounds={id:(design?.prefix||'sandstone')+'-frontage-'+i,kind:'sandstone-shop',minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};
   if(all.some(o=>overlap(o,bounds,.78)))continue;let ys=[],safe=true;for(let a=bounds.minX;a<=bounds.maxX+.01;a+=.5)for(let b=bounds.minZ;b<=bounds.maxZ+.01;b+=.5){probes++;ys.push(profile.heightAt(a,b));if(!dry(profile,a,b,.55)||profile.capitalDevelopmentNear?.(a,b,.35))safe=false;}if(!safe||Math.max(...ys)-Math.min(...ys)>.24)continue;
   const y=Math.max(...ys)+.025;bounds.minY=Math.min(...ys)-.05;bounds.maxY=y+h+1.8;const q={id:bounds.id,x,z,y,w,d,h,yaw,sign,style,bounds};buildings.push(q);all.push(bounds);
  }
  // Furniture/market activity sits in surveyed side pockets, never in the
  // retained six metre central passage nor in door approaches/road.
- for(const [i,[u,v,style,rx,rz]] of [[-15,2,'cart',.95,.72],[15,2,'bench',.87,.45],[-8,17,'jars',.75,.58],[8,17,'shade',1.45,1.12],[-19,19,'bench',.87,.45],[19,19,'jars',.75,.58],[-13,14,'shade',1.45,1.12],[13,14,'shade',1.45,1.12]].entries()){
-  const x=SITE.x+u,z=SITE.z+v,bounds={id:'sandstone-street-prop-'+i,kind:'sandstone-'+style,minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};if(all.some(o=>overlap(o,bounds,.9)))continue;const ys=[];let safe=true;for(const a of [bounds.minX,x,bounds.maxX])for(const b of [bounds.minZ,z,bounds.maxZ]){probes++;const y=profile.heightAt(a,b);ys.push(y);if(!dry(profile,a,b,.5)||profile.capitalDevelopmentNear?.(a,b,.35))safe=false;}if(!safe||Math.max(...ys)-Math.min(...ys)>.20)continue;const y=Math.max(...ys)+.02;bounds.minY=Math.min(...ys)-.02;bounds.maxY=y+(style==='shade'?2.6:style==='cart'?1.12:style==='bench'?.82:.68);props.push({x,z,y,style,bounds});all.push(bounds);
+ for(const [i,[u,v,style,rx,rz]] of (design?.props||[[-15,2,'cart',.95,.72],[15,2,'bench',.87,.45],[-8,17,'jars',.75,.58],[8,17,'shade',1.45,1.12],[-19,19,'bench',.87,.45],[19,19,'jars',.75,.58],[-13,14,'shade',1.45,1.12],[13,14,'shade',1.45,1.12]]).entries()){
+  const x=SITE.x+u,z=SITE.z+v,bounds={id:(design?.prefix||'sandstone')+'-street-prop-'+i,kind:'sandstone-'+style,minX:x-rx,maxX:x+rx,minZ:z-rz,maxZ:z+rz};if(all.some(o=>overlap(o,bounds,.9)))continue;const ys=[];let safe=true;for(const a of [bounds.minX,x,bounds.maxX])for(const b of [bounds.minZ,z,bounds.maxZ]){probes++;const y=profile.heightAt(a,b);ys.push(y);if(!dry(profile,a,b,.5)||profile.capitalDevelopmentNear?.(a,b,.35))safe=false;}if(!safe||Math.max(...ys)-Math.min(...ys)>.20)continue;const y=Math.max(...ys)+.02;bounds.minY=Math.min(...ys)-.02;bounds.maxY=y+(style==='shade'?2.6:style==='cart'?1.12:style==='bench'?.82:.68);props.push({x,z,y,style,bounds});all.push(bounds);
  }
  // Date palms grow out of actual dry terrain and shade the outer houses,
  // not the approach road, paving corridor or door landing areas. Only
  // measured flexible-leaf trunk envelopes are rigid physical obstacles.
- for(const [i,[u,v]] of [[-17,-16],[17,-16],[-32,1],[32,1],[-15,32],[15,32],[-4,21],[4,21]].entries()){
-  const x=SITE.x+u,z=SITE.z+v,y=profile.heightAt(x,z),scale=1.6+hash(i,33)*.6,r=.18*scale,bounds={id:'sandstone-date-palm-'+i,kind:'sandstone-palm',minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:y-.01,maxY:y+3.23*scale};
+ for(const [i,[u,v]] of (design?.palms||[[-17,-16],[17,-16],[-32,1],[32,1],[-15,32],[15,32],[-4,21],[4,21]]).entries()){
+  const x=SITE.x+u,z=SITE.z+v,y=profile.heightAt(x,z),scale=1.6+hash(i,33)*.6,r=.18*scale,bounds={id:(design?.prefix||'sandstone')+'-date-palm-'+i,kind:'sandstone-palm',minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:y-.01,maxY:y+3.23*scale};
   if(!dry(profile,x,z,r+1.2)||profile.capitalDevelopmentNear?.(x,z,r+1.4)||all.some(b=>overlap(b,bounds,2.1)))continue;let ok=true;for(const dx of [-r,0,r])for(const dz of [-r,0,r]){probes++;if(!dry(profile,x+dx,z+dz,.35)||Math.abs(y-profile.heightAt(x+dx,z+dz))>.08)ok=false;}if(!ok)continue;palms.push({x,z,y,scale,yaw:i*2.39,bounds});all.push(bounds);
  }
  return{buildings,props,palms,probes,solids:[...buildings.map(q=>q.bounds),...props.map(q=>q.bounds),...palms.map(q=>q.bounds)]};}
 
-function atlas(buildings){const cv=document.createElement('canvas');cv.width=512;cv.height=128*buildings.length;const c=cv.getContext('2d');for(let i=0;i<buildings.length;i++){c.fillStyle=i%2?'#254e46':'#6e362a';c.fillRect(0,i*128,512,128);c.strokeStyle='#ead7a7';c.lineWidth=6;c.strokeRect?.(10,i*128+10,492,108);c.fillStyle='#f7e6b8';c.textAlign='center';c.textBaseline='middle';c.font='bold 41px serif';c.fillText(buildings[i].sign,256,i*128+65,462);}const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;return tex;}
+function atlas(buildings){const cv=document.createElement('canvas');cv.width=512;cv.height=128*buildings.length;const c=cv.getContext('2d');for(let i=0;i<buildings.length;i++){c.fillStyle=i%2?'#254e46':'#6e362a';c.fillRect(0,i*128,512,128);c.strokeStyle='#ead7a7';c.lineWidth=6;c.strokeRect?.(10,i*128+10,492,108);c.fillStyle='#f7e6b8';c.textAlign='center';c.textBaseline='middle';c.font='bold 41px serif';c.fillText(buildings[i].sign||'',256,i*128+65,462);}const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;return tex;}
 function arch(w,h){const r=w/2,s=new T.Shape();s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.closePath();return new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:false,curveSegments:10});}
 // The existing country terminal is 0.6m above desert terrain. A short,
 // surveyed grade-matched stone apron physically connects the deck to ground.
@@ -41,12 +41,12 @@ export function planSandstoneEntry(profile,old=[]){const x=SITE.x,z0=SITE.z-19,z
  const yAt=z=>y0+(y1-y0)*(z-z0)/(z1-z0);let checked=0;
  for(let z=z0;z<=z1;z+=.25)for(let a=x-half;a<=x+half;a+=.25){checked++;if(profile.waterAt(a,z,.2)||old.some(b=>hit(b,a,z,.1))||yAt(z)<profile.heightAt(a,z)-.025)return null;}
  return {x,z0,z1,half,y0,y1,checked,grade:Math.abs(y1-y0)/(z1-z0),sample(a,z){return Math.abs(a-x)<=half&&z>=z0&&z<=z1?{y:yAt(z),kind:'road',material:'stone',route:'sandstone-courtyard-access'}:null}};}
-export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=false}){
- const root=new T.Group();root.name='Sandstone actual expanded courtyard street and public market';parent.add(root);const plan=planSandstoneStreet(profile,old),entry=planSandstoneEntry(profile,[...old,...plan.solids]),parts=[[],[],[]],signs=[],mats=[];
+export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=false,customPlan=null,core=true,label=null}){
+ const root=new T.Group();root.name=label||'Sandstone actual expanded courtyard street and public market';parent.add(root);const plan=customPlan||planSandstoneStreet(profile,old),entry=core?planSandstoneEntry(profile,[...old,...plan.solids]):null,parts=[[],[],[]],signs=[],mats=[];
  function place(g,color,bucket,x,y,z,yaw=0,rx=0,rz=0){if(g.index){const prev=g;g=g.toNonIndexed();prev.dispose();}g.rotateX(rx);g.rotateZ(rz);g.rotateY(yaw);g.translate(x-anchor.x,y,z-anchor.z);const vc=[],c=new T.Color(color);for(let i=0;i<g.attributes.position.count;i++)vc.push(c.r,c.g,c.b);g.setAttribute('color',new T.Float32BufferAttribute(vc,3));parts[bucket].push(g);}
  const warm=['#d9af78','#cf9064','#dfc1a0','#bc8053','#d5aa74','#e2bf81'];
  for(const [i,q] of plan.buildings.entries()){
-  const {x,y,z,yaw,w,d,h,style}=q,c=Math.cos(yaw),s=Math.sin(yaw),stone=warm[i],trim='#ebcca0';
+  const {x,y,z,yaw,w,d,h,style}=q,c=Math.cos(yaw),s=Math.sin(yaw),stone=warm[i%warm.length],trim='#ebcca0';
   function part(g,col,bucket,X,Y,Z,rx=0,rz=0){place(g,col,bucket,x+X*c+Z*s,y+Y,z-X*s+Z*c,yaw,rx,rz);}
   const box=(W,H,D,X,Y,Z,col,bucket=0,rx=0,rz=0)=>part(new T.BoxGeometry(W,H,D),col,bucket,X,Y,Z,rx,rz);
   const cy=(a,b,H,X,Y,Z,col,bucket=0,n=12)=>part(new T.CylinderGeometry(a,b,H,n),col,bucket,X,Y,Z);
@@ -80,13 +80,13 @@ export function createSandstoneStreet(parent,{profile,anchor,old=[],maps,lite=fa
    for(let j=0;j<12;j++)box(shadeW/12+.02,.045,.86,-shadeW/2+(j+.5)*shadeW/12,2.94,f+.41,j%2?'#dcbf90':i%2?'#996b37':'#b65b40',2,.19);
    box(shadeW+.08,.11,.12,0,2.86,f+.81,'#64432e',1);for(const X of [-shadeW/2+.1,shadeW/2-.1]){box(.075,.75,.075,X,2.52,f+.72,'#654a35',1,0,.17);box(.08,.65,.08,X,2.52,f+.15,'#654a35',1);}
   }
-  const plane=new T.PlaneGeometry(Math.min(3.25,w*.57),.75),uv=plane.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,(plan.buildings.length-1-i+uv.getY(j))/plan.buildings.length);plane.rotateY(yaw);plane.translate(x-anchor.x+f*s+.03*s,y+3.22,z-anchor.z+f*c+.03*c);signs.push(plane.index?plane.toNonIndexed():plane);if(plane.index)plane.dispose();
+  if(q.sign){const plane=new T.PlaneGeometry(Math.min(3.25,w*.57),.75),uv=plane.attributes.uv;for(let j=0;j<uv.count;j++)uv.setY(j,(plan.buildings.length-1-i+uv.getY(j))/plan.buildings.length);plane.rotateY(yaw);plane.translate(x-anchor.x+f*s+.03*s,y+3.22,z-anchor.z+f*c+.03*c);signs.push(plane.index?plane.toNonIndexed():plane);if(plane.index)plane.dispose();}
  }
  // Real stone pavement and marked walking passage; never claim a newly
  // drivable highway. Surface follows the sampled physical ground exactly.
  const pv=[],pc=[],puv=[];let paving=0;
  const tiles=(a,b,c,d)=>{for(let u=a;u<b;u+=1.15)for(let v=c;v<d;v+=.85){let X=Math.min(b,u+1.10),Z=Math.min(d,v+.80),p=[[SITE.x+u,SITE.z+v],[SITE.x+u,SITE.z+Z],[SITE.x+X,SITE.z+v],[SITE.x+X,SITE.z+Z]];if(p.some(([x,z])=>!dry(profile,x,z,.04)||[...old,...plan.solids].some(o=>hit(o,x,z,.04))))continue;const color=new T.Color('#c8b28b').lerp(new T.Color('#a89071'),hash(u,v)*.6);for(const i of [0,1,2,2,1,3]){const[x,z]=p[i];pv.push(x-anchor.x,profile.heightAt(x,z)+.036,z-anchor.z);pc.push(color.r,color.g,color.b);puv.push((x-anchor.x)*.6,(z-anchor.z)*.6);}paving+=2;}};
- tiles(-2.5,2.5,entry?-9.9:-16.5,22);tiles(-18,18,-1,2.0);tiles(-16,16,15,20);
+ if(core){tiles(-2.5,2.5,entry?-9.9:-16.5,22);tiles(-18,18,-1,2.0);tiles(-16,16,15,20);}
  if(entry){
   // Exact same planes are supplied to the ground/vehicle samplers. The
   // road disc remains the highest layer across the overlap, then the apron

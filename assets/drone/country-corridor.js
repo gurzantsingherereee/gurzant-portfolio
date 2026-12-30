@@ -19,13 +19,13 @@ export function countryRoutePoints(){
 export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),routeId=COUNTRY_CORRIDOR_ID,cutFade=null}={}){
  if(!base?.heightAt||!base?.waterAt||!cedar?.sample)return null;
  const last=points.at(-1),length=last.d,first=points[0],start=cedar.sample(first.x,first.z)?.y;if(!Number.isFinite(start))return null;
- const desired=[],sections=[];let dryChecks=0;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
+ const sections=[];let dryChecks=0;for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
   // At sampled full carriageway & cut width, refuse an unplanned wet crossing.
   for(const o of [-22,-9,0,9,22]){const x=p.x+dz*o,z=p.z-dx*o;if(base.waterAt(x,z,2))return null;dryChecks++;}
   const natural=base.heightAt(p.x,p.z);if(!Number.isFinite(natural))return null;
   let target=natural+.62;
   if(p.d<42){target=mix(start+.16,target,smooth(p.d/42));for(const o of [-HALF,-HALF/2,0,HALF/2,HALF]){const q=cedar.sample(p.x+dz*o,p.z-dx*o);if(q)target=Math.max(target,q.y+.055);}}
-  desired.push(target);sections.push({...p,dx,dz,natural,y:target});
+  sections.push({...p,dx,dz,natural,y:target});
  }
  // Explicit bounded grade both directions, followed by smoothing of the
  // vertical curve. End surveyed dry canyon remains the natural approach.
@@ -35,11 +35,33 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
  if(maxGrade>.105||maxCut>10)return null;
  const terminal=sections.at(-1),radius=8,ring=Array.from({length:32},(_,i)=>({x:terminal.x+Math.cos(i*Math.PI/16)*radius,z:terminal.z+Math.sin(i*Math.PI/16)*radius,y:terminal.y+.008})),endTris=ring.map((a,i)=>[{...terminal,y:terminal.y+.008},a,ring[(i+1)%ring.length]]);
  for(const q of ring)if(base.waterAt(q.x,q.z,2))return null;
- const grid=new Map(),chunks=new Map();function bucket(map,k,row){if(!map.has(k))map.set(k,[]);map.get(k).push(row)}
- for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i],tris=[[a.left,b.left,a.right],[a.right,b.left,b.right]],row={a,b,tris,i};const minX=Math.min(a.x,b.x)-55,maxX=Math.max(a.x,b.x)+55,minZ=Math.min(a.z,b.z)-55,maxZ=Math.max(a.z,b.z)+55;for(let x=Math.floor(minX/GRID);x<=Math.floor(maxX/GRID);x++)for(let z=Math.floor(minZ/GRID);z<=Math.floor(maxZ/GRID);z++)bucket(grid,x+','+z,row);bucket(chunks,Math.floor(a.d/CHUNK),row);}
+ // Immutable compressed spatial index. Adjacent section ids in each original
+ // 280m bucket become inclusive runs, not duplicated row object references.
+ // The original row insertion order is preserved, even for a curved route
+ // that visits one bucket in several nonadjacent runs.
+ const grid=new Map(),chunks=new Map();let gx0=Infinity,gx1=-Infinity,gz0=Infinity,gz1=-Infinity;
+ function bucket(k,i){let r=grid.get(k);if(!r){r=[i,i];grid.set(k,r);}else if(r[r.length-1]===i-1)r[r.length-1]=i;else r.push(i,i);}
+ for(let i=1;i<sections.length;i++){const a=sections[i-1],b=sections[i],row={a,b,i};const minX=Math.min(a.x,b.x)-55,maxX=Math.max(a.x,b.x)+55,minZ=Math.min(a.z,b.z)-55,maxZ=Math.max(a.z,b.z)+55;
+  const ix0=Math.floor(minX/GRID),ix1=Math.floor(maxX/GRID),iz0=Math.floor(minZ/GRID),iz1=Math.floor(maxZ/GRID);gx0=Math.min(gx0,ix0);gx1=Math.max(gx1,ix1);gz0=Math.min(gz0,iz0);gz1=Math.max(gz1,iz1);
+  for(let x=ix0;x<=ix1;x++)for(let z=iz0;z<=iz1;z++)bucket(x+','+z,i);
+  const id=Math.floor(a.d/CHUNK);if(!chunks.has(id))chunks.set(id,[]);chunks.get(id).push(row);
+ }
+ // Monotonic actual world axis lets us narrow each run to only segments whose
+ // bounding interval can reach a query. No approximation: original exact
+ // triangle/closest-point math and tie order below are unmodified. Fall back
+ // to the full exact runs for future paths with no monotone axis.
+ let axis=null,sign=1,span=0;for(const k of ['x','z']){const d=sections.at(-1)[k]-sections[0][k],sg=Math.sign(d)||1;if(Math.abs(d)>span&&sections.every((p,i)=>!i||sg*p[k]>=sg*sections[i-1][k])){axis=k;sign=sg;span=Math.abs(d);}}
+ const sorted=axis?Float64Array.from(sections,p=>p[axis]*sign):null;
+ function candidates(x,z){const i=Math.floor(x/GRID),j=Math.floor(z/GRID);return i<gx0||i>gx1||j<gz0||j>gz1?null:grid.get(i+','+j);}
+ function firstCandidate(lo,hi,value,margin){if(!sorted)return lo;const v=value-margin-1e-7;let a=lo,b=hi+1;while(a<b){const m=(a+b)>>>1;if(sorted[m]<v)a=m+1;else b=m;}return a;}
+ function lastCandidate(lo,hi,value,margin){if(!sorted)return hi;const v=value+margin+1e-7;let a=lo,b=hi+1;while(a<b){const m=(a+b)>>>1;if(sorted[m-1]<=v)a=m+1;else b=m;}return a-1;}
  const terminalChunk=Math.floor(sections.at(-2).d/CHUNK);
- function nearest(x,z,max=45){let best=null;for(const r of grid.get(key(x,z))||[]){const{a,b}=r,dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1),px=a.x+t*dx,pz=a.z+t*dz,distance=Math.hypot(x-px,z-pz);if(distance<=max&&(!best||distance<best.distance))best={x:px,z:pz,y:mix(a.y,b.y,t),d:mix(a.d,b.d,t),dx:dx/Math.sqrt(l2),dz:dz/Math.sqrt(l2),distance};}return best;}
- function sample(x,z){let y=-Infinity;for(const r of grid.get(key(x,z))||[]){if(x<Math.min(r.a.x,r.b.x)-HALF-.1||x>Math.max(r.a.x,r.b.x)+HALF+.1||z<Math.min(r.a.z,r.b.z)-HALF-.1||z>Math.max(r.a.z,r.b.z)+HALF+.1)continue;for(const t of r.tris){const q=triangleY(x,z,...t);if(q!==null)y=Math.max(y,q);}}if(Math.hypot(x-terminal.x,z-terminal.z)<=radius+.001)for(const t of endTris){const q=triangleY(x,z,...t);if(q!==null)y=Math.max(y,q);}return Number.isFinite(y)?{y,kind:'road',material:'asphalt',route:routeId}:null;}
+ function nearest(x,z,max=45){let best=null;const runs=candidates(x,z);if(!runs)return best;const value=(axis==='x'?x:z)*sign;
+  for(let k=0;k<runs.length;k+=2){const lo=firstCandidate(runs[k],runs[k+1],value,max),hi=lastCandidate(runs[k],runs[k+1],value,max);for(let i=lo;i<=hi;i++){const a=sections[i-1],b=sections[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/l2,0,1),px=a.x+t*dx,pz=a.z+t*dz,distance=Math.hypot(x-px,z-pz);if(distance<=max&&(!best||distance<best.distance))best={x:px,z:pz,y:mix(a.y,b.y,t),d:mix(a.d,b.d,t),dx:dx/Math.sqrt(l2),dz:dz/Math.sqrt(l2),distance};}}
+  return best;}
+ function sample(x,z){let y=-Infinity;const runs=candidates(x,z),value=(axis==='x'?x:z)*sign;
+  if(runs)for(let k=0;k<runs.length;k+=2){const lo=firstCandidate(runs[k],runs[k+1],value,HALF+.1),hi=lastCandidate(runs[k],runs[k+1],value,HALF+.1);for(let i=lo;i<=hi;i++){const a=sections[i-1],b=sections[i];if(x<Math.min(a.x,b.x)-HALF-.1||x>Math.max(a.x,b.x)+HALF+.1||z<Math.min(a.z,b.z)-HALF-.1||z>Math.max(a.z,b.z)+HALF+.1)continue;const q=triangleY(x,z,a.left,b.left,a.right),r=triangleY(x,z,a.right,b.left,b.right);if(q!==null)y=Math.max(y,q);if(r!==null)y=Math.max(y,r);}}
+  if(Math.hypot(x-terminal.x,z-terminal.z)<=radius+.001)for(const t of endTris){const q=triangleY(x,z,...t);if(q!==null)y=Math.max(y,q);}return Number.isFinite(y)?{y,kind:'road',material:'asphalt',route:routeId}:null;}
  function roadNear(x,z,m=0){return !!nearest(x,z,HALF+m)||Math.hypot(x-terminal.x,z-terminal.z)<=radius+m;}
  function heightAt(x,z){const original=base.heightAt(x,z),q=nearest(x,z,50);if(!q||base.waterAt(x,z)||!cutFade&&(x<935||z>19945&&x>19920))return original;
   // 14m detailed terrain cells remain below the deck. Broad blend tapers the
@@ -54,7 +76,7 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
 }
 function geom(tris,ox,oz){const p=[],uv=[];for(const [a,b,c] of tris){for(const q of (b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b]){p.push(q.x-ox,q.y,q.z-oz);uv.push(q.x/4,q.z/4)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function createCountryCorridor(scene,{base,cedar,material=null,plan:providedPlan=null,rootName='AIR Cedar–Sandstone streamed physical country road',destination=COUNTRY_CORRIDOR_END}={}){const plan=providedPlan||planCountryCorridor(base,cedar);if(!plan)return null;const root=new T.Group();root.name=rootName;scene.add(root);const source=material?.isMaterial?material:material?.material?.isMaterial?material.material:null,road=source||new T.MeshStandardMaterial({color:0x383a3b,roughness:.95}),white=new T.MeshStandardMaterial({color:0xe6e3d6,roughness:1}),yellow=new T.MeshStandardMaterial({color:0xd5b75a,roughness:1});const live=new Map();let lastKey='',built=0,removed=0,disposed=false;
- function load(id){const rows=plan.chunks.get(id);if(!rows||live.has(id))return;const ox=rows[0].a.x,oz=rows[0].a.z,g=new T.Group();g.position.set(ox,0,oz);g.name='Country route physical chunk '+id;const asphalt=[],edges=[],center=[];for(const {a,b,tris} of rows){asphalt.push(...tris);function stripe(o,w,out){const pt=(p,k)=>({x:p.x+p.dz*(o+k),z:p.z-p.dx*(o+k),y:p.y+.014});const al=pt(a,-w/2),ar=pt(a,w/2),bl=pt(b,-w/2),br=pt(b,w/2);out.push([al,bl,ar],[ar,bl,br]);}if(a.d>16&&b.d<plan.length-12){stripe(-HALF+.3,.11,edges);stripe(HALF-.3,.11,edges);if(Math.floor(a.d/8)%2===0)stripe(0,.12,center);}}
+ function load(id){const rows=plan.chunks.get(id);if(!rows||live.has(id))return;const ox=rows[0].a.x,oz=rows[0].a.z,g=new T.Group();g.position.set(ox,0,oz);g.name='Country route physical chunk '+id;const asphalt=[],edges=[],center=[];for(const {a,b} of rows){asphalt.push([a.left,b.left,a.right],[a.right,b.left,b.right]);function stripe(o,w,out){const pt=(p,k)=>({x:p.x+p.dz*(o+k),z:p.z-p.dx*(o+k),y:p.y+.014});const al=pt(a,-w/2),ar=pt(a,w/2),bl=pt(b,-w/2),br=pt(b,w/2);out.push([al,bl,ar],[ar,bl,br]);}if(a.d>16&&b.d<plan.length-12){stripe(-HALF+.3,.11,edges);stripe(HALF-.3,.11,edges);if(Math.floor(a.d/8)%2===0)stripe(0,.12,center);}}
  if(id===plan.terminalChunk)asphalt.push(...plan.endTris);function add(tris,m,name,physical=false){const o=new T.Mesh(geom(tris,ox,oz),m);o.name=name;o.receiveShadow=true;if(physical)o.userData.trafficRoadSurface=true;g.add(o)}add(asphalt,road,'Actual streamed country asphalt',true);add(edges,white,'Country edge markings');add(center,yellow,'Country centre markings');root.add(g);live.set(id,g);built++;}
  function drop(id){const g=live.get(id);if(g){g.removeFromParent();g.traverse(o=>o.geometry?.dispose());live.delete(id);removed++;}}
  function update(p){if(disposed||!Number.isFinite(p?.x)||!Number.isFinite(p?.z))return;const k=key(p.x,p.z);if(k===lastKey)return;lastKey=k;const want=new Set();for(const [id,rows] of plan.chunks){const a=rows[0].a,b=rows.at(-1).b;if(Math.hypot(p.x-(a.x+b.x)/2,p.z-(a.z+b.z)/2)<1700)want.add(id);}for(const id of live.keys())if(!want.has(id))drop(id);for(const id of want)load(id);}
