@@ -50,7 +50,13 @@ export function withFloatingOrigin(scene,camera,draw,options={}){
   if(!inside){camera.position.x-=origin.x;camera.position.z-=origin.z;}
   // Ensure a callback that performs frustum setup or secondary passes prior
   // to renderer.render sees the shifted matrices, regardless of renderer flags.
-  scene.updateMatrixWorld(true);
+  // The native direct renderer updates the scene tree before projection.
+  // An explicitly opted-in callback must not read scene world matrices
+  // before that render. AIR uses this only for direct Low/Medium render,
+  // without a mirror/composer/attached camera or other pre-render queries.
+  // Generic callbacks retain their original eager matrix contract.
+  const rendererPrepares=options.rendererOwnsSceneMatrices===true&&!inside&&scene.matrixWorldAutoUpdate===true;
+  if(!rendererPrepares)scene.updateMatrixWorld(true);
   if(!inside)camera.updateMatrixWorld(true);
   return draw(origin);
  }finally{

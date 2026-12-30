@@ -1,0 +1,16 @@
+# Downtown cross-street portfolio review
+
+Extends the six actual existing original tower envelopes facing the physically connected capital cross street, without adding a plot, road, collider, client or mission. Four architecture styles reuse the existing verified Poly Haven CC0 photo atlas and the original shared relief materials: 187 additional window bays, taller frontage rhythm, retail glazing and door frames, masonry pilasters, spandrels and shallow awnings. Every added vertex stays inside an existing surveyed building collider. Four non-collectible street-level portfolio windows (Havells, Lloyd, Bestor, MUTANTISHERE) reuse the same existing artwork texture as the original tall campaign face; original project count and poster-hunt targets unchanged. Native-ratio fit, no new image requests, 2 architecture draws +4 artwork faces, 2,750 triangles, zero additional texture bytes. Original photo provenance is in `assets/drone/downtown/photo-facade/PROVENANCE.md`.
+
+## Verification
+
+- `tests/downtown-cross-street-proof.mjs`: actual decoded Downtown scene, 5,500 detailed vertices inside original envelopes, 6,084 dense street-level image rays (4 original artworks, nine eyes each, 169 rays per eye), all unobstructed; each actual source podium face at least 0.297m behind images. Original four tall Downtown poster faces retained, additional four street-level editorial faces not registered as collectibles.
+- `tests/downtown-licensed-campaign-proof.mjs`: all seven original Bazaar/Downtown campaign boards, exact source host geometry, 28 physical rear anchors, 22,743 original dense view rays passed.
+- `tests/downtown-licensed-street-entry-proof.mjs`: actual Drone Mode DOM/controller + scene + Rapier adapter, route, landing panel, take off, walk, reset, Exit; 6 existing planted neem trees and 5 CC0 furniture sites preserved. Existing cross-street art added without a gameplay side effect.
+- Native WebGL `tests/downtown-cross-street-native.html`: same-camera before and after, street/eye-level and overview; no GL/page/console errors. This fixture isolates actual existing Downtown model and surroundings, not the complete streamed world, traffic, sky shader or device hardware performance. It continues to look stylized, not a photorealistic city.
+
+No production publication performed by this worker.
+
+## Bounded street-life follow-up
+
+Existing ambient Downtown residents are repositioned onto measured, dry pavement spans once the real authored host is decoded. Their existing 2 Low / 4 High rig counts and global visible-human/animation budget are unchanged, and named photographer/officer NPC identities/interactions are untouched. Four 4.4m tangential routes use 68 real mesh-footing samples and existing collision boxes, minimum lane-edge clearance 0.64m (0.86m in both Low routes). Movement is restricted along the measured sidewalk direction, checks live static obstacle updates and nearby traffic/people, and cannot cross into a vehicle lane. If the source cannot be surveyed, previous ambient placement remains fallback. `tests/downtown-walkers-proof.mjs` checks High/Low selection and actual pavement contact, including the mounted trees and furniture; the real DOM/controller entry proof checks the two Low walkers mount in gameplay. There are no new NPC models, extra rigs or traffic rules in this small milestone.

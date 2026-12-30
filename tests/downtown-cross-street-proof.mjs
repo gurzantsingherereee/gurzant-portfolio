@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';import {readFileSync}from'node:fs';import * as T from'three';import {createServer}from'vite';import{installGLTFTestTransport}from'./drone-gltf-fetch.mjs';import{panelTriangles,frontmostHost,gridVisibility}from'./campaign-visibility-geometry.mjs';
+installGLTFTestTransport();
+const server=await createServer({configFile:false,optimizeDeps:{noDiscovery:true,include:[]},logLevel:'error',server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'});
+try{
+ const {createDowntown}=await server.ssrLoadModule('/assets/drone/downtown.js'),{districtProjects}=await server.ssrLoadModule('/assets/drone/projects.js'),{CAMPAIGN_PIXELS}=await server.ssrLoadModule('/assets/drone/campaign-media.js');
+ const layout=JSON.parse(readFileSync(new URL('../assets/drone/downtown/layout.json',import.meta.url))),textures=new Map(districtProjects.tech.map(p=>[p.id,new T.Texture({width:CAMPAIGN_PIXELS[p.id][0],height:CAMPAIGN_PIXELS[p.id][1]})]));
+ const scene=new T.Scene(),d={x:113,z:-90},model=createDowntown(scene,textures,true,d,new T.MeshBasicMaterial({color:0x547882}));assert(await model.ready);
+ const cross=model.root.getObjectByName('Downtown cross-street inhabited facade'),stats=model.root.userData.crossStreet;assert(cross&&stats);assert.equal(stats.frontages.length,6);assert.equal(new Set(stats.frontages.map(f=>f.profile)).size,6);assert.equal(new Set(stats.frontages.map(f=>f.style)).size,4);assert.equal(stats.displays,4);assert.equal(stats.architectureDraws,2);assert.equal(stats.displayDraws,4);assert(stats.triangles<6500);assert.equal(stats.textureBytes,0);
+ const original=model.root.getObjectByName('Downtown boulevard authored architecture');assert.equal(cross.children[0].material,original.children[0].material);assert.equal(cross.children[1].material,original.children[1].material);
+ const allowed=layout.colliders.filter((c,i)=>stats.frontages.some(f=>f.index===i));let vertices=0;const v=new T.Vector3(),iv=new T.Matrix4().copy(model.root.matrixWorld).invert();scene.updateMatrixWorld(true);iv.copy(model.root.matrixWorld).invert();
+ const inside=p=>allowed.some(([x,z,w,d,h])=>Math.abs(p.x-x)<=w/2+.005&&Math.abs(p.z-z)<=d/2+.005&&p.y>=-.005&&p.y<=h+.005);
+ cross.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld).applyMatrix4(iv);assert(inside(v),'new detail leaves collider '+v.toArray());vertices++;}});
+ const faces=[],originalFaces=[];model.root.traverse(o=>{if(o.userData.streetEditorialCampaign)faces.push(o);if(o.userData.campaignPoster)originalFaces.push(o)});assert.equal(faces.length,4);assert.equal(originalFaces.length,4,'no duplicate collectible');
+ const clearance=[];let rays=0,blocked=0;for(const f of faces){const id=f.userData.streetEditorialCampaign,p=f.geometry.parameters,wh=CAMPAIGN_PIXELS[id];assert.equal(f.material.map,textures.get(id));assert.equal(f.material.toneMapped,false);assert(Math.abs(p.width/p.height-wh[0]/wh[1])<1e-6);assert(!f.userData.campaignPoster);
+  const host=model.root.getObjectByName('original-downtown-glb-host'),insideHost=panelTriangles(f,[host],{minZ:-2,maxZ:2,marginX:1,marginY:1});const front=frontmostHost(insideHost,.01);assert(front.front<-.08&&Number.isFinite(front.front),id+' has no original podium or surface occlusion');
+  const all=panelTriangles(f,[model.root],{filter:o=>o!==f,marginX:5,marginY:2,minZ:-1,maxZ:12});
+  const local=[-3,0,3].flatMap(x=>[.9,1.6,2.8].map(h=>new T.Vector3(x,h-1.37,Math.abs(layout.colliders[f.userData.hostIndex][1])-layout.colliders[f.userData.hostIndex][3]/2-.08)));
+  const result=gridVisibility(all,local,{samples:13});const hits=result.reduce((n,r)=>n+r.blocked,0);assert.equal(hits,0,id+' blocked eye-level campaign '+JSON.stringify(result));const n=result.reduce((n,r)=>n+r.total,0);rays+=n;blocked+=hits;clearance.push({id,width:p.width,height:p.height,clearance:+(-front.front).toFixed(3),rays:n});}
+ assert(stats.bays>120);model.setRenderTier('high');model.setRenderTier('low');model.dispose();assert(!cross.parent);
+ console.log(JSON.stringify({...stats,containedVertices:vertices,eyeLevelCampaignClearance:clearance,rays,blocked,existingCampaigns:originalFaces.length,dispose:true},null,2));
+}finally{await server.close()}

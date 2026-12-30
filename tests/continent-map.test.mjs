@@ -24,3 +24,5 @@ test('near-capital regional navigation pans at true local scale; long-distance o
  m.update({x:90000,z:-90000,yaw:0});assert.equal(m.mapMode,'continent');
  m.update({x:0,z:0,yaw:0});assert.equal(m.mapMode,'city');assert.equal(city.style.display,'');m.dispose();
 });
+
+test('physical long-distance corridor keeps local road navigation outside city range and appears on overview',()=>{const {d,plot,city,marker,m:old}=fixture();old.dispose();const route=[{x:910,z:-1160},{x:10000,z:9000},{x:20000,z:19975}],m=createContinentMap({plot,cityMap:city,marker,bounds,cityBounds,localRoads:[route],countryRoads:[route],localCorridorNear:p=>Math.abs(p.x-10000)<30&&Math.abs(p.z-9000)<30});m.update({x:10000,z:9000,yaw:1});assert.equal(m.mapMode,'local');assert.equal(m.svg.querySelector('[data-local-physical-roads]').children.length,2);m.update({x:10000,z:9000,yaw:1},null,true);assert.equal(m.mapMode,'continent');assert(m.svg.querySelector('[data-overview-physical-road]'));m.update({x:12000,z:9100,yaw:0});assert.equal(m.mapMode,'continent');m.dispose();});

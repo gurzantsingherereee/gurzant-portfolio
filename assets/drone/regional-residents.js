@@ -72,7 +72,7 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
  // Only real human source; dummy handle is detached and cannot be drawn.
  const upgrader=upgraderFactory({lite:true,limit:budgets.high.count});
  const actual=a=>!!a.obj.userData.character.realMesh?.parent;
- const fields=()=>features()?.layout?.fields||[];
+ const fields=()=>[...(features()?.layout?.fields||[]),...(features()?.layout?.basin?.fields||[])];
  function context(){return {profile,nearObstacles,hasTileAt,fields:fields()};}
  function cedarContext(){return {cedar,nearObstacles,hasTileAt};}
  function floor(a){return a.cedarPath?cedarResidentFloor(cedar,a.x,a.z,cedarContext()):residentFloor(a.x,a.z,context());}
@@ -87,10 +87,16 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
   for(const a of active.values())a.obj.position.set(a.x-ox,a.y,a.z-oz);
   const f=features(),settlements=[...(f?.layout?.settlements||[]),...(f?.layout?.cottages||[]).map(c=>({id:c.bounds.id,biome:'farmland',x:c.x,z:c.z,items:[{...c,model:'HarvestCottage'}]}))],rows=regionalResidentCandidates(p,current,{...context(),settlements,settlementReady:s=>s.items.some(q=>homeModel(q)&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id))});
   rows.push(...townCandidates(p));
+  // The field worker has a measured dry service strip and is only mounted
+  // through the existing licensed animated human kit, never a block figure.
+  const tractor=f?.layout?.basin?.tractor;
+  if(tractor&&f.nearObstacles(tractor.x,tractor.z,8).some(q=>q.id==='harvest-basin-tractor')){
+   for(const [dx,dz] of [[-4,3],[-5,-3],[5,3],[5,-3]]){const q=candidate('regional-resident:'+Math.floor(tractor.x/CELL)+':'+Math.floor(tractor.z/CELL)+':0','farmer',tractor.x+dx,tractor.z+dz,1.73,context(),p,budgets[current].radius);if(q){rows.push({...q,farmWorker:true});break;}}
+  }
   const b=budgets[current],validRows=new Map(rows.map(a=>[a.id,a]));
   // Keep existing nearby residents even when the player approaches their
   // anchor. Their current feet still must remain on loaded clear ground.
-  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&floor(a)!==null&& (a.cedarPath||a.roleKey==='forest-guard'||settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
+  const retained=[...active.values()].filter(a=>distance(a,p)<b.radius+5&&floor(a)!==null&& (a.cedarPath||a.roleKey==='forest-guard'||a.farmWorker&&f?.layout?.basin?.tractor||settlements.some(s=>s.items.some(q=>homeModel(q)&&'regional-resident:'+Math.floor(s.x/CELL)+':'+Math.floor(s.z/CELL)===a.id.split(':').slice(0,3).join(':')&&f.nearObstacles(q.x,q.z,16).some(b=>b.id===q.bounds.id)))));
   for(const a of retained)validRows.set(a.id,a);
   const picks=[...validRows.values()].sort((a,b)=>distance(a,p)-distance(b,p)||a.id.localeCompare(b.id)).slice(0,b.count),ids=new Set(picks.map(a=>a.id));
   for(const [id,a] of active)if(!ids.has(id)){active.delete(id);a.obj.removeFromParent();}

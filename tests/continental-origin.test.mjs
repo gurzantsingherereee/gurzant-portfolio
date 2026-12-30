@@ -80,3 +80,17 @@ test('city renders without full-tree update; unsupported camera hierarchy unchan
  assert.equal(withFloatingOrigin(scene,camera,()=>camera.position.x),999999);
 });
 
+
+test('native direct render opt-in avoids one redundant full scene update, preserves every matrix and exception restoration',()=>{
+ const {scene,camera,mesh}=fixture(),before=mesh.matrixWorld.clone(),projection=mesh.getWorldPosition(new T.Vector3()).project(camera),expected=scene.updateMatrixWorld.bind(scene);let updates=0;
+ scene.updateMatrixWorld=(...args)=>{updates++;return expected(...args)};
+ // Generic eager and renderer-owned paths both render the identical
+ // relative geometry. The direct callback's first operation is the same
+ // matrix update that WebGLRenderer automatically performs.
+ const draw=()=>{scene.updateMatrixWorld();vectorNear(mesh.getWorldPosition(new T.Vector3()).project(camera),projection,1e-7);};
+ withFloatingOrigin(scene,camera,draw);assert.equal(updates,3);
+ updates=0;withFloatingOrigin(scene,camera,draw,{rendererOwnsSceneMatrices:true});assert.equal(updates,2);assert.deepEqual(mesh.matrixWorld.elements,before.elements);
+ assert.throws(()=>withFloatingOrigin(scene,camera,()=>{throw Error('early renderer failure')},{rendererOwnsSceneMatrices:true}),/early renderer failure/);
+ assert.deepEqual(mesh.matrixWorld.elements,before.elements);
+ mesh.geometry.dispose();mesh.material.dispose();
+});

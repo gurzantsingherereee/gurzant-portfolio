@@ -16,20 +16,37 @@ try{
  const {createRegionalFeatureStream,planRegionalFeatures}=await server.ssrLoadModule('/assets/drone/regional-feature-stream.js');
  const base=createOrganicTerrainProfile(ORGANIC_CITY),continental=createContinentalProfile(base),highway=planContinentalHighway(continental);
  const scene=new T.Scene(),terrain=createContinentalTerrain(scene,{profile:highway.profile,tier:'low'});
- const features=createRegionalFeatureStream(scene,{profile:highway.profile,tier:'low',nearObstacles:terrain.nearObstacles,hasTileAt:terrain.hasTileAt});
+ const features=createRegionalFeatureStream(scene,{profile:highway.profile,tier:'low',nearObstacles:terrain.nearPlannedObstacles,hasTileAt:terrain.hasTileAt});
  for(const id of ['central-basin','west-farms','delta-farms','north-road']){
   const p=id==='north-road'?{x:highway.last.x+18,z:highway.last.z+25}:namedHarvestDestination(CONTINENT_DESTINATIONS.find(p=>p.id===id));
   terrain.update(p);for(let i=0;i<55&&terrain.stats.pending;i++)terrain.update(p);
   features.update(p);await features.ready;
-  let checks=0,violations=0;
-  for(const b of features.layout?.occupied||[])for(let x=b.minX;x<=b.maxX;x+=.5)for(let z=b.minZ;z<=b.maxZ;z+=.5){
+  let checks=0,violations=0;const stride=id==='north-road'?.14:.5;
+  for(const b of features.layout?.occupied||[])for(let x=b.minX;x<=b.maxX;x+=stride)for(let z=b.minZ;z<=b.maxZ;z+=stride){
    checks++;if(highway.profile.waterAt(x,z,.3)||highway.roadNear(x,z,.3))violations++;
   }
-  assert.ok(features.stats.fields>0&&features.stats.settlements>0&&features.stats.solid>0,id);
+  assert.ok(features.stats.settlements>0&&features.stats.solid>0,id);
+  if(id==='north-road'){
+   // The old proof predates the higher-density mountain forest. A roadside
+   // house must survive, but planting crop ribbons through surveyed trunks
+   // is explicitly forbidden. Verify the old candidates, not simply skip
+   // the previous field assertion: ignoring trees in this test-only survey
+   // returns both field footprints, each of which intersects real trees.
+   assert.equal(features.stats.settlements,1);
+   assert.equal(features.stats.fields,0);
+   assert.equal(await features.ready,true,'roadside house GLB must really mount');
+   const hypothetical=planRegionalFeatures(p,highway.profile,{tier:'low',nearObstacles:()=>[],hasTileAt:terrain.hasTileAt});
+   assert.equal(hypothetical.fields.length,2,'old crop candidates must remain spatially valid before tree clearance');
+   const blocked=hypothetical.fields.map(f=>{
+    const b=f.bounds;return terrain.nearPlannedObstacles(f.x,f.z,20).filter(t=>b.minX<t.maxX+.7&&b.maxX>t.minX-.7&&b.minZ<t.maxZ+.7&&b.maxZ>t.minZ-.7).length;
+   });
+   assert(blocked.every(n=>n>=1),'crop rejection requires real surveyed tree conflict');
+   console.log(JSON.stringify({id,reason:'surveyed mountain forest excludes overlapping crop fields',rejectedFields:blocked.length,blockingTrees:blocked,loadedHouseSolids:features.stats.solid}));
+  }else assert.ok(features.stats.fields>0,id);
   assert.equal(violations,0,id);assert.ok(checks>1000,id);
   for(const b of features.layout?.occupied||[]){
    const cx=(b.minX+b.maxX)*.5,cz=(b.minZ+b.maxZ)*.5,r=Math.hypot(b.maxX-b.minX,b.maxZ-b.minZ)*.5+2;
-   for(const t of terrain.nearObstacles(cx,cz,r)){assert.ok(b.maxX+.69<=t.minX||t.maxX+.69<=b.minX||b.maxZ+.69<=t.minZ||t.maxZ+.69<=b.minZ,id+' tree overlap');}
+   for(const t of terrain.nearPlannedObstacles(cx,cz,r)){assert.ok(b.maxX+.69<=t.minX||t.maxX+.69<=b.minX||b.maxZ+.69<=t.minZ||t.maxZ+.69<=b.minZ,id+' tree overlap');}
   }
   if(id==='central-basin'){
    assert.equal(features.layout.site.id,HARVEST_VILLAGE.id);

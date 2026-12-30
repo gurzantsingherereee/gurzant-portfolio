@@ -20,6 +20,7 @@ try{
  const terrain=createContinentalTerrain(scene,{profile:decorated,tier:'low'}),village=createRegionalFeatureStream(scene,{profile:decorated,tier:'low',hasTileAt:terrain.hasTileAt,nearObstacles:terrain.nearPlannedObstacles});
  const start={...SITE,y:profile.heightAt(SITE.x,SITE.z)+2};for(let i=0;i<55;i++)terrain.update(start,{frameToken:i});village.update(start);town.update(start);assert(await village.ready);assert(await town.ready);
  const low=JSON.parse(JSON.stringify(village.stats));assert(low.village.cottages===14&&low.village.trees>=38&&low.village.palms>=4&&low.village.gardenTriangles>400);
+ const basin=village.layout.basin;assert.equal(basin.fields.length,6);assert(low.basin.area>16000&&low.basin.probes>4000&&low.basin.draws===2&&basin.accesses.length===1&&basin.tractor);
  const solids=village.nearObstacles(SITE.x,SITE.z,150),ids=solids.map(s=>s.id).sort();let roadProbes=0,treeProbes=0,pathProbes=0;
  for(const b of solids){const x=(b.minX+b.maxX)/2,z=(b.minZ+b.maxZ)/2;
   for(const xx of [b.minX,x,b.maxX])for(const zz of [b.minZ,z,b.maxZ]){assert(!harvestRoadNear(xx,zz,1.40),'solid enters actual road/sidewalk '+b.id);assert(!profile.waterAt(xx,zz,.2));roadProbes++;}
@@ -35,9 +36,15 @@ try{
  const outer={x:SITE.x-46.7,z:SITE.z-12,y:town.sample(SITE.x-46.7,SITE.z-12).y+.025,yaw:Math.PI/2,vx:0,vz:0};
  for(let k=0;k<12;k++)advanceWalk(outer,{forward:1},.1,near(outer.x,outer.z),floor);
  assert(outer.x<SITE.x-49.2,'outer home walkway inaccessible');
+ // Actual manual player controller from the existing sidewalk to the field service edge.
+ const access=basin.accesses[0],farmWalker={x:access.a.x,z:access.a.z,y:floor(access.a.x,access.a.z)?.y+.025,yaw:-Math.PI/2,vx:0,vz:0};
+ for(let k=0;k<105;k++)advanceWalk(farmWalker,{forward:1},.1,near(farmWalker.x,farmWalker.z),floor);
+ assert(farmWalker.x>=access.b.x-1.0,'actual physical field access blocked');
+ const machinery=solids.find(q=>q.id==='harvest-basin-tractor');assert(machinery&&machinery.maxX-machinery.minX>3.5&&machinery.maxZ-machinery.minZ>1.6);
+ assert(!pedestrianClear({x:basin.tractor.x,z:basin.tractor.z,y:profile.heightAt(basin.tractor.x,basin.tractor.z)+.025},[machinery]),'tractor collision absent');
  village.setTier('high');village.update(start);await village.ready;const high=JSON.parse(JSON.stringify(village.stats));
  assert.deepEqual(village.nearObstacles(SITE.x,SITE.z,150).map(s=>s.id).sort(),ids,'physical home/tree locations shifted with graphics tier');
  assert(low.draws<80&&low.triangles<130000&&high.triangles<220000,'bounded local geometry');
- console.log(JSON.stringify({homes:layout.cottages.length,fields:layout.fields.length,paths:layout.paths.length,roadProbes,treeProbes,pathProbes,walked:Math.hypot(walker.x-SITE.x,walker.z-SITE.z),outerDistance:Math.abs(outer.x-(SITE.x-46.7)),low,high}));
+ console.log(JSON.stringify({homes:layout.cottages.length,fields:layout.fields.length,paths:layout.paths.length,roadProbes,treeProbes,pathProbes,farmWalk:Math.hypot(farmWalker.x-access.a.x,farmWalker.z-access.a.z),walked:Math.hypot(walker.x-SITE.x,walker.z-SITE.z),outerDistance:Math.abs(outer.x-(SITE.x-46.7)),low,high}));
  village.dispose();town.dispose();terrain.dispose();
 }finally{await server.close();}

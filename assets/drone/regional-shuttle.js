@@ -103,7 +103,7 @@ export function createRegionalShuttle(scene,opts){
  const plan=opts.plan||planRegionalShuttle(opts);if(!plan)return null;
  const config=plan.config||DEFAULT_CONFIG,{Z,MIN,MAX}=config;
  const root=new T.Group();root.name=plan.name||'AIR independent North Quarter – East Gardens commuter rail';scene.add(root);
- const {railY:y,stations,approaches}=plan,solids=[],surfaces=[],materials=[],geom=[],collidable=(b)=>{solids.push(b);return b};
+ const {railY:y,stations,approaches}=plan,solids=[],surfaces=[],materials=[],geom=[],signTextures=[],collidable=(b)=>{solids.push(b);return b};
  const mat=(c,roughness=.85,metalness=0)=>{const m=new T.MeshStandardMaterial({color:c,roughness,metalness});materials.push(m);return m};
  const concrete=mat(0x9b9f98),steel=mat(0x5c645f,.42,.72),ballast=mat(0x686963),paving=mat(0xb8b4a6),yellow=mat(0xe1be4d),glass=mat(0x537e91,.25,.35),body=mat(0xe5e6de,.38,.25),teal=mat(0x236b75,.45,.25),dark=mat(0x303941),light=mat(0xf1edc8);
  const unit=new T.BoxGeometry(1,1,1);geom.push(unit);
@@ -120,9 +120,12 @@ export function createRegionalShuttle(scene,opts){
   for(const px of [MIN+.3,MAX-.3])mesh(root,px,y+.70,Z+lane,.45,1.15,2.3,steel,'Terminal buffer stop',true);
  }
  // Ground-supported short piers under engineered deck in dry, obstacle-free corridor.
- const piers=[];for(let px=MIN+4;px<MAX;px+=8){
+ const piers=[],pierXs=plan.pierXs||Array.from({length:Math.ceil((MAX-MIN-4)/8)},(_,i)=>MIN+4+i*8).filter(x=>x<MAX);for(const px of pierXs){
   const ground=opts.profile.heightAt(px,Z)-.20,h=y-.64-ground;if(h>.1){piers.push([px,ground+h/2,Z,.95,h,.95]);collidable(box(px,ground+h/2,Z,.95,h,.95,'Rail pier'));}
  }rows(piers,concrete,'Surveyed rail supports');
+ // A genuinely grade-separated bridge has deeper visible girders only at
+ // the surveyed spans; their underside and all footings were checked.
+ for(const span of plan.bridgeSpans||[]){const w=span.b-span.a,px=(span.a+span.b)/2;mesh(root,px,y-.82,Z,w,.36,3.3,steel,'Grade separated rail bridge girder',true);}
  for(const s of stations){
   const sx=(s.minX+s.maxX)/2,w=s.maxX-s.minX,d=PLAT*2,top=s.y;
   mesh(root,sx,top-.32,Z,w,.64,d,paving,'Walkable station island platform',true);
@@ -133,6 +136,7 @@ export function createRegionalShuttle(scene,opts){
   for(const px of [sx-13,sx+13])mesh(root,px,top+1.5,Z-1.33,.23,3,.23,steel,'Station canopy column',true);
   mesh(root,sx,top+3.08,Z,32,.18,3.6,teal,'Station canopy roof',true);
   mesh(root,sx,top+2.80,Z,7,.46,.15,teal,'Station name fascia');
+  if(plan.transfer)try{const c=document.createElement('canvas');c.width=512;c.height=110;const g=c.getContext('2d');g.fillStyle='#1b4950';g.fillRect(0,0,512,110);g.fillStyle='#fff1cf';g.textAlign='center';g.font='bold 27px sans-serif';g.fillText(s.index?'NORTH QUARTER':'MOUNTAIN OVERLOOK',256,43,496);g.font='20px sans-serif';g.fillText('WALKING TRANSFER / AIR RAIL',256,83,496);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;signTextures.push(t);const m=new T.MeshBasicMaterial({map:t,side:T.DoubleSide});materials.push(m);const geo=new T.PlaneGeometry(7,.64);geom.push(geo);const o=new T.Mesh(geo,m);o.position.set(sx,top+2.80,Z+.082);root.add(o)}catch{}
   // central barriers only beyond carriage stopping zone: safe passenger curb
   // with no collider across approach end or actual door opening.
   surfaces.push({kind:'regional rail platform',bounds:{minX:s.minX,maxX:s.maxX,minZ:s.minZ,maxZ:s.maxZ},y:top});
@@ -145,6 +149,22 @@ export function createRegionalShuttle(scene,opts){
   const props=[];for(const [i,p] of a.points.entries())if(i%5===0&&i>2&&i<a.points.length-2){
    const h=p.y-.20-opts.profile.heightAt(p.x,p.z);if(h>.12){props.push([p.x,p.y-.20-h/2,p.z,.45,h,.45]);collidable(box(p.x,p.y-.20-h/2,p.z,.45,h,.45,'Footpath support'));}
   }rows(props,concrete,'Footpath supports');surfaces.push(a);
+  // The longer elevated interchange paths need visible edge protection.
+  // Instanced segment rails follow the exact ramp slope; solid rail bands
+  // stay outside the walkable centre, with no barrier across either end.
+  if(plan.transfer){
+   const segments=[];for(const side of ['a','b'])for(let i=1;i<a.sections.length;i++){
+    const p=a.sections[i-1][side],q=a.sections[i][side];
+    // Open mouths where a ramp merges sideways onto the existing/new island.
+    if(a.points[i-1].d<3.2||a.length-a.points[i].d<2.5)continue;
+    for(const h of [.43,.95])segments.push([{x:p.x,y:p.y+h,z:p.z},{x:q.x,y:q.y+h,z:q.z}]);
+    if(i%4===0)segments.push([{x:p.x,y:p.y+.03,z:p.z},{x:p.x,y:p.y+.98,z:p.z}]);
+    collidable({minX:Math.min(p.x,q.x)-.04,maxX:Math.max(p.x,q.x)+.04,minZ:Math.min(p.z,q.z)-.04,maxZ:Math.max(p.z,q.z)+.04,minY:Math.min(p.y,q.y)+.28,maxY:Math.max(p.y,q.y)+1.02,kind:'Interchange ramp guardrail'});
+   }
+   const o=new T.InstancedMesh(unit,steel,segments.length),dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
+   for(const [i,[p,q]] of segments.entries()){const a=new T.Vector3(p.x,p.y,p.z),b=new T.Vector3(q.x,q.y,q.z),v=b.clone().sub(a);dummy.position.copy(a).add(b).multiplyScalar(.5);dummy.quaternion.setFromUnitVectors(up,v.clone().normalize());dummy.scale.set(.055,v.length(),.055);dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix)}
+   o.name='Continuous elevated interchange guardrails';o.instanceMatrix.needsUpdate=true;o.computeBoundingSphere();root.add(o);
+  }
  }
  const wheelGeo=new T.CylinderGeometry(.29,.29,.17,12);wheelGeo.rotateX(Math.PI/2);geom.push(wheelGeo);
  const trains=[],doorBatches=[];
@@ -176,16 +196,20 @@ export function createRegionalShuttle(scene,opts){
   for(const [material,list] of buckets){if(list.length<2)continue;const batch=new T.InstancedMesh(unit,material,list.length);batch.name='Exact regional carriage material batch';list.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix);g.remove(o)});batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.computeBoundingBox();g.add(batch);}
   trains.push(g);
  }
+ // Bounds are only acceleration structures: all sloped floors still use
+ // exact triangle tests. Long transfer routes never scan outside their area.
+ for(const a of approaches){const pts=a.triangles.flat();a.bounds={minX:Math.min(...pts.map(q=>q.x)),maxX:Math.max(...pts.map(q=>q.x)),minZ:Math.min(...pts.map(q=>q.z)),maxZ:Math.max(...pts.map(q=>q.z))};}
+ const sceneBounds={minX:Math.min(plan.bounds.minX,...approaches.map(a=>a.bounds.minX)),maxX:Math.max(plan.bounds.maxX,...approaches.map(a=>a.bounds.maxX)),minZ:Math.min(plan.bounds.minZ,...approaches.map(a=>a.bounds.minZ)),maxZ:Math.max(plan.bounds.maxZ,...approaches.map(a=>a.bounds.maxZ))};
  function walkSurface(x,z,opts={}){
-  const candidates=[];for(const p of surfaces){if(p.bounds&&inRect(x,z,p.bounds))candidates.push({y:p.y,kind:p.kind});if(p.triangles)for(const t of p.triangles){const h=pointY(x,z,...t);if(h!==null)candidates.push({y:h,kind:p.kind});}}
+  const candidates=[];if(!inRect(x,z,sceneBounds))return null;for(const p of surfaces){if(p.bounds&&!inRect(x,z,p.bounds))continue;if(Number.isFinite(p.y))candidates.push({y:p.y,kind:p.kind});if(p.triangles)for(const t of p.triangles){const h=pointY(x,z,...t);if(h!==null)candidates.push({y:h,kind:p.kind});}}
   const prior=opts.priorY,spawn=opts.spawnFromY;return candidates.filter(q=>(!Number.isFinite(prior)||Math.abs(q.y-prior+.025)<=.5)&&(!Number.isFinite(spawn)||q.y<=spawn+.1)).sort((a,b)=>b.y-a.y)[0]||null;
  }
- let clock=0,closed=false;function update(t,state){clock=Number.isFinite(t)?t:clock;trains.forEach((g,i)=>{const p=regionalTrainState(clock,i,y,config);g.position.set(p.x,p.y,p.z);const batch=doorBatches[i];if(batch.last!==p.door){batch.last=p.door;for(const [j,d] of batch.doorSpecs.entries()){const px=d.home+d.direction*.43*(d.canOpen?p.door:0),o=batch.dummy;o.position.set(px,1.62,d.side*(WIDTH/2+.03));o.scale.set(.418,1.42,.045);o.updateMatrix();batch.panels.setMatrixAt(j,o.matrix);o.position.set(px,1.86,d.side*(WIDTH/2+.06));o.scale.set(.29,.54,.03);o.updateMatrix();batch.doorWindows.setMatrixAt(j,o.matrix);}for(const mesh of [batch.panels,batch.doorWindows]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.computeBoundingBox();}}});root.visible=!state||Math.hypot(state.x-(MIN+MAX)/2,state.z-Z)<900;}
- function nearObstacles(x,z,r=8){const all=solids.filter(b=>inRect(x,z,b,r));for(let i=0;i<2;i++){const p=regionalTrainState(clock,i,y,config);const b=box(p.x,y+HEIGHT/2,p.z,LENGTH,HEIGHT,WIDTH+.20,'regional passenger train');if(inRect(x,z,b,r))all.push(b);}return all;}
+ let clock=0,closed=false;function update(t,state){clock=Number.isFinite(t)?t:clock;root.visible=!state||Math.hypot(state.x-(MIN+MAX)/2,state.z-Z)<900;if(!root.visible)return;trains.forEach((g,i)=>{const p=regionalTrainState(clock,i,y,config);g.position.set(p.x,p.y,p.z);const batch=doorBatches[i];if(batch.last!==p.door){batch.last=p.door;for(const [j,d] of batch.doorSpecs.entries()){const px=d.home+d.direction*.43*(d.canOpen?p.door:0),o=batch.dummy;o.position.set(px,1.62,d.side*(WIDTH/2+.03));o.scale.set(.418,1.42,.045);o.updateMatrix();batch.panels.setMatrixAt(j,o.matrix);o.position.set(px,1.86,d.side*(WIDTH/2+.06));o.scale.set(.29,.54,.03);o.updateMatrix();batch.doorWindows.setMatrixAt(j,o.matrix);}for(const mesh of [batch.panels,batch.doorWindows]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.computeBoundingBox();}}});}
+ function nearObstacles(x,z,r=8){if(!inRect(x,z,sceneBounds,r+1))return [];const all=solids.filter(b=>inRect(x,z,b,r));for(let i=0;i<2;i++){const p=regionalTrainState(clock,i,y,config);const b=box(p.x,y+HEIGHT/2,p.z,LENGTH,HEIGHT,WIDTH+.20,'regional passenger train');if(inRect(x,z,b,r))all.push(b);}return all;}
  function stationNear(state){if(!finite(state)||state.rideMode!=='walk'||state.walking===false)return null;const s=stations.find(p=>inRect(state.x,state.z,p)&&Math.abs(state.y-p.y)<.45&&Math.abs(state.z-Z)<PLAT-.26&&Math.abs(state.x-p.x)<8);return s?{station:s,kind:'platform'}:null;}
- function reserve(x,z,m=0){if(inRect(x,z,plan.bounds,m+2))return true;return approaches.some(p=>p.points.some(q=>Math.hypot(q.x-x,q.z-z)<p.width/2+m+2));}
+ function reserve(x,z,m=0){if(inRect(x,z,plan.bounds,m+2))return true;return approaches.some(p=>inRect(x,z,p.bounds,m+3)&&p.points.some(q=>Math.hypot(q.x-x,q.z-z)<p.width/2+m+2));}
  update(0);
- return {root,plan,stations,destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(p=>p.id===spot?.station?.id)),mapPaths:[[{x:MIN,z:Z,y},{x:MAX,z:Z,y}]],stationNear,planJourney:(spot,dest,t)=>planRegionalJourney(plan,spot,dest,t),journeyPose:regionalJourneyPose,update,nearObstacles,walkSurface,reserve,dispose(){if(closed)return;closed=true;root.removeFromParent();geom.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());trains.length=0;solids.length=0;},stats:{length:plan.length,serviceLength:plan.serviceLength,stations:2,guidewayTracks:2,trainCount:2,walkMetres:approaches.reduce((s,a)=>s+a.length,0),probes:plan.probes,trainDraws:trains.reduce((n,g)=>{g.traverse(o=>{if(o.isMesh)n++});return n},0)}};
+ return {root,plan,stations,destinationsFor:spot=>stations.filter(s=>s.id!==spot?.station?.id&&stations.some(p=>p.id===spot?.station?.id)),mapPaths:[[{x:MIN,z:Z,y},{x:MAX,z:Z,y}]],stationNear,planJourney:(spot,dest,t)=>planRegionalJourney(plan,spot,dest,t),journeyPose:regionalJourneyPose,update,nearObstacles,walkSurface,reserve,dispose(){if(closed)return;closed=true;root.removeFromParent();geom.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());signTextures.forEach(t=>t.dispose());trains.length=0;solids.length=0;},stats:{length:plan.length,serviceLength:plan.serviceLength,stations:2,guidewayTracks:2,trainCount:2,walkMetres:approaches.reduce((s,a)=>s+a.length,0),probes:plan.probes,...(plan.transfer?{sourceDraws:(()=>{let n=0;root.traverse(o=>{if(o.isMesh)n++});return n})(),guardrailInstances:root.children.filter(o=>o.name==='Continuous elevated interchange guardrails').reduce((n,o)=>n+o.count,0)}:{}),trainDraws:trains.reduce((n,g)=>{g.traverse(o=>{if(o.isMesh)n++});return n},0)}};
 }
 
 // Physically independent second line. The original East Gardens island
@@ -237,4 +261,90 @@ export function combineRegionalShuttles(existing,satellite){
   dispose(){lines.forEach(l=>l.dispose());root.removeFromParent()},
   stats:{stations:stations.length,guidewayTracks:lines.reduce((a,l)=>a+l.stats.guidewayTracks,0),trainCount:lines.reduce((a,l)=>a+l.stats.trainCount,0),length:lines.reduce((a,l)=>a+l.stats.length,0),walkMetres:lines.reduce((a,l)=>a+l.stats.walkMetres,0),connectedTransfer:true}
  };
+}
+
+// Fourth independent line closes the missing regional transfer between the
+// mountain pilot and North Quarter/Cedar network with genuine raised tracks
+// and pedestrian links. It does not silently join incompatible rails.
+const INTERCHANGE_CLEARANCE=5.20,INTERCHANGE_GIRDER_BOTTOM=1.00;
+// Real rounded path corners eliminate overlapping inside mitres and keep the
+// rendered ramp and exact floor sampler coincident through walking turns.
+function roundTransferControls(points){
+ const out=[points[0]];
+ for(let i=1;i<points.length-1;i++){
+  const a=points[i-1],c=points[i],b=points[i+1],da=Math.hypot(a.x-c.x,a.z-c.z),db=Math.hypot(b.x-c.x,b.z-c.z),r=Math.min(4,da*.38,db*.38);
+  const p={x:mix(c.x,a.x,r/da),z:mix(c.z,a.z,r/da)},q={x:mix(c.x,b.x,r/db),z:mix(c.z,b.z,r/db)};
+  for(let k=0;k<=8;k++){const t=k/8,u=1-t;out.push({x:u*u*p.x+2*u*t*c.x+t*t*q.x,z:u*u*p.z+2*u*t*c.z+t*t*q.z})}
+ }
+ out.push(points.at(-1));return out;
+}
+
+function surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mountain,north,Z,MIN,MAX}){
+ const STOPS=[MIN+12,MAX-12],TRAVEL=Math.ceil((STOPS[1]-STOPS[0])/9),config={Z,MIN,MAX,STOPS,TRAVEL,CYCLE:2*(DWELL+TRAVEL)};
+ const bounds={minX:MIN-10,maxX:MAX+10,minZ:Z-5.4,maxZ:Z+5.4};
+ if(solidBounds.some(b=>overlap(bounds,b)))return null;
+ let groundMax=-Infinity,roadMax=-Infinity,probes=0,roadProbes=0,minClearance=Infinity;
+ // The entire slab is above actual road pavement wherever the routes cross.
+ // Existing rail reservations are rejected altogether, no same-level rail crossing.
+ for(let x=bounds.minX;x<=bounds.maxX;x+=1)for(let z=bounds.minZ;z<=bounds.maxZ;z+=.9){
+  if(profile.waterAt(x,z,.3)||existingShuttle.reserve(x,z,0))return null;
+  const h=profile.heightAt(x,z);if(!Number.isFinite(h))return null;groundMax=Math.max(groundMax,h);probes++;
+  const r=roadSample(x,z);if(r){roadMax=Math.max(roadMax,r.y);roadProbes++}
+ }
+ if(!roadProbes)return null;
+ const railY=Math.ceil(Math.max(groundMax+.84,roadMax+INTERCHANGE_CLEARANCE+INTERCHANGE_GIRDER_BOTTOM+.10)*20)/20;
+ const isFootClear=x=>{
+  // Include the real .95m pier, a construction margin and the lowest
+  // incoming alignment; never place a support in any road/sidewalk.
+  for(const dx of [-1.25,0,1.25])for(const dz of [-1.25,0,1.25]){
+   const px=x+dx,pz=Z+dz;if(roadSample(px,pz)||profile.waterAt(px,pz,.35)||existingShuttle.reserve(px,pz,.15)||solidBounds.some(b=>inRect(px,pz,b,.1)))return false;
+  }
+  return railY-profile.heightAt(x,Z)<13;
+ };
+ const allowed=[];for(let x=MIN+3;x<=MAX-3+.001;x+=.5)if(isFootClear(x))allowed.push(x);
+ if(!allowed.length||allowed[0]>MIN+6||allowed.at(-1)<MAX-6)return null;
+ const pierXs=[allowed[0]];
+ while(pierXs.at(-1)<allowed.at(-1)){
+  const last=pierXs.at(-1),next=allowed.filter(x=>x>last&&x<=last+8).at(-1)??allowed.find(x=>x>last);
+  if(!Number.isFinite(next)||next-last>30)return null;pierXs.push(next);
+ }
+ const bridgeSpans=[];for(let i=1;i<pierXs.length;i++)if(pierXs[i]-pierXs[i-1]>9)bridgeSpans.push({a:pierXs[i-1],b:pierXs[i]});
+ for(let x=bounds.minX;x<=bounds.maxX;x+=.75)for(let z=bounds.minZ;z<=bounds.maxZ;z+=.8){const r=roadSample(x,z);if(r){const below=bridgeSpans.some(s=>x>=s.a&&x<=s.b)&&Math.abs(z-Z)<1.65?INTERCHANGE_GIRDER_BOTTOM:.64;minClearance=Math.min(minClearance,railY-below-r.y)}}
+ if(minClearance<INTERCHANGE_CLEARANCE)return null;
+ // Actual shared-world transfer approaches begin on existing walkable
+ // platforms, beyond each original train buffer, and end at new island.
+ // Old platform geometry/track levels stay untouched.
+ const mountainStart={x:mountain.x,z:mountain.z-17.35},northStart={x:north.minX+.05,z:north.z};
+ const westControl=[mountainStart,{x:MIN-20,z:mountainStart.z},{x:MIN-20,z:Z},{x:MIN-5.2,z:Z}];
+ const eastControl=[northStart,{x:MAX+5.1,z:northStart.z},{x:MAX+5.1,z:Z}];
+ const tie=(x,z)=>existingShuttle.walkSurface(x,z);
+ const west=stationWalk(profile,tie,solidBounds,roundTransferControls(westControl),railY,'mountain-transfer-walk');
+ const east=stationWalk(profile,tie,solidBounds,roundTransferControls(eastControl),railY,'north-quarter-transfer-walk');
+ if(!west||!east)return null;
+ // Footpaths themselves do not cross paved lanes. Their connections to
+ // existing platforms are intentional; elsewhere the routes are distinct.
+ for(const a of [west,east])for(const p of a.points){
+  for(const dx of [-1.05,0,1.05])for(const dz of [-1.05,0,1.05])if(roadSample(p.x+dx,p.z+dz))return null;
+ }
+ const stations=STOPS.map((x,i)=>({id:i?'rail-north-quarter-interchange':'rail-mountain-interchange',zone:i?'north-quarter-interchange':'mountain-interchange',
+  name:i?'North Quarter interchange':'Mountain Overlook interchange',x,z:Z,y:railY+.91,index:i,minX:i?MAX-32:MIN-8.5,maxX:i?MAX+8.5:MIN+32,minZ:Z-PLAT,maxZ:Z+PLAT,
+  arrival:{x,z:Z,y:railY+.935,yaw:i?Math.PI/2:-Math.PI/2,walking:true,rideMode:'walk'},access:i?east.start:west.start}));
+ const maxSupport=Math.max(...pierXs.map(x=>railY-profile.heightAt(x,Z)));
+ return{name:'AIR Mountain Overlook – North Quarter physical interchange railway',config,railY,length:MAX-MIN,serviceLength:STOPS[1]-STOPS[0],bounds,stations,approaches:[west,east],probes,roadProbes,minClearance,minTerrainClearance:railY-groundMax-.42,piers:pierXs.length,pierXs,bridgeSpans,maxSupport,transfer:true};
+}
+export function planRegionalInterchange({profile,roadSample,solidBounds=[],existingShuttle}){
+ if(!existingShuttle||!profile?.heightAt||!profile?.waterAt||typeof roadSample!=='function')return null;
+ const mountain=existingShuttle.stations.find(s=>s.id==='rail-mountain-overlook'),north=existingShuttle.stations.find(s=>s.id==='rail-north-quarter');if(!mountain||!north)return null;
+ // Start with the proven surveyed alignment; future altered terrain/roads
+ // still fall back through nearby candidates, instead of rebuilding every
+ // acceptable route during each game entry.
+ for(const Z of [-1290,-1285,-1280,-1295,-1300,-1278,-1275])for(const MAX of [82,86,88]){
+  const MIN=Math.round(mountain.x)+9;
+  const plan=surveyInterchange({profile,roadSample,solidBounds,existingShuttle,mountain,north,Z,MIN,MAX});
+  if(plan)return plan;
+ }
+ return null;
+}
+export function createRegionalInterchange(scene,opts){
+ const plan=planRegionalInterchange(opts);return plan?createRegionalShuttle(scene,{...opts,plan}):null;
 }

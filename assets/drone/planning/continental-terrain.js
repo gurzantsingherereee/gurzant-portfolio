@@ -2,9 +2,10 @@
 // World coordinates are meters; chunks own local coordinates so the caller may
 // shift its render origin without changing any geographical/physics data.
 import * as T from 'three';
+import {createContinentalTrunkIndex} from '../continental-trunk-index.js';
 import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
-import {mountainForestWeight,mountainForestSlopeSafe,mountainForestClear,scenicCrownGeometry,createMountainForestAssets} from '../mountain-forest-detail.js';
+import {mountainForestWeight,woodlandForestWeight,mountainForestSlopeSafe,mountainForestClear,scenicCrownGeometry,createMountainForestAssets} from '../mountain-forest-detail.js';
 import {createGroundPBR} from '../ground-materials.js';
 import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-material.js';
 import {mountainCorridorRelief,mountainRockStyle,inMountainDetail,mountainDetailTile,MOUNTAIN_DETAIL_CELL} from '../mountain-corridor-relief.js';
@@ -232,7 +233,7 @@ function treeSites(tile,profile){
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
   if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
   const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='desert'||s.biome==='coast'||s.height>1000)continue;
-  const coastalCanopy=s.coastStyle==='canopy',scenic=mountainForestWeight(x,z),density=coastalCanopy?1.2:scenic>.05?(.25+1.10*scenic):s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster)||scenic>.05&&!mountainForestSlopeSafe(profile,x,z))continue;
+  const coastalCanopy=s.coastStyle==='canopy',scenic=mountainForestWeight(x,z),woodland=scenic<=.05&&!s.coastStyle?woodlandForestWeight(profile,x,z,s):0,density=coastalCanopy?1.2:scenic>.05?(.25+1.10*scenic):s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster)||scenic>.05&&!mountainForestSlopeSafe(profile,x,z))continue;
   const v=hash(gix,giz,68),kind=coastalCanopy?'broadleaf':scenic>.05?(v<.40?'pine':v<.68?'fir':'broadleaf'):s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
   const scale=(.65+Math.pow(hash(gix,giz,98),.8)*.80)*(coastalCanopy?1.25:scenic>.05?1.15:1),angle=hash(gix,giz,44)*Math.PI*2;
   out.push({id:`${gix}:${giz}`,x,z,y:s.height,kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
@@ -243,6 +244,14 @@ function treeSites(tile,profile){
    if(xx>=r.minX&&xx<r.maxX&&zz>=r.minZ&&zz<r.maxZ&&Math.hypot(xx-x,zz-z)>3.0&&mountainForestClear(profile,xx,zz,3.3)){
     const q=profile.continentSample(xx,zz),a=hash(gix,giz,701),sk=a<.44?'pine':a<.71?'fir':'broadleaf',sc=.80+hash(gix,giz,702)*.55;
     out.push({id:gix+':'+giz+':mountain',x:xx,z:zz,y:q.height,kind:sk,scale:sc,angle:a*Math.PI*2,radius:.34*sc,height:FOREST_PLANT_DIMENSIONS[sk].height*sc});
+   }
+  }
+  // Second canopy layer only on physically dry dense woodland. It uses
+  // an immutable lattice and exact terrain roots; no relocation on LOD.
+  if(woodland>.55&&hash(gix,giz,189)<woodland*.83){
+   const xx=(gix+.14+hash(gix,giz,194)*.16)*TREE_CELL,zz=(giz+.77+hash(gix,giz,198)*.12)*TREE_CELL;
+   if(xx>=r.minX&&xx<r.maxX&&zz>=r.minZ&&zz<r.maxZ&&Math.hypot(xx-x,zz-z)>3.5&&mountainForestClear(profile,xx,zz,4.5)){
+    const q=profile.continentSample(xx,zz);if(woodlandForestWeight(profile,xx,zz,q)>.55){const a=hash(gix,giz,195),kind=a<.38?'pine':a<.68?'fir':'broadleaf',sc=.70+Math.pow(hash(gix,giz,197),.65)*.95;out.push({id:gix+':'+giz+':woodland',x:xx,z:zz,y:profile.heightAt(xx,zz),kind,scale:sc,angle:a*Math.PI*2,radius:.34*sc,height:FOREST_PLANT_DIMENSIONS[kind].height*sc});}
    }
   }
   // Dense coastal canopy uses a deterministic second broadleaf slot only in
@@ -261,7 +270,10 @@ function createRegionalForest(root){
 #if NUM_HEMI_LIGHTS > 0
  reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .24;
 #endif`);};leaf.customProgramCacheKey=()=> 'air-continental-leaf-transmission';
- const kinds=[...TREE_KINDS,'fern','shrub'],batches=[];
+ const kinds=[...TREE_KINDS,'fern','shrub'],batches=[];let barkState='idle',barkTextures=[],closed=false;
+ const barkSources=[new URL('../woodland/pine-bark-diffuse.webp',import.meta.url).href,new URL('../woodland/pine-bark-nor_gl.webp',import.meta.url).href,new URL('../woodland/pine-bark-arm.webp',import.meta.url).href];
+ function loadBark(){if(barkState!=='idle'||typeof document==='undefined')return;barkState='loading';const loader=new T.TextureLoader();Promise.allSettled(barkSources.map(u=>loader.loadAsync(u))).then(r=>{if(closed||!r.every(q=>q.status==='fulfilled')){r.forEach(q=>{if(q.status==='fulfilled')q.value.dispose()});barkState='failed';return;}barkTextures=r.map(q=>q.value);barkTextures[0].colorSpace=T.SRGBColorSpace;for(const t of barkTextures){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;t.needsUpdate=true;}barkState='ready';signature='';});}
+ function applyBark(active,tier){const detail=active&&barkState==='ready',map=detail?barkTextures[0]:barkMap,normal=detail&&tier!=='low'?barkTextures[1]:null,arm=detail&&tier!=='low'?barkTextures[2]:null;if(wood.map===map&&wood.normalMap===normal&&wood.roughnessMap===arm)return;wood.map=map;wood.normalMap=normal;wood.roughnessMap=arm;wood.aoMap=arm;wood.vertexColors=!detail;wood.normalScale.set(.58,.58);wood.needsUpdate=true;}
  for(const kind of kinds){for(const lod of kind==='fern'||kind==='shrub'?['under']:['near','mid','far']){
   const source=prototypes.get(kind)[lod],capacity=DETAIL_BUDGET.high[lod];for(const [part,geo] of Object.entries(source)){
    const mesh=new T.InstancedMesh(geo,part==='wood'?wood:leaf,capacity);mesh.name=`Continental forest ${kind} ${lod} ${part}`;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);group.add(mesh);batches.push({mesh,kind,lod,part});
@@ -271,7 +283,7 @@ function createRegionalForest(root){
  const mountainAssets=createMountainForestAssets(group);
  const dummy=new T.Object3D(),tint=new T.Color();let signature='',visibleIds=new Set(),stats={active:0,triangles:0,draws:0,near:0,mid:0,far:0,under:0,shadowTriangles:0,shadowDraws:0};
  function update(tiles,p,profile,tier,originX,originZ,epoch){
-  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;
+  const height=Math.max(0,(p.y??profile.heightAt(p.x,p.z)+3)-profile.heightAt(p.x,p.z)),aerial=height>=27,qual=DETAIL_BUDGET[tier],nextSignature=[Math.floor(p.x/5),Math.floor(p.z/5),aerial,tier,originX,originZ,epoch,mountainAssets.version].join(':');if(signature===nextSignature)return;signature=nextSignature;const localWood=woodlandForestWeight(profile,p.x,p.z)>.08;if(localWood&&!aerial)loadBark();applyBark(localWood,tier);
   const list=[];for(const tile of tiles.values())for(const s of tile.treeSites){const d=Math.hypot(s.x-p.x,s.z-p.z);if(d<qual.radius)list.push({s,d});}list.sort((a,b)=>a.d-b.d||a.s.id.localeCompare(b.s.id));
   const selected={near:[],mid:[],far:[],under:[]};for(const {s,d} of list){
    if(!aerial&&d<27&&selected.near.length<qual.near)selected.near.push(s);else if(!aerial&&d<76&&selected.mid.length<qual.mid)selected.mid.push(s);else if(selected.far.length<qual.far){
@@ -279,9 +291,9 @@ function createRegionalForest(root){
     const [ix,iz]=s.id.split(':').map(Number);if(d<105||d<250&&hash(ix,iz,841)>.54||d>=250&&hash(ix,iz,841)>.83)selected.far.push(s);
    }
   }
-  if(!aerial&&(['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||mountainForestWeight(p.x,p.z)>.08)){
-   const r=25,step=mountainForestWeight(p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
-    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||mountainForestWeight(x,z)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
+  if(!aerial&&(['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||woodlandForestWeight(profile,p.x,p.z)>.08)){
+   const r=25,step=woodlandForestWeight(profile,p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);if(!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
     selected.under.push({id:`u:${ix}:${iz}`,x,z,y:profile.heightAt(x,z),kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
@@ -297,18 +309,18 @@ function createRegionalForest(root){
    b.mesh.castShadow=tier==='high'&&b.lod==='near';b.mesh.receiveShadow=tier!=='low'&&b.lod==='near';
    if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;const count=n*(b.mesh.geometry.index?.count??b.mesh.geometry.attributes.position.count)/3;tris+=count;if(b.mesh.castShadow){shadowTriangles+=count;shadowDraws++;}}
   }
-  for(const b of crowns){let n=0;for(const s of [...selected.near,...selected.mid]){if(s.kind!==b.kind||mountainForestWeight(s.x,s.z)<.08)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);b.mesh.setColorAt(n,new T.Color(.96,1,.93));n++;}
-   b.mesh.count=n;b.mesh.visible=n>0;b.mesh.castShadow=tier==='high';b.mesh.receiveShadow=tier!=='low';if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*b.mesh.geometry.attributes.position.count/3;if(b.mesh.castShadow){shadowDraws++;shadowTriangles+=n*b.mesh.geometry.attributes.position.count/3;}}}
+  for(const b of crowns){let n=0;for(const s of [...selected.near,...selected.mid]){if(s.kind!==b.kind||woodlandForestWeight(profile,s.x,s.z)<.08)continue;dummy.position.set(s.x-originX,s.y,s.z-originZ);dummy.scale.setScalar(s.scale);dummy.rotation.y=s.angle;dummy.updateMatrix();b.mesh.setMatrixAt(n,dummy.matrix);b.mesh.setColorAt(n,new T.Color(.96,1,.93));n++;}
+   b.mesh.count=n;b.mesh.visible=n>0;b.mesh.castShadow=tier==='high'&&mountainForestWeight(p.x,p.z)>.08;b.mesh.receiveShadow=tier!=='low';if(n){b.mesh.instanceMatrix.needsUpdate=true;b.mesh.instanceColor.needsUpdate=true;draws++;tris+=n*b.mesh.geometry.attributes.position.count/3;if(b.mesh.castShadow){shadowDraws++;shadowTriangles+=n*b.mesh.geometry.attributes.position.count/3;}}}
   const detail=mountainAssets.stats;tris+=detail.fernTriangles+detail.floorTriangles;draws+=detail.draws;
-  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0)+detail.ferns,triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length+detail.ferns,shadowTriangles,shadowDraws,mountain:detail};
+  stats={active:Object.values(selected).reduce((n,v)=>n+v.length,0)+detail.ferns,triangles:tris,draws,near:selected.near.length,mid:selected.mid.length,far:selected.far.length,under:selected.under.length+detail.ferns,shadowTriangles,shadowDraws,mountain:detail,licensedBark:barkState==='ready'&&localWood,woodlandSecondSlots:list.filter(a=>a.s.id.endsWith(':woodland')).length};
  }
- return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;mountainAssets.hide();visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){mountainAssets.dispose();for(const b of crowns){b.mesh.dispose();b.mesh.geometry.dispose();}group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
+ return {update,leafMaterial:leaf,hasVisible:id=>group.visible&&visibleIds.has(id),get stats(){return stats},hide(){group.visible=false;mountainAssets.hide();visibleIds.clear();signature='';},show(){group.visible=true;},dispose(){closed=true;barkTextures.forEach(t=>t.dispose());mountainAssets.dispose();for(const b of crowns){b.mesh.dispose();b.mesh.geometry.dispose();}group.removeFromParent();for(const b of batches)b.mesh.dispose();for(const lods of prototypes.values())for(const geos of Object.values(lods))for(const g of Object.values(geos))g.dispose();atlas.dispose();barkMap.dispose();leaf.dispose();wood.dispose();}};
 }
 function disposeTile(tile){tile.root.removeFromParent();tile.ground.geometry.dispose();tile.water?.geometry.dispose();}
 /** Chunk stream for the existing scene. The current and next-nearest tile are
  * prioritized; first arrival/teleport always builds the actual current tile
  * synchronously. No whole-country mesh or asset array is constructed. */
-export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low'}={}){
+export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTerrain,tier='low',indexedTrunkQueries=true}={}){
  profile??=createContinentalProfile(base);if(!profile.continental)profile=createContinentalProfile(profile);
  const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root);
  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
@@ -348,7 +360,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
  }}
  function position(tile){tile.root.position.set(tile.ox-originX,0,tile.oz-originZ);}
  function request(i,j,lod,trees){const k=key(i,j),old=tiles.get(k);if(old&&old.lod===lod&&old.treeBudget===trees)return old;if(old){disposeTile(old);tiles.delete(k);disposed++;}const r=tileRect(i,j);if(!validRect(r)||capitalTile(i,j))return null;
-  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];tile.ground.receiveShadow=current!=='low'&&tile.lod===1;position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
+  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];tile.trunkIndex=indexedTrunkQueries?createContinentalTrunkIndex(tile.treeSites):null;tile.ground.receiveShadow=current!=='low'&&tile.lod===1;position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
  }
  function rebuildPlan(x,z){const i0=Math.floor(x/TILE),j0=Math.floor(z/TILE),b=TIERS[current],wanted=new Map();pending.length=0;
   for(let j=j0-b.radius;j<=j0+b.radius;j++)for(let i=i0-b.radius;i<=i0+b.radius;i++){
@@ -428,9 +440,13 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
  function update(p,z,tier){if(typeof p==='number')return step({x:p,z},{tier},false);return step(p,typeof z==='object'&&z!==null?z:{tier},false);}
  function setTier(t){t=tierName(t);if(t!==current){current=t;if(current==='low')coralSpray.hide();groundPBR?.setTier(t);for(const tile of tiles.values())tile.ground.receiveShadow=current!=='low'&&tile.lod===1;lastKey='';if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}}
  function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0;}originX=finite(x);originZ=finite(z);coralSpray.setOrigin(originX,originZ);for(const tile of tiles.values())position(tile);for(const tile of horizonTiles)position(tile);if(forest&&lastPlayer)forest.update(tiles,lastPlayer,profile,current,originX,originZ,built+disposed);}
- function trunkBoxes(x,z,r=12,planned=false){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++)for(const s of tiles.get(key(i,j))?.treeSites||[]){
-  if(Math.hypot(x-s.x,z-s.z)>r+s.radius||!planned&&!forest?.hasVisible(s.id))continue;
-  boxes.push({minX:s.x-s.radius,maxX:s.x+s.radius,minZ:s.z-s.radius,maxZ:s.z+s.radius,minY:s.y,maxY:s.y+s.height,id:`continent-tree:${i}:${j}:${s.x}:${s.z}`});
+ function trunkBoxes(x,z,r=12,planned=false){const boxes=[];for(let i=Math.floor((x-r)/TILE);i<=Math.floor((x+r)/TILE);i++)for(let j=Math.floor((z-r)/TILE);j<=Math.floor((z+r)/TILE);j++){
+  const tile=tiles.get(key(i,j));if(!tile)continue;
+  const candidates=tile.trunkIndex?.candidates(x,z,r)||tile.treeSites;
+  for(const s of candidates){
+   if(Math.hypot(x-s.x,z-s.z)>r+s.radius||!planned&&!forest?.hasVisible(s.id))continue;
+   boxes.push({minX:s.x-s.radius,maxX:s.x+s.radius,minZ:s.z-s.radius,maxZ:s.z+s.radius,minY:s.y,maxY:s.y+s.height,id:`continent-tree:${i}:${j}:${s.x}:${s.z}`});
+  }
  }return boxes;}
  // Physics must never collide with a tree omitted by LOD. Placement surveys
  // intentionally use every deterministic tree so future visible forest cannot

@@ -26,7 +26,7 @@ export function inCityMapBounds(state,bounds){
 // Existing district selections stay in the same HUD and remain functional when
 // city map returns; no world/page switch. Geography is injected by caller to
 // keep this module independent of procedural terrain and graph generation.
-export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localSites=[],localWalks=[],localRange=3000}){
+export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localSites=[],localWalks=[],localRange=3000,countryRoads=[],localCorridorNear=()=>false}){
   if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
   const document=plot.ownerDocument,projection=continentMapProjection(bounds);
   const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
@@ -39,6 +39,7 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
   const shore=points(coast);
   if(shore)continentalLayer.append(make('polygon',{points:shore,fill:'#365d50',stroke:'#7c9b86','stroke-width':1.4,'stroke-linejoin':'round'}));
   for(const river of rivers){const p=points(Array.isArray(river)?river:river.points||[]);if(p)continentalLayer.append(make('polyline',{points:p,fill:'none',stroke:'#65b3c1','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'}));}
+  for(const path of countryRoads){const p=points((path||[]).map(asPoint));if(p)continentalLayer.append(make('polyline',{points:p,fill:'none',stroke:'#f5d49b','stroke-width':1.1,'stroke-linecap':'round','data-overview-physical-road':''}));}
   // Regional destination dots are discovery markers, not representations of
   // completed buildings. Do not draw unbuilt roads or rail as real infrastructure.
   for(const d of destinations){const p=projection.project(d);if(!p||d.x===capital.x&&d.z===capital.z)continue;const dot=make('circle',{cx:p.x,cy:p.y,r:2.2,fill:'#c8c1a2',opacity:.7});dot.append(make('title',{},d.name||'Geographic destination'));continentalLayer.append(dot);}
@@ -90,7 +91,7 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
     else if(regional){restoreCity();styleIfChanged(svg,'display','none');}
     regional=active;
     if(!active){mapMode='city';return false;}
-    const local=!overview&&(Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange||localSites.some(p=>Math.hypot(state.x-p.x,state.z-p.z)<=localRange));
+    const local=!overview&&(Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange||localSites.some(p=>Math.hypot(state.x-p.x,state.z-p.z)<=localRange)||localCorridorNear(state));
     const mode=local?'local':'continent';
     let p,d,targetInView=true;
     if(mode!==mapMode){

@@ -55,6 +55,12 @@ try{
   layer.update(p,0,{heightAboveGround:0});for(let i=0;i<100&&layer.stats.loading;i++){await new Promise(r=>setTimeout(r,15));layer.update(p,(i+1)*.03,{heightAboveGround:0})}
   assert(layer.stats.residents>0);assert(layer.root.children.some(o=>o.name.startsWith('Farmer')||o.name.startsWith('Elder')));assert(loads.some(x=>x==='Male_Adult_15.glb'||x==='Male_Adult_02.glb'));
   console.log('Actual original farm house solids:',f.stats.solid,'actual loaded country villagers:',layer.stats.residents,'licensed GLB requests:',loads);
+  // Dedicated farm worker is a real animated licensed human only near machinery.
+  const tractor=f.layout.basin?.tractor;assert(tractor,'farm machinery missing');const approach={x:tractor.x-12,z:tractor.z,y:extended.heightAt(tractor.x-12,tractor.z)};
+  for(let i=0;i<55;i++)terrain.update(approach);f.update(approach);layer.update(approach,5,{heightAboveGround:0,force:true});
+  for(let i=0;i<100&&layer.stats.loading;i++){await new Promise(r=>setTimeout(r,15));layer.update(approach,5+(i+1)*.03,{heightAboveGround:0});}
+  const worker=layer.root.children.find(o=>o.name.startsWith('Farmer')&&Math.abs(layer.root.position.x+o.position.x-tractor.x)<10);assert(worker?.userData.character.realMesh,'farm worker licensed mesh not near machinery');
+  const old=worker.position.clone();for(let i=0;i<25;i++)layer.update(approach,8+i/24,{heightAboveGround:0});assert(worker.position.distanceTo(old)>.02,'actual farm worker did not walk');
   layer.dispose();f.dispose();terrain.dispose();delete globalThis.document;
  });
  await test('actual licensed GLB loads, no placeholder or collider while pending, streamed walk/talk and bounded cleanup',async()=>{

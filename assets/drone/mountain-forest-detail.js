@@ -12,6 +12,14 @@ export function mountainForestWeight(x,z){
  const w=smooth((x+450)/45)*smooth((220-x)/45)*smooth((-850-z)/45)*smooth((z+1500)/45);
  return w*(.70+.30*(.5+.5*Math.sin(x*.021+Math.sin(z*.012)*1.1)));
 }
+// Regional woodland is sampled from the actual biome and elevations, not
+// from a country-map label alone. Rock summits and underwater cells stay clear.
+export function woodlandForestWeight(profile,x,z,s=profile.continentSample(x,z)){
+ const local=mountainForestWeight(x,z);if(local>.04)return local;
+ if(Math.max(Math.abs(x),Math.abs(z))<2000||s.distance<7||s.height>1000||s.coastStyle)return 0;
+ const woodlandHill=s.biome==='mountain'&&/woodland|boreal|deepwood|forest/i.test(s.regionId||'');
+ return s.biome==='forest'?1:woodlandHill?.62:0;
+}
 export function mountainForestSlopeSafe(profile,x,z,r=1.6){
  const y=profile.heightAt(x,z);if(!Number.isFinite(y))return false;
  const hs=[[r,0],[-r,0],[0,r],[0,-r]].map(([a,b])=>profile.heightAt(x+a,z+b));return hs.every(h=>Number.isFinite(h)&&Math.abs(h-y)<=r*.69)&&Math.hypot(hs[0]-hs[1],hs[2]-hs[3])/(2*r)<.69;
@@ -69,7 +77,7 @@ export function createMountainForestAssets(group){
  function hide(){for(const m of ferns){m.count=0;m.visible=false;}if(floor)floor.visible=false;stats={ferns:0,fernTriangles:0,floorTriangles:0,draws:0};}
  function floorGeometry(p,profile,ox,oz,tier){
   const radius=tier==='low'?10:15,step=1.4,P=[],U=[],C=[],r=radius;
-  function corner(x,z){const d=Math.hypot(x-p.x,z-p.z),w=mountainForestWeight(x,z);if(w<.1||d>r+step||!mountainForestClear(profile,x,z,1.12))return null;
+  function corner(x,z){const d=Math.hypot(x-p.x,z-p.z),w=woodlandForestWeight(profile,x,z);if(w<.1||d>r+step||!mountainForestClear(profile,x,z,1.12))return null;
    const y=profile.heightAt(x,z);return [x-ox,y+.028,z-oz,x*.5,z*.5,Math.max(0,Math.min(.88,(r-d)/3.4))*w];}
   for(let z=Math.floor((p.z-r)/step)*step;z<p.z+r;z+=step)for(let x=Math.floor((p.x-r)/step)*step;x<p.x+r;x+=step){
    const q=[corner(x,z),corner(x,z+step),corner(x+step,z),corner(x+step,z+step)];if(q.some(a=>!a)||q.every(a=>a[5]<.012))continue;
@@ -78,9 +86,9 @@ export function createMountainForestAssets(group){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(C,4));g.computeVertexNormals();if(P.length)g.computeBoundingSphere();return g;
  }
  function update(rows,p,profile,tier,ox,oz,nearHeight){
-  if(mountainForestWeight(p.x,p.z)<.04||nearHeight>25){hide();return new Set();}
+  if(woodlandForestWeight(profile,p.x,p.z)<.04||nearHeight>25){hide();return new Set();}
   start();if(state!=='ready')return new Set();
-  const used=new Set(),n=ferns.length?rows.filter(q=>q.kind==='fern'&&mountainForestWeight(q.x,q.z)>.15).slice(0,B[tier]||6):[];
+  const used=new Set(),n=ferns.length?rows.filter(q=>q.kind==='fern'&&woodlandForestWeight(profile,q.x,q.z)>.15).slice(0,B[tier]||6):[];
   let count=0,tris=0,draws=0;
   for(const [i,m] of ferns.entries()){
    let j=0;for(const [k,r] of n.entries()){if(k%ferns.length!==i)continue;dummy.position.set(r.x-ox,r.y,r.z-oz);dummy.scale.setScalar(.48+r.scale*.34);dummy.rotation.y=r.angle;dummy.updateMatrix();m.setMatrixAt(j,dummy.matrix);tint.setRGB(.90,.98,.84);m.setColorAt(j,tint);j++;used.add(r.id);}

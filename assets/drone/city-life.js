@@ -19,6 +19,7 @@ import {createHumanUpgrader} from './rocketbox-human.js';
 import {streamBudget,createDistrictStream} from './streaming-policy.js';
 import {selectVisibleResidents} from './resident-budget.js';
 import {companionSpot,companionStep} from './companion-navigation.js';
+import {planDowntownAmbientRoutes} from './downtown-walkers.js';
 import {createColliderQuery} from './spatial-colliders.js';
 import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate} from './character-motion.js';
 import {walkSurface,resolvePedestrianFloor,prepareWalkObstacles,pedestrianClear,safeWalkSpawn,companionInReach} from './pedestrian.js';
@@ -33,12 +34,12 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  const sphere=(g,x,y,z,r,c)=>{const o=new T.Mesh(new T.SphereGeometry(r,8,6),m(c));o.position.set(x,y,z);g.add(o);return o};
  const wheel=(g,x,y,z,r)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,.19,10),m('#202827'));o.rotation.z=Math.PI/2;o.position.set(x,y,z);g.add(o);return o};
  function person(g,x,z,color,variant='ambient'){const p=makePerson(variant,color);p.position.set(x,0,z);g.add(p);return p}
- function spawnResident(g,d,c,x,z,color,ambient=false,beach=null){
-  const validFloor=(wx,wz,opts)=>{const f=walkSurface(wx,wz,opts);return f&&!['road','raised road','bridge','flyover'].includes(f.kind)?f:null};
+ function spawnResident(g,d,c,x,z,color,ambient=false,beach=null,route=null){
+  const validFloor=(wx,wz,opts)=>{const f=route?route.floor(wx,wz):walkSurface(wx,wz,opts);return f&&!['road','raised road','bridge','flyover'].includes(f.kind)?f:null};
   const nearby=colliders.filter(b=>b.maxX>d.x+x-14&&b.minX<d.x+x+14&&b.maxZ>d.z+z-14&&b.minZ<d.z+z+14);
-  let place;if(beach){const f=validFloor(beach.x,beach.z,{});if(f&&pedestrianClear({x:beach.x,z:beach.z,y:f.y+.025},nearby))place={x:beach.x,z:beach.z,y:f.y+.025}}else place=safeWalkSpawn({x:d.x+x,z:d.z+z},nearby,validFloor,8);if(!place)return;
-  const obj=person(g,place.x-d.x,place.z-d.z,color,beach?.variant||c?.variant||'ambient');obj.position.y=place.y;obj.userData.character.floorClearance=.025;obj.rotation.y=(x+z)*.17;if(c){obj.name='NPC '+c.id;obj.userData.residentId=c.id;}if(beach){obj.name='Coastal walker '+beach.id;obj.userData.beachResident=beach.id;}
-  npcs.push({...c,obj,d,beach,baseX:obj.position.x,baseZ:obj.position.z,ambient,nearby,validFloor,phase:(x+z)*.37,lastMotion:-Infinity,motion:characterMotion()});
+  let place;if(route){const f=validFloor(route.x,route.z,{});if(f&&pedestrianClear({x:route.x,z:route.z,y:f.y+.025},prepareWalkObstacles(nearby)))place={x:route.x,z:route.z,y:f.y+.025}}else if(beach){const f=validFloor(beach.x,beach.z,{});if(f&&pedestrianClear({x:beach.x,z:beach.z,y:f.y+.025},nearby))place={x:beach.x,z:beach.z,y:f.y+.025}}else place=safeWalkSpawn({x:d.x+x,z:d.z+z},nearby,validFloor,8);if(!place)return;
+  const obj=person(g,place.x-d.x,place.z-d.z,color,beach?.variant||c?.variant||'ambient');if(route){obj.name='Surveyed Downtown walker '+route.id;obj.userData.downtownAmbientRoute=route.id;}obj.position.y=place.y;obj.userData.character.floorClearance=.025;obj.rotation.y=(x+z)*.17;if(c){obj.name='NPC '+c.id;obj.userData.residentId=c.id;}if(beach){obj.name='Coastal walker '+beach.id;obj.userData.beachResident=beach.id;}
+  npcs.push({...c,obj,d,beach,baseX:obj.position.x,baseZ:obj.position.z,ambient,nearby,validFloor,route,phase:(x+z)*.37,lastMotion:-Infinity,motion:characterMotion()});
  }
  const fleetVisuals=createFleetVisuals(),vehicleLamps=createVehicleLampController();
  function vehicle(g,type,col,slot){
@@ -50,7 +51,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
   function buildZone(d){const g=new T.Group();g.position.set(d.x,0,d.z);scene.add(g);groups.set(d.id,g);if(!d.residents)coreGroups.set(d.id,g);
   if(d.residents){for(const r of d.residents)spawnResident(g,d,null,r.x-d.x,r.z-d.z,r.tone,true,r);return g}
   characters.filter(c=>c.district===d.id).forEach((c,i)=>spawnResident(g,d,c,-10+i*5,8+i*3,null));
-  for(let i=0;i<(lite?2:4);i++)spawnResident(g,d,null,-18+i*6,15,i%2?'#b94d58':'#38867b',true);
+  if(d.id==='tech'&&traffic)g.userData.downtownAmbientPending=true;else for(let i=0;i<(lite?2:4);i++)spawnResident(g,d,null,-18+i*6,15,i%2?'#b94d58':'#38867b',true);
   // Goldie is a single companion, never duplicated across districts.
   for(let i=0;i<4;i++){const bird=new T.Group();g.add(bird);box(bird,-.22,0,0,.44,.06,.12,'#384453');box(bird,.22,0,0,.44,.06,.12,'#384453');birds.push({obj:bird,d,i})}
   // Station and elevated platforms; coastal lines share the road corridor.
@@ -74,18 +75,29 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  roadG.updateMatrixWorld(true);metroDetail.repeatRoot.removeFromParent();const staticParts=new Map();roadG.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;const k=o.material.uuid,g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrixWorld);if(!staticParts.has(k))staticParts.set(k,{material:o.material,geometry:[]});staticParts.get(k).geometry.push(g);});
  roadG.clear();roadG.add(metroDetail.repeatRoot);for(const {material,geometry} of staticParts.values()){const merged=mergeGeometries(geometry,false);geometry.forEach(g=>g.dispose());if(merged){const mesh=new T.Mesh(merged,material);mesh.castShadow=!lite;mesh.receiveShadow=!lite;roadG.add(mesh);const stream=createStaticTriangleStream(mesh,{tier:lite?'low':'high'});if(stream)renderStreams.push(stream)}}
  const roadSurface=traffic?createRoadSurfaceSampler(scene):null;let bazaarGroundAdded=false,downtownGroundAdded=false;
+ const downtownWalkerSolids=createColliderQuery({projectBatch:prepareWalkObstacles});
  const peopleStream=createDistrictStream([LAUNCH,...DISTRICTS,CONTACT,...beachSites],groups,buildZone),residentFrustum=new T.Frustum(),frustumMatrix=new T.Matrix4(),residentSphere=new T.Sphere(new T.Vector3(),1.3);let active=true,lastTrafficTime=null;let lastFleetSelection=-Infinity,lastFleetX=Infinity,lastFleetZ=Infinity,lastFleetY=Infinity,lastFleetTier=null;const fleetCandidates=[];function update(s,t,context={}){
   if(roadSurface&&!bazaarGroundAdded&&Math.hypot(s.x-DISTRICTS[0].x,s.z-DISTRICTS[0].z)<400){const authored=scene.getObjectByName('old-bazaar-original-art');if(authored){roadSurface.addRoot(authored);bazaarGroundAdded=true;}}
   if(roadSurface&&!downtownGroundAdded){const d=DISTRICTS.find(q=>q.id==='tech');if(d&&Math.hypot(s.x-d.x,s.z-d.z)<400){const authored=scene.getObjectByName('coastal-downtown-stage1');if(authored?.userData.legacyHighwayTrianglesRemoved!==undefined){roadSurface.addRoot(authored);downtownGroundAdded=true;}}}
   const tier=context.quality||(lite?'low':'high'),budget=streamBudget(tier),height=Number.isFinite(context.heightAboveGround)?context.heightAboveGround:Math.max(0,(s.y||0)-(activeTerrain()?.heightAt(s.x,s.z)||0));
   if(s.walking||height<=budget.npcHeight)peopleStream.update(s,t,tier,{height,visible:(_g,d,p,h)=>distanceToPad(s,d)<p.npcRadius+29});else for(const g of groups.values())g.visible=false;
+  // Wait for actual authored model decode; do not reserve a fake sidewalk or
+  // spawn a second ambient population. Use original 2 Low / 4 High candidates.
+  const downtownGroup=groups.get('tech');
+  if(downtownGroup?.visible&&downtownGroup.userData.downtownAmbientPending){const downtownHost=scene.getObjectByName('original-downtown-glb-host');if(!Number.isFinite(downtownGroup.userData.ambientPendingSince))downtownGroup.userData.ambientPendingSince=t;
+  if(downtownHost||t-downtownGroup.userData.ambientPendingSince>10){const d=DISTRICTS.find(q=>q.id==='tech'),limit=lite?2:4;
+   const routes=planDowntownAmbientRoutes(d,downtownHost,colliders,{limit});downtownGroup.userData.downtownAmbientPending=false;
+   const before=npcs.length;for(const [i,r] of routes.entries())spawnResident(downtownGroup,d,null,r.x-d.x,r.z-d.z,i%2?'#b94d58':'#38867b',true,null,r);
+   const mounted=npcs.length-before;for(let i=mounted;i<limit;i++)spawnResident(downtownGroup,d,null,-18+i*6,15,i%2?'#b94d58':'#38867b',true);
+   downtownGroup.userData.downtownAmbientRoutes=routes.filter(r=>npcs.some(n=>n.route===r)).map(r=>({id:r.id,x:r.x,y:r.y,z:r.z,axis:r.axis,half:r.half,walkClearance:r.walkClearance,samples:r.samples}));
+  }}
   const candidates=npcs.map(n=>({id:n.obj.uuid,n,ambient:n.ambient,wasVisible:n.obj.visible,eligible:!!n.obj.parent.visible,distance:Math.hypot(s.x-n.d.x-n.obj.position.x,s.z-n.d.z-n.obj.position.z)}));
   const camera=context.cam;if(camera?.isCamera){camera.updateMatrixWorld();residentFrustum.setFromProjectionMatrix(frustumMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
   const petReserve=candidates.some(o=>o.n.beach?.pet&&o.distance<30)?beachPetBudget(tier):0;
   const visible=selectVisibleResidents(candidates,{radius:budget.npcRadius,max:Math.max(0,Math.min(budget.npcMax,Number.isFinite(context.npcBudget)?context.npcBudget:budget.npcMax)-petReserve),maxHeight:budget.npcHeight,heightAboveGround:s.walking?0:height,walking:!!s.walking,
    inView:o=>!camera?.isCamera||residentFrustum.intersectsSphere(residentSphere.set(residentSphere.center.set(o.n.d.x+o.n.obj.position.x,o.n.obj.position.y+.9,o.n.d.z+o.n.obj.position.z),1.3))});
   if(t-lastHumanSelection>.40||t<lastHumanSelection||height>budget.npcHeight){lastHumanSelection=t;const close=height<16||s.walking?candidates.filter(o=>visible.has(o.id)&&o.distance<(lite?28:40)).sort((a,b)=>(a.distance+(a.ambient?5:0)-(a.n.obj.userData.character.realMesh?2:0))-(b.distance+(b.ambient?5:0)-(b.n.obj.userData.character.realMesh?2:0))):[];const existingClose=close.filter(o=>!o.ambient).map(o=>o.n.obj),ambientClose=close.filter(o=>o.ambient).map(o=>o.n.obj),localClose=localLife?.humanDetailCandidates(s)||[];realPeople.setActive([...existingClose,...localClose,...ambientClose]);}
-  const residentMoving=[...movingObstacles(s),...(localLife?.obstacles(s)||[])];
+  const residentMoving=[...movingObstacles(s),...(localLife?.obstacles(s)||[])];if(downtownGroup?.visible)downtownWalkerSolids.sync(colliders);
   for(const n of npcs){
    n.obj.visible=visible.has(n.obj.uuid);if(!n.obj.visible)continue;
    const obj=n.obj,ch=obj.userData.character,motion=n.motion;
@@ -98,10 +110,11 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
     else if(walk){
      // Return to a routine gradually when a chunk wakes. Never jump from the
      // old location straight across a wall to a distant animation phase.
-     const gx=n.baseX+Math.sin((t+.17)*.24+n.phase)*(n.beach? .30 : 1.45),gz=n.baseZ+Math.cos((t+.17)*.24+n.phase)*(n.beach?2.5:1.45),ax=gx-p.x,az=gz-p.z,d=Math.hypot(ax,az),step=Math.min(d,.13);
+     const swing=Math.sin((t+.17)*.31+n.phase),gx=n.baseX+(n.route?(n.route.axis==='x'?swing*n.route.half*.94:0):Math.sin((t+.17)*.24+n.phase)*(n.beach?.30:1.45)),gz=n.baseZ+(n.route?(n.route.axis==='z'?swing*n.route.half*.94:0):Math.cos((t+.17)*.24+n.phase)*(n.beach?2.5:1.45)),ax=gx-p.x,az=gz-p.z,d=Math.hypot(ax,az),step=Math.min(d,.13);
      if(d>.001){const nx=p.x+ax/d*step,nz=p.z+az/d*step,wx=n.d.x+nx,wz=n.d.z+nz;
       const floor=n.validFloor(wx,wz,{priorY:p.y}),qy=(floor?.y??-999)+.025;
-      if(floor&&Math.abs(qy-p.y)<.42&&pedestrianClear({x:wx,z:wz,y:qy},[...n.nearby,...residentMoving.filter(b=>b.minX<wx+.6&&b.maxX>wx-.6&&b.minZ<wz+.6&&b.maxZ>wz-.6)])){x=nx;y=qy;z=nz;yaw=Math.atan2(-ax,-az);motion.speed=step/.17}
+      const staticNear=n.route?downtownWalkerSolids.near(wx,wz,1.1):n.nearby,localPeople=n.route?baseWalkerObstacles(s).filter(b=>b.id!=='person-'+n.obj.uuid):[];
+      if(floor&&Math.abs(qy-p.y)<.42&&pedestrianClear({x:wx,z:wz,y:qy},[...staticNear,...localPeople,...residentMoving.filter(b=>b.minX<wx+.6&&b.maxX>wx-.6&&b.minZ<wz+.6&&b.maxZ>wz-.6)])){x=nx;y=qy;z=nz;yaw=Math.atan2(-ax,-az);motion.speed=step/.17}
      }
     }
     planCharacter(obj,motion,t,x,y,z,yaw,.17)
