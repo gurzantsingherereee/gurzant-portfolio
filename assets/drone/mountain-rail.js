@@ -187,7 +187,14 @@ export function createMountainRail(scene,opts){
  function walkSurface(x,z,opts={}){let best=null;for(const a of walkCells.get(Math.floor(x/walkCell)+','+Math.floor(z/walkCell))||[]){const y=triangleY(x,z,...a.t);if(y===null||Number.isFinite(opts.priorY)&&Math.abs(y-opts.priorY+.025)>.5||Number.isFinite(opts.spawnFromY)&&y>opts.spawnFromY+.1)continue;if(!best||y>best.y)best={y,kind:a.kind}}return best}
  function stationNear(state){if(!finite(state)||state.rideMode!=='walk'||state.walking===false)return null;const s=stations.find(s=>Math.abs(state.y-s.platformY)<.42&&Math.abs((state.x-s.x)*s.dx+(state.z-s.z)*s.dz)<7&&Math.abs((state.x-s.x)*s.dz-(state.z-s.z)*s.dx)<PLAT-.25);return s?{station:s,kind:'platform'}:null}
  const cells=new Map();for(const [list,w] of [[rows,7.4],...approaches.map(a=>[a.points,2.9])])for(const p of list){const k=Math.floor(p.x/20)+','+Math.floor(p.z/20),a=cells.get(k)||[];a.push({x:p.x,z:p.z,w});cells.set(k,a)}
- function reserve(x,z,m=0){const n=Math.ceil((m+8)/20),i=Math.floor(x/20),j=Math.floor(z/20);for(let a=i-n;a<=i+n;a++)for(let b=j-n;b<=j+n;b++)if((cells.get(a+','+b)||[]).some(p=>Math.hypot(x-p.x,z-p.z)<p.w+m))return true;return false}
+ function reserve(x,z,m=0){
+  // All indexed centreline/approach points are inside bounds, with exact
+  // radii 7.4m and 2.9m. Eight metres plus the finite nonnegative query margin
+  // conservatively encloses every possible hit, including rounded edges.
+  // Distant routes need no cell-key allocations or point scan. Preserve the
+  // existing exact local query for all candidates and unusual margins.
+  if(Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(m)&&m>=0&&!hitBox(x,z,bounds,m+8))return false;
+  const n=Math.ceil((m+8)/20),i=Math.floor(x/20),j=Math.floor(z/20);for(let a=i-n;a<=i+n;a++)for(let b=j-n;b<=j+n;b++)if((cells.get(a+','+b)||[]).some(p=>Math.hypot(x-p.x,z-p.z)<p.w+m))return true;return false}
  const solidCells=new Map(),solidCell=20;for(const b of solids)for(let i=Math.floor(b.minX/solidCell);i<=Math.floor(b.maxX/solidCell);i++)for(let j=Math.floor(b.minZ/solidCell);j<=Math.floor(b.maxZ/solidCell);j++){const k=i+','+j,a=solidCells.get(k)||[];a.push(b);solidCells.set(k,a)}
  function nearObstacles(x,z,m=8){if(!hitBox(x,z,bounds,m+10))return [];const set=new Set();for(let i=Math.floor((x-m)/solidCell);i<=Math.floor((x+m)/solidCell);i++)for(let j=Math.floor((z-m)/solidCell);j<=Math.floor((z+m)/solidCell);j++)for(const b of solidCells.get(i+','+j)||[])if(hitBox(x,z,b,m))set.add(b);const out=[...set];for(let i=0;i<2;i++){const p=mountainTrainState(plan,clock,i);
   // Narrow longitudinal slices stay conservative around the TRUE angled

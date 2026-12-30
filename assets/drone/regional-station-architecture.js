@@ -8,13 +8,15 @@ const THEMES={
   mountain:['#334e55','#879c91','#e3d7c6','MOUNTAIN','folded'],
   north:['#284d40','#91a792','#dce6d2','NORTH RIDGE','folded'],
   west:['#704735','#d3b18c','#f5e7d0','WEST RIDGE','arched'],
-  sandstone:['#815238','#d0aa77','#fae4b4','SANDSTONE','arched'],
+  sandstone:['#815238','#d0aa77','#fae4b4','SANDSTONE SOUTH','arched'],
+  sandstoneEast:['#774233','#d4b98d','#fae4c3','SANDSTONE EAST','butterfly'],
+  eastReach:['#285866','#9ebbb5','#e8f1de','EAST REACH','arched'],
   east:['#234c6c','#91b5c5','#edf3ef','EAST COUNTRY','butterfly'],
   cedar:['#3d5254','#b3beb3','#f2eddb','CEDAR','butterfly'],
 };
 const stationName=s=>s.name.replace(/ rail station$/i,'').toUpperCase();
 export function stationVisualInfo(station,plan){
- const id=station.id||station.name.toLowerCase(),theme=id.includes('sandstone')?'sandstone':id.includes('west-ridge')?'west':id.includes('north-ridge')?'north':id.includes('east-country')||id.includes('east-reach')?'east':id.includes('cedar')?'cedar':'mountain';
+ const id=station.id||station.name.toLowerCase(),theme=id.includes('sandstone-east')?'sandstoneEast':id.includes('east-reach')?'eastReach':id.includes('sandstone')?'sandstone':id.includes('west-ridge')?'west':id.includes('north-ridge')?'north':id.includes('east-country')?'east':id.includes('cedar')?'cedar':'mountain';
  const [ink,roof,highlight,region,shape]=THEMES[theme],dest=plan.stations.find(s=>s.index!==station.index),duration=t=>{const s=Math.round(t);return s<60?s+' sec':Math.floor(s/60)+'m '+s%60+'s';},travel=duration(plan.travel),serviceGap=duration(plan.period/2);
  return {theme,ink,roof,highlight,region,shape,title:stationName(station),destination:dest?stationName(dest):'REGIONAL SERVICE',travel,serviceGap};
 }
