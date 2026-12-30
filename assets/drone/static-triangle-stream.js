@@ -1,6 +1,6 @@
 // Immutable WORLD-SPACE static batches retain their complete
 // geometry for collision, road sampling, camera rays and inspection. Only
-// Low rendering submits a compact index of cells visible to the actual eye.
+// Low/Medium rendering submits exact visible cells for each actual eye or shadow eye.
 // Material batching remains one draw; no repeated vertex arrays, no topology
 // simplification, no missing triangles within the camera frustum.
 import * as T from 'three';
@@ -47,10 +47,10 @@ export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_C
  }
  let chosen=[],last=[],count=0,active=false,priorRange=null,disposed=false,needsCompactUpload=false,gpuIndexIsCompact=false;
  const stats={full:part.triangles,submitted:part.triangles,cells:part.cells.length,selected:part.cells.length,updates:0,compactBytes:compactArray.byteLength};
- const previousBefore=mesh.onBeforeRender,previousAfter=mesh.onAfterRender;
+ const previousBefore=mesh.onBeforeRender,previousAfter=mesh.onAfterRender,previousBeforeShadow=mesh.onBeforeShadow,previousAfterShadow=mesh.onAfterShadow;
  function restore(){if(!active)return;if(originalIndex)originalIndex.array=originalArray;g.setIndex(originalIndex);g.setDrawRange(priorRange.start,priorRange.count);active=false;priorRange=null}
  function select(camera){
-  if(disposed||tier!=='low'||!camera?.isCamera){eyeValid=false;stats.submitted=part.triangles;stats.selected=part.cells.length;return null}
+  if(disposed||tier==='high'||!camera?.isCamera){eyeValid=false;stats.submitted=part.triangles;stats.selected=part.cells.length;return null}
   refreshChangedPositions();
   camera.updateWorldMatrix(true,false);
   projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -79,8 +79,7 @@ export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_C
   // remains available at the original cheap single draw for aerial framing.
   return count===part.packed.length?null:count;
  }
- mesh.onBeforeRender=function(renderer,scene,camera,geometry,material,group){
-  restore();previousBefore?.call(this,renderer,scene,camera,geometry,material,group);
+ function prepare(camera,geometry){
   if(geometry!==g)return;const n=select(camera);
   if(n===null){if(originalIndex&&gpuIndexIsCompact){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}return;}
   priorRange={start:g.drawRange.start,count:g.drawRange.count};active=true;
@@ -89,11 +88,22 @@ export function createStaticTriangleStream(mesh,{tier='low',size=STATIC_RENDER_C
   if(count>0&&(needsCompactUpload||originalIndex&&!gpuIndexIsCompact)){compact.clearUpdateRanges();compact.addUpdateRange(0,count);compact.needsUpdate=true;needsCompactUpload=false;}
   gpuIndexIsCompact=true;
  };
+ // Three calls onBeforeShadow after its geometry lookup but before
+ // renderBufferDirect; indexed attributes are uploaded at binding setup.
+ // Select the independent sun/spot camera, never replay the previous main
+ // camera's compressed index in a shadow pass. This also protects Medium.
+ mesh.onBeforeRender=function(renderer,scene,camera,geometry,material,group){
+  restore();previousBefore?.apply(this,arguments);prepare(camera,geometry);
+ };
  mesh.onAfterRender=function(...args){restore();previousAfter?.apply(this,args)};
+ mesh.onBeforeShadow=function(renderer,object,camera,shadowCamera,geometry,material,group){
+  restore();previousBeforeShadow?.apply(this,arguments);prepare(shadowCamera,geometry);
+ };
+ mesh.onAfterShadow=function(...args){restore();previousAfterShadow?.apply(this,args)};
  // Indexed sources reuse one GPU attribute, swapping equal-sized CPU arrays
  // only during rendering; nonindexed ones acquire one compact GPU attribute.
  // Register before Three's allocation so disposal also frees that index.
- g.addEventListener('dispose',()=>{if(disposed)return;restore();disposed=true;g.setIndex(compact);mesh.onBeforeRender=previousBefore;mesh.onAfterRender=previousAfter});
- const handle={stats,select,restore,setTier(next){if(tier===next)return;restore();if(originalIndex&&gpuIndexIsCompact&&next!=='low'){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}tier=next;eyeValid=false;last.length=0;count=0;stats.submitted=part.triangles;stats.selected=part.cells.length}};
+ g.addEventListener('dispose',()=>{if(disposed)return;restore();disposed=true;g.setIndex(compact);mesh.onBeforeRender=previousBefore;mesh.onAfterRender=previousAfter;mesh.onBeforeShadow=previousBeforeShadow;mesh.onAfterShadow=previousAfterShadow});
+ const handle={stats,select,restore,setTier(next){if(tier===next)return;restore();if(originalIndex&&gpuIndexIsCompact&&next==='high'){originalIndex.clearUpdateRanges();originalIndex.needsUpdate=true;gpuIndexIsCompact=false;needsCompactUpload=true}tier=next;eyeValid=false;last.length=0;count=0;stats.submitted=part.triangles;stats.selected=part.cells.length}};
  mesh.userData.staticTriangleStream=handle;return handle;
 }

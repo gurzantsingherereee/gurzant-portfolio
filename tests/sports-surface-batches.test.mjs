@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {sourceSHA256,before as lodBefore,after as lodAfter,reducedParts} from '../assets/drone/vehicles/sports-low-indices.js';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -16,8 +18,8 @@ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 async function read(name){const b=await fs.readFile(new URL('../assets/drone/'+name+'.glb',import.meta.url));return loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')}
 function visible(root){let n=0,t=0;root.traverseVisible(o=>{if(o.isMesh){n++;t+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3}});return{n,t}}
 const parts=['body','front_L','front_R','rear_L','rear_R'];
-test('licensed McLaren uses exact PBR solid batching in Low/Medium, original source High, with 13→3 cockpit draw merge',async()=>{
- const source=(await read('vehicles/mclaren')).scene,parent=new T.Group(),original=visible(source),mounted=await mountSportsCar(parent,true,{load:async()=>source,quality:'low'}),root=mounted.root,car=root.children[0];assert.deepEqual(original,{n:57,t:61380});
+test('licensed McLaren uses exact PBR solid batching in Medium, original High and bounded Low LOD; 13→3 cockpit draw merge',async()=>{
+ const source=(await read('vehicles/mclaren')).scene,parent=new T.Group(),original=visible(source),mounted=await mountSportsCar(parent,true,{load:async()=>source,quality:'medium'}),root=mounted.root,car=root.children[0];assert.deepEqual(original,{n:57,t:61380});
  const cockpit=root.getObjectByName('driver-cabin-protected');assert.deepEqual(visible(cockpit),{n:3,t:528});
  const before=visible(root);assert.deepEqual(before,{n:25,t:61908});
  assert.deepEqual(mounted.surfaceBatchStats,{enabled:true,batches:5,sourceDraws:40,savedDraws:35,triangles:47919});
@@ -42,3 +44,30 @@ test('licensed McLaren uses exact PBR solid batching in Low/Medium, original sou
  lamps.dispose();mounted.disposeDriverCabin();mounted.root.removeFromParent();assert.deepEqual(visible(source),original);
 });
 
+
+
+test('Low licensed car reduces rendered triangles, compacts original vertices, retains full bounds, textures, exact normals and pivot transforms',async()=>{
+ const bytes=await fs.readFile(new URL('../assets/drone/vehicles/mclaren.glb',import.meta.url));assert.equal(createHash('sha256').update(bytes).digest('hex'),sourceSHA256);
+ assert.equal(lodBefore,61380);assert.equal(lodAfter,43411);assert.equal(Object.keys(reducedParts).length,16);
+ const source=(await read('vehicles/mclaren')).scene,parent=new T.Group(),mounted=await mountSportsCar(parent,true,{load:async()=>source,quality:'medium'}),root=mounted.root,car=root.children[0];
+ const full=new Map();for(const name of parts){const batch=car.getObjectByName(name+'-air-solid-batch');full.set(name,batch.geometry)}
+ const textureParts=[];car.traverse(o=>{if(o.isMesh&&o.geometry.attributes.uv&&!o.name.endsWith('-air-solid-batch'))textureParts.push({o,geometry:o.geometry,material:o.material})});
+ const wheels=mounted.wheels.slice(),transforms=wheels.map(o=>[o.position.clone(),o.quaternion.clone(),o.scale.clone()]);
+ assert(mounted.setQuality('low'));assert.deepEqual(visible(root),{n:25,t:43939});assert.equal(mounted.surfaceBatchStats.triangles,29950);
+ let originals=0,lowVertices=0,reduced=0;const lodGeometries=[];
+ for(const name of parts){const group=car.getObjectByName(name),batch=group.getObjectByName(name+'-air-solid-batch'),g=batch.geometry,original=full.get(name);lodGeometries.push(g);
+  assert.notEqual(g,original);assert(g.boundingBox.min.distanceTo(original.boundingBox.min)<1e-7);assert(g.boundingBox.max.distanceTo(original.boundingBox.max)<1e-7);
+  originals+=original.attributes.position.count;lowVertices+=g.attributes.position.count;
+  for(const r of g.userData.airOriginalRanges){const o=group.getObjectByName(r.name),src=o.geometry,pa=g.attributes.position,na=g.attributes.normal,c=g.attributes.color,uv=g.attributes.uv;
+   if(r.sourceVertices){reduced++;const rec=reducedParts[r.name];assert(rec.estimatedWorldError<.0071);assert.equal(r.indices,rec.triangles*3);const originalIndices=Buffer.from(rec.base64,'base64');for(let i=0;i<r.indices;i++)assert.equal(r.sourceVertices[g.index.getX(r.index+i)-r.base],originalIndices.readUInt16LE(i*2));}
+   else assert.equal(r.indices,src.index.count);
+   for(let i=0;i<r.vertices;i++){const a=r.base+i,k=r.sourceVertices?.[i]??i;for(let j=0;j<3;j++){assert.equal(pa.getComponent(a,j),Math.fround(src.attributes.position.getComponent(k,j)));assert.equal(na.getComponent(a,j),Math.fround(src.attributes.normal.getComponent(k,j)));assert.equal(c.getComponent(a,j),Math.fround(o.material.color.toArray()[j]));}assert.equal(uv.getY(a),.5)}
+  }
+ }
+ assert.equal(reduced,16);assert(lowVertices<originals*.75);assert(textureParts.every(({o,geometry,material})=>o.geometry===geometry&&o.material===material));
+ for(let i=0;i<wheels.length;i++){assert(wheels[i]===mounted.wheels[i]);assert(wheels[i].position.equals(transforms[i][0])&&wheels[i].quaternion.equals(transforms[i][1])&&wheels[i].scale.equals(transforms[i][2]))}
+ const body=car.getObjectByName('body-air-solid-batch');renderVehicleDamage(parent,{front:.7,left:.3});assert.notEqual(body.geometry,lodGeometries[0]);assert(mounted.setQuality('medium'));assert.equal(body.geometry,full.get('body'));renderVehicleDamage(parent,{front:.4});assert(mounted.setQuality('low'));assert.equal(body.geometry,lodGeometries[0]);assert(mounted.setQuality('high'));assert.deepEqual(visible(root),{n:60,t:61908});assert(mounted.setQuality('low'));assert.equal(body.geometry,lodGeometries[0]);
+ let disposed=0;for(const g of [...full.values(),...lodGeometries])g.addEventListener('dispose',()=>disposed++);mounted.disposeDriverCabin();assert.equal(disposed,10);assert.deepEqual(visible(source),{n:57,t:61380});console.log({originals,lowVertices,reduced});
+});
+
+test('Low licence indices unavailable: exact batching fallback, no game failure',async()=>{const source=(await read('vehicles/mclaren')).scene,parent=new T.Group(),m=await mountSportsCar(parent,true,{load:async()=>source,loadLOD:async()=>{throw Error('offline')},quality:'low'});assert.deepEqual(visible(m.root),{n:25,t:61908});m.disposeDriverCabin()});

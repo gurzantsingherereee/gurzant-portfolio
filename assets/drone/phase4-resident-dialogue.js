@@ -32,12 +32,13 @@ export function walkerIdentity(index,part=0){
 }
 const validChoice=new Set(['work','city']),validState=new Set(['friendly','focused','reflective']);
 const baseIds=new Set(RESIDENTS.map(r=>r.id));
-const validKey=id=>typeof id==='string'&&(baseIds.has(id)||/^transit-walker-\d{1,3}-[01]$/.test(id));
+const regionalId=id=>typeof id==='string'&&/^regional-resident:-?\d{1,5}:-?\d{1,5}:[012]$/.test(id);
+const validKey=id=>typeof id==='string'&&(baseIds.has(id)||/^transit-walker-\d{1,3}-[01]$/.test(id)||regionalId(id));
 const own=(o,k)=>Object.hasOwn(o,k);
 const record=o=>o&&typeof o==='object'&&!Array.isArray(o);
 export function validateResidentMemory(value){
  if(value===undefined)return {};
- if(!record(value)||Object.keys(value).length>96)return null;
+ if(!record(value)||Object.keys(value).length>96||Object.keys(value).filter(regionalId).length>24)return null;
  const out={};for(const [id,r] of Object.entries(value)){
   if(!validKey(id)||!record(r)||Object.keys(r).some(k=>!['visits','last','state'].includes(k))||!Number.isInteger(r.visits)||r.visits<1||r.visits>999||r.last!==null&&!validChoice.has(r.last)||!validState.has(r.state))return null;
   out[id]={visits:r.visits,last:r.last,state:r.state};
@@ -47,7 +48,13 @@ function memory(progress){let m=validateResidentMemory(progress.residentmemory);
 function profileFor(resident){return profiles.get(resident.roleKey)||profiles.get(resident.id)||profiles.get('student')}
 export function beginResidentConversation(resident,progress){
  if(!resident||!validKey(resident.id)||!record(progress))return null;
- const p=profileFor(resident),memoryMap=memory(progress);if(!own(memoryMap,resident.id)&&Object.keys(memoryMap).length>=96)return null;
+ const p=profileFor(resident),memoryMap=memory(progress);
+ if(!own(memoryMap,resident.id)){
+  const regional=Object.keys(memoryMap).filter(regionalId);
+  if(regionalId(resident.id)&&regional.length>=24)delete memoryMap[regional[0]];
+  if(Object.keys(memoryMap).length>=96&&regional.length)delete memoryMap[regional.find(id=>own(memoryMap,id))];
+  if(Object.keys(memoryMap).length>=96)return null;
+ }
  const old=memoryMap[resident.id],named=baseIds.has(resident.id),count=named?registerVisit(progress,resident.id):Math.min(999,(old?.visits||0)+1),state=old?.last==='work'?'focused':old?.last==='city'?'reflective':'friendly',last=old?.last??null;
  memoryMap[resident.id]={visits:count,last,state};
  const text=count===1?p.lines[0]:p.lines[1+((count-2)%4)],remember=last==='work'?'Pichhli baar humne creative work dekha tha. ':last==='city'?'Pichhli baar humne city explore ki thi. ':'';

@@ -180,5 +180,5 @@ export function createPlanarWaterReflection(renderer,scene,waterMaterial,{waterA
    }
   }
  }
- return {update,setTier,stats,get target(){return target},dispose(){if(closed)return;closed=true;release('disposed');patch?.undo();}};
+ return {update,setTier,suspend(reason='temporarily suspended'){if(!closed)release(reason);},stats,get target(){return target},dispose(){if(closed)return;closed=true;release('disposed');patch?.undo();}};
 }

@@ -1,3 +1,4 @@
+import {attrIfChanged,removeAttrIfPresent,styleIfChanged} from './hud-dom.js';
 // One HUD, three map scales: the authored city remains untouched, while the same
 // player position is projected onto the continental reference when outside it.
 // Geographic inputs use fictional world metres, not latitude/longitude.
@@ -81,8 +82,8 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
   function update(state,destination,overview=false){
     if(disposed||!validPoint(state))return false;
     const active=!inCityMapBounds(state,cityBounds);
-    if(active){hideCity();svg.style.display='block';}
-    else if(regional){restoreCity();svg.style.display='none';}
+    if(active){hideCity();styleIfChanged(svg,'display','block');}
+    else if(regional){restoreCity();styleIfChanged(svg,'display','none');}
     regional=active;
     if(!active){mapMode='city';return false;}
     const local=!overview&&Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange;
@@ -95,15 +96,15 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
       svg.setAttribute('aria-label',local?'Local regional navigation map':'Continental world map');svg.dataset.mapScale=mode;mapMode=mode;
     }
     if(local){
-      const m=SIZE/LOCAL_VIEW_METRES;localWorld.setAttribute('transform',`translate(100 100) scale(${m}) translate(${-state.x} ${-state.z})`);
+      const m=SIZE/LOCAL_VIEW_METRES;attrIfChanged(localWorld,'transform',`translate(100 100) scale(${m}) translate(${-state.x} ${-state.z})`);
       p={x:100,y:100};
       if(validPoint(destination)){const dx=(destination.x-state.x)*m,dy=(destination.z-state.z)*m,len=Math.hypot(dx,dy),k=Math.min(1,81/Math.max(.001,len));d={x:100+dx*k,y:100+dy*k};targetInView=len<=81;}
     }else{p=projection.project(state);d=projection.project(destination);}
 
     const degrees=-((Number.isFinite(state.yaw)?state.yaw:0)*180/Math.PI);
-    player.setAttribute('transform',`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${degrees.toFixed(2)})`);
-    if(d){line.removeAttribute('display');if(targetInView)target.removeAttribute('display');else target.setAttribute('display','none');for(const [k,v] of Object.entries({x1:p.x,y1:p.y,x2:d.x,y2:d.y}))line.setAttribute(k,String(v));target.setAttribute('cx',String(d.x));target.setAttribute('cy',String(d.y));}
-    else{line.setAttribute('display','none');target.setAttribute('display','none');}
+    attrIfChanged(player,'transform',`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${degrees.toFixed(2)})`);
+    if(d){removeAttrIfPresent(line,'display');if(targetInView)removeAttrIfPresent(target,'display');else attrIfChanged(target,'display','none');for(const [k,v] of Object.entries({x1:p.x,y1:p.y,x2:d.x,y2:d.y}))attrIfChanged(line,k,v);attrIfChanged(target,'cx',d.x);attrIfChanged(target,'cy',d.y);}
+    else{attrIfChanged(line,'display','none');attrIfChanged(target,'display','none');}
     return true;
   }
   return{svg,update,setLocalRoads,get regional(){return regional;},get mapMode(){return mapMode;},dispose(){if(disposed)return;disposed=true;restoreCity();svg.remove();regional=false;}};

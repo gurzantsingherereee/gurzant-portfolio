@@ -69,3 +69,18 @@ test('dry land and graded water do not allocate rectangular reflections; absolut
  assert.equal(withFloatingOrigin(f.scene,f.camera,()=>pass.update(f.camera,{tier:'high',now:400})),false);assert.equal(pass.target,null);
  pass.dispose();f.mesh.geometry.dispose();f.water.dispose();
 });
+
+test('swimming suspends the old High mirror and immediate dry-camera return recaptures',()=>{
+ const f=fixture(),pass=createPlanarWaterReflection(f.renderer,f.scene,f.water,{sky:f.sky,waterAt:f.waterAt,size:256});
+ assert(pass.update(f.camera,{tier:'high',now:100}));
+ const target=pass.target;let disposed=0;target.addEventListener('dispose',()=>disposed++);
+ assert.equal(f.water.uniforms.airPlanarReflectionEnabled.value,1);
+ // Swim draws deliberately do not recapture a mirror, but cannot retain the
+ // above-water camera transform and texture. Repeating suspend is harmless.
+ pass.suspend('Swim presentation uses local water');pass.suspend('Swim presentation uses local water');
+ assert.equal(disposed,1);assert.equal(pass.target,null);assert.equal(f.water.uniforms.airPlanarReflectionEnabled.value,0);assert.equal(f.water.uniforms.airPlanarReflectionMap.value,null);
+ // Less than the normal throttle interval after old capture: resume must
+ // capture real new view now, not reuse the old camera.
+ assert(pass.update(f.camera,{tier:'high',now:110}));assert.notEqual(pass.target,target);assert.equal(f.state.pass,2);
+ pass.dispose();f.mesh.geometry.dispose();f.water.dispose();
+});

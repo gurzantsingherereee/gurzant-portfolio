@@ -5,23 +5,28 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {fetchGLB} from './asset-transport.js';
 import {createSportsSurfaceBatches,mergeSharedCockpitMaterials} from './sports-surface-batches.js';
 import {clearVehicleDamage} from './vehicle-damage.js';
-export const CAR_CREDIT={name:'McLaren P1 GTR 2015',author:'LC Design ⓥⓘⓟ',source:'https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',changes:'Converted from the supplied USDZ, simplified geometry, resized textures, adjusted scale/orientation and wheel pivots. Added an original cockpit and adapted cloned glazing for the personalized driver. Runtime opaque PBR batching preserves original geometry and source materials. No sponsorship implied.'};
+export const CAR_CREDIT={name:'McLaren P1 GTR 2015',author:'LC Design ⓥⓘⓟ',source:'https://sketchfab.com/3d-models/mclaren-p1-gtr-2015-187bdc110d16417e8a02e71af4ebd8d8',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/',changes:'Converted from the supplied USDZ, simplified geometry, resized textures, adjusted scale/orientation and wheel pivots. Added an original cockpit and adapted cloned glazing for the personalized driver. Runtime opaque PBR batching preserves source materials. Low tier uses bounded offline simplification of untextured surfaces only. No sponsorship implied.'};
 let sportsPromise=null;
 export function loadSportsModel(){
  if(!sportsPromise)sportsPromise=import("./vehicles/mclaren.glb?url").then(m=>fetch(m.default)).then(r=>{if(!r.ok)throw Error('Sports car model unavailable');return r.arrayBuffer()}).then(b=>new GLTFLoader().parseAsync(b,'')).then(g=>g.scene).catch(e=>{sportsPromise=null;throw e});
  return sportsPromise;
 }
-export async function mountSportsCar(parent,lite,{load=loadSportsModel,quality=lite?'low':'high'}={}){
- const source=await load(),wrapper=new T.Group(),mesh=source.clone(true);mesh.rotation.y=Math.PI;wrapper.add(mesh);wrapper.name='licensed-mclaren';
+// Fetch only when a real licensed car is mounted; other gameplay and normal
+// portfolio do not load the generated lower-detail indices.
+let sportsLODPromise=null;
+function loadSportsLOD(){return sportsLODPromise??=import('./vehicles/sports-low-indices.js').then(m=>m.reducedParts).catch(()=>null)}
+export async function mountSportsCar(parent,lite,{load=loadSportsModel,loadLOD=loadSportsLOD,quality=lite?'low':'high'}={}){
+ const [source,reducedParts]=await Promise.all([load(),Promise.resolve().then(loadLOD).catch(()=>null)]),wrapper=new T.Group(),mesh=source.clone(true);mesh.rotation.y=Math.PI;wrapper.add(mesh);wrapper.name='licensed-mclaren';
  const wheels=[];for(const name of ['front_L','front_R','rear_L','rear_R']){const wheel=mesh.getObjectByName(name);if(wheel)wheels.push(wheel)}
  parent.add(wrapper);const releaseCabin=prepareCarCockpit(wrapper);let batches=null,tier=null,disposed=false;
  function setQuality(value){
   value=['low','medium','high'].includes(value)?value:lite?'low':'high';if(disposed||tier===value)return false;
   const useBatches=value!=='high',shadows=value!=='low';
-  if(tier!==null&&(tier==='high')!==(value==='high'))clearVehicleDamage(parent);
-  if(useBatches&&!batches)batches=createSportsSurfaceBatches(mesh);
+  // Each tier can replace geometry; clear dents before changing their source.
+  if(tier!==null)clearVehicleDamage(parent);
+  if(useBatches&&!batches)batches=createSportsSurfaceBatches(mesh,reducedParts,{initialLow:value==='low'});
   mesh.traverse(o=>{if(o.isMesh){o.castShadow=shadows;o.receiveShadow=shadows}});
-  batches?.setEnabled(useBatches,shadows);tier=value;return true;
+  batches?.setEnabled(useBatches,shadows,value==='low');tier=value;return true;
  }
  setQuality(quality);
  return{root:wrapper,wheels,setQuality,get surfaceBatchStats(){return batches?.stats??null},disposeDriverCabin(){if(disposed)return;disposed=true;clearVehicleDamage(parent);batches?.dispose();releaseCabin()}};

@@ -23,10 +23,10 @@ try{
  const load=n=>server.ssrLoadModule('/assets/drone/'+n+'.js');const [{buildScene},{projects}]=await Promise.all(['scene','projects'].map(load));
  const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})])),logo=new T.Texture();m=buildScene(null,textures,logo,true,{deferHDR:true,laneCache:cache});const v=m.villa;assert(v&&v.root.userData.exteriorFinish.structuralChanges===0);
  function metrics(v){let triangles=0,meshes=0;const vertex=new Set();v.root.traverse(o=>{if(!o.isMesh)return;meshes++;triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;for(const t of ['map','normalMap','roughnessMap'])if(o.material[t]?.name?.startsWith('AIR villa original'))vertex.add(o.material[t].name)});return{triangles,meshes,materials:vertex.size,solidCount:v.solids.length,solidDigest:createHash('sha256').update(JSON.stringify(v.solids)).digest('hex')}}
- const actual=metrics(v);assert.equal(actual.solidCount,416);assert.equal(actual.materials,12);
- // Pinned exact 416-body array from old-vs-new assembled site comparison
- // (original approved ced6c94ee branch). No collision weakening or new shell.
- assert.equal(actual.solidDigest,'cab782d6c2c982892951cf28e6ef609ea843e464d00f03676138c8e75028acc0');
- console.log(JSON.stringify({actual,mapBytes,decor,noCentralRouteTrim:occupied===0,exactApprovedSolidArray:true}));
+ const actual=metrics(v);assert.equal(actual.solidCount,543);assert.equal(actual.materials,12);
+ // A new approved structural basement/driveway necessarily changes the whole-villa digest.
+ assert(v.garage&&v.site.garageEntry&&v.garage.bays.length===10);
+ assert.equal(actual.solidDigest,'2316704cec792eddf55c9c5af36a9d308da1c2cbf1375397dbb87fb9adebdc25');
+ console.log(JSON.stringify({actual,mapBytes,decor,noCentralRouteTrim:occupied===0,basementAndOriginalMaterials:true}));
  textures.forEach(t=>t.dispose());logo.dispose();
 }finally{m?.dispose();await server.close()}

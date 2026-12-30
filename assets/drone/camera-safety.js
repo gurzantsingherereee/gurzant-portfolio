@@ -34,7 +34,7 @@ export function nearbyCameraBoxes(origin,wanted,all,pad=1.2){
 export function cameraRoadFloor(terrainY,layers,playerY,margin=.45){
  let y=terrainY;for(const q of layers||[])if(Number.isFinite(q.y)&&q.y<=playerY+margin)y=Math.max(y,q.y);return y;
 }
-export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1,manualLook=null,transitioning=false}){
+export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,mode='drone',firstPerson=false,previous=null,previousTarget=null,smooth=1,manualLook=null,transitioning=false,allowBelowGround=false}){
  if(![state.x,state.y,state.z].every(Number.isFinite)){
   const eye=finitePoint(previous)?previous.slice():[0,6,12];
   const aim=finitePoint(previousTarget)&&dist(eye,previousTarget)>=.7?previousTarget.slice():[eye[0],eye[1],eye[2]-5];
@@ -42,7 +42,7 @@ export function protectFlightCamera({state,wanted,target,boxes=[],floorAt=null,m
  }
  const yaw=Number.isFinite(state.yaw)?state.yaw:0;
  const origin=[state.x,state.y+(mode==='walk'?1.65:mode==='drone'?.48:1.65),state.z],player=[state.x,state.y+(mode==='walk'?.9:mode==='drone'?.15:.85),state.z];
- const walkingFollow=mode==='walk'&&!firstPerson,near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(.68,y+near+.08):.68};
+ const walkingFollow=mode==='walk'&&!firstPerson,near=.40,ground=(p)=>{const y=floorAt?.(p[0],p[2]);return Number.isFinite(y)?Math.max(allowBelowGround?-Infinity:.68,y+near+.08):.68};
  previous=finitePoint(previous)?previous:null;previousTarget=finitePoint(previousTarget)?previousTarget:null;smooth=Number.isFinite(smooth)?Math.max(0,Math.min(1,smooth)):1;
  target=finitePoint(target)?target:[state.x-Math.sin(yaw)*5,state.y+(walkingFollow?1.15:.5),state.z-Math.cos(yaw)*5];
  // walkCameraPose encodes explicit pitch in target elevation. Keep deliberate

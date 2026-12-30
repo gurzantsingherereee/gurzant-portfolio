@@ -4,7 +4,7 @@
 // this controller does not teleport, spawn, board, parse assets or move cars.
 import {AIR_EVENT} from './air-event-bus.js';
 export const PLAYER_PHASES=Object.freeze(['loading','takingoff','sweeping','flying','landing','landed','autofly','metro','interior','arrested','error','exited']);
-export const PLAYER_RIDE_MODES=Object.freeze(['drone','walk','car','bike','cycle','jeep','dirtbike','boat']);
+export const PLAYER_RIDE_MODES=Object.freeze(['drone','walk','car','bike','cycle','jeep','dirtbike','boat','swim']);
 export const PLAYER_MODES=Object.freeze([...PLAYER_RIDE_MODES,'interior','metro','arrested']);
 export const PLAYER_ACTION=Object.freeze({
  START_TAKEOFF:'start-takeoff',FINISH_TAKEOFF:'finish-takeoff',FINISH_SWEEP:'finish-sweep',
@@ -12,7 +12,7 @@ export const PLAYER_ACTION=Object.freeze({
  TAKEOFF:'takeoff',WALK_PANEL:'walk-panel',DISMISS_PANEL:'dismiss-panel',
  START_TRAVEL:'start-travel',FINISH_TRAVEL:'finish-travel',CANCEL_TRAVEL:'cancel-travel',
  BOARD_METRO:'board-metro',FINISH_METRO:'finish-metro',ENTER_INTERIOR:'enter-interior',EXIT_INTERIOR:'exit-interior',
- BOARD_BOAT:'board-boat',LEAVE_BOAT:'leave-boat',START_RACE:'start-race',
+ BOARD_BOAT:'board-boat',LEAVE_BOAT:'leave-boat',ENTER_SWIM:'enter-swim',LEAVE_SWIM:'leave-swim',START_RACE:'start-race',
  RESET:'reset',ERROR:'error',EXIT:'exit',ARREST:'arrest',RESPAWN:'respawn'
 });
 const A=PLAYER_ACTION,includes=(p,list)=>list.includes(p),active=['flying','landed','takingoff'];
@@ -33,7 +33,7 @@ function resolve(s,action,payload){
  if(action===A.EXIT)return success('exited',s.rideMode);
  if(action===A.ERROR){if(s.phase==='error')return success('error',s.rideMode);return success('error',s.rideMode)}
  if(s.phase==='error')return failure('terminal-state','Exit and create a new AIR session after an error.');
- const p=s.phase,m=s.rideMode,boat=m==='boat',invalid=()=>failure('invalid-transition','Cannot '+action+' from '+p+' / '+m+'.');
+ const p=s.phase,m=s.rideMode,boat=m==='boat',water=boat||m==='swim',invalid=()=>failure('invalid-transition','Cannot '+action+' from '+p+' / '+m+'.');
  switch(action){
   case A.START_TAKEOFF: return p==='loading'?needVerified(payload)||success('takingoff','drone'):invalid();
   case A.FINISH_TAKEOFF:
@@ -42,8 +42,8 @@ function resolve(s,action,payload){
    return needVerified(payload)||success(payload.intro?'sweeping':'flying','drone');
   case A.FINISH_SWEEP:return p==='sweeping'?success('flying','drone'):invalid();
   case A.SWITCH_RIDE:
-   if(!includes(p,active)||boat)return invalid();
-   if(!PLAYER_RIDE_MODES.includes(payload.rideMode)||payload.rideMode==='boat')return failure('invalid-ride','Use the verified boat boarding action for water travel.');
+   if(!includes(p,active)||water)return invalid();
+   if(!PLAYER_RIDE_MODES.includes(payload.rideMode)||['boat','swim'].includes(payload.rideMode))return failure('invalid-ride','Use the verified boat boarding action for water travel.');
    return needVerified(payload)||success('flying',payload.rideMode);
   case A.START_LANDING:return p==='flying'&&m==='drone'?needVerified(payload)||success('landing','drone'):invalid();
   case A.FINISH_LANDING:return p==='landing'?needVerified(payload)||success('landed','drone'):invalid();
@@ -54,16 +54,16 @@ function resolve(s,action,payload){
    // no drone teleport or extra takeoff animation is introduced.
    return m==='walk'?success('flying','walk'):m==='drone'?success('takingoff','drone'):invalid();
   case A.WALK_PANEL:return p==='flying'&&m==='walk'?needVerified(payload)||success('landed','walk'):invalid();
-  case A.DISMISS_PANEL:return p==='landed'&&!boat?success('flying',m):invalid();
+  case A.DISMISS_PANEL:return p==='landed'&&!water?success('flying',m):invalid();
   case A.START_TRAVEL:
    // A map destination can replace an active route, but boat users must dock.
-   return includes(p,[...active,'autofly'])&&!boat?needVerified(payload)||success('autofly','drone'):invalid();
+   return includes(p,[...active,'autofly'])&&!water?needVerified(payload)||success('autofly','drone'):invalid();
   case A.FINISH_TRAVEL:return p==='autofly'?needVerified(payload)||success('flying','drone'):invalid();
   case A.CANCEL_TRAVEL:return p==='autofly'?success('flying','drone'):invalid();
   case A.BOARD_METRO:
    // A second cinematic cannot start atop an active fly-to route. Caller
    // must cancel/finish travel explicitly and clear its pending callbacks.
-   return includes(p,active)&&!boat?needVerified(payload)||success('metro','drone'):invalid();
+   return includes(p,active)&&!water?needVerified(payload)||success('metro','drone'):invalid();
   case A.FINISH_METRO:return p==='metro'?needVerified(payload)||success('flying','drone'):invalid();
   case A.ENTER_INTERIOR:{
    if(!(p==='landed'&&['drone','walk'].includes(m)||p==='flying'&&m==='walk'))return invalid();
@@ -73,7 +73,9 @@ function resolve(s,action,payload){
   case A.EXIT_INTERIOR:return p==='interior'&&s.returnState?needVerified(payload)||success(s.returnState.phase,s.returnState.rideMode):invalid();
   case A.BOARD_BOAT:return includes(p,['flying','landed'])&&m==='walk'?needVerified(payload)||success('flying','boat'):invalid();
   case A.LEAVE_BOAT:return p==='flying'&&boat?needVerified(payload)||success('flying','walk'):invalid();
-  case A.START_RACE:return includes(p,active)&&!boat?needVerified(payload)||success('flying','drone'):invalid();
+  case A.ENTER_SWIM:return p==='flying'&&m==='walk'?needVerified(payload)||success('flying','swim'):invalid();
+  case A.LEAVE_SWIM:return p==='flying'&&m==='swim'?needVerified(payload)||success('flying','walk'):invalid();
+  case A.START_RACE:return includes(p,active)&&!water?needVerified(payload)||success('flying','drone'):invalid();
   case A.RESET:
    // Reset preserves saved work/progress; caller disposes interior/metro/route
    // and physically prepares central launch state before committing.

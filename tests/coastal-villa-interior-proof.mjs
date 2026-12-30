@@ -6,7 +6,7 @@ const server=await createServer({configFile:false,logLevel:'error',server:{middl
 try{
  const load=n=>server.ssrLoadModule('/assets/drone/'+n+'.js'),[{buildScene},{projects},ped,cam,{createColliderQuery},{mediaAspect}]=await Promise.all(['scene','projects','pedestrian','camera-safety','spatial-colliders','campaign-media'].map(load));
  const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:512,height:512})])),logo=new T.Texture();m=buildScene(null,textures,logo,true,{deferHDR:true,laneCache:cache});const v=m.villa,s=v.site,interior=v.interior,group=interior.group,sp=createColliderQuery({projectBatch:ped.prepareWalkObstacles});sp.sync(m.colliders);
- assert.equal(v.solids.length,416,'preserve exact previous 416 physical villa solids');
+ assert.equal(v.solids.length,543,'approved basement and original villa collision assembly');assert.equal(v.garage.bays.length,10);
  const originalIds=['ground-lounge','ground-lounge-back','living-table','lounge-display','dining-table','kitchen-counter','studio-desk','middle-sofa','middle-table','middle-front-bedroom--1','middle-front-bedroom-1','middle-rear-bedroom--1','middle-rear-bedroom-1','penthouse-bedroom--1','penthouse-bedroom-1','penthouse-sofa','penthouse-table'];
  for(const id of originalIds)assert(v.solids.some(b=>b.id==='villa-'+id),id+' original collider retained');
  const stats=interior.stats();assert(stats.draws<=35&&stats.triangles<55000,'Low interior bounded batch budget '+JSON.stringify(stats));assert(stats.originalTextureBytes===262144);

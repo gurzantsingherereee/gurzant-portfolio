@@ -17,6 +17,7 @@ import {aabb} from './collision.js';
 import {removeLegacyHighway} from './transport.js';
 import {removeBakedHelipads} from './helipad-cleanup.js';
 import {polishDowntownMaterial,createDowntownStreetfront} from './downtown-polish.js';
+import {createStaticTriangleStream} from './static-triangle-stream.js';
 // The original offline render contained 15 disconnected backdrop towers
 // north of local z=-49. They are not valid playable lots. Remove their actual
 // faces, rather than translate ghost buildings into another playable district.
@@ -30,7 +31,7 @@ export function stripBakedSkyline(geometry){
 export function downtownColliders(d){return layout.colliders.map(([x,z,w,depth,h])=>aabb(d.x+x,h/2-.25,d.z+z,w,h,depth))}
 export function createDowntown(scene,textures,lite,d,waterMaterial,weather={value:0,detail:{value:lite?0:2}}){
  const root=new T.Group();root.name='coastal-downtown-stage1';root.position.set(d.x,-.25,d.z);scene.add(root);
- let closed=false;const materialMaps=[],facadeKit=createFacadeMaterialKit({tier:lite?'low':'high',detail:weather.detail});
+ let closed=false,renderTier=lite?'low':'high';const renderStreams=[],materialMaps=[],facadeKit=createFacadeMaterialKit({tier:lite?'low':'high',detail:weather.detail});
  // The baked sign planes were shallow overlays interrupted by the tower's
  // mullions. Replace only their original substrate with a structural,
  // native-aspect frame mounted well beyond the projecting measured trim.
@@ -55,9 +56,12 @@ export function createDowntown(scene,textures,lite,d,waterMaterial,weather={valu
     if(o.material.name!=='river water'&&x>25&&x<45&&z>-1&&z<7){pos.setZ(i,z+10);changed=true}}
    if(changed){pos.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere()}
   }if(o.material.name==='river water'&&waterMaterial){o.material.dispose();o.material=waterMaterial;o.castShadow=false;}});
-  root.userData.bakedSkylineTrianglesRemoved=skylineFaces;root.userData.roofHelipadTrianglesRemoved=helipads;root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;gltf.scene.name='original-downtown-glb-host';root.add(gltf.scene);root.add(createDowntownStreetfront(layout));return root
+  root.userData.bakedSkylineTrianglesRemoved=skylineFaces;root.userData.roofHelipadTrianglesRemoved=helipads;root.userData.legacyHighwayTrianglesRemoved=removed;root.userData.bakedCampaignFrameTrianglesRemoved=bakedFrames;gltf.scene.name='original-downtown-glb-host';root.add(gltf.scene);root.add(createDowntownStreetfront(layout));
+  // Exact authored material and UV triangles; static partitions are built only
+  // after all physical/geometry corrections, and never for transparent water.
+  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.material===waterMaterial||o.material.transparent||o.material.alphaTest>0)return;const stream=createStaticTriangleStream(o,{tier:renderTier,size:16,minTriangles:1200});if(stream)renderStreams.push(stream);});return root
  })();
- return{root,ready,get facadeMaterials(){return facadeKit.stats()},dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose());facadeKit.dispose()}};
+ return{root,ready,renderStreams,setRenderTier(tier){renderTier=tier;for(const s of renderStreams)s.setTier(tier)},restoreRenderStreams(){for(const s of renderStreams)s.restore()},get facadeMaterials(){return facadeKit.stats()},dispose(){closed=true;root.removeFromParent();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.material!==waterMaterial)o.material.dispose()}});materialMaps.forEach(t=>t.dispose());facadeKit.dispose()}};
 }
 export async function loadDowntownHDR(renderer,preset='sunset',{prepare=()=>true}={}){
  if(!renderer?.capabilities?.isWebGL2||!prepare())return null;

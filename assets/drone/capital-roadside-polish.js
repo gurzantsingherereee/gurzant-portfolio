@@ -62,7 +62,8 @@ export function planCapitalRoadsidePolish(expansion,arch){
  }
  // Visible, painted pedestrian crossings beside the internal T junctions.
  // Paint samples the existing road; it never adds collision or a floor layer.
- for(const z of [-1214,-1106])for(const x of [122,142])for(let k=-3;k<=3;k++){
+ for(const junction of expansion.aprons.filter((_,i)=>i%4>=2))for(const x of [junction.x-10,junction.x+10])for(let k=-3;k<=3;k++){
+  const z=junction.z;
   const zz=z+k*.86,pts=[[x-1.05,zz-.21],[x+1.05,zz-.21],[x-1.05,zz+.21],[x+1.05,zz+.21]].map(([x,z])=>{const p=expansion.localSample(x,z);return p?.kind==='road'?{x,z,y:p.y+.026}:null});
   if(pts.every(Boolean))crosswalks.push([pts[0],pts[2],pts[1]],[pts[1],pts[2],pts[3]]);
  }
@@ -81,7 +82,7 @@ export function planCapitalRoadsidePolish(expansion,arch){
  const sample=(x,z)=>{
   for(const r of ramps){if(!intersect({x,z},r.bounds,.001))continue;
    let y=-Infinity;for(const tri of r.tris){const h=triangleY(x,z,...tri);if(h!==null)y=Math.max(y,h);}
-   if(Number.isFinite(y))return {y,kind:'sidewalk',material:'paving',route:'north-quarter-frontage'};
+   if(Number.isFinite(y))return {y,kind:'sidewalk',material:'paving',route:(expansion.zoneAt(x,z)?.id||'north-quarter')+'-frontage'};
   }return null;
  };
  // A real grass verge, not another solid. Keep its coverage off all roads,
@@ -89,11 +90,12 @@ export function planCapitalRoadsidePolish(expansion,arch){
  // original ornamental clumps give Low graphics some street-level texture;
  // Medium/High may also use the existing locally streamed grass renderer.
  const grassAllowed=(x,z)=>profile.capitalDevelopmentNear(x,z)&&expansion.localRoadNear(x,z,6)&&!expansion.roadNear(x,z,2.0)&&!profile.waterAt(x,z,.45)&&!expansion.localSample(x,z)&&!occupied(x,z,.7,-1)&&!ramps.some(r=>distance({x,z},r.bounds)<.45)&&!lamps.some(q=>Math.hypot(q.x-x,q.z-z)<.5);
- const grass=[];
+ const grass=[],grassCounts=new Map();
  for(const q of lamps){for(const side of [-1,1]){
    const x=q.x-q.nz*.83*side-q.nx*.8,z=q.z+q.nx*.83*side-q.nz*.8,y=ground(x,z);
-   if(grass.length>=48||!grassAllowed(x,z)||!Number.isFinite(y)||park.sites.some(s=>Math.hypot(s.x-x,s.z-z)<Math.min(s.radius,1.2)))continue;
-   grass.push({x,y:y+.006,z,angle:Math.atan2(x,z)+side,scale:1.2+(grass.length%4)*.18});
+   const zone=expansion.zoneAt(q.x,q.z)?.id||'north-quarter';
+   if((grassCounts.get(zone)||0)>=48||!grassAllowed(x,z)||!Number.isFinite(y)||park.sites.some(s=>Math.hypot(s.x-x,s.z-z)<Math.min(s.radius,1.2)))continue;
+   grass.push({x,y:y+.006,z,angle:Math.atan2(x,z)+side,scale:1.2+(grass.length%4)*.18});grassCounts.set(zone,(grassCounts.get(zone)||0)+1);
   }}
  return {ramps,frontage,edges,crosswalks,lamps,solids,skipped,sample,ground,grassAllowed,grass};
 }
@@ -101,7 +103,7 @@ function geometry(tris,top=true){const pos=[],uv=[];for(const [a,b,c] of tris){c
 function pavingTexture(){const w=64,data=new Uint8Array(w*w*4);for(let z=0;z<w;z++)for(let x=0;x<w;x++){const brick=(x+(Math.floor(z/8)%2)*8)%16,grout=brick===0||z%8===0;let h=Math.imul(x+17,73856093)^Math.imul(z+71,19349663);h=(h^(h>>>13))>>>0;const i=(z*w+x)*4,v=grout?95:159+(h%16);data.set([v,v-4,v-8,255],i);}const t=new T.DataTexture(data,w,w);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;}
 export function createCapitalRoadsidePolish(scene,{expansion,architecture,tier='low'}={}){
  const plan=planCapitalRoadsidePolish(expansion,architecture?.plan||architecture);if(!plan)return null;
- const root=new T.Group();root.name='North Quarter connected frontage ramps and landscaped streets';scene.add(root);
+ const root=new T.Group();root.name='Capital connected frontage ramps and landscaped streets';scene.add(root);
  const map=pavingTexture(),paving=new T.MeshStandardMaterial({map,color:0xe3dacf,roughness:.94}),fascia=new T.MeshStandardMaterial({color:0x8a8177,roughness:1,side:T.DoubleSide}),paint=new T.MeshStandardMaterial({color:0xe3decf,roughness:.96}),iron=new T.MeshStandardMaterial({color:0x414b4a,roughness:.7,metalness:.24}),stone=new T.MeshStandardMaterial({color:0x847f78,roughness:1}),lens=new T.MeshStandardMaterial({color:0xffe9c9,roughness:.46,emissive:0x40341b,emissiveIntensity:.26});
  const mats=[paving,fascia,paint,iron,stone,lens],geometries=[];
  function add(tris,m,name,top=true,physical=false){if(!tris.length)return;const g=geometry(tris,top);geometries.push(g);const mesh=new T.Mesh(g,m);mesh.name=name;mesh.receiveShadow=tier!=='low';if(physical)mesh.userData.trafficSidewalkSurface=true;root.add(mesh);}

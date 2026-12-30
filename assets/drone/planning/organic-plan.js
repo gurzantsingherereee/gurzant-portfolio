@@ -1,3 +1,4 @@
+import {attrIfChanged} from '../hud-dom.js';
 // Approved organic masterplan branch: authoritative source shared by all scene/road/traffic modules.
 // It does not mount the old radial streets, and cannot publish by itself.
 import graphData from './organic-city-graph.json' with {type:'json'};
@@ -77,5 +78,5 @@ export function organicMinimap(doc,metroData=null){
  for(const d of ORGANIC_CITY.anchors)svg.append(e('circle',{cx:d.x,cy:d.z,r:10,fill:'none',stroke:'#8db9bd','stroke-width':1.2,opacity:.7}));
  svg.append(e('circle',{cx:FOREST_CABIN_SITE.x,cy:FOREST_CABIN_SITE.z,r:4.5,fill:'#f0bd88',stroke:'#203b32','stroke-width':1.3}));
  const guide=e('line',{stroke:'#f6ad78','stroke-width':2.5,'stroke-dasharray':'5 5',opacity:.9});svg.append(guide);
- return{svg,guide(s,d){guide.setAttribute('x1',s.x);guide.setAttribute('y1',s.z);guide.setAttribute('x2',d?.x??s.x);guide.setAttribute('y2',d?.z??s.z)},percent:organicMapPercent};
+ return{svg,guide(s,d){attrIfChanged(guide,'x1',s.x);attrIfChanged(guide,'y1',s.z);attrIfChanged(guide,'x2',d?.x??s.x);attrIfChanged(guide,'y2',d?.z??s.z)},percent:organicMapPercent};
 }

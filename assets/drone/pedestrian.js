@@ -1,3 +1,4 @@
+import {attrIfChanged} from './hud-dom.js';
 import {cameraBoom} from './camera-profiles.js';
 import {walkerSweepBlocked} from './physics-gameplay.js';
 import {ORGANIC_V2,organicRuntimeFloor,activeTerrain} from './planning/organic-runtime.js';
@@ -244,5 +245,5 @@ export function makeCityMap(doc){
  for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));
  svg.append(create('path',{d:'M -205 -193 L -205 -212 L -214 -202 M -205 -212 L -196 -202',stroke:'#e7ede9','stroke-width':2,fill:'none'}));
  const route=create('line',{stroke:'#ffc781','stroke-width':3,'stroke-dasharray':'7 7',opacity:.9,'stroke-linecap':'round'});svg.append(route);
- return{svg,guide(s,destination){route.setAttribute('x1',s.x);route.setAttribute('y1',s.z);route.setAttribute('x2',destination?.x??s.x);route.setAttribute('y2',destination?.z??s.z)}};
+ return{svg,guide(s,destination){attrIfChanged(route,'x1',s.x);attrIfChanged(route,'y1',s.z);attrIfChanged(route,'x2',destination?.x??s.x);attrIfChanged(route,'y2',destination?.z??s.z)}};
 }

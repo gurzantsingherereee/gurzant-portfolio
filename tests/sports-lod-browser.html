@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><body style="margin:0"><script type="module">
+import * as T from 'three';import {mountSportsCar} from '/assets/drone/vehicle-assets.js';
+try {
+ const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),car=new T.Group();renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.setClearColor('#202e39');document.body.append(renderer.domElement);scene.add(car,new T.HemisphereLight('#f3f5ff','#605d4a',2),new T.AmbientLight('#c0c0c0',.6));
+ const key=new T.DirectionalLight('#ffe4c9',3.4);key.position.set(3,8,-6);scene.add(key);
+ const fill=new T.DirectionalLight('#b2d5ff',1.1);fill.position.set(-2,2,6);scene.add(fill);
+ const mounted=await mountSportsCar(car,true,{quality:'medium'}),camera=new T.PerspectiveCamera(42,innerWidth/innerHeight,.05,100),gl=renderer.getContext();
+ const views=[[6,3.25,-6.6],[6,2.2,6.4],[-6,2.2,-6.4],[-6,3.2,6.6],[0,3.1,-8],[0,3.1,8],[7,2,0],[0,10,0.05],[0,2.1,9]];
+ const maps=[];function snap(q){mounted.setQuality(q);renderer.render(scene,camera);const pix=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pix);return {pix,triangles:renderer.info.render.triangles,calls:renderer.info.render.calls}}
+ for(const xyz of views){camera.position.set(...xyz);camera.lookAt(0,.62,0);const a=snap('medium'),b=snap('low');let union=0,intersection=0,changed=0,absolute=0,exact=0;const bg=a.pix.slice(0,3);for(let i=0;i<a.pix.length;i+=4){const af=bg.some((v,k)=>v!==a.pix[i+k]),bf=bg.some((v,k)=>v!==b.pix[i+k]);if(!af&&!bf)continue;union++;if(af&&bf)intersection++;const delta=[0,1,2].reduce((n,k)=>n+Math.abs(a.pix[i+k]-b.pix[i+k]),0);absolute+=delta;if(delta>60)changed++;if(delta===0)exact++;}
+ maps.push({xyz,exact:exact/union,silhouette:intersection/union,strongChanged:changed/union,meanAbsoluteRGB:absolute/(union*3),mediumTriangles:a.triangles,lowTriangles:b.triangles,mediumCalls:a.calls,lowCalls:b.calls});}
+ window.drawLOD=(tier,view=0)=>{camera.position.set(...views[view]);camera.lookAt(0,.62,0);return snap(tier).triangles};window.lodProof={maps,glError:gl.getError()};window.drawLOD('low');
+}catch(e){window.lodProof={error:String(e.stack||e)};console.error(e)}
+</script></body></html>

@@ -1,6 +1,7 @@
 import {orientedPlacementBox} from './organic-placement.js';
 import {planNearest} from './planning/organic-plan.js';
 import {createBoatWaterQuery,SMALL_LAUNCH} from './boat-navigation.js';
+import {GARAGE} from './estate-garage.js';
 const within=(b,x,z,p=0)=>x>=b.minX-p&&x<=b.maxX+p&&z>=b.minZ-p&&z<=b.maxZ+p;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const overlaps=(a,b)=>a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;
@@ -85,10 +86,18 @@ export function planCoastalVilla({graph,terrain,survey,colliders=[]}){
   const path=walkApproach({x:lead,z},graph,terrain,survey.occupied,colliders);
   if(!path)continue;const approach=[...leadPts.slice(0,-1),...path];
   const accessBounds=approach.map(p=>({...orientedPlacementBox(p.x,p.z,4.4,4.4,0,p.y,2.05),id:'coastal-residence-access'}));
+  // Secondary B1 vehicle entry. Its four-metre external spur joins the
+  // already surveyed street-to-mansion approach without crossing the gate.
+  const endX=x+29.8,endZ=z+GARAGE.rampZ,spur=[{x:x+34.8,z}];
+  for(let a=0;a<=Math.PI/2+.001;a+=Math.PI/20)spur.push({x:endX+5*Math.cos(a),z:endZ+5*(1-Math.sin(a))});
+  const garageEntry={x0:x+22.10,x1:endX,z:endZ,y0:y+.12,y1:terrain.heightAt(endX,endZ),half:1.65,spur:spur.map(p=>({...p,y:terrain.heightAt(p.x,p.z)}))};
+  const spurSamples=[...garageEntry.spur];for(let xx=x+24.3;xx<=endX;xx+=.5)spurSamples.push({x:xx,z:endZ,y:terrain.heightAt(xx,endZ)});
+  const garageSafe=Math.abs(garageEntry.y0-garageEntry.y1)/(garageEntry.x1-garageEntry.x0)<.19&&spurSamples.every(p=>!terrain.waterAt(p.x,p.z,2.1)&&!survey.occupied.some(b=>within(b,p.x,p.z,2.1))&&!colliders.some(b=>within(b,p.x,p.z,2.1)&&b.maxY>p.y+.10&&b.minY<p.y+2.4));
+  const garageReserves=garageSafe?spurSamples.map(p=>({...orientedPlacementBox(p.x,p.z,4.4,4.4,0,p.y,2.05),id:'coastal-residence-B1-access'})):[];
   const courtyard={...bound,id:'coastal-residence-parcel'};
   const rearPath={minX:pier.minX,maxX:beachRamp.x1,minZ:pier.minZ-.1,maxZ:pier.maxZ+.1,id:'coastal-residence-pier-reserve'};
-  survey.add(courtyard);survey.add(rearPath);for(const b of accessBounds)survey.add(b);
-  return{x,y,z,baseY,drivewayRamp,beachRamp,gate,rear,target,bounds:courtyard,access:approach,reserves:[courtyard,rearPath,...accessBounds],pier,berth:{id:'villa',name:'Coastal Mansion',boat,walk},moored,mooredObstacle,yachtHull,minYachtDepth,parking:mansionParking()};
+  survey.add(courtyard);survey.add(rearPath);for(const b of [...accessBounds,...garageReserves])survey.add(b);
+  return{x,y,z,baseY,drivewayRamp,beachRamp,gate,rear,target,bounds:courtyard,access:approach,garageEntry:garageSafe?garageEntry:null,reserves:[courtyard,rearPath,...accessBounds,...garageReserves],pier,berth:{id:'villa',name:'Coastal Mansion',boat,walk},moored,mooredObstacle,yachtHull,minYachtDepth,parking:mansionParking()};
  }
  return null
 }

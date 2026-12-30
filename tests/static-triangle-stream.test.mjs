@@ -15,3 +15,12 @@ for(const indexed of [false,true])test('exact visible cells and physics source r
  s.setTier('high');mesh.onBeforeRender(null,null,camera,g,mesh.material,null);assert.equal(g.index,original);assert.equal(g.drawRange.count,Infinity);if(indexed)assert.deepEqual(original.array,originalValues);
  g.dispose();assert(g.index,'GPU stream index included in disposal');mesh.material.dispose();
 });
+
+test('Medium selects actual shadow-eye cells independently and restores source across main/shadow/high',()=>{
+ const g=sample(true),a=g.index.array,old=a.slice(),mesh=new T.Mesh(g,new T.MeshStandardMaterial()),eye=new T.PerspectiveCamera(35,1,.1,500),sun=new T.OrthographicCamera(-18,18,18,-18,.1,500);
+ eye.position.set(-120,3,0);eye.lookAt(-120,0,-100);sun.position.set(120,4,0);sun.lookAt(120,0,-100);eye.updateMatrixWorld(true);sun.updateMatrixWorld(true);mesh.updateMatrixWorld(true);
+ const st=createStaticTriangleStream(mesh,{tier:'medium',size:24,minTriangles:1});assert(st);const m=st.select(eye),s=st.select(sun);assert(m>0&&s>0&&m<old.length&&s<old.length);
+ mesh.onBeforeShadow(null,mesh,eye,sun,g,mesh.material,null);assert.equal(g.drawRange.count,s);const shadow=g.index.array.slice(0,s);mesh.onAfterShadow();assert.equal(g.index.array,a);assert.equal(g.drawRange.count,Infinity);
+ mesh.onBeforeRender(null,null,eye,g,mesh.material,null);assert.equal(g.drawRange.count,m);assert.notDeepEqual(g.index.array.slice(0,m),shadow);mesh.onAfterRender();assert.equal(g.index.array,a);assert.deepEqual(a,old);
+ st.setTier('high');mesh.onBeforeShadow(null,mesh,eye,sun,g,mesh.material,null);assert.equal(g.drawRange.count,Infinity);assert.deepEqual(a,old);mesh.onAfterShadow();g.dispose();mesh.material.dispose();
+});

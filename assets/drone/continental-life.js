@@ -25,6 +25,7 @@ export function regionalLifeCandidates(p,radius,terrain,nearObstacles=()=>[]){
   const s=terrain.continentSample?.(x,z)??terrain.continentGeography?.(x,z);if(!s||!(kind==='deer'?deerBiome(s.biome):birdBiome(s.biome))||terrain.waterAt(x,z,kind==='deer'?1.5:0))continue;
   const y=ground(x,z);if(!Number.isFinite(y))continue;
   if(kind==='deer'){
+   if(terrain.continentalRoadNear?.(x,z,1.2)||terrain.roadAt?.(x,z,{radius:1.2}))continue;
    if(Math.max(Math.abs(ground(x+.75,z)-ground(x-.75,z)),Math.abs(ground(x,z+.75)-ground(x,z-.75)))>.45)continue;
    if(nearObstacles(x,z,2).some(b=>x>=b.minX-.8&&x<=b.maxX+.8&&z>=b.minZ-.8&&z<=b.maxZ+.8))continue;
   }
@@ -44,7 +45,7 @@ export function createContinentalLife(scene,{terrain,terrainLayer=null,tier='low
  function setTier(next){next=tierName(next);if(next!==quality){quality=next;lastSelect=-Infinity;}}
  function groundAt(x,z){return terrain.heightAt(x,z);}
  function deerFloor(x,z,prior,player){
-  if(inCapital(x,z)||terrain.capitalDevelopmentNear?.(x,z,2)||terrain.waterAt(x,z,1.2))return null;const q=terrain.continentSample?.(x,z)??terrain.continentGeography?.(x,z);
+  if(inCapital(x,z)||terrain.capitalDevelopmentNear?.(x,z,2)||terrain.waterAt(x,z,1.2)||terrain.continentalRoadNear?.(x,z,1.2)||terrain.roadAt?.(x,z,{radius:1.2}))return null;const q=terrain.continentSample?.(x,z)??terrain.continentGeography?.(x,z);
   if(!q||!deerBiome(q.biome))return null;const y=groundAt(x,z);if(!Number.isFinite(y)||Math.abs(y-prior)>.24)return null;
   if(treeBoxes(x,z,1.6).some(b=>x>=b.minX-.68&&x<=b.maxX+.68&&z>=b.minZ-.68&&z<=b.maxZ+.68))return null;
   if(Math.hypot(x-player.x,z-player.z)<1.25&&Math.abs(y-player.y)<2)return null;return y;

@@ -6,3 +6,5 @@
 - These details are embedded in the user-supplied USDZ root `customLayerData`.
 - Adaptation: USDZ converted to glTF/GLB, world normalization, separate wheel group pivots, material-based mesh batching, UV translation and texture resize, geometric simplification/quantization, optional meshopt compression; runtime clone glazing is tinted and original seats, steering and dashboard geometry are fitted to the approved player. No claim of creator endorsement. Third-party brand marks and other rights are not granted merely by CC-BY licensing; keep as an explicitly credited optional game vehicle, not Gurzant’s portfolio project.
 - Original USDZ kept intact.
+
+- Low graphics: offline index simplification of opaque untextured parts only using meshoptimizer 1.3.0; original source vertices, normals, PBR materials, decals, glazing, lens parts and wheel pivots preserved. Medium uses exact batching, High uses untouched source meshes. Generated indices remain an adaptation of the credited CC BY 4.0 model.

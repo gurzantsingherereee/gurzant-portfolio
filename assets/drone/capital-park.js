@@ -8,6 +8,19 @@ const distance=(x,z,b)=>Math.hypot(Math.max(b.minX-x,0,x-b.maxX),Math.max(b.minZ
 const overlaps=(a,b)=>a.minX<=b.maxX&&a.maxX>=b.minX&&a.minZ<=b.maxZ&&a.maxZ>=b.minZ;
 
 export function planCapitalPark({plots,architecture,profile,groundAt=profile.heightAt}){
+ // Each connected neighbourhood gets its own bounded deterministic landscape
+ // selection, avoiding a large pooled budget that starves the new district.
+ if(profile.capitalDevelopmentZones?.length>1){
+  const plans=profile.capitalDevelopmentZones.map(zone=>{
+   const colliders=architecture.colliders.filter(c=>c.id.startsWith('capital-architecture:'+zone.id+'-'));
+   if(!colliders.length)return null;
+   const bounds=colliders.reduce((b,c)=>({minX:Math.min(b.minX,c.minX),maxX:Math.max(b.maxX,c.maxX),minZ:Math.min(b.minZ,c.minZ),maxZ:Math.max(b.maxZ,c.maxZ)}),
+    {minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity});
+   return planCapitalPark({plots,architecture:{...architecture,colliders,bounds},
+    profile:{...profile,capitalDevelopmentZones:null,capitalDevelopmentNear:(x,z,m=0)=>x>=zone.minX-m&&x<=zone.maxX+m&&z>=zone.minZ-m&&z<=zone.maxZ+m},groundAt});
+  }).filter(Boolean);
+  return{sites:plans.flatMap(p=>p.sites),bounds:architecture.bounds,grassAllowed:(x,z)=>plans.some(p=>p.grassAllowed(x,z)),districts:plans};
+ }
  const sites=[],bounds=architecture.bounds,parcels=plots?.length?plots.map(p=>p.bounds):architecture.colliders,cx=(bounds.minX+bounds.maxX)/2,cz=(bounds.minZ+bounds.maxZ)/2;
  if(!Number.isFinite(cx)||!Number.isFinite(cz))return{sites,bounds,grassAllowed:()=>false};
  // Keep the central park manicured, not an unsurveyed dense forest. The
@@ -42,7 +55,7 @@ export function planCapitalPark({plots,architecture,profile,groundAt=profile.hei
 }
 
 export function createCapitalPark(root,plan,tier='low'){
- const forest=createForestVegetation(root,plan.sites,{tier});forest.root.name='North Quarter ornamental broadleaf park';
+ const forest=createForestVegetation(root,plan.sites,{tier});forest.root.name='Capital ornamental broadleaf parks';
  let closed=false,lastRevision=-1,solids=[];
  const sourceBounds=new Map(),matrix=new T.Matrix4(),local=new T.Vector3(),world=new T.Box3();
  // Derive a conservative solid of the lower real tapered trunk, never a

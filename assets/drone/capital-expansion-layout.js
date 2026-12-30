@@ -40,24 +40,25 @@ function addGrid(grid,row,pad=42){const {a,b}=row;for(let i=Math.floor((Math.min
 function sampleTriangles(x,z,triangles){let y=-Infinity;for(const tri of triangles){const h=triangleY(x,z,...tri);if(h!==null)y=Math.max(y,h)}return Number.isFinite(y)?y:null}
 function closestAlong(points,x,z){let best=null;for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz,t=clamp(((x-a.x)*dx+(z-a.z)*dz)/d2,0,1),px=a.x+dx*t,pz=a.z+dz*t,dist=Math.hypot(x-px,z-pz);if(!best||dist<best.distance)best={distance:dist,y:mix(a.y,b.y,t)}}return best}
 
-export function planCapitalExpansion(highway){
+export function planCapitalExpansion(highway,options={}){
  if(!highway?.loop||!highway.profile)return null;
  const base=highway.profile,old=(x,z)=>highway.sample(x,z);
- const entry={x:32,z:-1214},exit={x:32,z:-1106},y1=old(entry.x,entry.z)?.y,y2=old(exit.x,exit.z)?.y;
+ const entry=options.entry||{x:32,z:-1214},exit=options.exit||{x:32,z:-1106},y1=old(entry.x,entry.z)?.y,y2=old(exit.x,exit.z)?.y;
+ const ZONE=options.zone||CAPITAL_EXPANSION_ZONE;
  if(!Number.isFinite(y1)||!Number.isFinite(y2))return null;
- const outer=pathBuilder(entry),r=18,east=232,top=entry.z,bottom=exit.z;
+ const outer=pathBuilder(entry),r=options.radius??18,east=options.east??232,top=entry.z,bottom=exit.z;
  outer.line(east-r,top);outer.arc(east-r,top+r,r,-Math.PI/2,0);outer.line(east,bottom-r);outer.arc(east-r,bottom-r,r,0,Math.PI/2);outer.line(exit.x,bottom);
  const perimeter=makeHeightPath(outer.points,base,y1+.004,y2+.004,old);
  const perimeterAt=(x,z)=>{for(let i=1;i<perimeter.length;i++){const a=perimeter[i-1],b=perimeter[i];if(!between(x,Math.min(a.x,b.x)-HALF,Math.max(a.x,b.x)+HALF)||!between(z,Math.min(a.z,b.z)-HALF,Math.max(a.z,b.z)+HALF))continue;const y=sampleTriangles(x,z,tris(a,b,-HALF,HALF));if(y!==null)return {y}}return null};
- const crossPath=pathBuilder({x:132,z:top});crossPath.line(132,bottom);
- const inner=makeHeightPath(crossPath.points,base,perimeterAt(132,top).y+.004,perimeterAt(132,bottom).y+.004,perimeterAt);
+ const crossX=options.crossX??132,crossPath=pathBuilder({x:crossX,z:top});crossPath.line(crossX,bottom);
+ const inner=makeHeightPath(crossPath.points,base,perimeterAt(crossX,top).y+.004,perimeterAt(crossX,bottom).y+.004,perimeterAt);
  const paths=[perimeter,inner],grid=new Map(),rows=[];
- const junctions=[entry,exit,{x:132,z:top},{x:132,z:bottom}];
+ const junctions=[entry,exit,{x:crossX,z:top},{x:crossX,z:bottom}];
  const paint=[],sidePaint=[],sidewalk=[],drainage=[],fascia=[],roadTris=[];
  for(let ri=0;ri<paths.length;ri++){
   const path=paths[ri];for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,norm=dx*dx+dz*dz,asphalt=tris(a,b,-HALF,HALF);
-   const mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2},nearJunction=junctions.some(q=>Math.hypot(q.x-mid.x,q.z-mid.z)<8.2);
+   const mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2},nearJunction=junctions.some(q=>Math.hypot(q.x-mid.x,q.z-mid.z)<8.2)||(options.futureJunctions||[]).some(q=>Math.hypot(q.x-mid.x,q.z-mid.z)<8.2);
    const side=nearJunction?[]:[...tris(a,b,-HALF-SIDE,-HALF,.10),...tris(a,b,HALF,HALF+SIDE,.10)];
    // Close concrete pavement/road edges down into the graded verge;
    // these vertical faces have no traffic sampler flag and cannot be
@@ -96,14 +97,14 @@ export function planCapitalExpansion(highway){
    if(wantSide){const q=sampleTriangles(x,z,row.side);if(q!==null)sy=Math.max(sy,q)}
   }
   for(const a of aprons)if(Math.hypot(x-a.x,z-a.z)<=a.radius+.01){const h=sampleTriangles(x,z,a.fan);if(h!==null)ry=Math.max(ry,h)}
-  if(Number.isFinite(ry))return{y:ry,kind:'road',material:'asphalt',route:CAPITAL_EXPANSION_ZONE.id};
-  if(wantSide&&Number.isFinite(sy))return{y:sy,kind:'sidewalk',material:'paving',route:CAPITAL_EXPANSION_ZONE.id};
+  if(Number.isFinite(ry))return{y:ry,kind:'road',material:'asphalt',route:ZONE.id};
+  if(wantSide&&Number.isFinite(sy))return{y:sy,kind:'sidewalk',material:'paving',route:ZONE.id};
   return null;
  }
  function roadNear(x,z,margin=0){return highway.roadNear(x,z,margin)||!!nearestIndexed(grid,x,z,HALF+margin)||aprons.some(a=>Math.hypot(x-a.x,z-a.z)<=a.radius+margin)}
  function localRoadNear(x,z,margin=0){return !!nearestIndexed(grid,x,z,HALF+margin)||aprons.some(a=>Math.hypot(x-a.x,z-a.z)<=a.radius+margin)}
  function roadGrade(x,z){
-  const h=base.heightAt(x,z),q=nearestIndexed(grid,x,z);if(!q||q.distance>41||base.waterAt(x,z))return h;
+  const h=base.heightAt(x,z);if(options.preserveWest!=null&&x<=options.preserveWest)return h;const q=nearestIndexed(grid,x,z);if(!q||q.distance>41||base.waterAt(x,z))return h;
   let v=q.y-.40,edge=q.distance-HALF;
   for(const a of aprons){const d=Math.hypot(x-a.x,z-a.z)-a.radius;if(d<edge){edge=d;v=a.center.y-.48}}
   const cut=mix(h,v,1-smooth((edge-23)/13));
@@ -111,14 +112,13 @@ export function planCapitalExpansion(highway){
   // verge is safe, raising it into original pavement is not.
   return highway.roadNear(x,z,12)?Math.min(h,cut):cut;
  }
- const ZONE=CAPITAL_EXPANSION_ZONE;
  const developmentNear=(x,z,m=0)=>x>=ZONE.minX-m&&x<=ZONE.maxX+m&&z>=ZONE.minZ-m&&z<=ZONE.maxZ+m;
  const lots=[];
  const occupied=(a,b)=>a.minX<b.maxX+1&&a.maxX>b.minX-1&&a.minZ<b.maxZ+1&&a.maxZ>b.minZ-1;
  function lot(x,z,yaw,kind,i){
-  const lotX=16,lotZ=18,rot=Math.abs(Math.sin(yaw))>.5,hx=(rot?lotZ:lotX)/2,hz=(rot?lotX:lotZ)/2,id='north-quarter-'+i;
+  const lotX=16,lotZ=18,rot=Math.abs(Math.sin(yaw))>.5,hx=(rot?lotZ:lotX)/2,hz=(rot?lotX:lotZ)/2,id=ZONE.id+'-'+i;
   const bounds={id,minX:x-hx,maxX:x+hx,minZ:z-hz,maxZ:z+hz};
-  if(lots.some(p=>occupied(bounds,p.bounds)))return;
+  if(lots.some(p=>occupied(bounds,p.bounds))||(options.priorPlots||[]).some(p=>occupied(bounds,p.bounds)))return;
   let y=-Infinity;
   for(let px=bounds.minX;px<=bounds.maxX+.01;px+=2)for(let pz=bounds.minZ;pz<=bounds.maxZ+.01;pz+=2){
    if(base.waterAt(px,pz,1.2)||roadNear(px,pz,2.8)||!developmentNear(px,pz))return;
@@ -130,13 +130,15 @@ export function planCapitalExpansion(highway){
   lots.push({id,x,z,y,yaw,kind,scale:1,lotX,lotZ,bounds:{...bounds,minY:y,maxY:y+18}});
  }
  let i=0;
- for(const x of [54,76,98,154,176,198]){
-  lot(x,top+17,Math.PI,'retail',++i);lot(x,bottom-17,0,'retail',++i);
-  lot(x,top-17,0,x<120?'residential':'office',++i);lot(x,bottom+17,Math.PI,'residential',++i);
- }
- for(const z of [-1180,-1157,-1134]){
-  lot(115,z,Math.PI/2,'residential',++i);lot(149,z,-Math.PI/2,'office',++i);
-  lot(214,z,Math.PI/2,'residential',++i);lot(249,z,-Math.PI/2,'retail',++i);
+ if(options.lots){for(const site of options.lots)lot(...site,++i)}else{
+  for(const x of [54,76,98,154,176,198]){
+   lot(x,top+17,Math.PI,'retail',++i);lot(x,bottom-17,0,'retail',++i);
+   lot(x,top-17,0,x<120?'residential':'office',++i);lot(x,bottom+17,Math.PI,'residential',++i);
+  }
+  for(const z of [-1180,-1157,-1134]){
+   lot(115,z,Math.PI/2,'residential',++i);lot(149,z,-Math.PI/2,'office',++i);
+   lot(214,z,Math.PI/2,'residential',++i);lot(249,z,-Math.PI/2,'retail',++i);
+  }
  }
  // Planting lots are reserved but do not raise global 14m terrain cells:
  // a pad would otherwise uplift a neighboring lane by interpolation. Place
@@ -144,7 +146,7 @@ export function planCapitalExpansion(highway){
  function heightAt(x,z){return roadGrade(x,z)}
  function sample(x,z){
   const a=old(x,z),b=localSample(x,z);
-  if(a&&b)return b.kind==='road'&&b.y>a.y?b:a;
+  if(a&&b)return options.highestSurface?(b.y>a.y?b:a):b.kind==='road'&&b.y>a.y?b:a;
   return a||b;
  }
  function surfaceAt(x,z,opts={}){
@@ -154,7 +156,7 @@ export function planCapitalExpansion(highway){
  }
  const profile={...base,heightAt,surfaceAt,roadAt:(x,z,opts)=>{const p=sample(x,z);return p?.kind==='road'?p:base.roadAt?.(x,z,opts)||null},
   continentSample(x,z){const q=base.continentSample?.(x,z)||{height:base.heightAt(x,z),kind:null,distance:Infinity};return{...q,height:heightAt(x,z)}},
-  continentalRoadNear:roadNear,capitalDevelopmentNear:developmentNear,
+  continentalRoadNear:roadNear,capitalDevelopmentNear:(x,z,m=0)=>developmentNear(x,z,m)||!!base.capitalDevelopmentNear?.(x,z,m),
   groundMaterialAt(x,z){const p=sample(x,z);return p?.material??base.groundMaterialAt?.(x,z)??'grass'},
   placeFlight(s,minClearance=2.6){const y=Math.max(heightAt(s.x,s.z),sample(s.x,s.z)?.y??-Infinity,base.waterAt(s.x,s.z)?.level??-Infinity)+minClearance;return{...s,y:Math.max(s.y,y),height:Math.max(s.height??s.y,y)}}
  };
@@ -163,7 +165,7 @@ export function planCapitalExpansion(highway){
   if(!q)return a;
   if(!localSample(p.x,p.z,false)&&a)return a;
   const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*W*.25*side,z=q.z-q.dx*W*.25*side;
-  const b={...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:'north-quarter-'+(q.row.ri?'cross':'loop'),lane:{road:{kind:'collector'}}};
+  const b={...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:ZONE.id+'-'+(q.row.ri?'cross':'loop'),lane:{road:{kind:'collector'}}};
   const yawDiff=road=>Math.abs(Math.atan2(Math.sin(road.yaw-(p.yaw??road.yaw)),Math.cos(road.yaw-(p.yaw??road.yaw))));
   return a&&old(p.x,p.z)&&yawDiff(a)+.20<yawDiff(b)?a:b;
  }
@@ -173,15 +175,15 @@ export function planCapitalExpansion(highway){
  return {profile,paths,sections:paths,mapPaths:paths,roadNear,localRoadNear,developmentNear,zoneAt:(x,z)=>developmentNear(x,z)?ZONE:null,sample,localSample,nearestRoad,plots:lots,aprons,entry:{...entry,y:y1},exit:{...exit,y:y2},roadTris,sidewalk,sidePaint,paint,drainage,fascia,maxGrade,stats:{connections:4,oldConnections:2,plots:lots.length,roadLength:paths.reduce((d,p)=>d+p.at(-1).d,0),maxGrade,physicalTriangles:roadTris.length+sidewalk.length}};
 }
 function geometry(tris){const pos=[],uv=[];for(const [a,b,c] of tris){const order=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b];for(const p of order){pos.push(p.x,p.y,p.z);uv.push(p.x/4,p.z/4)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g}
-export function createCapitalExpansion(scene,{highway,material=null}={}){
- const plan=planCapitalExpansion(highway);if(!plan)return null;
- const root=new T.Group();root.name='AIR North Quarter connected physical streets';scene.add(root);
+export function createCapitalExpansion(scene,{highway,material=null,options={}}={}){
+ const plan=planCapitalExpansion(highway,options);if(!plan)return null;
+ const root=new T.Group();root.name='AIR '+(options.zone?.name||'North Quarter')+' connected physical streets';scene.add(root);
  const roadSource=material?.isMaterial?material:material?.material?.isMaterial?material.material:null;
  const road=roadSource||new T.MeshStandardMaterial({color:0x3b3c3b,roughness:.95});
  const paving=new T.MeshStandardMaterial({color:0xa6a29a,roughness:.94}),kerb=new T.MeshStandardMaterial({color:0x8c887d,roughness:1,side:T.DoubleSide}),gutter=new T.MeshStandardMaterial({color:0x434746,roughness:1}),white=new T.MeshStandardMaterial({color:0xe7e0ce,roughness:1}),yellow=new T.MeshStandardMaterial({color:0xe0bf6c,roughness:1});
  function add(tris,m,name,physical=false,kind='road'){const mesh=new T.Mesh(geometry(tris),m);mesh.name=name;mesh.receiveShadow=true;if(physical)mesh.userData[kind==='road'?'trafficRoadSurface':'trafficSidewalkSurface']=true;root.add(mesh);return mesh}
- const mesh=add(plan.roadTris,road,'North Quarter two-way streets and junctions',true);
- const walkMesh=add(plan.sidewalk,paving,'North Quarter raised pedestrian pavements',true,'sidewalk');
- add(plan.sidePaint,white,'North Quarter street edge markings');add(plan.paint,yellow,'North Quarter street centre markings');add(plan.drainage,gutter,'North Quarter inset street drainage channels');add(plan.fascia,kerb,'North Quarter continuous curb and verge fascias');
+ const mesh=add(plan.roadTris,road,(options.zone?.name||'North Quarter')+' two-way streets and junctions',true);
+ const walkMesh=add(plan.sidewalk,paving,(options.zone?.name||'North Quarter')+' raised pedestrian pavements',true,'sidewalk');
+ add(plan.sidePaint,white,(options.zone?.name||'North Quarter')+' street edge markings');add(plan.paint,yellow,(options.zone?.name||'North Quarter')+' street centre markings');add(plan.drainage,gutter,(options.zone?.name||'North Quarter')+' inset street drainage channels');add(plan.fascia,kerb,(options.zone?.name||'North Quarter')+' continuous curb and verge fascias');
  return{...plan,root,mesh,walkMesh,stats:{...plan.stats,draws:root.children.length},dispose(){root.removeFromParent();root.traverse(o=>{if(o.isMesh)o.geometry.dispose()});for(const m of [paving,kerb,gutter,white,yellow])m.dispose();if(!roadSource)road.dispose()}};
 }
