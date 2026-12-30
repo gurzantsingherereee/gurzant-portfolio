@@ -31,11 +31,6 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth01=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const insideRect=(x,z,r,pad=0)=>x>r.minX-pad&&x<r.maxX+pad&&z>r.minZ-pad&&z<r.maxZ+pad;
-function segmentHit(x,z,a,b){
- const dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz;if(L<1e-10)return{d:Math.hypot(x-a.x,z-a.z),t:0,x:a.x,z:a.z};
- const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/L,0,1),xx=a.x+dx*t,zz=a.z+dz*t;
- return{d:Math.hypot(x-xx,z-zz),t,x:xx,z:zz};
-}
 function polySigned(x,z,polygon){
  let inside=false,best=Infinity;
  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
@@ -65,6 +60,15 @@ function rectSigned(x,z,r){
  return Math.max(dx,dz)<0?Math.max(dx,dz):Math.hypot(Math.max(0,dx),Math.max(0,dz));
 }
 const lakeBounds=boundsFor(LAKE_SHORE);
+// A private mesh-only sampler shares immutable geographic computations at an
+// individual vertex. Public samplers keep their original uncached behavior;
+// an overriding/custom profile continues using the original two-call path.
+const meshSamplers=new WeakMap();
+const atSea=(x,z,m)=>m?(m.sea??=seaSigned(x,z)):seaSigned(x,z);
+const atLake=(x,z,m)=>m?(m.lake??=lakeSigned(x,z)):lakeSigned(x,z);
+const atReservoir=(x,z,m)=>m?(m.reservoir??=reservoirSigned(x,z)):reservoirSigned(x,z);
+const atMountainRoad=(x,z,m)=>m?(m.mountainRoad===undefined?(m.mountainRoad=mountainRoadHit(x,z)):m.mountainRoad):mountainRoadHit(x,z);
+const atRoads=(index,x,z,m)=>m?(m.hits??=index.hits(x,z)):index.hits(x,z);
 export function lakeSigned(x,z){
  // Near the basin use exact signed distance to the same triangulated shore.
  // Far away, a conservative AABB distance safely avoids unnecessary sampling
@@ -103,9 +107,14 @@ function buildSpatialRoads(roads,walks=[],size=20){
  }
  const query=(x,z,grid,maxEdge)=>{const list=grid.get(key(Math.floor(x/size),Math.floor(z/size)))||[],out=[];
   for(const q of list){
-   const hit=segmentHit(x,z,q.a,q.b),width=roadWidth(q.r,q.i,hit.t),y=lerp(q.a.y??.058,q.b.y??.058,hit.t);
-   if(hit.d>width/2+maxEdge)continue;
-   out.push({...hit,id:q.r.id,r:q.r,width,y,edge:hit.d-width/2,graded:!!q.r.grade,oldHillCut:q.oldHillCut});
+   // Keep the exact projection and hypot ordering. Allocate the hit only
+   // after the width guard; callers still receive the original fields.
+   const a=q.a,b=q.b,dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz;
+   const t=L<1e-10?0:clamp(((x-a.x)*dx+(z-a.z)*dz)/L,0,1);
+   const xx=L<1e-10?a.x:a.x+dx*t,zz=L<1e-10?a.z:a.z+dz*t,d=Math.hypot(x-xx,z-zz),width=roadWidth(q.r,q.i,t);
+   if(d>width/2+maxEdge)continue;
+   const y=lerp(a.y??.058,b.y??.058,t);
+   out.push({d,t,x:xx,z:zz,id:q.r.id,r:q.r,width,y,edge:d-width/2,graded:!!q.r.grade,oldHillCut:q.oldHillCut});
   }return out;
  };
  // The wider lookup is used for ground sampling only. Batch candidate
@@ -175,25 +184,27 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
  const flattenIndex=indexedFlatten?createColliderQuery({cell:16}):null;flattenIndex?.sync(flatten);
  const flattenNear=(x,z)=>flattenIndex?flattenIndex.near(x,z,5):flatten;
  const inlet=allowInlet; // V3 means full connected river, not V2 short optional inlet
- const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&(polygonBoxConflict(NORTH_BANK.polygon,b)||polygonBoxConflict(SOUTH_BANK.polygon,b));}).map(l=>l.id||'unnamed plot');
+ const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&(polygonBoxConflict(NORTH_BANK.polygon,b,northBounds)||polygonBoxConflict(SOUTH_BANK.polygon,b,southBounds));}).map(l=>l.id||'unnamed plot');
  function riverSigned(x,z){
   let d=rectSigned(x,z,RIVER_RECT);
   if(inlet)d=Math.min(d,polyDistance(x,z,NORTH_BANK.polygon,northBounds),polyDistance(x,z,SOUTH_BANK.polygon,southBounds));
   if(quay)d=Math.max(d,-rectSigned(x,z,PALM_QUAY));
   return d;
  }
- function waterAt(x,z,radius=0){
-  if(seaSigned(x,z)<radius)return{kind:'sea',level:WATER_LEVELS.sea};
-  if(mountain&&z<-350&&reservoirSigned(x,z)<radius)return{kind:'lake',level:MOUNTAIN_LAKE.level,region:'mountain-reservoir'};
-  if(lakeSigned(x,z)<radius)return{kind:'lake',level:WATER_LEVELS.lake};
-  if(riverSigned(x,z)<=radius+1e-8)return{kind:'river',level:riverLevel(z)};
+ const atRiver=(x,z,m)=>m?(m.river??=riverSigned(x,z)):riverSigned(x,z);
+ function waterAtSample(x,z,radius,m){
+  if(atSea(x,z,m)<radius)return{kind:'sea',level:WATER_LEVELS.sea};
+  if(mountain&&z<-350&&atReservoir(x,z,m)<radius)return{kind:'lake',level:MOUNTAIN_LAKE.level,region:'mountain-reservoir'};
+  if(atLake(x,z,m)<radius)return{kind:'lake',level:WATER_LEVELS.lake};
+  if(atRiver(x,z,m)<=radius+1e-8)return{kind:'river',level:riverLevel(z)};
   return null;
  }
- function dryHeight(x,z){
+ function waterAt(x,z,radius=0){return waterAtSample(x,z,radius,null);}
+ function dryHeight(x,z,m){
   let h=naturalLand(x,z);
   if(mountain&&z<-273)h=mountainLandHeight(x,z,h);
   // Near the coast, blend smoothly from the offshore water level to flat promenade land.
-  const shore=seaSigned(x,z);
+  const shore=atSea(x,z,m);
   if(z>=-273&&x>80&&h>BASE+.35){
    // The southeast high shore used to jump from BASE to its 12m natural
    // bank at the hard 9m cutoff. Match the actual terrain at the end of the
@@ -212,7 +223,7 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
    const d=Math.max(0,rectSigned(x,z,FOREST_CABIN_SITE));if(d<5)h=lerp(h,FOREST_CABIN_SITE.y,1-smooth01(d/5));
    // Road cut/fill follows its authored source height. Gateway passes beneath
    // the existing highway instead of raising terrain to the overhead deck.
-   const q=mountainRoadHit(x,z);
+   const q=atMountainRoad(x,z,m);
    if(q){
     // Feather the actual road cut/fill into its hillside rather than leaving
     // the steep, angular earth wall of a narrow cut. Variable width follows
@@ -224,7 +235,7 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
     if(q.edge<shoulder){
      let fade=1-smooth01((q.edge-2.4)/(shoulder-2.4));
      if(rural&&q.edge>2.4){
-      const shoreFade=smooth01(Math.max(0,reservoirSigned(x,z))/7);
+      const shoreFade=smooth01(Math.max(0,atReservoir(x,z,m))/7);
       const cabinFade=smooth01(Math.max(0,rectSigned(x,z,FOREST_CABIN_SITE))/5);
       fade*=lerp(1,shoreFade*cabinFade,smooth01((q.edge-2.4)/3));
      }
@@ -235,11 +246,11 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   // Raised, gently sloping natural shore. Keep the lake water surface above
   // shallow submerged ground and below the adjacent dry bank; fade back to
   // the original grade before reaching neighbouring roads or structures.
-  const lakeDistance=lakeSigned(x,z);
+  const lakeDistance=atLake(x,z,m);
   if(lakeDistance>=0&&lakeDistance<3)h=lerp(h,WATER_LEVELS.lake+.18,1-smooth01(lakeDistance/3));
   // Never raise terrain up to high bridges. Their underpass clearance remains real.
   // Ground grades retain the actual pavement plane; use a 4m blending shoulder outside the full width.
-  for(const hit of index.hits(x,z)){
+  for(const hit of atRoads(index,x,z,m)){
    if(z>=-273&&hit.oldHillCut)continue;
    const buffer=hit.r.kind==='walk'?.5:2.5;
    const t=1-smooth01((hit.edge-buffer)/5);if(t<=0)continue;
@@ -260,17 +271,18 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   // above the actual sea plane, without changing the signed water mask.
   return Math.max(h,WATER_LEVELS.sea+.035);
  }
- function heightAt(x,z){
+ function heightAtSample(x,z,m){
   if(quay&&insideRect(x,z,PALM_QUAY))return PALM_QUAY.top;
-  const w=waterAt(x,z);if(!w)return dryHeight(x,z);
-  if(w.kind==='sea'){const d=-seaSigned(x,z),channel=-riverSigned(x,z);return WATER_LEVELS.sea-.09-Math.max(5*smooth01(d/40),2.2*smooth01(channel/6));}
-  if(w.region==='mountain-reservoir'){const d=-reservoirSigned(x,z);return w.level-.14-7.20*smooth01(d/15);}
-  let d=w.kind==='lake'?-lakeSigned(x,z):-riverSigned(x,z);
+  const w=m?m.water:waterAt(x,z);if(!w)return dryHeight(x,z,m);
+  if(w.kind==='sea'){const d=-atSea(x,z,m),channel=-atRiver(x,z,m);return WATER_LEVELS.sea-.09-Math.max(5*smooth01(d/40),2.2*smooth01(channel/6));}
+  if(w.region==='mountain-reservoir'){const d=-atReservoir(x,z,m);return w.level-.14-7.20*smooth01(d/15);}
+  let d=w.kind==='lake'?-atLake(x,z,m):-atRiver(x,z,m);
   // Internal seams joining authored Downtown river to the new channel are NOT shallows or dams.
   if(w.kind==='river'&&Math.abs(z-RIVER_RECT.minZ)<2&&x>=RIVER_RECT.minX&&x<=RIVER_RECT.maxX)d=Math.max(d,(1-smooth01(Math.abs(z-RIVER_RECT.minZ)/2))*Math.min(x-RIVER_RECT.minX,RIVER_RECT.maxX-x));
   if(w.kind==='river'&&Math.abs(z-RIVER_RECT.maxZ)<2&&x>PALM_QUAY.maxX&&x<=RIVER_RECT.maxX)d=Math.max(d,(1-smooth01(Math.abs(z-RIVER_RECT.maxZ)/2))*Math.min(x-PALM_QUAY.maxX,RIVER_RECT.maxX-x));
   return w.level-.09-2.20*smooth01(d/6);
  }
+ function heightAt(x,z){return heightAtSample(x,z,null);}
  function roadAt(x,z,{priorY=null,radius=.34,allowWalk=true}={}){
   const water=waterAt(x,z,radius),hits=index.hits(x,z).filter(h=>h.edge<=-.08&&(!allowWalk?h.r.kind!=='walk':true));
   const allowed=hits.filter(h=>!water||(h.graded&&h.y>=water.level+.19));
@@ -305,10 +317,27 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   return 'grass';
  }
  function placeFlight(s,minClearance=2.6){const floor=Math.max(heightAt(s.x,s.z),waterAt(s.x,s.z)?.level??-Infinity)+minClearance;return{...s,y:Math.max(s.y,floor),height:Math.max(s.height??s.y,floor)};}
- return{heightAt,waterAt,roadAt,surfaceAt,groundMaterialAt,placeFlight,coastX,coastZ,seaSigned,riverSigned,lakeSigned,reservoirSigned,mountain,playableBounds,naturalHeightAt:(x,z)=>mountain?mountainLandHeight(x,z,naturalLand(x,z)):naturalLand(x,z),quay,inlet,
+ const profile={heightAt,waterAt,roadAt,surfaceAt,groundMaterialAt,placeFlight,coastX,coastZ,seaSigned,riverSigned,lakeSigned,reservoirSigned,mountain,playableBounds,naturalHeightAt:(x,z)=>mountain?mountainLandHeight(x,z,naturalLand(x,z)):naturalLand(x,z),quay,inlet,
   cfg:{bounds:plan.bounds,coastOrigin,waterLevels:WATER_LEVELS,quay,inlet,geography:geographySpec},diagnostics:{plotInletConflicts,leftmost,forced:forceInlet,inlet,roadSegments:index.all.length},_roadIndex:index};
+ const hits=index.hits;
+ meshSamplers.set(profile,{compatible:()=>profile.heightAt===heightAt&&profile.waterAt===waterAt&&profile.seaSigned===seaSigned&&profile._roadIndex===index&&index.hits===hits,
+  sample(x,z){
+   // Nothing is retained after this vertex. No shared mutable return object,
+   // no rounded coordinates, and no cache across profiles or mesh builds.
+   const m={};m.water=waterAtSample(x,z,0,m);
+   const y=heightAtSample(x,z,m);
+   return{y,c:colorAt(profile,x,z,y,m)};
+  }});
+ return profile;
 }
-function polygonBoxConflict(poly,b){
+function polygonBoxConflict(poly,b,limits){
+ // Every original corner, centre, polygon vertex and line-sample check is
+ // false if the two boxes are disjoint by more than the same .3m allowance.
+ // Keep conservative slack for floating projections and handle malformed
+ // or exotic coordinates with the original exact tests.
+ const pad=.3+1e-7;
+ if(limits&&b.minX<=b.maxX&&b.minZ<=b.maxZ&&[b.minX,b.minZ,b.maxX,b.maxZ].every(v=>Number.isFinite(v)&&Math.abs(v)<1e6)&&
+  (b.maxX<limits.minX-pad||b.minX>limits.maxX+pad||b.maxZ<limits.minZ-pad||b.minZ>limits.maxZ+pad))return false;
  const pts=[[b.minX,b.minZ],[b.maxX,b.minZ],[b.maxX,b.maxZ],[b.minX,b.maxZ],[(b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2]];
  if(pts.some(([x,z])=>polySigned(x,z,poly)<.30))return true;
  if(poly.some(([x,z])=>insideRect(x,z,b,.3)))return true;
@@ -350,24 +379,24 @@ function axis(min,max,innerMin,innerMax,step){
  for(let x=innerMax;x<max-1e-5;){x=Math.min(max,x+Math.max(10,step));a.push(x);}
  return [...new Set(a)].sort((x,y)=>x-y);
 }
-function colorAt(profile,x,z,y){
- const w=profile.waterAt(x,z);if(w){
-  if(w.region==='mountain-reservoir'){const d=-reservoirSigned(x,z);return new THREE.Color('#91a79b').lerp(new THREE.Color('#527e73'),smooth01(d/8));}
-  if(w.kind==='lake'){const d=-lakeSigned(x,z);return new THREE.Color('#a6ae88').lerp(new THREE.Color('#748f79'),smooth01(d/5));}
+function colorAt(profile,x,z,y,m=null){
+ const w=m?m.water:profile.waterAt(x,z);if(w){
+  if(w.region==='mountain-reservoir'){const d=-atReservoir(x,z,m);return new THREE.Color('#91a79b').lerp(new THREE.Color('#527e73'),smooth01(d/8));}
+  if(w.kind==='lake'){const d=-atLake(x,z,m);return new THREE.Color('#a6ae88').lerp(new THREE.Color('#748f79'),smooth01(d/5));}
   return new THREE.Color(w.kind==='sea'?'#b9a278':'#7b9a88');
  }
- const shore=lakeSigned(x,z);if(shore>=0&&shore<3.3){
+ const shore=atLake(x,z,m);if(shore>=0&&shore<3.3){
   return new THREE.Color('#b9ab82').lerp(new THREE.Color('#879667'),smooth01(shore/3.3));
  }
- if(profile.seaSigned(x,z)<12)return new THREE.Color('#d3bd91');
+ if((m?atSea(x,z,m):profile.seaSigned(x,z))<12)return new THREE.Color('#d3bd91');
  if(profile.quay&&insideRect(x,z,PALM_QUAY))return new THREE.Color('#b2a38f');
- const road=profile._roadIndex.hits(x,z).some(q=>q.edge<3.2&&(q.y<1||(q.r.rural&&z>=-273)));
+ const road=atRoads(profile._roadIndex,x,z,m).some(q=>q.edge<3.2&&(q.y<1||(q.r.rural&&z>=-273)));
  if(road)return new THREE.Color('#a5a28b');
  if(profile.mountain&&z<-273){
-  const d=reservoirSigned(x,z),forest=.5+.5*Math.sin(x*.097+z*.065)*Math.cos(z*.104-x*.071),mottle=.5+.5*Math.sin(x*.38+z*.19)*Math.cos(x*.14-z*.31);
+  const d=atReservoir(x,z,m),forest=.5+.5*Math.sin(x*.097+z*.065)*Math.cos(z*.104-x*.071),mottle=.5+.5*Math.sin(x*.38+z*.19)*Math.cos(x*.14-z*.31);
   if(d<4)return new THREE.Color('#a9ad96').lerp(new THREE.Color('#708c64'),smooth01(d/4));
   const c=new THREE.Color('#789665').lerp(new THREE.Color('#42694b'),forest*.68).lerp(new THREE.Color('#8a9c82'),smooth01((y-36)/24)*.49);
-  const edge=mountainRoadHit(x,z)?.edge??Infinity;
+  const edge=atMountainRoad(x,z,m)?.edge??Infinity;
   // Gravel at the asphalt edge fades into dry grasses/forest litter, not
   // a second perfectly hard-edged ribbon beyond the paved mesh.
   const verge=1-smooth01((edge-.22)/3.5);
@@ -421,7 +450,8 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
  const xs=[...new Set(gridX.concat([RIVER_RECT.minX,RIVER_RECT.maxX,PALM_QUAY.minX,PALM_QUAY.maxX,-160,-120]))].sort((a,b)=>a-b);
  const zs=[...new Set(gridZ.concat([RIVER_RECT.minZ,RIVER_RECT.maxZ,PALM_QUAY.minZ,PALM_QUAY.maxZ,-83,-55]))].sort((a,b)=>a-b);
  const pos=[],uv=[],color=[],ind=[],nx=xs.length,nz=zs.length,refine=new Set(),patchTriangles=new Map();
- const addGroundVertex=(x,z)=>{const y=profile.heightAt(x,z),c=colorAt(profile,x,z,y),i=pos.length/3;pos.push(x,y,z);uv.push((x+max)/40,(z+max)/40);color.push(c.r,c.g,c.b);return i;};
+ const nativeSampler=meshSamplers.get(profile),meshSample=nativeSampler?.compatible()?nativeSampler.sample:null;
+ const addGroundVertex=(x,z)=>{const sample=meshSample?meshSample(x,z):null,y=sample?sample.y:profile.heightAt(x,z),c=sample?sample.c:colorAt(profile,x,z,y),i=pos.length/3;pos.push(x,y,z);uv.push((x+max)/40,(z+max)/40);color.push(c.r,c.g,c.b);return i;};
  for(const z of zs)for(const x of xs)addGroundVertex(x,z);
  const cell=(i,j)=>j*nx+i;
  for(let iz=0;iz<nz-1;iz++)for(let ix=0;ix<nx-1;ix++){
