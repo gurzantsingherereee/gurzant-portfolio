@@ -6,10 +6,10 @@ import {sampleCountryRailRows as at,countryRailSide as side,countryRailTangents 
 export const SANDSTONE_RAIL_SERVICE='east-country-sandstone-rail';
 const STEP=2.5,MAX_GRADE=.045,STATION_RISE=.91,DWELL=7;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hit=(x,z,b,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
-function propose({profile,roadSample,road,existingShuttle,solids,firstD,lastD,offset}){
+function propose({profile,roadSample,road,existingShuttle,solids,firstD,lastD,offset,approachIntent=false}){
  const pts=[],first=at(road,firstD+34),firstQ=side(first,offset),last=at(road,lastD-34),lastQ=side(last,offset);
  for(let d=0;d<=34;d+=2)pts.push({x:firstQ.x+first.dx*(d-34),z:firstQ.z+first.dz*(d-34)});
- for(let d=firstD+34+STEP;d<lastD-34;d+=STEP)pts.push(side(at(road,d),offset));
+ const span=lastD-firstD-68,count=Math.ceil(span/STEP);for(let i=1;i<count;i++)pts.push(side(at(road,firstD+34+i*span/count),offset));
  for(let d=0;d<=34;d+=2)pts.push({x:lastQ.x+last.dx*d,z:lastQ.z+last.dz*d});
  const rows=tangents(pts),L=rows.at(-1).d;let probes=0;
  for(const p of rows){let h=-Infinity;for(const o of [-5.8,-3.92,0,3.92,5.8]){const q=side({...p,y:0},o);if(profile.waterAt(q.x,q.z,.35)||roadSample(q.x,q.z)||existingShuttle.reserve(q.x,q.z,.3)||solids.some(b=>hit(q.x,q.z,b,.4)))return null;
@@ -27,16 +27,24 @@ function propose({profile,roadSample,road,existingShuttle,solids,firstD,lastD,of
  if(!a)return null;for(const q of a.points)if(existingShuttle.reserve(q.x,q.z,.25))return null;approaches.push(a);
  }
  const pierDs=[];for(let d=4;d<L;d+=7.5){const q=at(rows,d);for(const dx of [-1.05,0,1.05])for(const dz of [-1.05,0,1.05])if(profile.waterAt(q.x+dx,q.z+dz,.15)||roadSample(q.x+dx,q.z+dz)||solids.some(b=>hit(q.x+dx,q.z+dz,b,.1)))return null;pierDs.push(d)}
- const complete=lastD>road.at(-1).d-360,names=['East Country onward interchange',complete?'Sandstone approach rail station':'East Country milepost rail station'],ids=['rail-east-country-onward',complete?'rail-sandstone-approach':'rail-east-country-milepost'];
+ const complete=approachIntent&&road.at(-1).d-lastD<=560,names=['East Country onward interchange',complete?'Sandstone South approach rail station':'East Country milepost rail station'],ids=['rail-east-country-onward',complete?'rail-sandstone-approach':'rail-east-country-milepost'];
  const stations=[14,L-14].map((d,i)=>{const p=at(rows,d),s=i?rows.at(-1):rows[0];return {...p,id:ids[i],zone:ids[i],name:names[i],index:i,arrival:{x:p.x,z:p.z,y:p.y+.935,yaw:Math.atan2(-p.dx,-p.dz)+(i?Math.PI:0),walking:true,rideMode:'walk'},access:approaches[i].start,platformY:s.y+STATION_RISE,y:s.y+STATION_RISE}});
  const travel=Math.ceil((L-28)/44);return {rootName:'AIR East Country onward dual railway · physical streamed route',serviceId:SANDSTONE_RAIL_SERVICE,rows,stations,approaches,pierDs,chunkMetres:480,streamRail:true,length:L,serviceLength:L-28,travel,period:2*(DWELL+travel),firstD,lastD,offset,roadDistanceRemaining:road.at(-1).d-lastD,maxGrade,maxSupport,minClear,maxCurvature,scenery:0,probes,complete};
 }
-export function planSandstoneRail({profile,roadSample,countryCorridor,existingShuttle,solidBounds=[]}){
+export function planSandstoneRail({profile,roadSample,countryCorridor,existingShuttle,solidBounds=[],eastReach=null}){
  if(!countryCorridor?.sections?.length||!existingShuttle?.stations.find(s=>s.id==='rail-east-country-railhead'))return null;
- const road=countryCorridor.sections,L=road.at(-1).d,solids=solidBounds.filter(b=>b.maxX>1800&&b.maxZ>-500&&b.minX<20100&&b.minZ<20100);
+ const started=Date.now(),road=countryCorridor.sections,L=road.at(-1).d,solids=solidBounds.filter(b=>b.maxX>1800&&b.maxZ>-500&&b.minX<20100&&b.minZ<20100);
  // Full approach first; if no fully dry, physically supported route exists,
  // return a genuine intermediate with explicitly labelled incomplete scope.
- for(const lastD of [L-220,L-280,L-340,10000,6000,4000])for(const offset of [35,42,50])for(const firstD of [1550,1580,1620]){const q=propose({profile,roadSample,road,existingShuttle,solids,firstD,lastD,offset});if(q)return q}
+ const junction=eastReach?.sections?.[0],tie=junction&&countryCorridor.nearest?.(junction.x,junction.z,12),end=tie?Math.min(L-220,tie.d-100):L-220;
+ // Actual East Reach junction remains intact: stop south of it, including
+ // distance for the rail buffers and roadway-connected station approach.
+ let attempts=0;for(const [lastD,approachIntent] of [[end,true],[end-40,true],[end-80,true],[10000,false],[6000,false],[4000,false]])for(const offset of [35,42,50])for(const firstD of [1550,1580,1620]){attempts++;const q=propose({profile,roadSample,road,existingShuttle,solids,firstD,lastD,offset,approachIntent});if(q)return {...q,surveyMs:Date.now()-started,attempts,junctionDistance:tie?.d??null}}
  return null;
 }
-export function createSandstoneRail(scene,opts){const plan=planSandstoneRail(opts);return plan?createMountainRail(scene,{...opts,plan}):null}
+export function createSandstoneRail(scene,opts){const plan=planSandstoneRail(opts);if(!plan)return null;const line=createMountainRail(scene,{...opts,plan});
+ // Geometry QA reads the actual chosen station and approach from the same
+ // survey that builds them; no stale coordinates or injected game state.
+ line.root.userData.railSurvey={stations:plan.stations,approaches:plan.approaches.map(a=>a.points),length:plan.length,serviceLength:plan.serviceLength,travel:plan.travel,roadDistanceRemaining:plan.roadDistanceRemaining,complete:plan.complete,surveyMs:plan.surveyMs,attempts:plan.attempts,maxGrade:plan.maxGrade,maxSupport:plan.maxSupport,minRadius:1/plan.maxCurvature,probes:plan.probes,junctionDistance:plan.junctionDistance};
+ return line;
+}
