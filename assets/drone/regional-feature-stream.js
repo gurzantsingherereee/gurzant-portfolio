@@ -6,6 +6,7 @@ import {createHarvestBasin} from './harvest-basin.js';
 import {createHarvestCropField} from './harvest-crop-field.js';
 import {createGrassGeometry} from './grass-detail.js';
 import {createBazaarFrontage} from './old-bazaar.js';
+import {createSandstoneStreet} from './sandstone-street.js';
 import {createSandstoneMaps,buildDesertScrub,disposeScrub} from './desert-visuals.js';
 import {planDesertHamlet,buildDesertHouse,disposeDesertHouse} from './desert-hamlet.js';
 import {bazaarPropEnvelope} from './bazaar/layout.js';
@@ -190,12 +191,12 @@ function makePlants(fields,profile,budget){
 export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstacles=null,hasTileAt=null,frontageFactory=createBazaarFrontage}={}){
  if(!profile?.heightAt||!profile?.waterAt)throw Error('regional feature stream requires terrain profile');
  let desertMaps=null;
- let current=quality(tier),origin={x:0,z:0},anchor={x:0,z:0},last=null,lastCell='',frame=0,closed=false,layout=null,content=null,solid=[],activeFrontage=null,villageDetail=null,harvestCrops=null,harvestBasin=null,ready=Promise.resolve(false),generation=0,signature='',built=0;
+ let current=quality(tier),origin={x:0,z:0},anchor={x:0,z:0},last=null,lastCell='',frame=0,closed=false,layout=null,content=null,solid=[],activeFrontage=null,villageDetail=null,harvestCrops=null,harvestBasin=null,sandstoneStreet=null,ready=Promise.resolve(false),generation=0,signature='',built=0;
  const root=new T.Group();root.name='AIR grounded regional rural detail';scene.add(root);
  const grassGeometry=createGrassGeometry(),cropMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.96}),soilMaterial=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
  function shift(){if(content)content.position.set(anchor.x-origin.x,0,anchor.z-origin.z)}
  function clean(){
-  generation++;solid=[];desertMaps?.dispose();desertMaps=null;villageDetail?.dispose();villageDetail=null;harvestCrops?.dispose();harvestCrops=null;harvestBasin?.dispose();harvestBasin=null;
+  generation++;solid=[];desertMaps?.dispose();desertMaps=null;villageDetail?.dispose();villageDetail=null;harvestCrops?.dispose();harvestCrops=null;harvestBasin?.dispose();harvestBasin=null;sandstoneStreet?.dispose();sandstoneStreet=null;
   if(activeFrontage){activeFrontage.root?.traverse(o=>{if(o.isInstancedMesh)o.dispose?.()});activeFrontage.dispose();activeFrontage=null;}
   if(content){for(const m of [...content.children]){if(m.userData?.desertOwned)disposeDesertHouse(m);if(m.userData?.desertScrubOwned)disposeScrub(m);if(m.isInstancedMesh)m.dispose?.();if(m.userData?.regionalOwnedGeometry)m.geometry.dispose();}content.removeFromParent();content.clear();content=null;}
  }
@@ -222,7 +223,7 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
   // Reuse cached original GLB material/geometry (do not dispose shared
   // source assets). Asynchronous failed loads do not create invisible solids.
   const all=layout.settlements.flatMap(s=>s.items),desert=all.filter(q=>q.model==='DesertHouse'),objects=all.filter(q=>q.model!=='DesertHouse');
-  if(desert.length){desertMaps=createSandstoneMaps(current==='low');const scrub=buildDesertScrub(profile,anchor,current==='low');scrub.userData.desertScrubOwned=true;content.add(scrub);}
+  if(desert.length){desertMaps=createSandstoneMaps(current==='low');sandstoneStreet=createSandstoneStreet(content,{profile,anchor,old:desert.map(q=>q.bounds),maps:desertMaps,lite:current==='low'});solid.push(...sandstoneStreet.solids);layout.sandstone=sandstoneStreet.plan;const scrub=buildDesertScrub(profile,anchor,current==='low',sandstoneStreet.solids);scrub.userData.desertScrubOwned=true;content.add(scrub);}
   for(const q of desert){const group=buildDesertHouse(q,anchor,desertMaps);group.userData.desertOwned=true;if(current==='low')group.traverse(o=>{if(o.isMesh)o.castShadow=false;});content.add(group);solid.push(q.bounds);}
   const token=generation;
   if(objects.length){
@@ -256,8 +257,8 @@ export function createRegionalFeatureStream(scene,{profile,tier='low',nearObstac
  function setTier(t){t=quality(t);if(t!==current){current=t;lastCell='';signature='';}}
  function setOrigin(x=0,z=0){if(typeof x==='object'){z=x.z||0;x=x.x||0}origin={x:Number.isFinite(x)?x:0,z:Number.isFinite(z)?z:0};shift();}
  function obstacles(x,z,r=12){const q=bounds(x,z,r,r);return solid.filter(b=>overlaps(b,q));}
- return {root,update,setTier,setOrigin,nearObstacles:obstacles,get ready(){return ready},get layout(){return layout},
+ return {root,update,setTier,setOrigin,nearObstacles:obstacles,sampleSurface:(x,z)=>sandstoneStreet?.sampleSurface(x,z)||null,get ready(){return ready},get layout(){return layout},
   get stats(){let draws=0,triangles=0;root.traverse(o=>{if(o.isMesh&&o.visible){draws++;triangles+=((o.geometry.index?.count??o.geometry.attributes.position.count)/3)*(o.isInstancedMesh?o.count:1)}});
-  return {tier:current,fields:layout?.fields.length??0,settlements:layout?.settlements.length??0,solid:solid.length,draws,triangles,built,village:villageDetail?.stats??null,crops:harvestCrops?.stats??null,basin:harvestBasin?.stats??null};},
+  return {tier:current,fields:layout?.fields.length??0,settlements:layout?.settlements.length??0,solid:solid.length,draws,triangles,built,village:villageDetail?.stats??null,crops:harvestCrops?.stats??null,basin:harvestBasin?.stats??null,sandstone:sandstoneStreet?.stats??null};},
   dispose(){if(closed)return;closed=true;clean();root.removeFromParent();grassGeometry.dispose();cropMaterial.dispose();soilMaterial.dispose();}};
 }

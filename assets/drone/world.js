@@ -165,7 +165,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   const waterborne=()=>rideMode==='boat'||rideMode==='swim';
   let cruiseTarget=null;
   const worldTerrain=()=>continent?.profile||activeTerrain();
-  const regionalRoadAt=(x,z)=>highestRegionalSurface(capitalExpansion?.sample(x,z)||highway?.sample(x,z),capitalRoadside?.sample(x,z),apexExpressway?.sample(x,z),cedarRoad?.localSample(x,z),cedarFrontages?.sample(x,z),harvestTown?.sample(x,z),countryCorridor?.sample(x,z));
+  const regionalRoadAt=(x,z)=>highestRegionalSurface(capitalExpansion?.sample(x,z)||highway?.sample(x,z),capitalRoadside?.sample(x,z),apexExpressway?.sample(x,z),cedarRoad?.localSample(x,z),cedarFrontages?.sample(x,z),harvestTown?.sample(x,z),countryCorridor?.sample(x,z),regionalFeatures?.sampleSurface(x,z));
   const regionalNearestRoad=p=>cedarRoad?.localRoadNear(p.x,p.z,12)?cedarRoad.nearestRoad(p):countryCorridor?.roadNear(p.x,p.z,10)?countryCorridor.nearestRoad(p):harvestTown?.roadNear(p.x,p.z,12)?harvestTown.nearestRoad(p):apexExpressway?.nearestRoad(p)||capitalExpansion?.nearestRoad(p)||highway?.nearestRoad(p);
   const insideCity=(x,z)=>x>=LIMITS.minX&&x<=LIMITS.maxX&&z>=LIMITS.far&&z<=LIMITS.near;
   const worldLimits=()=>continent?{...LIMITS,minX:CONTINENT_BOUNDS.minX,maxX:CONTINENT_BOUNDS.maxX,far:CONTINENT_BOUNDS.minZ,near:CONTINENT_BOUNDS.maxZ}:LIMITS;

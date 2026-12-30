@@ -69,6 +69,15 @@ export function buildDesertHouse(o,anchor,maps=null){
  for(const yy of [.38,1.04])box(1,.87,.07,.07,0,yy,front+.176);
  add(new T.TorusGeometry(.048,.012,6,14),2,.27,1.15,front+.204);
  for(const xx of [-.53,.53])box(2,.12,1.43,.17,xx,.735,front+.08);
+ // Deep carved upper-storey stonework and small jharokha terraces make the
+ // four original stable houses individually recognisable. Every projection
+ // stays inside the original measured solid envelope.
+ if(v===1||v===3){const Y=h-.94;for(const X of [-w*.26,w*.26]){
+  box(2,1.38,.14,.48,X,Y-.58,front+.20);add(shapeGeo(arch(1.02,1.17),.14),2,X,Y-.54,front+.03);add(shapeGeo(arch(.79,.91),.15),4,X,Y-.43,front+.13);
+  for(let k=-2;k<=2;k++)box(3,.045,.71,.065,X+k*.14,Y-.04,front+.29);for(let k=0;k<4;k++)box(6,.76,.038,.065,X,Y-.30+k*.19,front+.29);
+  box(2,1.31,.12,.70,X,Y-.48,front+.31);for(let j=0;j<7;j++)box(3,.05,.42,.06,X-.53+j*.177,Y-.22,front+.64);box(1,1.22,.065,.09,X,Y-.02,front+.64);
+ }}else{for(const X of [-w*.31,w*.31]){const Y=h-.71;add(shapeGeo(arch(.64,.70),.08),2,X,Y-.47,front+.015);add(shapeGeo(arch(.44,.45),.09),4,X,Y-.39,front+.07);for(let j=-1;j<=1;j++)box(3,.045,.34,.065,X+j*.13,Y-.2,front+.19);}}
+ for(let j=0;j<10;j++)box(j%2?1:2,.15,.12,.25,-w*.43+j*w*.096,h-.16,front+.055);
  // Distinct street shade/canvas treatments: light ochre on one dwelling,
  // teal timber on another, deeper braced pergolas on the remaining pair.
  if(v===1||v===2){

@@ -26,7 +26,7 @@ try{
  const terrain=createContinentalTerrain(scene,{profile,tier:'low'});terrain.update(p);
  for(let i=0;i<65&&terrain.stats.pending;i++)terrain.update(p);
  const features=createRegionalFeatureStream(scene,{profile,tier:'low',nearObstacles:terrain.nearPlannedObstacles,hasTileAt:terrain.hasTileAt});features.update(p);assert(await features.ready);
- const solids=features.nearObstacles(p.x,p.z,30);assert.equal(solids.length,4);assert.equal(features.stats.fields,0);
+ const allSolids=features.nearObstacles(p.x,p.z,30),solids=allSolids.filter(q=>q.id.startsWith('desert-house-'));assert.equal(solids.length,4);assert.equal(features.stats.sandstone.buildings,6);assert(features.stats.sandstone.props>=4);assert.equal(features.stats.fields,0);
  const models=[];features.root.traverse(o=>{if(o.userData.desertOwned)models.push(o)});assert.equal(models.length,4);scene.updateMatrixWorld(true);
  let samples=0;
  for(const group of models){
@@ -48,9 +48,9 @@ try{
  let q=layer.root.children[0].getWorldPosition(new T.Vector3()),visitor=null;
  for(let k=0;k<12;k++){const a=k*Math.PI/6,x=q.x+2.2*Math.cos(a),z=q.z+2.2*Math.sin(a);if(residentFloor(x,z,{profile,nearObstacles:near,hasTileAt:terrain.hasTileAt})!==null){visitor={x,y:profile.heightAt(x,z),z};break;}}
  assert(visitor);layer.update(visitor,9,{heightAboveGround:0});const resident=layer.nearest(visitor);assert(resident);assert(beginResidentConversation(resident,{}).profileKey.startsWith('desert-'));assert(layer.obstacles(visitor).length);
- const stats={houses:models.length,solid:solids.length,features:features.stats,groundSamples:samples,walkCorridor:corridor,residentFootChecks:walkSamples,residents:layer.stats.residents,assets:loadFiles,physicalDeviceFPS:'not measured'};
+ const stats={houses:models.length,solid:allSolids.length,features:features.stats,groundSamples:samples,walkCorridor:corridor,residentFootChecks:walkSamples,residents:layer.stats.residents,assets:loadFiles,physicalDeviceFPS:'not measured'};
  // Origin shift preserves geometry/obstacles without modifying physical coordinates.
- features.setOrigin(p.x,p.z);scene.updateMatrixWorld(true);assert(features.nearObstacles(p.x,p.z,30).length===4);
+ features.setOrigin(p.x,p.z);scene.updateMatrixWorld(true);assert(features.nearObstacles(p.x,p.z,30).length===allSolids.length);
  layer.update({...p,y:p.y+100},10,{heightAboveGround:100});assert.equal(layer.stats.residents,0);
  features.update({x:0,z:0});assert.equal(features.stats.solid,0);assert.equal(features.root.children.length,0);
  layer.dispose();features.dispose();terrain.dispose();console.log(JSON.stringify(stats));

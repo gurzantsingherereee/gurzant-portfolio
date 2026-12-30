@@ -36,12 +36,13 @@ export function meterProjectUV(g,scale=2.0){
 }
 // Low scrub and gravel outside the established paths and buildings. Plants
 // are small flexible ground cover, not an invisible rigid obstacle.
-export function buildDesertScrub(profile,anchor,lite=false){
+export function buildDesertScrub(profile,anchor,lite=false,occupied=[]){
  const group=new T.Group();group.name='Sandstone canyon dry scrub and talus detail';
  const p0=DESERT_SITE,plantRows=[],gravelRows=[];
  for(let j=-18;j<=18;j++)for(let i=-18;i<=18;i++){
   const x=p0.x+i*6+hash(i,j,1)*4,z=p0.z+j*6+hash(i,j,2)*4,u=x-p0.x,v=z-p0.z;
   if(Math.abs(u)<21||Math.abs(v)<21||Math.hypot(u,v)>110||hash(i,j,4)>.66||profile.waterAt(x,z,.5)||profile.continentalRoadNear?.(x,z,1))continue;
+  if(occupied.some(b=>x>=b.minX-.5&&x<=b.maxX+.5&&z>=b.minZ-.5&&z<=b.maxZ+.5))continue;
   let y=profile.heightAt(x,z);if(!Number.isFinite(y)||Math.abs(profile.heightAt(x+.5,z)-y)>.22||Math.abs(profile.heightAt(x,z+.5)-y)>.22)continue;
   const row={x:x-anchor.x,y,z:z-anchor.z,scale:.57+.43*hash(i,j,11),a:hash(i,j,9)*TAU};
   (hash(i,j,8)>.44?plantRows:gravelRows).push(row);
@@ -53,6 +54,7 @@ export function buildDesertScrub(profile,anchor,lite=false){
   if(Math.abs(v)<17)continue;
   const u=side*(5.8+hash(j,side,21)*4.5),x=p0.x+u,z=p0.z+v;
   if(profile.waterAt(x,z,.4)||profile.continentalRoadNear?.(x,z,1))continue;
+  if(occupied.some(b=>x>=b.minX-.5&&x<=b.maxX+.5&&z>=b.minZ-.5&&z<=b.maxZ+.5))continue;
   const y=profile.heightAt(x,z);if(!Number.isFinite(y))continue;
   plantRows.unshift({x:x-anchor.x,y,z:z-anchor.z,scale:.8+.35*hash(j,side,31),a:hash(j,side,45)*TAU});
  }
