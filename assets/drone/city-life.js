@@ -25,9 +25,11 @@ import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate,
 import {walkSurface,resolvePedestrianFloor,prepareWalkObstacles,pedestrianClear,safeWalkSpawn,companionInReach} from './pedestrian.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createStaticTriangleStream} from './static-triangle-stream.js';
+import {createAuthoredCityLookup} from './authored-city-lookup.js';
 import { DISTRICTS,CONTACT,LAUNCH,ROAD_LINKS,distanceToPad,nearestPad } from './flight.js';
 export const characters=RESIDENTS;
-export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffic=null,beachSites=[],authoredWalk=null){
+export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffic=null,beachSites=[],authoredWalk=null,authoredDistricts=null){
+ const authoredLookup=createAuthoredCityLookup(scene,authoredDistricts);
  const beachPets=createBeachPets(scene);const mats=new Map(),groups=new Map(),coreGroups=new Map(),vehicles=[],npcs=[],dogs=[],birds=[],trains=[],signals=[],railPillars=[],metroSigns=[];const realPeople=createHumanUpgrader({lite,limit:lite?3:4});let lastHumanSelection=-Infinity,localLife=null;
  const m=c=>{if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.82}));return mats.get(c)};
  const box=(g,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m(c));o.position.set(x,y,z);g.add(o);return o};
@@ -77,14 +79,14 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  const roadSurface=traffic?createRoadSurfaceSampler(scene):null;let bazaarGroundAdded=false,downtownGroundAdded=false;
  const downtownWalkerSolids=createColliderQuery({projectBatch:prepareWalkObstacles});
  const peopleStream=createDistrictStream([LAUNCH,...DISTRICTS,CONTACT,...beachSites],groups,buildZone),residentFrustum=new T.Frustum(),frustumMatrix=new T.Matrix4(),residentSphere=new T.Sphere(new T.Vector3(),1.3);let active=true,lastTrafficTime=null;let lastFleetSelection=-Infinity,lastFleetX=Infinity,lastFleetZ=Infinity,lastFleetY=Infinity,lastFleetTier=null;const fleetCandidates=[];function update(s,t,context={}){
-  if(roadSurface&&!bazaarGroundAdded&&Math.hypot(s.x-DISTRICTS[0].x,s.z-DISTRICTS[0].z)<400){const authored=scene.getObjectByName('old-bazaar-original-art');if(authored){roadSurface.addRoot(authored);bazaarGroundAdded=true;}}
-  if(roadSurface&&!downtownGroundAdded){const d=DISTRICTS.find(q=>q.id==='tech');if(d&&Math.hypot(s.x-d.x,s.z-d.z)<400){const authored=scene.getObjectByName('coastal-downtown-stage1');if(authored?.userData.legacyHighwayTrianglesRemoved!==undefined){roadSurface.addRoot(authored);downtownGroundAdded=true;}}}
+  if(roadSurface&&!bazaarGroundAdded&&Math.hypot(s.x-DISTRICTS[0].x,s.z-DISTRICTS[0].z)<400){const authored=authoredLookup.bazaar();if(authored){roadSurface.addRoot(authored);bazaarGroundAdded=true;}}
+  if(roadSurface&&!downtownGroundAdded){const d=DISTRICTS.find(q=>q.id==='tech');if(d&&Math.hypot(s.x-d.x,s.z-d.z)<400){const authored=authoredLookup.downtown();if(authored?.userData.legacyHighwayTrianglesRemoved!==undefined){roadSurface.addRoot(authored);downtownGroundAdded=true;}}}
   const tier=context.quality||(lite?'low':'high'),budget=streamBudget(tier),height=Number.isFinite(context.heightAboveGround)?context.heightAboveGround:Math.max(0,(s.y||0)-(activeTerrain()?.heightAt(s.x,s.z)||0));
   if(s.walking||height<=budget.npcHeight)peopleStream.update(s,t,tier,{height,visible:(_g,d,p,h)=>distanceToPad(s,d)<p.npcRadius+29});else for(const g of groups.values())g.visible=false;
   // Wait for actual authored model decode; do not reserve a fake sidewalk or
   // spawn a second ambient population. Use original 2 Low / 4 High candidates.
   const downtownGroup=groups.get('tech');
-  if(downtownGroup?.visible&&downtownGroup.userData.downtownAmbientPending){const downtownHost=scene.getObjectByName('original-downtown-glb-host');if(!Number.isFinite(downtownGroup.userData.ambientPendingSince))downtownGroup.userData.ambientPendingSince=t;
+  if(downtownGroup?.visible&&downtownGroup.userData.downtownAmbientPending){const downtownHost=authoredLookup.downtownHost();if(!Number.isFinite(downtownGroup.userData.ambientPendingSince))downtownGroup.userData.ambientPendingSince=t;
   if(downtownHost||t-downtownGroup.userData.ambientPendingSince>10){const d=DISTRICTS.find(q=>q.id==='tech'),limit=lite?2:4;
    const routes=planDowntownAmbientRoutes(d,downtownHost,colliders,{limit});downtownGroup.userData.downtownAmbientPending=false;
    const before=npcs.length;for(const [i,r] of routes.entries())spawnResident(downtownGroup,d,null,r.x-d.x,r.z-d.z,i%2?'#b94d58':'#38867b',true,null,r);
