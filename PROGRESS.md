@@ -915,3 +915,32 @@ User rejected the V4 interim stylisation. Preserve the reviewed functional V4 de
 - Actual Capital network 52 retained ramps: 52,326 exact sampled queries (39,462 hits), original plan and geometry exact. 10,165 remote/outside rejects; 528,580 fewer original per-ramp boundary visits. Seven alternating warmed remote batches (10,159 finite points × 60) median 141.356ms → 14.849ms; dense local split median 429.166ms → 382.440ms with substantial timing variance. Mixed corpus neutral/no repeatable local regression; no whole-runtime speed claim.
 - Actual Low/High old/new rendered water-owner navigation: 902 exact bed/boat/swim probes, 300 boat and 300 underwater state frames identical. Whole oriented hull crosses the old/new water seam in 91 sampled steps, 119.744m unobstructed boat route and 33m underwater swim at y=-1. No visual degradation inferred from identical mesh bytes; native GPU pixels and physical-device FPS not tested.
 - Exact runtime QA tree bbdfd21d3adda4df096e8dd6f139d953091795e3: 613/613 full tests passed (271.426s; no failures/skips), Vite build passed 15.06s (existing large chunk warning), public/atlas and dist/atlas exact; unchanged existing atlas manifest SHA-256 5251d6462a4ff193974dff7bb8a012188a55e763bc5a8cf8d1ce6cd439eed53d. World bundle world-B_a3HMG1.js 3,791,269 bytes, SHA-256 8d23709680c56f3faa98c98664f136f3f2b3e4ae697eba25fc075b333b02757d. Source/QA branch only; production publication is a separately verified action.
+
+
+## 2026-12-31 — Regional drone altitude target correction (verified review)
+- Corrects a pre-existing descent-target reset in 12 regional terrain wrappers and the local Capital/Cedar frontage override. Actual drone position and commanded target are separately limited by the same physical ground/road clearance. Existing region gates, actual y, collision branches, input, climb rate, physics, map, coastal/port geometry and normal website source are unchanged. No high-depth camera change is included.
+- Original source-level proof: exact flight advance plus the prior unobstructed regional wrapper moved 120m→116.986m after ten seconds of held descent at 4m/s because each substep reset the target to actual y. With corrected wrapper, y120→80.818, target80. Focused 15/15 tests (130 placement cases, held ascent/descent/settle/floor plus existing vertical collision) passed.
+- Actual game mobile-emulated portrait with complete public controller and physical scene: flew real coastal route to x−129.732,z379.951, sea level−0.35m, zero vertical obstruction boxes; native profile placement y120,target80 preserved both. Normal held Q 27×100ms (ideal simulation times; not real device FPS) descended from y115.8667→83.1108 / target83.1089; genuine held touch Lower 27 frames to55.9391 / target55.9381, release cleared input, accessible click lowered target by0.8 and settled. Returned by actual flight to dry x−54.879,z320.969, held Q69 frames to13.0757, enabled Land click reached phase landed y7.4732 vs visible floor7.2282 (skid gap0.24497), Take off · Clear ground and Exit passed. No teleport, injected state, or modified camera. Existing real Marina boat touch throttle crossed old bound to x−367.656, wake/reverse/berth/dismount/reset/exit passed; actual swimmer beyond x−273.092 dived y−3.72856, surfaced y−.22, returned to dock walk y.105, reset/exit passed. Existing Rapier initialization deprecation warning only; no physical-device FPS or native GPU claim.
+- Exact tested runtime `3c314d6beb384262909bea8f6cb06f7a3dc84536`, tree `f1b7b639b4d10ccb82758bfc9ff59b2afc44ddd5`, parent verified Sunset port `2b2103a1fff273b6f98b9083efac46af2b888849`. All 167 public test files covered once by deterministic sorted modulo4, Node concurrency2 (2.8GB old-space cap). Four completed batches 179+142+172+142 = **635/635 pass**, zero failures, cancellations, skips or todo; aggregate measured duration 257.929s. Full raw logs, exact inventory and checksums retained separately on evidence-only review `ddaad2c6f831b1a149eba9d472ea2fb9e1dae066`, tree `d697af104403ce9174b7d43ccd7ab153e4aaf660`, branch air/regional-descent-port-review-20261231 (actual controller proof `03065f04`, original water proof `0c548a76`, inventory `076471c5`, batch logs `2e37d3ad`, `f0d70413`, `e471ed3c`, `26946f16`); interruptions affected only incomplete batches, which were rerun independently on exact source. Build Vite14.20s exit0, existing large chunk warning/npm update notice, log SHA256 `569d7ad3c819379276b8396fa189d419946b1385157c3eb0b5fe4e21531324c1`; world-DGv_6M-W.js 3807861B SHA256 `fc32bbd8d2a5fb89f16c309f5934ddfde1bd3622430df9703735b4ba5ffa4f4d`. All dist/atlas files byte-identical to committed public/atlas. Seventeen exact expected served SHA256 hashes retained in the evidence review fixture `tests/fixtures/regional-descent-build-manifest.json`. Root release gate only; isolated reviewer did not publish.
+
+### Expected served build SHA256
+
+```text
+392e4621800d39971ff1c6d2e0b921c1ebb13d3339d42e4356c32d21f055fb28  /index.html
+2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b  /work/index.html
+a0a10e9de457955dee790c399517d49c9f53905488344fca20d401ab60bc600b  /assets/home-DT2AY3od.js
+95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941  /assets/site-E8qC3wMo.js
+fc32bbd8d2a5fb89f16c309f5934ddfde1bd3622430df9703735b4ba5ffa4f4d  /assets/world-DGv_6M-W.js
+68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329  /assets/world-DHQO2D-F.css
+fb155b6e0a8891910f8bf69c71a781710798993231638e64568287a87af17e72  /assets/drone-engine-E03_Gaja.js
+8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d  /assets/work-Bu-rkOSn.js
+26c3a9916f76424c7c782f1c08e2103b659d25864ed26039e591a70352241fa9  /atlas/atlas-body-b6d4aa33506c-00.bin
+0b66f2c655d51671b4483caeae785a85740d6ae986c1343de9659cf02a18edb9  /atlas/atlas-body-b6d4aa33506c-01.bin
+0008ff59be6f35c7367441d9c307307a20c66626e49d7e7ef554a330a7d99b9c  /atlas/atlas-body-b6d4aa33506c-02.bin
+325eb5081c067d40b1bd318c0cbe3a8c1764635b109be89a1df478f0d011c957  /atlas/atlas-body-b6d4aa33506c-03.bin
+3b48ee518e144bae38382f38365ac12ad2f3cc80ca5a38589d4532104794f084  /atlas/atlas-body-b6d4aa33506c-04.bin
+ac8f4d15880bdeccfab33acba2f5147b9e808bc2d7bfbe162fd0fe4b6b17a26e  /atlas/boot-ac8f4d15880b.js
+8f63f877105871e861271425a8272e1b7abb4c6d4604b7491954ef9368bb5798  /atlas/index.html
+93e95120a087d9265da9ee0d295333392d6825f7f7718d90b01b16dbc26c1163  /atlas/manifest.json
+2ca1d8175ab0458e3c58a9ac8ae9c5244e4b1b03f4270e78740eec8ba9cc2436  /atlas/viewer-2ca1d8175ab0.js
+```
