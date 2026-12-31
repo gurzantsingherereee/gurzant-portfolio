@@ -23,10 +23,10 @@ function bedSampler(terrainMesh,grid,original){
  return Math.max(original.heightAt(x,z),y)};
 }
 function release(root){const g=new Set(),m=new Set();root?.traverse(o=>{if(o.isMesh){g.add(o.geometry);for(const a of [].concat(o.material))m.add(a)}});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());root?.removeFromParent()}
-export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}={}){
- const physical=model.terrainProfile,layout=marinaLayout(physical),terrain={...physical,heightAt:bedSampler(model.organicTerrain.ground,model.organicTerrain.stats.grid,physical)},dockBoxes=[...marinaBoatObstacles(MARINA_DECKS,physical.cfg.waterLevels.sea),layout.gangway],berths=[{id:'marina',name:MARINA_NAME,boat:layout.boat,walk:layout.walk},...(model.villa?.berth?[model.villa.berth]:[])];
- const ceilingAt=(x,z)=>{const a=model.cityLife.roadSurface?.sampleLayers(x,z,true)||[];let h=Infinity;for(const q of a)h=Math.min(h,q.y-.58);return h};
- const nav=createBoatWaterQuery({terrain,ceilingAt,queryBoxes:b=>[...queryBoxes(b),...dockBoxes]}),initial=createBoatRideState(layout.boat,nav);
+export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null,waterDomain=null,regionalCeilingAt=()=>Infinity}={}){
+ const physical=model.terrainProfile,layout=marinaLayout(physical),terrain=waterDomain?.terrain||{...physical,heightAt:bedSampler(model.organicTerrain.ground,model.organicTerrain.stats.grid,physical)},dockBoxes=[...marinaBoatObstacles(MARINA_DECKS,physical.cfg.waterLevels.sea),layout.gangway],berths=[{id:'marina',name:MARINA_NAME,boat:layout.boat,walk:layout.walk},...(model.villa?.berth?[model.villa.berth]:[])];
+ const ceilingAt=(x,z,level)=>{const a=model.cityLife.roadSurface?.sampleLayers(x,z,true)||[];let h=Infinity;for(const q of a)h=Math.min(h,q.y-.58);return Math.min(h,regionalCeilingAt(x,z,level))};
+ const nav=createBoatWaterQuery({terrain,bounds:waterDomain?.bounds,ceilingAt,queryBoxes:b=>[...queryBoxes(b),...dockBoxes]}),initial=createBoatRideState(layout.boat,nav);
  if(!initial)throw Error('The Marina berth has no clear water');
  const root=new T.Group();root.name='Original AIR Marina boarding point';model.scene.add(root);
  const boatRoot=new T.Group();boatRoot.name='Original AIR motor launch';root.add(boatRoot);
@@ -59,7 +59,7 @@ export function createBoatRuntime(model,{tier='low',queryBoxes=()=>[],load=null}
   }
   // Only run water-life simulation while close enough to water, or riding;
   // offshore fish should not cost CPU while a visitor is deep in the city.
-  const aquatic=ridden||distance<50||!!physical.waterAt(player.x,player.z,18);if(aquatic){life.root.visible=true;life.update(player,time,{boat:ridden?state:null})}else if(life.root.visible){life.reset();life.root.visible=false;}
+  const aquatic=ridden||distance<50||!!terrain.waterAt(player.x,player.z,18);if(aquatic){life.root.visible=true;life.update(player,time,{boat:ridden?state:null})}else if(life.root.visible){life.reset();life.root.visible=false;}
  }
  return{layout,berths,dockForWalker,dockForBoat,nav,ready:loading,board,disembark,walkSurface,advance,reset,update,get driverSlot(){return active&&assetReady?driverSlot:null},get active(){return active},get loaded(){return assetReady},get error(){return error},get boatState(){return state},dispose(){closed=true;life.dispose();flow.dispose();driverGroup.removeFromParent();release(root);}};
 }

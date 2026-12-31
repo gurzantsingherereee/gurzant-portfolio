@@ -23,8 +23,8 @@ export function createSwimNavigation({terrain,bounds,bedAt=terrain.heightAt,boxe
   if(!finite(x,z)||!inside(x,z))return null;
   const w=terrain.waterAt(x,z);if(!w||!Number.isFinite(w.level))return null;
   let bed=-Infinity,ceiling=Infinity;
-  for(const [dx,dz] of offsets){const q=terrain.waterAt(x+dx,z+dz),b=bedAt(x+dx,z+dz);if(!q||!finite(b,q.level)||Math.abs(q.level-w.level)>.16)return null;bed=Math.max(bed,b);ceiling=Math.min(ceiling,ceilingAt(x+dx,z+dz));}
-  if(w.level-bed<minWetDepth)return null;
+  for(const [dx,dz] of offsets){const sample=terrain.sampleAt?.(x+dx,z+dz),q=sample?sample.water:terrain.waterAt(x+dx,z+dz),b=sample?sample.bed:bedAt(x+dx,z+dz);if(!q||!finite(b,q.level)||Math.abs(q.level-w.level)>.16)return null;bed=Math.max(bed,b);ceiling=Math.min(ceiling,ceilingAt(x+dx,z+dz));}
+  if(w.level-bed<(typeof minWetDepth==='function'?minWetDepth(w):minWetDepth))return null;
   const minY=bed+SWIM_CLEARANCE,maxY=Math.min(Math.max(w.level+.13,minY),ceiling-.25);
   if(maxY<minY)return null;
   return {...w,bed,minY,maxY,depth:w.level-bed,canDive:minY<w.level-.25};
