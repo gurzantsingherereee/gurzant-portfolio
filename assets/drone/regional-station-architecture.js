@@ -5,6 +5,7 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const THEMES={
+  sylvan:['#263c35','#526a64','#f5dfac','SYLVAN ROUTE','arched'],
   mountain:['#334e55','#879c91','#e3d7c6','MOUNTAIN','folded'],
   north:['#284d40','#91a792','#dce6d2','NORTH RIDGE','folded'],
   west:['#704735','#d3b18c','#f5e7d0','WEST RIDGE','arched'],
@@ -16,9 +17,9 @@ const THEMES={
 };
 const stationName=s=>s.name.replace(/ rail station$/i,'').toUpperCase();
 export function stationVisualInfo(station,plan){
- const id=station.id||station.name.toLowerCase(),theme=id.includes('sandstone-east')?'sandstoneEast':id.includes('east-reach')?'eastReach':id.includes('sandstone')?'sandstone':id.includes('west-ridge')?'west':id.includes('north-ridge')?'north':id.includes('east-country')?'east':id.includes('cedar')?'cedar':'mountain';
+ const id=station.id||station.name.toLowerCase(),theme=plan.multiStop&&plan.serviceId==='west-ridge-sylvan-east-bank'?'sylvan':id.includes('sandstone-east')?'sandstoneEast':id.includes('east-reach')?'eastReach':id.includes('sandstone')?'sandstone':id.includes('west-ridge')?'west':id.includes('north-ridge')?'north':id.includes('east-country')?'east':id.includes('cedar')?'cedar':'mountain';
  const [ink,roof,highlight,region,shape]=THEMES[theme],dest=plan.stations.find(s=>s.index!==station.index),duration=t=>{const s=Math.round(t);return s<60?s+' sec':Math.floor(s/60)+'m '+s%60+'s';},travel=duration(plan.travel),serviceGap=duration(plan.period/2);
- return {theme,ink,roof,highlight,region,shape,title:stationName(station),destination:plan.multiStop?'MULTIPLE STATIONS':dest?stationName(dest):'REGIONAL SERVICE',travel,serviceGap};
+ return {theme,ink,roof,highlight,region,shape,title:stationName(station),destination:theme==='sylvan'?'WEST RIDGE / SYLVAN WEST':plan.multiStop?'MULTIPLE STATIONS':dest?stationName(dest):'REGIONAL SERVICE',travel,serviceGap};
 }
 function panelTexture(info){
  if(typeof document==='undefined')return null;
@@ -34,7 +35,7 @@ function panelTexture(info){
  ctx.fillStyle=info.highlight;ctx.fillRect(22,124,980,4);
  ctx.fillStyle='#edf4ef';text('SCHEDULED SERVICE  •  OPEN GUIDEWAY',W/2,153,'bold 22px sans-serif',970);
  const small=(x,y,w,h,title,lines)=>{ctx.fillStyle='#f2eee1';ctx.fillRect(x+2,y+2,w-4,h-4);ctx.fillStyle=info.ink;ctx.fillRect(x+2,y+2,w-4,35);ctx.textAlign='left';ctx.fillStyle='#fff';text(title,x+16,y+20,'bold 20px sans-serif',w-28);ctx.fillStyle='#192727';lines.forEach((v,i)=>text(v,x+16,y+62+i*31,(i===0?'bold 24':'21')+'px sans-serif',w-28));ctx.textAlign='center'};
- small(0,180,512,166,'DEPARTURES',['TO '+info.destination,'Journey '+info.travel,'Service every '+info.serviceGap]);
+ small(0,180,512,166,'DEPARTURES',['TO '+info.destination,(info.theme==='sylvan'?'Full route ':'Journey ')+info.travel,'Service every '+info.serviceGap]);
  small(512,180,512,166,'BOARDING',['WAIT FOR OPEN DOORS','Either track • follow prompts','Stay behind yellow edge']);
  small(0,346,512,166,'WAY OUT',['PUBLIC ACCESS','Use paved approach ramp','No crossing tracks']);
  small(512,346,512,166,'TRANSFER',['REGIONAL RAIL','Board from this island','Check real destinations in Menu']);
@@ -76,6 +77,31 @@ export function createRegionalStationArchitecture(station,plan){
  // real rails and island; no overlapping centre duplicate behind them.
  for(const z of [-1.71,1.71])part('frame',0,2.77,z,10.6,.66,.09);
  for(const x of [-7.8,7.8])part('frame',x,2.75,0,3.85,.68,.13);
+ if(info.theme==='sylvan'){
+  // Original heritage painted zinc/iron roof and enamel fixtures, all
+  // contained in the old roof/column/overhead board envelope. Repeated
+  // ornamental trim is merged into existing three material draw batches.
+  for(let x=-11.7;x<=11.71;x+=.85){
+   const roof=[[-1.72,3.124],[-.92,3.187],[0,3.227],[.92,3.187],[1.72,3.124]];
+   for(let i=1;i<roof.length;i++){const a=roof[i-1],b=roof[i];beam('frame',[x,a[1],a[0]],[x,b[1],b[0]],.021)}
+  }
+  for(const side of [-1,1]){
+   part('light',0,3.14,side*1.726,23.88,.045,.028);
+   for(let x=-11.5;x<=11.51;x+=1.15)part('roof',x,3.185,side*1.726,.048,.062,.038);
+   for(const x of [-10.35,10.35]){
+    const g=new T.CylinderGeometry(.34,.34,.055,16).toNonIndexed();g.rotateX(Math.PI/2);g.translate(x,2.78,side*1.69);bins.frame.gs.push(g);
+    const rim=new T.TorusGeometry(.265,.022,4,16).toNonIndexed();rim.translate(x,2.78,side*1.727);bins.light.gs.push(rim);
+    // Decorative enamel rosette, not a static clock or fake timetable.
+    for(let i=0;i<6;i++){const a=i*Math.PI/3;part('light',x+Math.cos(a)*.14,2.78+Math.sin(a)*.14,side*1.727,.045,.045,.018)}
+   }
+  }
+  for(const x of [-9,9]){
+   beam('frame',[x,2.52,1.34],[x-.54,3.00,.40],.073);
+   beam('frame',[x,2.52,1.34],[x+.54,3.00,.40],.073);
+   beam('light',[x-.54,3.00,.40],[x+.54,3.00,.40],.048);
+  }
+ }
+
  for(const [key,{m,gs}] of Object.entries(bins)){const g=mergeGeometries(gs);gs.forEach(q=>q.dispose());geometries.push(g);const mesh=new T.Mesh(g,m);mesh.name='Regional shelter '+key;root.add(mesh)}
  const tex=panelTexture(info);if(tex){
   textures.push(tex);const m=new T.MeshBasicMaterial({map:tex,side:T.FrontSide});materials.push(m);const panels=[];
