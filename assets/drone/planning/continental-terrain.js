@@ -2,6 +2,8 @@
 // World coordinates are meters; chunks own local coordinates so the caller may
 // shift its render origin without changing any geographical/physics data.
 import * as T from 'three';
+import {ASTRA_PEAK} from '../astra-peak-geography.js';
+import {decorateAstraTerrain} from '../astra-peak-visual.js';
 import {createContinentalTrunkIndex} from '../continental-trunk-index.js';
 import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
@@ -192,6 +194,9 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
 }
 const palette={desert:0xd7af77,grassland:0x9eb875,forest:0x749c61,farmland:0xafb967,mountain:0x9caa8b,coast:0xe2cc9a,urban:0x98ae81,ocean:0x9caa88,river:0x728d73,lake:0x748e77};
 function landColor(s,x,z){
+ if(s.astraRelief>2){const t=noise(x,z,45,719),strata=.5+.5*Math.sin(s.height*.37+noise(x,z,31,681)*5),stone=new T.Color('#707b83').lerp(new T.Color('#b3b3ac'),strata*.65),lichen=new T.Color('#667d51').lerp(new T.Color('#a0a384'),t);
+  return lichen.lerp(stone,smooth((s.astraRelief-3)/95)).multiplyScalar(.91+t*.15);}
+
  if(s.mountainRelief>2){const t=mountainRockStyle(x,z,s.height,s.mountainRelief),stone=new T.Color('#777b79').lerp(new T.Color('#aaa497'),t.stratum*.7),lichen=new T.Color('#73845b').lerp(new T.Color('#989678'),t.grain*.66);return lichen.lerp(stone,t.rock).multiplyScalar(.91+t.grain*.16);}
  if(s.coastStyle==='cliff'){const stripe=.5+.5*Math.sin(s.height*.66+noise(x,z,48,663)*2.4);return new T.Color('#969286').lerp(new T.Color('#d3c8ac'),stripe*.70).multiplyScalar(.9+noise(x,z,43,662)*.22);}
  if(s.coastStyle==='canopy')return new T.Color('#668345').lerp(new T.Color('#98a765'),noise(x,z,45,711)*.75);
@@ -237,37 +242,74 @@ const tierName=t=>TIERS[t]?t:'low';
 function tileRect(i,j){return {minX:Math.max(CONTINENT_BOUNDS.minX,i*TILE),maxX:Math.min(CONTINENT_BOUNDS.maxX,(i+1)*TILE),minZ:Math.max(CONTINENT_BOUNDS.minZ,j*TILE),maxZ:Math.min(CONTINENT_BOUNDS.maxZ,(j+1)*TILE)};}
 const validRect=r=>r.maxX>r.minX&&r.maxZ>r.minZ;
 const capitalTile=(i,j)=>i>=-3&&i<3&&j>=-3&&j<3;
+// The peak is the only location whose steep slopes made equal-LOD skirt
+// overlaps visibly z-fight. Keep all ordinary/horizon skirt topology exact.
+const astraSkirtTile=(profile,r,visualOnly)=>profile.astraPeak&&(visualOnly?!!r.astraFine:Math.hypot(Math.max(r.minX-ASTRA_PEAK.x,0,ASTRA_PEAK.x-r.maxX),Math.max(r.minZ-ASTRA_PEAK.z,0,ASTRA_PEAK.z-r.maxZ))<=ASTRA_PEAK.radius+TILE);
+const ASTRA_NEIGHBORS=[[0,-1],[1,0],[0,1],[-1,0]];
+
 function axes(min,max,stride){const a=[min];for(let v=(Math.floor(min/stride)+1)*stride;v<max-1e-8;v+=stride)a.push(v);if(max>min)a.push(max);return a;}
 function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=false}={}){
  const r=rect??tileRect(i,j),stride=(!visualOnly&&profile.mountainDetailTile?.(r)?MOUNTAIN_DETAIL_CELL:CELL)*lod,xs=visualOnly?axes(r.minX,r.maxX,stride):profile.continentAxes?.(r.minX,r.maxX,stride,'x')??axes(r.minX,r.maxX,stride),zs=visualOnly?axes(r.minZ,r.maxZ,stride):profile.continentAxes?.(r.minZ,r.maxZ,stride,'z')??axes(r.minZ,r.maxZ,stride),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
+ const astraSkirt=astraSkirtTile(profile,r,visualOnly),astraStitch=astraSkirt&&stride>CELL,pointIndices=astraStitch?new Map():null;
  const pos=[],colors=[],styles=[],ind=[],points=[],water=[],depth=[],root=new T.Group();root.name=visualOnly?`Continental aerial horizon strip ${i}`:`Continental physical tile ${i},${j} L${lod}`;
- for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);styles.push(s.coastStyle==='cliff'?1:0,s.coastStyle==='sand'?1:0,s.coastStyle==='canopy'?1:0);points.push({...s,x,z});}
+ function appendPoint(x,z){
+  const k=astraStitch?key(x,z):null;if(astraStitch&&pointIndices.has(k))return pointIndices.get(k);
+  const s=profile.continentSample(x,z),col=landColor(s,x,z),i=points.length;pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);styles.push(s.coastStyle==='cliff'?1:0,s.coastStyle==='sand'?1:0,s.coastStyle==='canopy'?1:0);points.push({...s,x,z});if(astraStitch)pointIndices.set(k,i);return i;
+ }
+ for(const z of zs)for(const x of xs)appendPoint(x,z);
+ function extraEdge(a,b,out){
+  const p=points[a],q=points[b],horizontal=p.z===q.z,coords=horizontal?axes(Math.min(p.x,q.x),Math.max(p.x,q.x),CELL):axes(Math.min(p.z,q.z),Math.max(p.z,q.z),CELL);
+  if(horizontal?p.x>q.x:p.z>q.z)coords.reverse();
+  for(const d of coords.slice(1,-1))out.push(horizontal?appendPoint(d,p.z):appendPoint(p.x,d));
+ }
+
  function emitWater(tri){
   for(const poly of clipContinentalWaterTriangle(tri))for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]]){water.push(p.x-ox,p.level+.004,p.z-oz);depth.push(coralCoastDepth(p.x,p.z,p.height,p.level));}
  }
  for(let jz=0;jz<zs.length-1;jz++)for(let ix=0;ix<xs.length-1;ix++){
   const a=jz*n+ix,b=a+n,c=a+1,d=b+1;
-  ind.push(a,b,c,c,b,d);if(points[a].height<points[a].level||points[b].height<points[b].level||points[c].height<points[c].level)emitWater([points[a],points[b],points[c]]);
+  if(astraStitch&&(ix===0||jz===0||ix===xs.length-2||jz===zs.length-2)){
+   // Exact fine-lattice edge vertices shared across different visual LODs.
+   // Fan only the coarse edge cell. L1 physical triangles never change.
+   const polygon=[a];if(ix===0)extraEdge(a,b,polygon);polygon.push(b);if(jz===zs.length-2)extraEdge(b,d,polygon);polygon.push(d);if(ix===xs.length-2)extraEdge(d,c,polygon);polygon.push(c);if(jz===0)extraEdge(c,a,polygon);
+   const m=appendPoint((xs[ix]+xs[ix+1])/2,(zs[jz]+zs[jz+1])/2);
+   for(let k=0;k<polygon.length;k++)ind.push(m,polygon[k],polygon[(k+1)%polygon.length]);
+  }else ind.push(a,b,c,c,b,d);
+  // Water retains the prior exact coarse-triangle emission, even on a
+  // dry alpine tile. No new water surfaces or wet-distance changes.
+  if(points[a].height<points[a].level||points[b].height<points[b].level||points[c].height<points[c].level)emitWater([points[a],points[b],points[c]]);
   if(points[c].height<points[c].level||points[b].height<points[b].level||points[d].height<points[d].level)emitWater([points[c],points[b],points[d]]);
  }
  // Downward edge skirts are render-only. They eliminate LOD T-junction
  // cracks without putting any collision obstacles on the walkable terrain.
- const rim=[];for(let a=0;a<n;a++)rim.push(a);for(let j=1;j<zs.length;j++)rim.push(j*n+n-1);for(let a=n-2;a>=0;a--)rim.push((zs.length-1)*n+a);for(let j=zs.length-2;j>0;j--)rim.push(j*n);
+ const rim=[];
+ if(astraStitch){const bx=axes(r.minX,r.maxX,CELL),bz=axes(r.minZ,r.maxZ,CELL);
+  for(const x of bx)rim.push(appendPoint(x,r.minZ));
+  for(const z of bz.slice(1))rim.push(appendPoint(r.maxX,z));
+  for(const x of bx.slice(0,-1).reverse())rim.push(appendPoint(x,r.maxZ));
+  for(const z of bz.slice(1,-1).reverse())rim.push(appendPoint(r.minX,z));
+ }else{for(let a=0;a<n;a++)rim.push(a);for(let j=1;j<zs.length;j++)rim.push(j*n+n-1);for(let a=n-2;a>=0;a--)rim.push((zs.length-1)*n+a);for(let j=zs.length-2;j>0;j--)rim.push(j*n);}
  const start=pos.length/3,skirt=visualOnly?65:lod===1?5:20,surfaceIndexCount=ind.length;
  // Keep skirts physically coincident but topologically separate. Previously
  // vertical skirt normals were averaged into shared top vertices, creating
  // intensely visible light checkerboard strips on flat terrain and at LODs.
- for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1],pos[ix*3+2]);colors.push(colors[ix*3],colors[ix*3+1],colors[ix*3+2]);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
+ for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-(astraSkirt?.025:0),pos[ix*3+2]);colors.push(colors[ix*3],colors[ix*3+1],colors[ix*3+2]);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
  const skirtStart=pos.length/3;
- for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-skirt,pos[ix*3+2]);colors.push(colors[ix*3]*.77,colors[ix*3+1]*.77,colors[ix*3+2]*.77);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
+ for(const ix of rim){pos.push(pos[ix*3],pos[ix*3+1]-skirt,pos[ix*3+2]);const shade=astraSkirt?1:.77;colors.push(colors[ix*3]*shade,colors[ix*3+1]*shade,colors[ix*3+2]*shade);styles.push(styles[ix*3],styles[ix*3+1],styles[ix*3+2]);}
  for(let k=0;k<rim.length;k++){const next=(k+1)%rim.length;ind.push(start+k,skirtStart+k,start+next,start+next,skirtStart+k,skirtStart+next);}
  const groundGeo=geometry(pos,colors,ind),uv=[];for(let n=0;n<pos.length;n+=3){uv.push((pos[n]+ox%40)/40,(pos[n+2]+oz%40)/40);}
  // At common edge sample the exact same deterministic physical slope from
  // both tiles, including differing LOD. Stable across origin rebase and tier.
  const normals=groundGeo.attributes.normal,normal=new T.Vector3();
- for(const ix of rim){const x=points[ix].x,z=points[ix].z,H=profile.heightAt,dx=H(x+CELL,z)-H(x-CELL,z),dz=H(x,z+CELL)-H(x,z-CELL);if(!Number.isFinite(dx)||!Number.isFinite(dz))continue;normal.set(-dx,2*CELL,-dz).normalize();normals.setXYZ(ix,normal.x,normal.y,normal.z);}
+ for(let k=0;k<rim.length;k++){const ix=rim[k],x=points[ix].x,z=points[ix].z,H=profile.heightAt,dx=H(x+CELL,z)-H(x-CELL,z),dz=H(x,z+CELL)-H(x,z-CELL);if(!Number.isFinite(dx)||!Number.isFinite(dz))continue;normal.set(-dx,2*CELL,-dz).normalize();normals.setXYZ(ix,normal.x,normal.y,normal.z);if(astraSkirt){normals.setXYZ(start+k,normal.x,normal.y,normal.z);normals.setXYZ(skirtStart+k,normal.x,normal.y,normal.z);}}
+ // Mountain edges share the exact 14m lattice at every visual LOD.
+ // A redundant skirt can be omitted only beside a loaded stitched neighbor;
+ // keep full skirts at all other edges.
+ if(astraSkirt){const edges=[];for(let k=0;k<rim.length;k++){const a=points[rim[k]],b=points[rim[(k+1)%rim.length]];edges.push(a.z===r.minZ&&b.z===r.minZ?0:a.x===r.maxX&&b.x===r.maxX?1:a.z===r.maxZ&&b.z===r.maxZ?2:3);}
+  groundGeo.userData.astraSkirt={edges,suffix:groundGeo.index.array.slice(surfaceIndexCount),mask:0};groundGeo.index.setUsage(T.DynamicDrawUsage);}
+
  normals.needsUpdate=true;groundGeo.userData.surfaceVertexCount=start;groundGeo.userData.surfaceIndexCount=surfaceIndexCount;
- groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));groundGeo.setAttribute('airCoastStyle',new T.Float32BufferAttribute(styles,3));
+ groundGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));groundGeo.setAttribute('airCoastStyle',new T.Float32BufferAttribute(styles,3));if(profile.astraPeak){const alpine=new Float32Array(pos.length/3*2);for(let i=0,j=0;i<pos.length;i+=3){alpine[j++]=pos[i]+ox-ASTRA_PEAK.x;alpine[j++]=pos[i+2]+oz-ASTRA_PEAK.z;}groundGeo.setAttribute('airAstraCoord',new T.BufferAttribute(alpine,2));}
  const ground=new T.Mesh(groundGeo,groundMat);ground.name=visualOnly?'Continental aerial horizon (render only)':'Continental terrain (sampled physical floor)';ground.receiveShadow=false;root.add(ground);
  let wetMesh=null;if(water.length){const wetGeometry=geometry(water,null,null),waveUV=[];for(let k=0;k<water.length;k+=3)waveUV.push(...regionalWaterUV(water[k],water[k+2],ox,oz));wetGeometry.setAttribute('airWaterUV',new T.Float32BufferAttribute(waveUV,2));wetGeometry.setAttribute('airCoastDepth',new T.Float32BufferAttribute(depth,1));wetMesh=new T.Mesh(wetGeometry,waterMat);wetMesh.name=visualOnly?'Continental aerial water horizon (render only)':'Continental water surface';root.add(wetMesh);}
  return {root,ground,water:wetMesh,ox,oz,i,j,lod,r,treeSites:[],triangles:ind.length/3+water.length/9};
@@ -284,9 +326,9 @@ function treeSites(tile,profile){
   // are subsets and cannot relocate trunks when walking approaches them.
   if(lod>1&&(gix%lod!==0||giz%lod!==0))continue;
   const x=(gix+.5+(hash(gix,giz,271)-.5)*.60)*TREE_CELL,z=(giz+.5+(hash(gix,giz,994)-.5)*.60)*TREE_CELL;
-  if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3}))continue;
+  if(x<r.minX||x>=r.maxX||z<r.minZ||z>=r.maxZ||profile.capitalDevelopmentNear?.(x,z,3)||profile.continentalRoadNear?.(x,z,3)||profile.roadAt?.(x,z,{radius:3})||profile.astraVegetationBlocked?.(x,z,3))continue;
   const s=profile.continentSample(x,z);if(s.distance<8||s.biome==='farmland'||s.biome==='desert'||s.biome==='coast'||s.height>1000)continue;
-  const coastalCanopy=s.coastStyle==='canopy',scenic=mountainForestWeight(x,z),woodland=scenic<=.05&&!s.coastStyle?woodlandForestWeight(profile,x,z,s):0,density=coastalCanopy?1.2:scenic>.05?(.25+1.10*scenic):s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster)||(scenic>.05||s.woodlandRelief>3)&&!mountainForestSlopeSafe(profile,x,z))continue;
+  const coastalCanopy=s.coastStyle==='canopy',scenic=mountainForestWeight(x,z),woodland=scenic<=.05&&!s.coastStyle?woodlandForestWeight(profile,x,z,s):0,density=coastalCanopy?1.2:scenic>.05?(.25+1.10*scenic):s.biome==='forest'?.94:s.biome==='mountain'?.52:s.biome==='urban'?.075:.16,cluster=noise(x,z,240,811);if(hash(gix,giz,91)>density*(.56+.44*cluster)||(scenic>.05||s.woodlandRelief>3||s.astraRelief>3)&&!mountainForestSlopeSafe(profile,x,z))continue;
   const v=hash(gix,giz,68),kind=coastalCanopy?'broadleaf':scenic>.05?(v<.40?'pine':v<.68?'fir':'broadleaf'):s.biome==='forest'?(v<.46?'pine':v<.76?'fir':'broadleaf'):(v<.26?'pine':'broadleaf');
   const scale=(.65+Math.pow(hash(gix,giz,98),.8)*.80)*(coastalCanopy?1.25:scenic>.05?1.15:1),angle=hash(gix,giz,44)*Math.PI*2;
   out.push({id:`${gix}:${giz}`,x,z,y:s.height,kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
@@ -374,7 +416,7 @@ function createRegionalForest(root,{photoFoliage=true}={}){
   }
   if(!aerial&&(meadowView||['forest','mountain'].includes(profile.continentSample(p.x,p.z).biome)||woodlandForestWeight(profile,p.x,p.z)>.08)){
    const r=meadowView?37:25,step=woodlandForestWeight(profile,p.x,p.z)>.08?3.1:4.5;for(let iz=Math.floor((p.z-r)/step);iz<=Math.floor((p.z+r)/step);iz++)for(let ix=Math.floor((p.x-r)/step);ix<=Math.floor((p.x+r)/step);ix++){
-    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5))continue;const s=profile.continentSample(x,z);const meadow=meadowView&&corridorMeadowWeight(x,z)>.5&&['grassland','forest','farmland','urban'].includes(s.biome)&&!profile.capitalDevelopmentNear?.(x,z,3.0)&&!profile.continentalRoadNear?.(x,z,2.5)&&s.distance>3;if(meadowView&&!meadow||!meadow&&!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||meadow&&hash(ix,iz,10)<.3||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
+    const x=(ix+.15+hash(ix,iz,73)*.70)*step,z=(iz+.15+hash(ix,iz,49)*.70)*step,d=Math.hypot(x-p.x,z-p.z);if(d>r||profile.capitalDevelopmentNear?.(x,z,1.2)||profile.continentalRoadNear?.(x,z,1.2)||profile.roadAt?.(x,z,{radius:1.2})||profile.waterAt(x,z,.5)||profile.astraVegetationBlocked?.(x,z,1.2))continue;const s=profile.continentSample(x,z);const meadow=meadowView&&corridorMeadowWeight(x,z)>.5&&['grassland','forest','farmland','urban'].includes(s.biome)&&!profile.capitalDevelopmentNear?.(x,z,3.0)&&!profile.continentalRoadNear?.(x,z,2.5)&&s.distance>3;if(meadowView&&!meadow||!meadow&&!['forest','mountain'].includes(s.biome)&&mountainForestWeight(x,z)<.10||hash(ix,iz,52)>.82||meadow&&hash(ix,iz,10)<.3||woodlandForestWeight(profile,x,z,s)>.08&&!mountainForestSlopeSafe(profile,x,z,.8))continue;
     const y=meadow?corridorTileFloor(tiles.get(key(Math.floor(x/TILE),Math.floor(z/TILE))),x,z):profile.heightAt(x,z);if(!Number.isFinite(y))continue;selected.under.push({id:`u:${ix}:${iz}`,x,z,y,kind:hash(ix,iz,61)>.54?'fern':'shrub',scale:meadow?.70+hash(ix,iz,284)*.45:.55+hash(ix,iz,284)*.70,angle:hash(ix,iz,99)*Math.PI*2,d});
    }selected.under.sort((a,b)=>a.d-b.d);selected.under.length=Math.min(qual.under,selected.under.length);
   }
@@ -406,7 +448,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
  const root=new T.Group();root.name='AIR continuous continental terrain stream';scene.add(root);const coralSpray=createCoralShoreSpray(root),woodlandShore=createWoodlandShoreDetail(root),corridorCover=createCorridorGrassCover(root);
  const groundMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,side:T.DoubleSide}),horizonMat=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),waterKit=createRegionalWaterMaterial(scene),waterMat=waterKit.material;
  const coastSurface=m=>{
- m.customProgramCacheKey=()=> 'air-regional-ground-coral-style-v1';
+ m.customProgramCacheKey=()=> profile.astraPeak?'air-regional-ground-coral-astra-style-v1':'air-regional-ground-coral-style-v1';
  m.onBeforeCompile=s=>{
   s.vertexShader='attribute vec3 airCoastStyle; varying vec3 airCoastal; varying vec3 airCliffLocal;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n airCoastal=airCoastStyle; airCliffLocal=vec3(uv.x*40.,position.y,uv.y*40.);');
   s.fragmentShader='varying vec3 airCoastal; varying vec3 airCliffLocal;\n'+s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
@@ -423,7 +465,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   float gap=pow(max(0.,strata),12.);
   float fine=.5+.5*sin(.4712389*(airCliffLocal.x+airCliffLocal.z)+sin(airCliffLocal.y*2.2));
   diffuseColor.rgb*=mix(1.,.91+.15*fine-.22*gap,airCoastal.x);}
-  `);
+  `);if(profile.astraPeak)decorateAstraTerrain(s);
  };
  };coastSurface(groundMat);coastSurface(horizonMat);
  const tiles=new Map(),pending=[],horizonTiles=[],horizonPending=[];let horizonKey='',horizonActive=false;let current=tierName(tier),originX=0,originZ=0,lastKey='',closed=false,built=0,disposed=0,forest=null,groundPBR=null,lastPlayer=null;
@@ -440,8 +482,17 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   groundMat.userData.pbr={source:'Original deterministic soil/turf',tileMetres:8,aoChannel:'R',roughnessChannel:'G',normal:'tangent-space',environment:'inherited scene PMREM/HDRI when enabled'};
  }}
  function position(tile){tile.root.position.set(tile.ox-originX,0,tile.oz-originZ);}
+ function syncAstraSkirt(i,j){
+  const t=tiles.get(key(i,j)),g=t?.ground?.geometry,data=g?.userData?.astraSkirt;if(!data)return;
+  let mask=0;for(let side=0;side<4;side++){const [dx,dz]=ASTRA_NEIGHBORS[side],other=tiles.get(key(i+dx,j+dz));if(other?.ground.geometry.userData.astraSkirt)mask|=1<<side;}
+  if(mask===data.mask)return;data.mask=mask;
+  const start=g.userData.surfaceIndexCount,a=g.index.array;let end=start;
+  for(let k=0;k<data.edges.length;k++){if(mask&(1<<data.edges[k]))continue;a.set(data.suffix.subarray(k*6,k*6+6),end);end+=6;}
+  g.setDrawRange(0,end);g.index.needsUpdate=true;t.triangles=end/3+(t.water?.geometry?.attributes.position.count??0)/3;
+ }
+ function syncAstraNeighborhood(i,j){if(!profile.astraPeak)return;syncAstraSkirt(i,j);for(const [dx,dz] of ASTRA_NEIGHBORS)syncAstraSkirt(i+dx,j+dz);}
  function request(i,j,lod,trees){const k=key(i,j),old=tiles.get(k);if(old&&old.lod===lod&&old.treeBudget===trees)return old;if(old){disposeTile(old);tiles.delete(k);disposed++;}const r=tileRect(i,j);if(!validRect(r)||capitalTile(i,j))return null;
-  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];tile.trunkIndex=indexedTrunkQueries?createContinentalTrunkIndex(tile.treeSites):null;tile.ground.receiveShadow=current!=='low'&&tile.lod===1;position(tile);root.add(tile.root);tiles.set(k,tile);built++;return tile;
+  resources();const tile=makeChunk(profile,i,j,lod,groundMat,waterMat);tile.treeBudget=trees;tile.treeSites=trees?treeSites(tile,profile):[];tile.trunkIndex=indexedTrunkQueries?createContinentalTrunkIndex(tile.treeSites):null;tile.ground.receiveShadow=current!=='low'&&tile.lod===1;position(tile);root.add(tile.root);tiles.set(k,tile);built++;syncAstraNeighborhood(i,j);return tile;
  }
  function rebuildPlan(x,z){const i0=Math.floor(x/TILE),j0=Math.floor(z/TILE),b=TIERS[current],wanted=new Map();pending.length=0;
   for(let j=j0-b.radius;j<=j0+b.radius;j++)for(let i=i0-b.radius;i<=i0+b.radius;i++){
@@ -449,7 +500,7 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
    const d=Math.max(Math.abs(i-i0),Math.abs(j-j0)),lod=d<=b.detail?1:d<=b.detail+1?2:4,treeBudget=b.trees;
    const k=key(i,j),t={i,j,lod,treeBudget,d,distance:Math.hypot(i-i0,j-j0)};wanted.set(k,t);
   }
-  for(const [k,o] of tiles)if(!wanted.has(k)){disposeTile(o);tiles.delete(k);disposed++;}
+  for(const [k,o] of tiles)if(!wanted.has(k)){disposeTile(o);tiles.delete(k);disposed++;syncAstraNeighborhood(o.i,o.j);}
   for(const [k,t] of wanted){const old=tiles.get(k);if(!old||old.lod!==t.lod||old.treeBudget!==t.treeBudget)pending.push(t);}
   pending.sort((a,b)=>a.d-b.d||a.distance-b.distance||a.i-b.i||a.j-b.j);
   // Safety requests are processed by both stages below. Do not spend a
@@ -470,9 +521,20 @@ export function createContinentalTerrain(scene,{profile,cityTerrain,base=cityTer
   const outer={minX:centerX-R,maxX:centerX+R,minZ:centerZ-R,maxZ:centerZ+R};
   const strips=[{id:'north',minX:outer.minX,maxX:outer.maxX,minZ:outer.minZ,maxZ:inner.minZ},{id:'south',minX:outer.minX,maxX:outer.maxX,minZ:inner.maxZ,maxZ:outer.maxZ},
    {id:'west',minX:outer.minX,maxX:inner.minX,minZ:inner.minZ,maxZ:inner.maxZ},{id:'east',minX:inner.maxX,maxX:outer.maxX,minZ:inner.minZ,maxZ:inner.maxZ}];
-  for(const strip of strips)if(validRect(strip))horizonPending.push(strip);
+  for(const strip of strips)if(validRect(strip)){
+   const M=ASTRA_PEAK,near=profile.astraPeak&&Math.hypot(p.x-M.x,p.z-M.z)<M.radius;
+   if(!near){horizonPending.push(strip);continue;}
+   // Replace only the mountain-intersecting part of this existing annulus
+   // with a finer nonoverlapping subrectangle. Boundaries align to the
+   // existing 280m lattice, so low detail outside the peak stays exact.
+   const r={minX:Math.max(strip.minX,Math.floor((M.x-M.radius-TILE)/TILE)*TILE),maxX:Math.min(strip.maxX,Math.ceil((M.x+M.radius+TILE)/TILE)*TILE),minZ:Math.max(strip.minZ,Math.floor((M.z-M.radius-TILE)/TILE)*TILE),maxZ:Math.min(strip.maxZ,Math.ceil((M.z+M.radius+TILE)/TILE)*TILE)};
+   if(!validRect(r)){horizonPending.push(strip);continue;}
+   const parts=[{minX:strip.minX,maxX:strip.maxX,minZ:strip.minZ,maxZ:r.minZ},{minX:strip.minX,maxX:strip.maxX,minZ:r.maxZ,maxZ:strip.maxZ},{minX:strip.minX,maxX:r.minX,minZ:r.minZ,maxZ:r.maxZ},{minX:r.maxX,maxX:strip.maxX,minZ:r.minZ,maxZ:r.maxZ}];
+   horizonPending.push({...r,id:strip.id+'-astra',astraFine:true,lod:current==='low'?4:2});
+   parts.forEach((q,i)=>{if(validRect(q))horizonPending.push({...q,id:strip.id+'-outer-'+i});});
+  }
  }
- function requestHorizon(){const r=horizonPending.shift();if(!r)return;const tile=makeChunk(profile,r.id,0,20,horizonMat,waterMat,{rect:r,visualOnly:true});position(tile);root.add(tile.root);horizonTiles.push(tile);scheduling.horizonBuilds++;scheduling.lastHorizon++;}
+ function requestHorizon(){const r=horizonPending.shift();if(!r)return;const tile=makeChunk(profile,r.id,0,r.lod||20,r.astraFine?groundMat:horizonMat,waterMat,{rect:r,visualOnly:true});position(tile);root.add(tile.root);horizonTiles.push(tile);scheduling.horizonBuilds++;scheduling.lastHorizon++;}
  function beginFrame(token){
   // The accepted RAF timestamp is supplied to both prepare and update. A
   // caller without a token gets a single-call logical frame for compatibility.
