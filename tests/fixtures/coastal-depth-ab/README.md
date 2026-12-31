@@ -1,0 +1,9 @@
+# Native coastal depth diagnostic — review-only
+
+Exact latest combined mobile+map source master 11bc3364fc9a052e4b0820dbc99f1bba71b045f6 tree d330fd95af8b6a8cdafe2046bc60c467e68d61f5. Production-source retained and streamed terrain triangles, actual portrait follow camera FOV, near/far projection and native offscreen GLES explicit 16/24-bit depth attachments. Constant owner colors, not photorealistic game screenshots or production material output; actual user's location/depth format not known.
+
+At representative legacy-edge high drone view (-2000,1500,120), order-dependent pixels 106504/283746 at depth16 near .075, 11946 at .5, 3750 at 1; depth24 exposes 6, 1, 0 respectively. Other four tested views show 0 order-dependent pixels. Blue denotes legacy sea, brown continental seabed, teal distant regional water, purple horizon terrain. Baseline diagnostic pixels alternate large bands of blue and brown; near1 securely removes almost all erroneous ownership. This measures depth precision, not actual Safari hardware FPS.
+
+Water geometry survey found no duplicate regional water inside legacy sea square in all three low-alt views; 12 elevated regional water triangles in high view with min +.127m above sea and none within .1m, so these exact views do not demonstrate coplanar duplicate sea planes. Low-alt ocean horizon is disabled in source; separate investigation needed for offshore edge visibility. Exact far-haze pipeline difference sunset RGB ~+9.31/+21.06/+22.43 legacy ACES vs standard mesh fog. Scene AGL analytic-vs-actual sampled heights can hide a valid drone shadow in off-district retained coastal ground. Those are separate concerns.
+
+All 30 diagnostic draws/readbacks, both explicit depth formats, no GL errors. Native report JSON includes exact measurements, owners, overlap surveys and AGL/fog. No production runtime changes in this branch.

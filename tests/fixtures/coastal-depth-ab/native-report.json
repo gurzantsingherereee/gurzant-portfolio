@@ -1,0 +1,702 @@
+{
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "version": "OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1",
+  "geometryOwnershipOnly": true,
+  "views": [
+    {
+      "id": "inside-bay-low",
+      "overlapSurvey": {
+        "insideLegacyTriangleBarycentres": 0,
+        "within10cm": 0,
+        "approxOverlapArea10cm": 0,
+        "minDelta": null,
+        "maxDelta": null
+      },
+      "horizon": {
+        "active": false,
+        "loaded": 0,
+        "pending": 0,
+        "draws": 0,
+        "triangles": 0,
+        "radius": 4200,
+        "renderOnly": true
+      },
+      "draws": [
+        {
+          "owner": "legacy-sea",
+          "file": "inside-bay-low-legacy-sea.f32",
+          "vertices": 6,
+          "triangles": 2,
+          "color": [
+            0.19,
+            0.46,
+            0.73
+          ]
+        },
+        {
+          "owner": "retained-floor",
+          "file": "inside-bay-low-retained-floor.f32",
+          "vertices": 502290,
+          "triangles": 167430,
+          "color": [
+            0.18,
+            0.68,
+            0.19
+          ]
+        },
+        {
+          "owner": "continental-floor",
+          "file": "inside-bay-low-continental-floor.f32",
+          "vertices": 90042,
+          "triangles": 30014,
+          "color": [
+            0.65,
+            0.45,
+            0.14
+          ]
+        },
+        {
+          "owner": "vista",
+          "file": "inside-bay-low-vista.f32",
+          "vertices": 10896,
+          "triangles": 3632,
+          "color": [
+            0.86,
+            0.25,
+            0.19
+          ]
+        }
+      ],
+      "results": [
+        {
+          "bits": 16,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        }
+      ]
+    },
+    {
+      "id": "legacy-edge-low",
+      "overlapSurvey": {
+        "insideLegacyTriangleBarycentres": 0,
+        "within10cm": 0,
+        "approxOverlapArea10cm": 0,
+        "minDelta": null,
+        "maxDelta": null
+      },
+      "horizon": {
+        "active": false,
+        "loaded": 0,
+        "pending": 0,
+        "draws": 0,
+        "triangles": 0,
+        "radius": 4200,
+        "renderOnly": true
+      },
+      "draws": [
+        {
+          "owner": "legacy-sea",
+          "file": "legacy-edge-low-legacy-sea.f32",
+          "vertices": 6,
+          "triangles": 2,
+          "color": [
+            0.19,
+            0.46,
+            0.73
+          ]
+        },
+        {
+          "owner": "retained-floor",
+          "file": "legacy-edge-low-retained-floor.f32",
+          "vertices": 502290,
+          "triangles": 167430,
+          "color": [
+            0.18,
+            0.68,
+            0.19
+          ]
+        },
+        {
+          "owner": "continental-floor",
+          "file": "legacy-edge-low-continental-floor.f32",
+          "vertices": 54072,
+          "triangles": 18024,
+          "color": [
+            0.65,
+            0.45,
+            0.14
+          ]
+        },
+        {
+          "owner": "regional-water",
+          "file": "legacy-edge-low-regional-water.f32",
+          "vertices": 741,
+          "triangles": 247,
+          "color": [
+            0.64,
+            0.77,
+            0.88
+          ]
+        },
+        {
+          "owner": "vista",
+          "file": "legacy-edge-low-vista.f32",
+          "vertices": 10896,
+          "triangles": 3632,
+          "color": [
+            0.86,
+            0.25,
+            0.19
+          ]
+        }
+      ],
+      "results": [
+        {
+          "bits": 16,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        }
+      ]
+    },
+    {
+      "id": "outside-bay-low",
+      "overlapSurvey": {
+        "insideLegacyTriangleBarycentres": 0,
+        "within10cm": 0,
+        "approxOverlapArea10cm": 0,
+        "minDelta": null,
+        "maxDelta": null
+      },
+      "horizon": {
+        "active": false,
+        "loaded": 0,
+        "pending": 0,
+        "draws": 0,
+        "triangles": 0,
+        "radius": 4200,
+        "renderOnly": true
+      },
+      "draws": [
+        {
+          "owner": "legacy-sea",
+          "file": "outside-bay-low-legacy-sea.f32",
+          "vertices": 6,
+          "triangles": 2,
+          "color": [
+            0.19,
+            0.46,
+            0.73
+          ]
+        },
+        {
+          "owner": "retained-floor",
+          "file": "outside-bay-low-retained-floor.f32",
+          "vertices": 502290,
+          "triangles": 167430,
+          "color": [
+            0.18,
+            0.68,
+            0.19
+          ]
+        },
+        {
+          "owner": "continental-floor",
+          "file": "outside-bay-low-continental-floor.f32",
+          "vertices": 45840,
+          "triangles": 15280,
+          "color": [
+            0.65,
+            0.45,
+            0.14
+          ]
+        },
+        {
+          "owner": "regional-water",
+          "file": "outside-bay-low-regional-water.f32",
+          "vertices": 35796,
+          "triangles": 11932,
+          "color": [
+            0.64,
+            0.77,
+            0.88
+          ]
+        },
+        {
+          "owner": "vista",
+          "file": "outside-bay-low-vista.f32",
+          "vertices": 10896,
+          "triangles": 3632,
+          "color": [
+            0.86,
+            0.25,
+            0.19
+          ]
+        }
+      ],
+      "results": [
+        {
+          "bits": 16,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        }
+      ]
+    },
+    {
+      "id": "legacy-edge-high",
+      "overlapSurvey": {
+        "insideLegacyTriangleBarycentres": 12,
+        "within10cm": 0,
+        "approxOverlapArea10cm": 0,
+        "minDelta": 0.12721068759759266,
+        "maxDelta": 5.522685623168945
+      },
+      "horizon": {
+        "active": true,
+        "loaded": 4,
+        "pending": 0,
+        "draws": 7,
+        "triangles": 2707,
+        "radius": 4200,
+        "renderOnly": true
+      },
+      "draws": [
+        {
+          "owner": "legacy-sea",
+          "file": "legacy-edge-high-legacy-sea.f32",
+          "vertices": 6,
+          "triangles": 2,
+          "color": [
+            0.19,
+            0.46,
+            0.73
+          ]
+        },
+        {
+          "owner": "retained-floor",
+          "file": "legacy-edge-high-retained-floor.f32",
+          "vertices": 502290,
+          "triangles": 167430,
+          "color": [
+            0.18,
+            0.68,
+            0.19
+          ]
+        },
+        {
+          "owner": "continental-floor",
+          "file": "legacy-edge-high-continental-floor.f32",
+          "vertices": 54072,
+          "triangles": 18024,
+          "color": [
+            0.65,
+            0.45,
+            0.14
+          ]
+        },
+        {
+          "owner": "regional-water",
+          "file": "legacy-edge-high-regional-water.f32",
+          "vertices": 741,
+          "triangles": 247,
+          "color": [
+            0.64,
+            0.77,
+            0.88
+          ]
+        },
+        {
+          "owner": "horizon-floor",
+          "file": "legacy-edge-high-horizon-floor.f32",
+          "vertices": 6960,
+          "triangles": 2320,
+          "color": [
+            0.55,
+            0.22,
+            0.65
+          ]
+        },
+        {
+          "owner": "horizon-water",
+          "file": "legacy-edge-high-horizon-water.f32",
+          "vertices": 1161,
+          "triangles": 387,
+          "color": [
+            0.23,
+            0.7,
+            0.71
+          ]
+        },
+        {
+          "owner": "vista",
+          "file": "legacy-edge-high-vista.f32",
+          "vertices": 10896,
+          "triangles": 3632,
+          "color": [
+            0.86,
+            0.25,
+            0.19
+          ]
+        }
+      ],
+      "results": [
+        {
+          "bits": 16,
+          "near": 0.075,
+          "orderDependentPixels": 106504,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 0.5,
+          "orderDependentPixels": 11946,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 89698
+        },
+        {
+          "bits": 16,
+          "near": 1,
+          "orderDependentPixels": 3750,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 93425
+        },
+        {
+          "bits": 24,
+          "near": 0.075,
+          "orderDependentPixels": 6,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 93424
+        },
+        {
+          "bits": 24,
+          "near": 0.5,
+          "orderDependentPixels": 1,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 93425
+        },
+        {
+          "bits": 24,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 93425
+        }
+      ]
+    },
+    {
+      "id": "retained-vista-high",
+      "overlapSurvey": {
+        "insideLegacyTriangleBarycentres": 0,
+        "within10cm": 0,
+        "approxOverlapArea10cm": 0,
+        "minDelta": null,
+        "maxDelta": null
+      },
+      "horizon": {
+        "active": true,
+        "loaded": 4,
+        "pending": 0,
+        "draws": 5,
+        "triangles": 2446,
+        "radius": 4200,
+        "renderOnly": true
+      },
+      "draws": [
+        {
+          "owner": "legacy-sea",
+          "file": "retained-vista-high-legacy-sea.f32",
+          "vertices": 6,
+          "triangles": 2,
+          "color": [
+            0.19,
+            0.46,
+            0.73
+          ]
+        },
+        {
+          "owner": "retained-floor",
+          "file": "retained-vista-high-retained-floor.f32",
+          "vertices": 502290,
+          "triangles": 167430,
+          "color": [
+            0.18,
+            0.68,
+            0.19
+          ]
+        },
+        {
+          "owner": "continental-floor",
+          "file": "retained-vista-high-continental-floor.f32",
+          "vertices": 141462,
+          "triangles": 47154,
+          "color": [
+            0.65,
+            0.45,
+            0.14
+          ]
+        },
+        {
+          "owner": "horizon-floor",
+          "file": "retained-vista-high-horizon-floor.f32",
+          "vertices": 6960,
+          "triangles": 2320,
+          "color": [
+            0.55,
+            0.22,
+            0.65
+          ]
+        },
+        {
+          "owner": "horizon-water",
+          "file": "retained-vista-high-horizon-water.f32",
+          "vertices": 378,
+          "triangles": 126,
+          "color": [
+            0.23,
+            0.7,
+            0.71
+          ]
+        },
+        {
+          "owner": "vista",
+          "file": "retained-vista-high-vista.f32",
+          "vertices": 10896,
+          "triangles": 3632,
+          "color": [
+            0.86,
+            0.25,
+            0.19
+          ]
+        }
+      ],
+      "results": [
+        {
+          "bits": 16,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 16,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.075,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 0.5,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        },
+        {
+          "bits": 24,
+          "near": 1,
+          "orderDependentPixels": 0,
+          "framePixels": 283746,
+          "differentFromFirstBaseline": 0
+        }
+      ]
+    }
+  ],
+  "fog": {
+    "mood": "#c6a39c",
+    "legacyToneMappedSRGB": [
+      0.8129903192229314,
+      0.7218030676338458,
+      0.6997334232305992
+    ],
+    "standardFogSRGB": [
+      0.7764737558081337,
+      0.6392203348982574,
+      0.6117696011053269
+    ],
+    "absoluteDifferenceRGB": [
+      9.311723670773413,
+      21.05859684757506,
+      22.430774641944442
+    ]
+  },
+  "aglSamples": [
+    {
+      "x": -65,
+      "z": 335,
+      "poseY": 4.341647207736969,
+      "actualFloor": 1.341647207736969,
+      "oldFloor": 6.6824136096384725,
+      "oldClearance": -2.3407664019015035,
+      "actualClearance": 3,
+      "oldShadowY": 6.7674136096384725,
+      "correctedShadowY": 1.426647207736969,
+      "oldShadowVisible": false,
+      "correctedShadowVisible": true
+    },
+    {
+      "x": -70,
+      "z": 335,
+      "poseY": 4.341500063613057,
+      "actualFloor": 1.3415000636130567,
+      "oldFloor": 6.6263851362583415,
+      "oldClearance": -2.2848850726452845,
+      "actualClearance": 3,
+      "oldShadowY": 6.711385136258341,
+      "correctedShadowY": 1.4265000636130567,
+      "oldShadowVisible": false,
+      "correctedShadowVisible": true
+    },
+    {
+      "x": 335,
+      "z": -375,
+      "poseY": 8.325933776795864,
+      "actualFloor": 5.325933776795864,
+      "oldFloor": 10.54002501659426,
+      "oldClearance": -2.214091239798396,
+      "actualClearance": 3,
+      "oldShadowY": 10.625025016594261,
+      "correctedShadowY": 5.410933776795864,
+      "oldShadowVisible": false,
+      "correctedShadowVisible": true
+    },
+    {
+      "x": 80,
+      "z": -780,
+      "poseY": 9.647125005722046,
+      "actualFloor": 6.647125005722046,
+      "oldFloor": 6.646338546217405,
+      "oldClearance": 3.000786459504641,
+      "actualClearance": 3,
+      "oldShadowY": 6.731338546217405,
+      "correctedShadowY": 6.732125005722046,
+      "oldShadowVisible": true,
+      "correctedShadowVisible": true
+    }
+  ],
+  "glError": 0
+}
