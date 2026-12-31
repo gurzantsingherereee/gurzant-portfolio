@@ -1,0 +1,316 @@
+✔ typed events reject unknown/invalid payload before subscribers run (3.10949ms)
+✔ registered extensions are validated; duplicate types do not redefine the contract (1.179238ms)
+✔ nested delivery is FIFO, subscriber errors isolated and once listener disposes before callback (1.32579ms)
+✔ scope removes only its own listeners across room exit; full exit releases all (1.210696ms)
+✔ subscription removed mid-delivery does not receive stale callback (0.548828ms)
+✔ recursive event cascade is bounded with explicit diagnostic (3.595744ms)
+✔ actual gzip, already HTTP-decoded GLB, native and bundled JS paths are byte exact (610.188763ms)
+{"infillRaw":3436312,"infillGzip":812454,"savingBytes":2623858,"ratio":0.23643196543270809}
+✔ bounded isolated decoder rejects truncated/unsupported/bad checksum and header (74.768449ms)
+✔ network or invalid compressed body retries one exact raw asset; successful response fetches once; abort does not retry (15.213817ms)
+✔ new infill candidate lossless static compression shrinks stored bytes significantly (130.770622ms)
+✔ full virtual hull rejects land, thin shoals, boundaries and body/turn overlap (2.555575ms)
+✔ real clearance distinguishes high bridge, low underside, underwater support and mid-sweep collider (6.104848ms)
+✔ dock has real collision slab; water changes are physical and must not snap onto a road (4.128378ms)
+✔ mode-specific profile data and actual neutral camera poses agree through complete rotations (47.336731ms)
+✔ FOV is bounded and class-specific; speed responds without excessive portrait distortion (0.562579ms)
+✔ switch both directions through each view, including boosted ground rides, at 30Hz and 60Hz (25.127672ms)
+✔ neutral ride close camera no longer misclassifies profile height as intentional pitch (1.148973ms)
+{"network":{"connections":8,"oldConnections":2,"plots":55,"roadLength":1122.7577425977213,"maxGrade":0.10500000000000043,"physicalTriangles":3320,"draws":12},"additional":{"connections":4,"oldConnections":2,"plots":28,"roadLength":522.234909855342,"maxGrade":0.10500000000000043,"physicalTriangles":1572,"draws":6},"checked":1895,"junctionChecks":2930,"minClearance":0.27163731573527805,"maxMismatch":0.000003961431026766604,"loopDrive":{"seconds":54.01666666666488,"waypoints":255,"distance":468.4955000000208,"collisions":0},"crossDrive":{"seconds":21.70000000000005,"waypoints":53,"distance":94.33333333333441,"collisions":0}}
+✔ East Gardens road network connects existing North Quarter with real graded physical paths (8167.694542ms)
+{
+  lite: true,
+  wet: 165,
+  minDepth: 0.7690327096950149,
+  error: 0.000006915003535112874,
+  cols: 1986,
+  triangles: 2099,
+  area: 1660.5212912410498
+}
+{
+  lite: false,
+  wet: 165,
+  minDepth: 0.5665924420433228,
+  error: 0.000009891863151700875,
+  cols: 1964,
+  triangles: 3013,
+  area: 1643.3146192096174
+}
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions Low (2825.629406ms)
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions High (4999.081479ms)
+✔ Cedar shared photo wrappers retain independent Low/Medium/High bindings; last lease closes each raw bitmap once (89.492778ms)
+✔ regional East Reach holders independently own finish clones; pending abandonment, reentry, and final retirement (69.051055ms)
+✔ shared photo failure leaves each exact older facade fallback intact and finish-write errors restore original binding (53.460348ms)
+✔ bounded water-distance acceleration exactly matches exhaustive original calculations across macro and capital grids, shorelines and sites (527.989914ms)
+✔ absolute continental origin snaps symmetrically and city is a no-op (1.652622ms)
+✔ real THREE projection and raycast preserved at continental coordinates (5.703444ms)
+✔ render exception restores matrices before subsequent renders (1.077706ms)
+✔ scene-attached camera is shifted only once; nested pass not shifted again (0.568337ms)
+✔ city renders without full-tree update; unsupported camera hierarchy unchanged (0.327454ms)
+✔ native direct render opt-in avoids one redundant full scene update, preserves every matrix and exception restoration (1.999326ms)
+✔ extent matches atlas and preserves actual capital terrain (27.493469ms)
+✔ capital-to-country perimeter is continuous, without altitude jumps (8.269854ms)
+✔ real atlas sites have finite deterministic terrain and dry anchors (15.562594ms)
+✔ central city allocates no chunks; roaming loads a bounded neighborhood and releases on return (1055.669461ms)
+✔ rendered near-floor triangles equal physical height including origin rebasing (783.440625ms)
+✔ old ocean plane is not redrawn by new sea surface; inland water has actual geometry (314.319189ms)
+✔ actual retained city mesh joins new physical landscape at arbitrary coast and ridge points (3564.653659ms)
+✔ woodland reserve uses dense botanical LOD and textured terrain, never toy cone trees (511.109357ms)
+✔ regional procedural PBR textures have correct UVs, color spaces, channels, tiers and release (90.9207ms)
+✔ continental ground and botanical soft-shadow flags are tier-bounded (400.716268ms)
+✔ accepted RAF token shares one regular chunk budget and manual walking crosses a chunk seam (543.124884ms)
+✔ split preparation/RAF updates keep synchronous current tile but spend at most one Low regular load (1207.776266ms)
+✔ high-altitude coarse horizon covers 4.2km without adding physical tiles or frame budget (198.09614ms)
+{"survey":{"length":28633.50873794389,"sections":3582,"chunks":60,"maxGrade":0.07620875742034251,"maxCut":0.7230347694046415,"dryChecks":17910,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0},"hamletPreserved":4,"terminal":{"x":20000,"z":19975,"d":28633.50873794389,"dx":0,"dz":1,"natural":73.12468039713364,"y":73.74468039713365,"left":{"x":20004,"z":19975,"y":73.74468039713365},"right":{"x":19996,"z":19975,"y":73.74468039713365}}}
+{"streamedRoad":{"checked":540,"minClearance":0.4939861177076992,"maxError":0.000003858219571384325,"maxActive":8,"maxTriangles":3368,"built":60,"removed":56}}
+{"actualDrive":{"reverse":false,"metres":28640.524373895587,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":20000.000012920955,"z":19971.2365323266}}}
+{"actualDrive":{"reverse":true,"metres":28640.524370375726,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":903.7750588765575,"z":-1160.5361839567238}}}
+✔ deterministic full dry corridor joins actual existing town and preserves the hamlet (14.501528ms)
+✔ streamed actual road meshes stay aligned with physical terrain across all 60 chunks (5383.526909ms)
+✔ entire 28.6km route actually traversed by existing manual car controller in both directions (2187.581126ms)
+desert samples 29241 mesa peak 84.9959763576393 corridor relief 1.330306489064455
+canyon floor probes 756 worst render/physics error 0.000006582456535397796
+✔ local desert relief protects all courtyard and both approach axes; actual real profile has high varied mesas (48.131684ms)
+✔ real terrain mesh and collision floor agree at canyon walls and hamlet entry (276.659776ms)
+✔ local stone maps deterministic, nonconstant and quality-bounded; metre UVs valid (229.758096ms)
+✔ ground cover is instanced, low bounded, outside protected centre axes and real terrain (43.631232ms)
+✔ correct source aspect and contain fitting (1.589605ms)
+✔ nearby motion is just a button: no decoder until a new explicit Play, one at a time (4.076763ms)
+✔ blocked mobile playback preserves original still and allows explicit retry (1.038345ms)
+✔ landing player loads only on user click and releases on close (15.652559ms)
+✔ candidate discovery writes once; mobile playing event can update a rotated screen without loadeddata (1.134029ms)
+✔ poster tap, play-stop-play race, native finish and late data leave the correct live request in control (9.698316ms)
+✔ trusted-gesture-shaped DOM click attaches native video before source and play; release removes it (4.953404ms)
+✔ flight remains inside the map and height range (37.418841ms)
+✔ landing requires proximity to the Food pad (0.267003ms)
+✔ velocity eases toward input and settles after input stops (0.220612ms)
+✔ all six creative destinations are distinct, reachable and inside the bounds (6.287015ms)
+✔ camera cycles and sweep resolves finite poses (0.538641ms)
+✔ boost increases travel while boundaries remain safe (5.569523ms)
+✔ metro ride interpolates station to station and exposes seven distinct NPC roles (1.611809ms)
+✔ progress persists, stamps are unique and rewards unlock at thresholds (3.45074ms)
+✔ ring race times gates in order and saves a new best (0.436878ms)
+✔ photos, delivery, dance and secrets perform deterministic updates (1.682606ms)
+✔ mission scoring uses reviewed unique real project IDs; no invented correctness (0.892915ms)
+✔ ride is only allowed on district land or connected road; zone cinematic finite (11.285898ms)
+✔ unrestricted heading rotation completes full circles both ways (5.237163ms)
+✔ heading-relative forward and reverse return to the starting point (0.651622ms)
+✔ camera remains behind yaw, orbit can see rear, and obstacle collision clips camera and motion (0.585582ms)
+✔ adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact (0.239722ms)
+✔ automatic travel arrives within five seconds and clears elevated obstacles (0.224548ms)
+✔ traffic follows actual lane paths, elevated downtown and braking rules (1685.931378ms)
+✔ train centre, gauge elevation and full carriage clearance follow their actual track (13.199923ms)
+✔ reserved traffic footprints never interpenetrate at shared junctions (70.113731ms)
+✔ infill is dimension-constrained and faces actual road vector, with different district architectural palettes (1.671489ms)
+✔ eight stations on a continuous dual-track closed line; all route joins coincide (83.990303ms)
+✔ Each 3-car stopping zone aligns with its station platform rather than cutting through it (2.0109ms)
+✔ Track separation stays greater than the width of a carriage, including the tightest curves (596.44327ms)
+✔ both directions run on their own track with stationary door dwell and real station-to-station ride (2624.130024ms)
+✔ all station stairs have walkable height progression and join the platform (1.387581ms)
+✔ Every station access links to the actual paved street and stairs stay outside variable-width lanes (597.175935ms)
+✔ walker stands on road, sidewalk and elevated highway without falling in water (27.261733ms)
+✔ walk movement, height and collision are independent from drone flight (4.320832ms)
+✔ context selection is proximity-based and hidden at height (1.176843ms)
+✔ traffic reserves walker footprint instead of advancing through person (8.016711ms)
+✔ Goldie must be genuinely nearby, ahead, on screen and unoccluded; cannot steal project or door interactions (0.526243ms)
+✔ Dog formation keeps real scale in the portrait and landscape follow frames; alternate side if blocked (4.130395ms)
+✔ Companion steps along a checked nearby surface, never jumps a wall into traffic or overtakes through the walker (0.453463ms)
+✔ fixed 60 Hz steps across 30, 60, 90, 120 and 144 Hz drawing (5.035058ms)
+✔ large stall is bounded, fractional carry and visibility reset (0.261264ms)
+✔ Original optional venue events have distinct explicit IDs and refuse mismatched door props (1.443896ms)
+✔ Seen and bookmarked remain separate; resume cannot invent visits, duplicate rewards, or unlock a required gate (3.207253ms)
+✔ Nearby guide wins an incidental exhibit but must be truly within sight and reachable (0.337028ms)
+✔ Real physical door at its threshold wins; named NPC wins incidental shops away from door (0.543068ms)
+✔ ten unique full size B1 spaces and physically continuous eased ramp (2.006083ms)
+✔ deck elevation separation prevents basement spawn through the closed roof (0.415606ms)
+✔ slab split retains precisely outside area of true aperture (0.202215ms)
+✔ triangle cut preserves original vertices and world-outside UV; no inside triangles (31.225928ms)
+✔ garage resources and original colliders mount and release cleanly (19.028075ms)
+✔ race objective follows the actual next ring; distance is 3D and score awarded once (3.350949ms)
+✔ delivery objective direction agrees with yaw convention and completion is one-time (0.421105ms)
+✔ poster guide uses a genuine mesh location, then selects a remaining poster and area-only fallback (2.077751ms)
+✔ score uses existing device save across reload/flight reset, no mutation or duplicate stamps (1.372819ms)
+✔ coincident or incomplete targets cannot generate misleading direction (0.518431ms)
+✔ HUD updates only changed values and never caches stale external DOM changes (14.349295ms)
+✔ unchanged real regional and city map guide produces zero repeated SVG attribute writes (118.326118ms)
+✔ default-off, explicit consent, actual verified mission earnings, no pre-enable income, no duplicate token or collection debit (11.046216ms)
+✔ save extension migrates additively; reload defaults OFF and retains actual collection and token balance; failed save is session only (5.446307ms)
+✔ strict state validation, impossible spend does not mint tokens or overwrite collection, confirmed full reset clears extension (1.561924ms)
+✔ stamina stays optional; no walking restriction, bounded active time, safe-house context and reset lifecycle (2.432856ms)
+✔ feed strictly local enumerated game events, bounded at 12, duplicate suppression and no arbitrary messages (0.853156ms)
+✔ actual phone callbacks retain existing apps, optional game panel consent, collection persistence denial and house rest (76.54926ms)
+✔ new challenge receipts are bound to live start/finish, one reward, monotonic IDs, explicit cancellation and reload (2.313206ms)
+✔ challenge receipt storage caps, aborted and disabled missions cannot award (2.037601ms)
+{"pairs":56,"journeys":448,"physicalStops":448,"maxWait":143.8538581054654,"maxRide":133.98075858834318}
+physical walk steps 3704
+✔ station entrance and platform only; reject remote/drone/car and floor mismatch (1.905071ms)
+✔ all 56 ordered ticket pairs bind actual timetable door-open stops and accessible platforms across clock wraps (348.808484ms)
+✔ all eight arrivals physically walk from the surveyed platform to the stair foot (442.59368ms)
+{
+  lite: true,
+  wet: 1826,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.000001420200836266261,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.10009945199253012,
+  first: '[]',
+  maxMismatch: {
+    s: 63.51000000000011,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 0.20859999999998524,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 478,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+{
+  lite: false,
+  wet: 1864,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.0000011900383785068414,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.09562739752997818,
+  first: '[]',
+  maxMismatch: {
+    s: 56.580000000000084,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 1.1787999999999843,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 862,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+✔ actual reservoir, crest spillway, open gorge and sea mouth Low (9122.723199ms)
+✔ actual reservoir, crest spillway, open gorge and sea mouth High (11345.560693ms)
+Goldie model unavailable: fetch failed
+✔ Each named resident uses articulated, coloured one-draw clothing and anatomy (146.658945ms)
+✔ Goldie has golden-retriever sized articulated silhouette and one draw (49.101286ms)
+✔ NPC visit memory persists independently and fictional dialogues identify themselves (2.478345ms)
+✔ Same resident attire shares immutable fallback geometry but not bone pose or visit identity (84.170815ms)
+{"exactComparisons":35577,"blockers":1506}
+{"exactPlacements":1250,"forced":2}
+✔ conservative spatial blocker lookup exactly preserves strict boundary, corners, large and invalid fallbacks (2466.877896ms)
+✔ deterministic placement output, order and forced audit match original independently copied planner (305.964558ms)
+✔ circular minimap fits every actual graph route, flight-bound corner and district marker with truthful positions (17.382393ms)
+✔ V3 exact directed graph and real wet-edge exclusion (438.233357ms)
+✔ actual mounted bay envelopes clear parcels, full swept validation, each direct service (15.776041ms)
+✔ 36-slot fleet bubble drives dry geometry without overlap; Reset releases all (5327.398611ms)
+✔ fictional adult role catalog uses three differentiated looks, five lines, two replies (1.732292ms)
+✔ named conversation visits, repeat memory + two real UI choices, project reference preserved (21.469071ms)
+✔ local memory remains separate from old resident counts, strict save extension and roundtrip (4.23458ms)
+✔ external actor occupancy accepts actual finite dimensions; grade and distance preserved (0.813772ms)
+✔ nearby woodland Ranger and Willow café host have bounded fictional dialogue memory (0.607069ms)
+✔ startup: validated initialization, optional intro, active phase pair and immutable preflight (2.611954ms)
+✔ ground vehicle modes, walking-return portfolio panel, real interior return (0.668542ms)
+✔ drone physical landing success, abort, takeoff and district interior (0.256518ms)
+✔ boat entry/exit guarded; no air race/metro/ride-switch on water (0.293625ms)
+✔ exclusive travel/metro/race: old route cannot skip a newly launched race (0.485435ms)
+✔ arrested is reserved-and-disabled; reset, failure, exit and fresh session are explicit (0.2114ms)
+✔ all accepted transitions have monotonic immutable snapshots; sync listener cannot re-enter commit (0.873292ms)
+✔ stale asynchronous phase completion cannot finish a replacement route (0.246633ms)
+✔ queued player event still blocks transition-handler reentry (0.366625ms)
+verified actual service timing variants 64
+✔ regional blocked exit retries use actual short/medium/long service cycles and train doors, never frozen/clamped pose (8.057498ms)
+✔ regional alternate disembark requires destination dwell/open door and actual local deck; no arbitrary street spawn (0.741402ms)
+✔ far continental guidance points to actual nearest access, not the city; separate line suggestions never include same line (0.729905ms)
+✔ deterministic real surface grass candidates avoid road, water, and solid bounds (16.185453ms)
+✔ one anchored instanced grass draw; Low, old capital, high flight unload and idle frames avoid uploads (10.128953ms)
+✔ integer harmonic wave phase remains continuous at signed distant tile joins (1.254779ms)
+✔ one stable shared PBR material tracks existing sky uniforms and tier detail without shader recompilation (2.604082ms)
+using deprecated parameters for the initialization function; pass a single object instead
+✔ real Rapier small local release for all three approved rides; no state or damage mutation (66.196974ms)
+✔ real front wall, rear wall or moving traffic never permits relocation through collision (7.141792ms)
+✔ water, missing surface, different vertical deck and failed adapter stay safely blocked (1.927308ms)
+✔ overturned stationary pose rights in place only with real full rotational clearance (2.242946ms)
+✔ parked exact pose, safe re-entry, no dismount across denied approach or while overturned (1.335743ms)
+{"probes":453834,"minClearance":0.23199997901912184,"maxForwardChangeRadians":0.7518909520973969}
+{"samples":17493,"maxTurn":0.06250414185399666,"maxStep":0.34559488408140304}
+✔ scenic camera follows actual leading train geometry, in both directions, without own-body near-plane clipping (338.003274ms)
+✔ actual 60Hz scheduled camera target remains smooth through both entire rail loops (75.423692ms)
+✔ each actual station cab and door open/closed state yields the same safe eye (1.211644ms)
+✔ pan has correct left/right orientation and smooth bounded transitions; regional camera accepts real body pose (22.381828ms)
+✔ visible exact matrices compact and full physical source restores; reuse and teleport (12.571482ms)
+✔ changed source transforms, geometry and count are never stale; Medium shadow casters preserve full set (1.756099ms)
+✔ scene hooks restore source even when camera differs for reflected pass or scene rebases (1.696198ms)
+✔ register streamed empty batches at capacity; preserve updated placement bytes after exact submission (4.447423ms)
+✔ shore entry, full dive, blocked underwater exit, surface, actual shore exit (9.03005ms)
+✔ swept motion cannot tunnel through submerged support or bound (3.786953ms)
+✔ bridge slab and shallow bed refuse impossible positions (0.513768ms)
+✔ swim lifecycle must enter/exit from validated local on-foot positions and reset safely (1.918143ms)
+✔ all five ground rides leave a half-metre road shoulder and return above actual visible floor (33.273011ms)
+✔ dry edge surfaces keep pedestrians on visible high side, never board overhead or cross water (1.847206ms)
+✔ no bigger natural cliff, wall or water crossing is enabled by terrain metadata (3.814214ms)
+{
+  tier: 'low',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.6645352591003757e-15,
+  forestTriangles: 2628,
+  active: 9
+}
+{
+  tier: 'high',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.7200464103316335e-15,
+  forestTriangles: 9894,
+  active: 22
+}
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal Low (2898.016133ms)
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal High (5853.326245ms)
+✔ mansion interaction only from same floor and at arm reach (1.906166ms)
+✔ rejects activation through a real wall segment (0.351622ms)
+✔ winter targets only original travel surface and grass semantics, chains actual mapped PBR, and restores exact source (6.733574ms)
+✔ small static-buffer snowfall is bounded by quality, render-origin safe and disposable (1.062248ms)
+ℹ tests 179
+ℹ suites 0
+ℹ pass 179
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57988.392611
