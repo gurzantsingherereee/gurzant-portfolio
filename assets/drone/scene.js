@@ -557,10 +557,10 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  // Regional extension stays opt-in. City construction, authored roads,
  // buildings, residents and all of their exact terrain references remain intact.
  const farCapital=createFarCapitalRender(scene,{roadGraph:scenicGraph,transport,metroRoot:cityLife.metroRoot,lamps:surveyedLamps,treeCrowns:fallbackCrowns});
- let continentalProfile=null,continentalObstacleQuery=null,remoteRegion=false,remoteUpdates=0,cityUpdates=0,riparianNear=false;
- function setContinentalProfile(profile,{nearObstacles=null}={}){
+ let continentalProfile=null,continentalObstacleQuery=null,continentalCompanionTerrain=null,remoteRegion=false,remoteUpdates=0,cityUpdates=0,riparianNear=false;
+ function setContinentalProfile(profile,{nearObstacles=null,companionTerrainFor=null}={}){
   if(profile&&(!profile.heightAt||!profile.waterAt))throw new TypeError('Continental terrain profile must sample ground and water');
-  continentalProfile=profile||null;continentalObstacleQuery=typeof nearObstacles==='function'?nearObstacles:null;lastSelection=null;
+  continentalProfile=profile||null;continentalObstacleQuery=typeof nearObstacles==='function'?nearObstacles:null;continentalCompanionTerrain=typeof companionTerrainFor==='function'?companionTerrainFor:null;lastSelection=null;
  }
  function update(s,elapsed,cam){
   organicTerrain.reservoirFinish?.update?.(s,elapsed);
@@ -587,7 +587,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
   if(!remote&&remoteRegion){farCapital.setActive(false);lastSelection=null;if(localLife)localLife.root.visible=true;}
   remoteRegion=remote;
   if(remote){
-   remoteUpdates++;cityLife.updateCompanion(s,elapsed,{quality,terrain:sampled,nearObstacles:continentalObstacleQuery});
+   remoteUpdates++;cityLife.updateCompanion(s,elapsed,{quality,terrain:continentalCompanionTerrain?.(s)||sampled,nearObstacles:continentalObstacleQuery});
    cam.getWorldDirection(selectionForward);if(shouldRefreshSelection(lastSelection,cam.position,selectionForward,elapsed,quality)){
     lastSelection={x:cam.position.x,y:cam.position.y,z:cam.position.z,forward:selectionForward.clone(),t:elapsed};
     infillInstances.update(cam,quality,{player:s,height:heightAboveGround,farCity:true});
@@ -614,7 +614,7 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
    localLife=createPhase5LocalLife(scene,{terrain:terrainProfile,roadSurface:cityLife.roadSurface,authoredSurface:localWalkSurface,colliders,forestTrees,groundSample:(x,z)=>grassMeshHeight(organicTerrain.ground,organicTerrain.stats.grid,x,z),dynamicObstacles:p=>cityLife.pedestrianObstacles(p,false),lite});cityLife.setLocalLife(localLife);
   }
   if(localLife)localLife.update(s,elapsed,{quality,heightAboveGround,availablePeople:sharedPeople});
-  cityLife.update(s,elapsed,{quality,cam,heightAboveGround,time,weather,npcBudget:Math.max(0,sharedPeople-(localLife?.stats.people||0))});cityLighting?.update(s,elapsed);
+  cityLife.update(s,elapsed,{quality,cam,heightAboveGround,time,weather,npcBudget:Math.max(0,sharedPeople-(localLife?.stats.people||0)),companionTerrain:continentalCompanionTerrain?.(s),companionObstacleQuery:continentalObstacleQuery});cityLighting?.update(s,elapsed);
   beach.update(s,elapsed,heightAboveGround,weather,time);villa?.update(s,elapsed,time);forestCabin.update(s,elapsed,time);localGrass.setWeather(weather);localGrass.update(cam.position,elapsed,heightAboveGround);
   trafficContacts.update(cityLife.vehicles,cityLife.roadSurface,s);lampObstacles.sync(colliders);const ownLight=['car','bike','cycle','jeep','dirtbike'].includes(s.rideMode)?{type:s.rideMode==='jeep'?'car':s.rideMode==='dirtbike'?'bike':s.rideMode,front:s.rideMode==='car'?2.05:s.rideMode==='jeep'?1.96:['bike','dirtbike'].includes(s.rideMode)?.63:.94,pose:{...s,y:s.y-.1,visible:true},grounding:{contact:true,pitch:s.pitch||0,roll:s.roll||0}}:null;trafficHeadlights.update(ownLight?[ownLight,...cityLife.vehicles]:cityLife.vehicles,cityLife.roadSurface,s);
   }

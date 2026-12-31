@@ -124,7 +124,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
    if(duePose(motion,t,residentPoseRate(!!ch.realMesh,dist,tier==='low')))animateResidentTravel(obj,t,motion.speed,n.phase)
   }
   beachPets.update(candidates,visible,s,t,tier,height);
-  updateGoldie(s,t,tier);
+  updateGoldie(s,t,tier,context.companionTerrain||null,context.companionTerrain?context.companionObstacleQuery:null);
   for(const b of birds){b.obj.visible=b.obj.parent.visible&&height<45&&distanceToPad(s,b.d)<budget.propRadius;if(!b.obj.visible)continue;const scatter=distanceToPad(s,b.d)<20?5:1;b.obj.position.set(Math.sin(t*.3+b.i)*13*scatter,7+b.i*.9+Math.sin(t+b.i),Math.cos(t*.3+b.i)*13*scatter);b.obj.rotation.y=t*.5+b.i;b.obj.children[0].rotation.z=Math.sin(t*9+b.i)*.5;b.obj.children[1].rotation.z=-Math.sin(t*9+b.i)*.5}
   const dt=lastTrafficTime===null?0:Math.min(.13,Math.max(0,t-lastTrafficTime));lastTrafficTime=t;if(traffic){const obstacles=['car','bike','cycle','jeep','dirtbike'].includes(s.rideMode)?[{x:s.x,y:s.y-.10,z:s.z,yaw:s.yaw||0,visible:true,footprint:groundShape(s.rideMode)}]:[];if(s.parkedRide){const p=s.parkedRide;obstacles.push({x:p.x,y:p.y-.10,z:p.z,yaw:p.yaw,visible:true,footprint:groundShape(p.rideMode)})}obstacles.push(...externalTrafficPoses(s));traffic.update(s,dt,t,s.walking?s:null,obstacles);for(const v of vehicles)v.pose=v.slot.pose;}else tickFleet(vehicles,dt,t,s.walking?s:null);
   // LOD selection is bounded and hysteretic: an aerial tour or a hidden

@@ -7,7 +7,10 @@ export function companionSpot(player,side,probe,playerFloor){
  const f=forwardVector(player.yaw||0),r=rightVector(player.yaw||0),s=side===-1?-1:1;
  // Side preference avoids dancing between left/right every frame; try
  // the opposite side if a wall, traffic, curb or water occupies the first.
- for(const [sign,offset,ahead] of [[s,1.05,.88],[-s,1.05,.88],[s,1.28,.28],[-s,1.28,.28],[s,.88,-.44],[-s,.88,-.44]]){
+ // A narrow walkable shelf may be narrower than both lateral offsets.
+ // Only after all original side candidates fail, try ahead or behind on
+ // the same safe floor. The probe still checks obstacles, water and grade.
+ for(const [sign,offset,ahead] of [[s,1.05,.88],[-s,1.05,.88],[s,1.28,.28],[-s,1.28,.28],[s,.88,-.44],[-s,.88,-.44],[s,.12,1.42],[s,.12,-1.42]]){
   const p=probe(player.x+r.x*sign*offset+f.x*ahead,player.z+r.z*sign*offset+f.z*ahead,player.y);
   if(p&&Math.abs(p.y-player.y)<.38&&(!busyRoad(p.kind)||busyRoad(playerFloor?.kind)))return {...p,side:sign}
  }return null
