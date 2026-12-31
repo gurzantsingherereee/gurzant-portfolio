@@ -20,6 +20,7 @@ import {CORAL_HOTEL} from '../../assets/drone/regional-hotel.js';
 import {DAM_APPROACH} from '../../assets/drone/planning/mountain-dam-geography.js';
 import {CAPITAL_NORTH_RIVER_BANK,CAPITAL_UPPER_POOL_BANK,CAPITAL_TRIBUTARY_POOL_BANK} from '../../assets/drone/capital-river-swim.js';
 import {AIRFIELD_SPECS} from '../../assets/drone/country-airfields.js';
+import {CHARTER_VERIFIED_ROUTES} from '../../assets/drone/civil-charter.js';
 // Read only primitive coordinates from these authored modules; importing the
 // complete render modules would load GLB assets and 3D code unnecessarily.
 function primitiveSite(file,name){const raw=fs.readFileSync(new URL('../../assets/drone/'+file+'.js',import.meta.url),'utf8'),pattern=new RegExp('const '+name+"=Object\\.freeze\\(\\{id:'([^']+)',name:'([^']+)',x:([-0-9.]+),z:([-0-9.]+)"),m=raw.match(pattern);if(!m)throw Error('Missing exact authored site '+name);return{id:m[1],name:m[2],x:Number(m[3]),z:Number(m[4])}}
@@ -50,7 +51,7 @@ const originalSites=[HARVEST_VILLAGE,HARVEST_TOWN,HARVEST_RESIDENTIAL,...WOODLAN
 for(const s of originalSites)if(physicalIds.has(s.id))put(s,s.id==='sandstone-hamlet'?'desert':s.id.includes('woodland')?'forest':s.id.includes('harvest')||s.id==='central-basin'||s.id.includes('orchard')?'farm':s.id.includes('river')||s.id.includes('pool')||s.id.includes('dam')?'water':'place','built','Physical location from the actual game map registry.');
 if(physicalIds.has(RIDGE_GREEN.id))put(RIDGE_GREEN,'city','built','Connected West Ridge neighbourhood: 30 homes and shops, two highway junctions, a local street loop and planted market square.');
 // Current accepted runways serve as the authoritative airport point, not survey pins.
-for(let i=0;i<runways.length;i++){const n=runways[i],s=AIRFIELD_SPECS[i];if(!s||!physicalIds.has(s.id))throw Error('Unverified runway/site association');const q=n.getAttribute('points').split(/\s+/).map(v=>v.split(',').map(Number)),a=q[0],b=q.at(-1);put({id:s.id,name:s.name,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2},'airport','built',`Physical ${s.runway.toLocaleString('en-US')} m runway and road-connected airfield. Marker is actual runway centre; scheduled flights are not implemented.`);}
+for(let i=0;i<runways.length;i++){const n=runways[i],s=AIRFIELD_SPECS[i];if(!s||!physicalIds.has(s.id))throw Error('Unverified runway/site association');const q=n.getAttribute('points').split(/\s+/).map(v=>v.split(',').map(Number)),a=q[0],b=q.at(-1);put({id:s.id,name:s.name,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2},'airport','built',`Physical ${s.runway.toLocaleString('en-US')} m runway and road-connected airfield. Marker is actual runway centre; ${CHARTER_VERIFIED_ROUTES.some(r=>r.from===s.id&&physicalIds.has(r.to))?'Passenger charter available to '+CHARTER_VERIFIED_ROUTES.filter(r=>r.from===s.id&&physicalIds.has(r.to)).map(r=>AIRFIELD_SPECS.find(a=>a.id===r.to)?.name).join(', ')+'. Board on foot at the actual apron.':'No verified passenger charter service yet.'}`);}
 for(const s of surveys)if(!runways.length)put(s,'airport','planned','Survey only; not a built airfield in this extraction.');
 for(const s of stationIds.values())put(s,'station','built',s.detail);
 for(const s of captured.values())if(!pList.some(p=>p.id===s.id))put(s,'place','built','Actual game map marker, projected back into original world metres.');

@@ -36,6 +36,11 @@ function makeSite(base,route,spec,choice,{railReserve=()=>false,solidBounds=[]}=
  const surfaces=[
   rect(-halfR,rv-halfRW,halfR,rv+halfRW,'runway'),
   rect(-halfR+55,taxi-halfT,halfR-55,taxi+halfT,'taxi'),
+  // Fill the two end-turn elbows with disjoint real pavement. The original
+  // longitudinal taxi strip ended at the connector centre and left the
+  // outside gear wheel over grass during a turn.
+  rect(-halfR+55-halfT,taxi-halfT,-halfR+55,taxi+halfT,'taxi'),
+  rect(halfR-55,taxi-halfT,halfR-55+halfT,taxi+halfT,'taxi'),
   rect(-halfR+55-halfT,taxi+halfT,-halfR+55+halfT,rv-halfRW,'taxi'),
   rect(halfR-55-halfT,taxi+halfT,halfR-55+halfT,rv-halfRW,'taxi'),
   rect(-apronHalf,apronV,apronHalf,taxi-halfT,'apron'),
@@ -118,6 +123,7 @@ function renderAirport(site){
  // Exact piecewise access profile between centreline and shoulders.
  for(let i=1;i<site.nodes.length;i++){const a=site.nodes[i-1],b=site.nodes[i];plane(-N.accessHalf,a.v,N.accessHalf,b.v,asphalt,0,(u,v)=>site.accessY(v));}
  const h=N.halfR,w=N.halfRW,v=N.rv;
+ const standV=site.surfaces.find(q=>q.kind==='apron').v0+7;for(const k of [-1,1]){plane(9-2,standV+k*2-.10,9+2,standV+k*2+.10,yellow,.028);plane(9+k*2-.10,standV-2,9+k*2+.10,standV+2,yellow,.028);}plane(8.9,standV-1.5,9.1,standV+1.5,yellow,.028);
  for(const side of [-1,1])plane(-h,v+side*(w-.8)-.17,h,v+side*(w-.8)+.17,paint,.028);
  for(let u=-h+64;u<h-64;u+=36)plane(u,v-.24,Math.min(h-64,u+14),v+.24,paint,.027);
  for(const side of [-1,1])for(let i=0;i<(N.primary?8:5);i++){
