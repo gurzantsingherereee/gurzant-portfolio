@@ -1,0 +1,116 @@
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=true (192.173084ms)
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=false (120.433469ms)
+physical trail grade {"length":9421.405299150076,"up":0.2310662911273882,"down":-0.010489146134926037,"cross":0.01723628636460243,"summit":1450}
+ramp exact shared raycast {"n":108,"maxError":1.663296700371575e-8,"grade":0.11111111111111427,"triangles":36}
+Sunset Port exact coexistence samples 1554
+alpine exact mixed LOD edges & horizon disjoint {"mixed":32,"pairs":3024,"intersections":0,"tiles":121,"horizon":8,"triangles":115606}
+exact non-alpine geometry meshes/indices {"meshes":10,"indices":24240}
+✔ highest actual 14m terrain vertex, dry measured trail and bounded unchanged terrain (162.062939ms)
+✔ pedestrian ramp bridges original 0.5m road shoulder with exact shared raycast triangles (17.540988ms)
+✔ map contour and walk line share actual sampled coordinates (76.931617ms)
+✔ streamed low tier physical terrain matches highest peak and slope at shared grid (86.407193ms)
+✔ summit snow GPU draw only near high ground and respects manual snow mode (2.820569ms)
+✔ material decoration composes with the existing map and normal chunks (0.794788ms)
+✔ live Sunset Port earthworks, water and native map terrain coexist unchanged (104.456888ms)
+✔ mixed alpine visual edges share exact 14m vertices and horizon rectangles never overlap (1939.8349ms)
+✔ non-alpine streamed near and distant terrain index/vertex/normal/color geometry remains exact (325.923501ms)
+✔ full virtual hull rejects land, thin shoals, boundaries and body/turn overlap (2.781952ms)
+✔ real clearance distinguishes high bridge, low underside, underwater support and mid-sweep collider (5.823304ms)
+✔ dock has real collision slab; water changes are physical and must not snap onto a road (1.565679ms)
+✔ mode-specific profile data and actual neutral camera poses agree through complete rotations (72.132818ms)
+✔ FOV is bounded and class-specific; speed responds without excessive portrait distortion (1.775635ms)
+✔ switch both directions through each view, including boosted ground rides, at 30Hz and 60Hz (50.358562ms)
+✔ neutral ride close camera no longer misclassifies profile height as intentional pitch (4.094429ms)
+{"network":{"connections":8,"oldConnections":2,"plots":55,"roadLength":1122.7577425977213,"maxGrade":0.10500000000000043,"physicalTriangles":3320,"draws":12},"additional":{"connections":4,"oldConnections":2,"plots":28,"roadLength":522.234909855342,"maxGrade":0.10500000000000043,"physicalTriangles":1572,"draws":6},"checked":1895,"junctionChecks":2930,"minClearance":0.27163731573527805,"maxMismatch":0.000003961431026766604,"loopDrive":{"seconds":54.01666666666488,"waypoints":255,"distance":468.4955000000208,"collisions":0},"crossDrive":{"seconds":21.70000000000005,"waypoints":53,"distance":94.33333333333441,"collisions":0}}
+✔ East Gardens road network connects existing North Quarter with real graded physical paths (15308.616108ms)
+{
+  lite: true,
+  wet: 165,
+  minDepth: 0.7690327096950149,
+  error: 0.000006915003535112874,
+  cols: 1986,
+  triangles: 2099,
+  area: 1660.5212912410498
+}
+{
+  lite: false,
+  wet: 165,
+  minDepth: 0.5665924420433228,
+  error: 0.000009891863151700875,
+  cols: 1964,
+  triangles: 3013,
+  area: 1643.3146192096174
+}
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions Low (5260.428663ms)
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions High (9020.411694ms)
+✔ Cedar shared photo wrappers retain independent Low/Medium/High bindings; last lease closes each raw bitmap once (341.801053ms)
+✔ regional East Reach holders independently own finish clones; pending abandonment, reentry, and final retirement (317.215993ms)
+✔ shared photo failure leaves each exact older facade fallback intact and finish-write errors restore original binding (141.985913ms)
+✔ bounded water-distance acceleration exactly matches exhaustive original calculations across macro and capital grids, shorelines and sites (949.300218ms)
+✔ absolute continental origin snaps symmetrically and city is a no-op (1.831619ms)
+✔ real THREE projection and raycast preserved at continental coordinates (7.980922ms)
+✔ render exception restores matrices before subsequent renders (2.543011ms)
+✔ scene-attached camera is shifted only once; nested pass not shifted again (0.7768ms)
+✔ city renders without full-tree update; unsupported camera hierarchy unchanged (0.315896ms)
+✔ native direct render opt-in avoids one redundant full scene update, preserves every matrix and exception restoration (9.722105ms)
+✔ extent matches atlas and preserves actual capital terrain (202.965861ms)
+✔ capital-to-country perimeter is continuous, without altitude jumps (10.222089ms)
+✔ real atlas sites have finite deterministic terrain and dry anchors (32.37635ms)
+✔ central city allocates no chunks; roaming loads a bounded neighborhood and releases on return (2568.3668ms)
+✔ rendered near-floor triangles equal physical height including origin rebasing (1343.747661ms)
+✔ old ocean plane is not redrawn by new sea surface; inland water has actual geometry (437.20462ms)
+✔ actual retained city mesh joins new physical landscape at arbitrary coast and ridge points (6021.040982ms)
+✔ woodland reserve uses dense botanical LOD and textured terrain, never toy cone trees (795.676152ms)
+✔ regional procedural PBR textures have correct UVs, color spaces, channels, tiers and release (98.843863ms)
+✔ continental ground and botanical soft-shadow flags are tier-bounded (460.537084ms)
+✔ accepted RAF token shares one regular chunk budget and manual walking crosses a chunk seam (1520.969431ms)
+✔ split preparation/RAF updates keep synchronous current tile but spend at most one Low regular load (2063.963145ms)
+✔ high-altitude coarse horizon covers 4.2km without adding physical tiles or frame budget (292.53076ms)
+{"survey":{"length":28633.50873794389,"sections":3582,"chunks":60,"maxGrade":0.07620875742034251,"maxCut":0.7230347694046415,"dryChecks":17910,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0},"hamletPreserved":4,"terminal":{"x":20000,"z":19975,"d":28633.50873794389,"dx":0,"dz":1,"natural":73.12468039713364,"y":73.74468039713365,"left":{"x":20004,"z":19975,"y":73.74468039713365},"right":{"x":19996,"z":19975,"y":73.74468039713365}}}
+{"streamedRoad":{"checked":540,"minClearance":0.4939861177076992,"maxError":0.000003858219571384325,"maxActive":8,"maxTriangles":3368,"built":60,"removed":56}}
+{"actualDrive":{"reverse":false,"metres":28640.524373895587,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":20000.000012920955,"z":19971.2365323266}}}
+{"actualDrive":{"reverse":true,"metres":28640.524370375726,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":903.7750588765575,"z":-1160.5361839567238}}}
+✔ deterministic full dry corridor joins actual existing town and preserves the hamlet (19.396748ms)
+✔ streamed actual road meshes stay aligned with physical terrain across all 60 chunks (10066.178443ms)
+✔ entire 28.6km route actually traversed by existing manual car controller in both directions (3545.188513ms)
+desert samples 29241 mesa peak 84.9959763576393 corridor relief 1.330306489064455
+canyon floor probes 756 worst render/physics error 0.000006582456535397796
+✔ local desert relief protects all courtyard and both approach axes; actual real profile has high varied mesas (106.387155ms)
+✔ real terrain mesh and collision floor agree at canyon walls and hamlet entry (682.067115ms)
+✔ local stone maps deterministic, nonconstant and quality-bounded; metre UVs valid (227.79568ms)
+✔ ground cover is instanced, low bounded, outside protected centre axes and real terrain (92.424822ms)
+✔ correct source aspect and contain fitting (1.322052ms)
+✔ nearby motion is just a button: no decoder until a new explicit Play, one at a time (3.799394ms)
+✔ blocked mobile playback preserves original still and allows explicit retry (1.271575ms)
+✔ landing player loads only on user click and releases on close (14.567353ms)
+✔ candidate discovery writes once; mobile playing event can update a rotated screen without loadeddata (1.040657ms)
+✔ poster tap, play-stop-play race, native finish and late data leave the correct live request in control (8.839955ms)
+✔ trusted-gesture-shaped DOM click attaches native video before source and play; release removes it (4.557666ms)
+✔ flight remains inside the map and height range (23.430775ms)
+✔ landing requires proximity to the Food pad (0.297458ms)
+✔ velocity eases toward input and settles after input stops (0.644611ms)
+✔ all six creative destinations are distinct, reachable and inside the bounds (3.87063ms)
+✔ camera cycles and sweep resolves finite poses (0.488636ms)
+✔ boost increases travel while boundaries remain safe (1.993403ms)
+✔ metro ride interpolates station to station and exposes seven distinct NPC roles (1.901755ms)
+✔ progress persists, stamps are unique and rewards unlock at thresholds (4.456994ms)
+✔ ring race times gates in order and saves a new best (1.467811ms)
+✔ photos, delivery, dance and secrets perform deterministic updates (0.965294ms)
+✔ mission scoring uses reviewed unique real project IDs; no invented correctness (1.142671ms)
+✔ ride is only allowed on district land or connected road; zone cinematic finite (8.523229ms)
+✔ unrestricted heading rotation completes full circles both ways (4.038594ms)
+✔ heading-relative forward and reverse return to the starting point (1.056872ms)
+✔ camera remains behind yaw, orbit can see rear, and obstacle collision clips camera and motion (1.248661ms)
+✔ adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact (0.419341ms)
+✔ automatic travel arrives within five seconds and clears elevated obstacles (0.206891ms)
+✔ traffic follows actual lane paths, elevated downtown and braking rules (2269.916323ms)
+✔ train centre, gauge elevation and full carriage clearance follow their actual track (17.47994ms)
+✔ reserved traffic footprints never interpenetrate at shared junctions (78.564083ms)
+ℹ tests 78
+ℹ suites 0
+ℹ pass 78
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41627.464929
