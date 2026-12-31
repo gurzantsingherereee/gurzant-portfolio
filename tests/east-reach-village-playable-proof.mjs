@@ -73,7 +73,9 @@ try{
  // Move east/west along the road or verge to the real market entrance, then
  // south along its surveyed public footway. Actual UI heading and state only.
  for(let tries=0;tries<20;tries++){const p=state(),dx=76368-p.x;if(Math.abs(dx)<1.2)break;turn(dx>0?90:270);down('w');for(let j=0;j<Math.min(16,Math.max(1,Math.round(Math.abs(dx)/.36)));j++)step(130);up('w');for(let j=0;j<7;j++)step(130);}
- turn(180);down('w');for(let i=0;i<115&&state().z<-22970;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);const market=state();assert(Math.hypot(market.x-76368,market.z+22968)<4.2,JSON.stringify({walkStart,market}));
+ // The real 1.7 m/s walking controller needs more than 115 × 130 ms to
+ // traverse this 30 m approach; preserve exact stop coordinate and assertion.
+ turn(180);down('w');for(let i=0;i<180&&state().z<-22970;i++)step(130);up('w');for(let i=0;i<8;i++)step(130);const market=state();assert(Math.hypot(market.x-76368,market.z+22968)<4.2,JSON.stringify({walkStart,market}));
  assert(!q('[data-interact]').hidden);assert(/market/i.test(q('[data-context-label]').textContent));down('e');step(130);up('e');for(let i=0;i<4;i++)step(130);assert(!q('[data-dialog]').hidden&&/East Reach weekly market/.test(q('[data-dialog]').textContent));down('Escape');step(130);up('Escape');
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
  console.log(JSON.stringify({status:'actual public East Reach village entry / road / market interaction PASS',test:'CPU renderer double only, no physical hardware FPS claim',arrived,before,driven,walkStart,market,reset:true,exit:true}));
