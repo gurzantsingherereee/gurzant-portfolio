@@ -7,7 +7,7 @@ import towerUrl from './infill/east-bank-towers.glb.bin?url';
 import EAST_BANK_TOWERS from './infill/east-bank-tower-bounds.json';
 import {INFILL_MODELS} from './infill-layout.js';
 import {createInfillProxyGeometry,createInfillProxyMaterial,INFILL_PROXY_ATLAS_BYTES,INFILL_PROXY_GPU_MIP_BYTES,INFILL_PROXY_FALLBACK_BYTES,INFILL_PROXY_FALLBACK_GPU_MIP_BYTES} from './infill-proxy.js';
-import {loadCedarRealAsset,createCedarPhotoKit} from './cedar-real-style.js';
+import {cedarPhotoAssetPool,createCedarPhotoKit} from './cedar-real-style.js';
 import {createFacadeMaterialKit} from './facade-materials.js';
 import {createOriginalInfillAssetPool} from './infill-asset-pool.js';
 import {CITY_CHUNK_METRES,STREAM_BUDGETS,streamBudget,altitudeDetail} from './streaming-policy.js';
@@ -62,7 +62,7 @@ async function loadTowerAsset(){
 }
 const originalInfillAssetPool=createOriginalInfillAssetPool(()=>fetchGLB([infillGzip,infillUrl]).then(data=>new GLTFLoader().parseAsync(data,'')));
 export const originalInfillPoolStats=()=>originalInfillAssetPool.stats();
-export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,loadCedarReal=null,originalAssetPool=originalInfillAssetPool,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null,registerDetailedBatch=null}={}){
+export function createCityInfill(scene,placements,lite,{load=null,loadTower=null,loadCedarReal=null,originalAssetPool=originalInfillAssetPool,cedarAssetPool=cedarPhotoAssetPool,cellSize=INFILL_BUCKET_METRES,deferKits=false,selectionPolicy=null,registerDetailedBatch=null}={}){
  const root=new T.Group();root.name='original-citywide-infill';scene.add(root);
  let closed=false,tier=lite?'low':'high',lastCamera=null,lastContext={},lastSelection=null;
  const facadeKits=new Map(),sources=new Map(),leases=new Map(),loading=new Map(),failed=new Set(),batches=[],proxies=[],slot=new Map(),grid=buildInfillBuckets(placements,cellSize),{buckets,placementMatrices}=grid;
@@ -95,14 +95,14 @@ export function createCityInfill(scene,placements,lite,{load=null,loadTower=null
  function requestKit(kit){
   if(closed||failed.has(kit))return Promise.resolve(false);if(sources.has(kit))return Promise.resolve(true);if(loading.has(kit))return loading.get(kit);
   stat.requestedKits.push(kit);Object.assign(root.userData,stat);
-  // Original kit only: the two live Capital render streams share the raw
-  // decoded asset; injected loaders, tower and photo kits keep old ownership.
-  const lease=kit==='original-infill'&&!load?originalAssetPool.acquire():null;if(lease)leases.set(kit,lease);
-  const promise=Promise.resolve().then(()=>lease?lease.ready:kit==='cedar-real'?(loadCedarReal?loadCedarReal():loadCedarRealAsset()):kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):load()).then(asset=>{
+  // Original and photographic kits have distinct shared raw source leases.
+  // Explicitly injected loaders and the separate tower kit keep old ownership.
+  const lease=kit==='original-infill'&&!load?originalAssetPool.acquire():kit==='cedar-real'&&!loadCedarReal?cedarAssetPool.acquire():null;if(lease)leases.set(kit,lease);
+  const promise=Promise.resolve().then(()=>lease?lease.ready:kit==='cedar-real'?loadCedarReal():kit==='east-bank-towers'?(loadTower?loadTower():loadTowerAsset()):load()).then(asset=>{
    const source=asset?.scene||asset;if(closed){if(!lease)disposeSource(source);return false}if(!source)throw Error('Original infill lease closed before mount');
    let facadeKit=null;const created=[];
    try{
-    facadeKit=kit==='cedar-real'?createCedarPhotoKit(source,tier):createFacadeMaterialKit({tier,ownsOriginalMaps:!lease});if(kit!=='cedar-real')facadeKit.apply(source);facadeKits.set(kit,facadeKit);source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert();
+    facadeKit=kit==='cedar-real'?createCedarPhotoKit(source,tier,{ownsOriginalMaps:!lease}):createFacadeMaterialKit({tier,ownsOriginalMaps:!lease});if(kit!=='cedar-real')facadeKit.apply(source);facadeKits.set(kit,facadeKit);source.updateMatrixWorld(true);const inv=source.matrixWorld.clone().invert();
     for(const v of slot.values())if(v.kit===kit&&(!source.getObjectByName(v.name)||!CITY_INFILL_MODELS[v.name]))throw Error('Missing original facade '+v.name);
     for(const {name,kit:assetKit,indices} of slot.values()){if(assetKit!==kit)continue;source.getObjectByName(name).traverse(node=>{if(!node.isMesh)return;const relative=inv.clone().multiply(node.matrixWorld),mesh=new T.InstancedMesh(node.geometry,node.material,indices.length);mesh.name='infill-'+name;mesh.castShadow=tier!=='low';mesh.receiveShadow=true;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);const matrices=indices.map(i=>placementMatrices[i].clone().multiply(relative)),triangles=(node.geometry.index?.count??node.geometry.attributes.position.count)/3;
      mesh.count=0;mesh.visible=false;mesh.userData.allPlacementIndices=indices;mesh.userData.placementIndices=[];mesh.userData.assetKit=kit;created.push({mesh,triangles,indices,matrices});});}
