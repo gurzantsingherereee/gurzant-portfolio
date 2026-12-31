@@ -120,11 +120,15 @@ export function buildScene(renderer,textures,logo,lite,{deferHDR=false,laneCache
  }
  // The horizon shares actual scene fog colour, rather than a visibly different
  // grey sky strip. Low never samples a HDR texture; one compact cloud map.
- c=mix(c,haze,weather*.52);c=mix(haze,c,smoothstep(-.025,.075,d.y));
+ c=mix(c,haze,weather*.52);
+ float airHorizonVisibility=smoothstep(-.025,.075,d.y);
  float stars=0.;if(detail>1.5&&night>.5&&d.y>.1)stars=step(.997,hash(floor(d.xz/(.04+d.y)*330.)));c+=stars*night*(1.-weather)*smoothstep(.1,.8,d.y)*.3;
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+ // Standard meshes blend fog after tone mapping/colour conversion. Match
+ // only the existing horizon band; high sky, clouds, HDR and sun stay intact.
+ if(airHorizonVisibility<1.)gl_FragColor.rgb=mix(linearToOutputTexel(vec4(haze,1.)).rgb,gl_FragColor.rgb,airHorizonVisibility);
  }`}));
  scene.add(sky);
  const hemi=new T.HemisphereLight('#f2e5df','#2a6876',1.55),key=new T.DirectionalLight('#ffd0a0',3.2);scene.add(hemi,key,key.target);
