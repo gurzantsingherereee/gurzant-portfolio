@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {NORTH_REACH_BOUNDS,northReachSide,inNorthReach,riverLevel,upperAlong,upperAcross,UPPER_SECTIONS,upperLevelAt,northRiverLevel} from './organic-geography-v3.js';
+import {excludeUpperTributary} from './north-tributary-water.js';
 export const NORTH_WATER_Y=Math.fround(riverLevel(-420)-.012);
 const SIZE=12,EPS=1e-7,CLIP_SECTIONS=[...UPPER_SECTIONS,[76,1]];
 const key=(u,v)=>u+':'+v;
@@ -45,7 +46,7 @@ export function createNorthRenderedWater(ground,{partition=false}={}){
   if(poly.length<3)continue;
   const S=v=>upperAlong(v[0],v[2]),W=v=>upperAcross(v[0],v[2]);
   const lower=clipped(clipped(poly,v=>14-S(v)),v=>NORTH_WATER_Y-v[1]);
-  for(let k=1;k+1<lower.length;k++)emit(lower[0],lower[k],lower[k+1]);
+  for(const piece of excludeUpperTributary(lower))for(let k=1;k+1<piece.length;k++)emit(piece[0],piece[k],piece[k+1]);
   for(let j=3;j<CLIP_SECTIONS.length;j++){
    const [s0,w0]=CLIP_SECTIONS[j-1],[s1,w1]=CLIP_SECTIONS[j],width=v=>6+w0+(w1-w0)*(S(v)-s0)/(s1-s0);
    let q=poly;

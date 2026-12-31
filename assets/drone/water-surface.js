@@ -40,7 +40,7 @@ void main(){
  // than the open coast. Keep the exact inexpensive Low fallback unchanged.
  if(detail>.5&&p.y>.02){slope*=.39+rain*.25;elevation*=.48;}
  slope*=1.+rain*.36;vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
- // Genuine sloped water: only in the surveyed upper cascade. Recover the
+ // Genuine sloped water: only in the surveyed upper cascade or tributary. Recover the
  // geometric normal from world position derivatives, then add wave slope.
  // Flow is downstream (negative longitudinal coordinate). No extra draw.
  vec2 cap=p.xz-vec2(550.,-537.);
@@ -50,6 +50,13 @@ void main(){
   vec3 gN=normalize(cross(dpdx,dpdy));
   if(gN.y<0.)gN=-gN;
   if(gN.y<.95&&gN.y>.25){slope+=-gN.xz/max(.25,gN.y);n=normalize(vec3(-slope.x,1.,-slope.y));cascade=1.;}
+ }
+ // The separate spring is flat; only its genuine graded downstream mesh
+ // receives current-oriented shading. Keep the existing directional normal hook.
+ float rapid=0.;
+ if(p.x>289.95&&p.x<410.05&&p.z>-492.&&p.z< -438.&&p.y>-.08&&p.y<25.55){
+  vec3 gN=normalize(cross(dpdx,dpdy));if(gN.y<0.)gN=-gN;
+  if(gN.y<.993&&gN.y>.25){slope+=-gN.xz/max(.25,gN.y);n=normalize(vec3(-slope.x,1.,-slope.y));rapid=smoothstep(.007,.09,1.-gN.y);}
  }
  vec3 view=normalize(cameraPosition-p);
  // Schlick dielectric Fresnel: 2% reflectance face-on, approaching full sky
@@ -109,6 +116,13 @@ void main(){
   float foam=smoothstep(.28,.86,streak*.73+lace*.27);
   float toe=1.-smoothstep(14.05,16.0,capS);
   col=mix(col,vec3(.86,.94,.92),(.40+.35*foam+.16*toe)*(1.-night*.65)*(1.-.35*smoothstep(.6,2.0,pixel)));
+ }
+ if(rapid>.01){
+  float drift=p.x-time*3.2;
+  float streak=waterNoise(vec2(p.z*.98,drift*.54));
+  float lace=waterNoise(vec2(p.z*2.9+streak*.7,drift*1.25));
+  float foam=smoothstep(.37,.87,streak*.72+lace*.28);
+  col=mix(col,vec3(.86,.94,.92),rapid*(.12+.47*foam)*(1.-night*.6)*(1.-.45*smoothstep(.5,1.8,pixel)));
  }
  float dist=length(cameraPosition-p);col=mix(col,haze,smoothstep(105.,800.-weather*370.,dist));
  gl_FragColor=vec4(col,1.);

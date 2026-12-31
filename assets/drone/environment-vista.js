@@ -36,6 +36,7 @@ const ridges=[
  [446,-55,102,120,74],[-39,-475,142,134,90],[93,-557,137,162,136],[185,-710,130,125,96],
  [455,-520,155,120,124],[608,-564,143,152,146],[747,-463,153,108,110]
 ];
+import {tributaryDistance} from './planning/north-tributary-geography.js';
 export function vistaElevation(profile,x,z){
  // The city remains physically unchanged. No mountain within gameplay region,
  // and no mountain over sea or river. Feather away from water and playable edge.
@@ -49,7 +50,7 @@ export function vistaElevation(profile,x,z){
  // back to the original distant ridge outside. Real terrain is untouched.
  const rb=NORTH_REACH_BOUNDS;
  const reachDistance=Math.hypot(Math.max(rb.minX-55-x,0,x-rb.maxX-59),Math.max(rb.minZ-54-z,0,z-rb.maxZ-53));
- const reachFade=profile.inlet?smooth(reachDistance/85):1;
+ const reachFade=profile.inlet?Math.min(smooth(reachDistance/85),smooth((tributaryDistance(x,z)-16)/22)):1;
  const fade=smooth(distanceFromCity/50)*smooth((dry-3)/24)*reachFade;
  const extended=profile.mountain?ridges.map(v=>v[0]<350&&v[1]<-305?[v[0],v[1]-200,v[2],v[3],v[4]]:v):ridges;
  const broad=Math.pow(extended.reduce((acc,v)=>acc+Math.pow(bump(x,z,...v),5),0),.2);
