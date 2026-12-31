@@ -3,6 +3,7 @@
 import {bazaarPropEnvelope,BAZAAR_PROP_EXTENTS} from './bazaar/layout.js';
 import {createEastReachVillage} from './east-reach-village.js';
 import {createSylvanResidents} from './sylvan-residents.js';
+import {createOrchardRidgeVillage} from './orchard-ridge-village.js';
 const SITE=Object.freeze({id:'sylvan-riverbank-town',name:'Sylvan Riverside',x:-23100,z:-8090});
 export {SITE as SYLVAN_RIVERSIDE};
 const X=[-23160,-23040],Z0=-8020,Z1=-8090,Z2=-8044,H=3.6,W=1.65;
@@ -114,4 +115,8 @@ export function planSylvanRiverside(base,road,{railReserve=()=>false}={}){
  const nearestRoad=p=>{let best;for(const path of paths)for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz),t=clamp(((p.x-a.x)*dx+(p.z-a.z)*dz)/(l*l),0,1),x=a.x+t*dx,z=a.z+t*dz,distance=Math.hypot(x-p.x,z-p.z);if(distance<12&&(!best||distance<best.distance))best={x,z,y:grade(x,z),distance,yaw:Math.atan2(-dx,-dz),lane:{road:{kind:'local'}},road:SITE.id};}return best||null;};
  return {profile,paths,mapPaths:paths,parts,homes,props,solids,walkerPaths,footways,archProps,market,grade,sample,nearestRoad,residentRailReserve:railReserve,developmentNear:near,zoneAt:(x,z)=>near(x,z)?SITE:null,localRoadNear:(x,z,r=0)=>!!sample(x,z)||!!(r&&nearestRoad({x,z})?.distance<r+H),stats:{homes:homes.length,shops:homes.filter(h=>h.kind==='shop').length,connections:2,innerJunctions:2,roadLength:380,dryChecks,maxCut,frontProps:archProps.length,trees:props.filter(p=>p.kind==='tree').length,lamps:props.filter(p=>p.kind==='lamp').length,benches:props.filter(p=>p.kind==='bench').length}};
 }
-export function createSylvanRiverside(scene,{base,road,railReserve,...opts}){return createEastReachVillage(scene,{base,eastReach:road,site:SITE,planFactory:(b,r)=>planSylvanRiverside(b,r,{railReserve}),residentFactory:createSylvanResidents,...opts});}
+export function createSylvanRiverside(scene,{base,road,railReserve,...opts}){
+ const river=createEastReachVillage(scene,{base,eastReach:road,site:SITE,planFactory:(b,r)=>planSylvanRiverside(b,r,{railReserve}),residentFactory:createSylvanResidents,...opts});if(!river)return null;
+ const orchard=createOrchardRidgeVillage(scene,{base:river.profile,road,railReserve,...opts});if(!orchard)return river;river.root.add(orchard.root);
+ const update=(...args)=>{river.update(...args);orchard.update(...args);};return {...river,orchard,profile:orchard.profile,mapPaths:[...river.mapPaths,...orchard.mapPaths],sample:(...args)=>river.sample(...args)||orchard.sample(...args),nearestRoad:p=>river.nearestRoad(p)||orchard.nearestRoad(p),developmentNear:(...args)=>river.developmentNear(...args)||orchard.developmentNear(...args),localRoadNear:(...args)=>river.localRoadNear(...args)||orchard.localRoadNear(...args),zoneAt:(x,z)=>river.zoneAt(x,z)||orchard.zoneAt(x,z),update,prepare:update,setTier:t=>{river.setTier(t);orchard.setTier(t);},nearObstacles:(...args)=>[...river.nearObstacles(...args),...orchard.nearObstacles(...args)],nearestResident:p=>river.nearestResident(p)||orchard.nearestResident(p),interactionAt:(...args)=>river.interactionAt(...args)||orchard.interactionAt(...args),get ready(){return orchard.stats.loaded?orchard.ready:river.ready;},dispose(){orchard.dispose();river.dispose();}};
+}
