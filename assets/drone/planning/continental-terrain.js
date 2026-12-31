@@ -42,9 +42,26 @@ function macroSample(x,z,geography){
  const lake=finite(g.lakeShoreDistance,1e6),lakeNear=lake<=river&&lake<=coast&&g.waterKind!=='ocean',riverNear=river<coast&&river<lake&&g.waterKind!=='ocean',ocean=!riverNear&&!lakeNear;
  const elevation=relief(x,z)+(g.biome==='desert'?desertMesaHeight(x,z):0),nearestLake=lakeNear?CONTINENT_LAKES.reduce((a,b)=>Math.hypot((x-a.x)/a.rx,(z-a.z)/a.rz)<Math.hypot((x-b.x)/b.rx,(z-b.z)/b.rz)?a:b):null,level=ocean?SEA:Math.max(SEA,(nearestLake?relief(nearestLake.x,nearestLake.z):elevation)*.66-4),shoreWidth=ocean?3600:1400;
  const bed=ocean?1.6+64*smooth(-distance/13000):.5+9*smooth(-distance/900);
- const height=distance<0?level-bed:mix(level+.045,elevation,smooth(distance/shoreWidth));
+ let height=distance<0?level-bed:mix(level+.045,elevation,smooth(distance/shoreWidth)),surfaceLevel=level;
+ // Reauthored ocean bay only. Keep existing road/rail relief exact outside
+ // the surveyed narrow bank. Downstream macro river mouths (not the built
+ // Sylvan rail crossing in the north) taper naturally to the new sea level.
+ if(g.capitalBayBank&&!g.capitalBay){
+  const old=macroSample(x,z,continentGeography);
+  if(old.kind==='sea'||old.kind==='lake')return old;
+  const isEstuary=g.bayShore<8000&&g.riverShoreDistance<1400&&g.riverShoreDistance<g.lakeShoreDistance,
+   fall=isEstuary?(SEA-old.level)*(1-smooth(g.bayShore/8000)):0;
+  if(old.kind==='river'){
+   if(!isEstuary)return old;
+   return {...old,level:old.level+fall,height:old.height+fall,estuary:true};
+  }
+  const bankWidth=180+820*smooth((Math.max(Math.abs(x),Math.abs(z))-6000)/40000),edge=smooth(g.bayShore/bankWidth),
+   bankShift=fall*smooth(1-Math.max(0,g.riverShoreDistance)/1400);
+  surfaceLevel=Math.min(level,old.level+bankShift);
+  height=Math.max(surfaceLevel+.045,mix(SEA+.045,old.height+bankShift,edge));
+ }
  const biome=g.biome||'grassland';
- return {height,level,distance,kind:g.waterKind==='ocean'?'sea':g.waterKind||null,biome,color:g.color,regionName:g.regionName,regionId:g.regionId,agricultural:g.agricultural};
+ return {height,level:surfaceLevel,distance,kind:g.waterKind==='ocean'?'sea':g.waterKind||null,biome,color:g.color,regionName:g.regionName,regionId:g.regionId,agricultural:g.agricultural};
 }
 function triangleBlend(a,b,c,d,u,v){return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
 function capCoord(x,z){return [clamp(x,-CAPITAL_TERRAIN_EDGE,CAPITAL_TERRAIN_EDGE),clamp(z,-CAPITAL_TERRAIN_EDGE,CAPITAL_TERRAIN_EDGE)];}
