@@ -37,3 +37,15 @@ test('wheel and two-finger pinch drive same geographic viewport, drag pans and e
 });
 
 test('physical capital shore water comes from sampled world terrain, not separate coarse atlas; one shape persists across zoom',()=>{const sample=(x,z)=>({distance:x+z*.25-5});const sampled=physicalTerrainWetMap(sample,{outer:140,step:70,inner:0,fine:14});assert(sampled.samples>0&&sampled.path.includes('5.00,0.00'));const{m}=fixture({capitalTerrainSample:sample});const wet=m.svg.querySelector('[data-map-sampled-water]'),path=wet.getAttribute('d');assert(path.length>0);m.update({x:0,z:0,yaw:0},null,true);m.locate();assert.equal(m.svg.querySelector('[data-map-sampled-water]'),wet);assert.equal(wet.getAttribute('d'),path);m.fit();assert.equal(wet.getAttribute('d'),path);m.dispose();});
+test('future corridors are opt-in visible only at overview, while built paths and markers remain physically sourced',()=>{
+ const road={points:[[-100000,0],[100000,0]]},rail={points:[[-100000,20000],[100000,20000]]};
+ const{m}=fixture({plannedRoads:[road],plannedRails:[rail],localRoads:[[{x:15,z:15},{x:20,z:20}]]});
+ const layer=m.svg.querySelector('[data-map-planned-corridors]'),geom=layer.children[0].getAttribute('points');
+ assert.equal(layer.children.length,2);assert.equal(m.futureVisible,false);
+ m.update({x:0,z:0,yaw:0},null,true);assert.equal(layer.getAttribute('display'),'none');
+ m.setFutureVisible(true);assert.equal(layer.getAttribute('display'),'inline');assert.equal(layer.children[0].getAttribute('points'),geom);
+ assert.equal(m.svg.querySelectorAll('[data-map-physical-road]').length,1);
+ m.locate();assert.equal(layer.getAttribute('display'),'none');assert.equal(m.futureVisible,true);
+ m.fit();assert.equal(layer.getAttribute('display'),'inline');m.update({x:0,z:0,yaw:0},null,false);assert.equal(layer.getAttribute('display'),'none');
+ m.update({x:0,z:0,yaw:0},null,true);m.setFutureVisible(false);assert.equal(layer.getAttribute('display'),'none');m.dispose();
+});
