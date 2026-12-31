@@ -1,0 +1,13 @@
+[1231/235151.498454:ERROR:address_tracker_linux.cc(216)] Could not create NETLINK socket: Operation not permitted (1)
+
+DevTools listening on ws://127.0.0.1:44135/devtools/browser/32a975c4-d9c7-418d-b1f8-f6a56188581f
+[1231/235151.557533:WARNING:sandbox_linux.cc(430)] InitializeSandbox() called with multiple threads in process gpu-process.
+[1231/235151.565891:WARNING:viz_main_impl.cc(85)] VizNullHypothesis is disabled (not a warning)
+[1231/235151.932294:ERROR:gl_utils.cc(426)] [.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1231/235151.983149:ERROR:gl_utils.cc(426)] [.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1231/235152.011303:ERROR:gl_utils.cc(426)] [.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+[1231/235152.032938:ERROR:gl_utils.cc(426)] [.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+[1231/235152.256253:INFO:CONSOLE(0)] "[.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:43407/index.html (0)
+[1231/235152.256322:INFO:CONSOLE(0)] "[.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:43407/index.html (0)
+[1231/235152.256328:INFO:CONSOLE(0)] "[.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels", source: http://127.0.0.1:43407/index.html (0)
+[1231/235152.256333:INFO:CONSOLE(0)] "[.WebGL-0xd54000cce00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)", source: http://127.0.0.1:43407/index.html (0)
