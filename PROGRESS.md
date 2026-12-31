@@ -1007,3 +1007,36 @@ cd0dd406d4af550b6ddc999f070a4eaa98ad1daf5d0078bbafbf5a422c7383b5  /atlas/index.h
 2a93d3e102436abd3259e35aaee8e0d0c691ccf9fae20af726bddd2b08d7ec15  /atlas/manifest.json
 bd5dcaadb9136c0948f6113400e6808706eda42bf39e7fbafd375c9201871b1e  /atlas/viewer-bd5dcaadb913.js
 ```
+
+
+## 2027-01-01 — Sunset Harbour Town Phase B1 (verified review)
+
+- Extends the existing physical Sunset Cargo Harbour on its actual dry surveyed 1300 × 250 m land terrace; no coastline, existing capital, portfolio, rail or airport geometry change. 2.160 km of connected public streets plus 198 m of local yard access, three actual ties to the existing harbour road, 13 local road runs and 70 footway runs, 46 varied original detailed mixed-use buildings across ten families, two machine/freight workshops, eight lorries, 41 trees, covered road passenger terminal with two marked bus bays and sheltered canteen. No new Places teleport, national highway, rail service, scheduled bus service or working factory interior is claimed.
+- Actual separate mesh/physical proof: 43,472 dry/solid checks, 24,444 mesh vertex checks, max road grade 3.7%, min terrain clearance 0.075 m. 46 original GLB placements and 943 transformed mesh parts; 342 actual mesh rays max sampler error 1.41 μm, 41 trees clear, 1194 route obstacle checks, pooled models unload. Physical car 1.875584 km across all three existing/new ties in 15,362 motion frames, zero collisions; actual walk 76.292 m in 563 frames. Low isolated district 118 draws/68,788 triangles; High 184 draws/126,706 triangles, no hardware FPS claim.
+- Both complete actual public desktop/mobile-emulated controller fixtures PASS, using only ordinary inputs from existing Sunset Surf survey stop in same world; high approach y1478.4 m → controlled alignment y46/46.2 → actual landing y13.6 on original harbour road rays13.38955/13.39996. Actual car crosses old-to-new tie in 155/163 frames, max lateral 0.410/2.313 m, mesh rays17.31290/17.29645 on car y17.4; real pedestrian around the parked vehicle then public E/TAP canteen dialog, sidewalk ray16.81804/16.81576 vs walk y16.8, 46 actual loaded buildings. Retained original berth ray3.56, moving hoist and both freighters; Reset unload, Exit passed. CPU renderer double with actual Three geometry, no physical-device FPS or native production pixel comparison claim. Existing Rapier deprecation notice only.
+- Actual combined map desktop controller PASS: 214 physical road runs (retained201 +13), 22 highways, 7 railway +1 metro run, 29 stations, 3 accepted airports/runways, intact physical Capital sea (5233 samples), 5 original port decks, 6 original Astra peak contours. Country overview intentionally clusters town/harbour dots at national scale, both real markers are distinct at nearby zoom. Menu, zoom/pan/slider, locate, nearby, follow, reopen, fit, Exit passed. Mobile actual local map passed. Actual three scene registry export byte-identical SHA256 7c1b7a99638954c0f78e9fcdf1eba34c67dc76e8ced3c5e1e594a7debf1d514d. Hosted single-country atlas retains all prior118 place records, 201 roads and 278 walks, adds five surveyed built locations, 13 roads and 70 pedestrian paths (123 places/214 roads/348 walks); exact prior rail, coast/island/runway/deck and mountain contour geometry retained. Same-origin loader, search, select, fit, zoom tests PASS. 41 planned corridors remain separate. Offline SHA256 34e9121294b5fdd644d4786cc9c1c9672a62932859cd6660a3567050522246c9, body d37ddd63fb4d99b70388943048262272e86639e14017c67479e7e28ed29623a6, compressed 1,482,793 bytes in 5 chunks.
+- Exact review source f965635ab28fa559697163ec59c8a2e61f656a3d tree 1ab74d7da24d14ea0043c108a7694892d436db61 based on latest camera/peak production parent ac6df417267b78e10d5efd607b9089a0685261e1, personal branch air/sunset-town-b1-qa-20261231. Full unit and regression glob passed 650/650, zero failures/skipped/cancelled/todo, 458.052 s, log SHA256 beaccd5500fe7c2de90d765d36c4a1f9c5c512b434559cfd4455009435d3c1e0. Vite build exit0 in 34.15 s, existing large bundle notice/npx version notice; build log SHA256 767a396576c8cafe6821bd9ef7aead3b9c2e5655d9acf89f69fdf95d2f2a23e6. world-DsErWZBk.js 3,852,050 B; public/atlas and dist/atlas byte-identical. Original normal portfolio source unchanged. No reviewer deployment.
+
+### Expected served build SHA256
+
+```text
+ed32ade77a6977e2d8759a0c9efcbb1f909ef26e8f4a66bfdc058ad86b89d8be  /index.html
+2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b  /work/index.html
+3f01c7d49004fc3d47fb2181a1a0859116c6a7c7aafe1d4caa1533419ddaa6d2  /assets/home-Bn1bHQyn.js
+95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941  /assets/site-E8qC3wMo.js
+b10c87c2ca3dfbde3f70bc88c0cc5a2066e045f8bafdd2252ca1aa8b0b0f0560  /assets/world-DsErWZBk.js
+3faf610b1cf474a663b28b0d60d33a48b7a6ae8ac0edb19d197f386e27e00633  /atlas/atlas-body-d37ddd63fb4d-00.bin
+2056433d3b61bc582e5e07b8276f9a6850ebc175d9220b9af7c9aa7a96cf8290  /atlas/atlas-body-d37ddd63fb4d-01.bin
+22566eb6d5a8689e553fa6ab0b348f5f48312dbb4c3658fd5b178d3dee644e9a  /atlas/atlas-body-d37ddd63fb4d-02.bin
+71a991ad76eff4bf482e08004e04f421ef0ea15f4c6bec2045c14354b8befe6e  /atlas/atlas-body-d37ddd63fb4d-03.bin
+b5a11ef02bcd9bfaec6841cbeef9b56511f1c20b6f5a32c371300df4d3c423b2  /atlas/atlas-body-d37ddd63fb4d-04.bin
+3eefcec8f6fe9c0ad81cfc87d46a4178e031296b308c0b43d98e28588595ae40  /atlas/boot-3eefcec8f6fe.js
+4edcb628536886e2f6271f17a8ac1c425542385f5b41ca1ba281fd3f82c980ed  /atlas/index.html
+d05e265072c7ca43ffa61f3b27e405eedebfba118b26bd210089132767ae4a3a  /atlas/manifest.json
+2f59551ca51bbf72829226c0d626f57b07b08c6a045c45ca8db999cc306afeaf  /atlas/viewer-2f59551ca51b.js
+68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329  /assets/world-DHQO2D-F.css
+228d3d6a40a5e8cc24afbf105c0e3ac4ec7749878118706f1b0d135555c92821  /assets/drone-engine-CXSrNrJL.js
+8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d  /assets/work-Bu-rkOSn.js
+94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6  /assets/atlas-capital-region-kstlgPjT.webp
+b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f  /assets/atlas-relief-0geZ1azh.webp
+```
