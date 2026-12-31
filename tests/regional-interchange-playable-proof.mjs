@@ -52,10 +52,8 @@ try{
  if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<15;i++)step(130);
  assert.equal(overlay.dataset.playerPhase,'flying');
  const access=state();console.log('Actual interchange Places arrival over old Mountain platform mouth',access);assert(Math.hypot(access.x+153.254702,access.z+1183.35)<1.1);
- const rail=rendererStats.scene.getObjectByName('AIR Mountain Overlook – North Quarter physical interchange railway');assert(rail,'actual assembled fourth rail service');
- const slab=rail.children.find(o=>o.name==='Actual two-track elevated bed');assert(slab);
- const MIN=slab.position.x-slab.scale.x/2,MAX=slab.position.x+slab.scale.x/2,Z=slab.position.z,Y=slab.position.y+.32+.91;
- click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<15;i++)step(130);assert.equal(state().rideMode,'walk');
+ const rail=rendererStats.scene.getObjectByName('AIR North Quarter – Mountain Overlook – Sylvan through railway');assert(rail,'actual assembled fourth rail service');
+ const survey=rail.userData.railSurvey,west=survey.stations[1],east=survey.stations[0],Y=east.y; click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<15;i++)step(130);assert.equal(state().rideMode,'walk');
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk');assert(avatar());
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
  const held=new Set(),set=(k,v)=>{if(v&&!held.has(k)){down(k);held.add(k)}else if(!v&&held.has(k)){up(k);held.delete(k)}};
@@ -76,23 +74,18 @@ try{
   const a=controls[i-1],c=controls[i],b=controls[i+1],da=Math.hypot(a.x-c.x,a.z-c.z),db=Math.hypot(b.x-c.x,b.z-c.z),r=Math.min(4,da*.38,db*.38),p={x:c.x+(a.x-c.x)*r/da,z:c.z+(a.z-c.z)*r/da},q={x:c.x+(b.x-c.x)*r/db,z:c.z+(b.z-c.z)*r/db};
   for(let k=0;k<=8;k++){const t=k/8,u=1-t;out.push({x:u*u*p.x+2*u*t*c.x+t*t*q.x,z:u*u*p.z+2*u*t*c.z+t*t*q.z})}
  }out.push(controls.at(-1));return out}
- const mouth={x:-153.25470185158184,z:-1183.35},mountainOld={x:mouth.x,z:-1166},west={x:MIN+12,z:Z},east={x:MAX-12,z:Z};
- // Verify being on the old platform does not accidentally offer a
- // cross-line ticket. Transfer by real walking input, no injected state.
+ const mouth=west.access,mountainOld={x:mouth.x,z:-1166};
  walkControls([mouth,mountainOld],'Walked onto original Mountain Overlook platform');
  click('[data-menu]');click('[data-metro]');const oldOpts=Array.from(q('[aria-label="Metro destination station"]').options).map(o=>o.value);assert(oldOpts.includes('rail-mountain-foothills'));assert(!oldOpts.includes('rail-north-quarter-interchange'));click('[data-dialog-close]');
- const westPath=rounded([mouth,{x:MIN-20,z:mouth.z},{x:MIN-20,z:Z},{x:MIN-5.2,z:Z}]);
- walkControls([mountainOld,...westPath,west],'Physical Mountain Overlook transfer to new island');
+ const westPath=survey.approaches[1];walkControls([mountainOld,mouth,...westPath.filter((_,i)=>i%2===0),westPath.at(-1),west],'Physical Mountain Overlook transfer to moved island');
  click('[data-menu]');click('[data-metro]');const dest=q('[aria-label="Metro destination station"]');assert(dest,'actual new station boarding dialog');
- assert.deepEqual(Array.from(dest.options).map(o=>o.value),['rail-north-quarter-interchange']);
+ assert.deepEqual(Array.from(dest.options).map(o=>o.value),['rail-north-quarter-interchange','rail-westbound-transfer','rail-north-ridge-road','rail-north-ridge-westbound','rail-west-ridge-market','rail-west-ridge-sylvan-interchange','rail-sylvan-east-approach','rail-sylvan-west-bank']);
  dest.value='rail-north-quarter-interchange';const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();
  if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
  let aboard=0;for(let n=0;n<600;n++){step(130);if(q('[data-train-view=forward]')){aboard++;assert(q('[data-train-arrive]').hidden,'no teleport while aboard')}if(overlay.dataset.playerPhase==='flying')break;}
- assert(aboard>150,'actual scheduled interchange train moved at least 19.5 simulated seconds');assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);
+ assert(aboard*.13>=survey.legTravel[0]-.5,'actual full scheduled physical interchange train moved');assert.equal(overlay.dataset.playerPhase,'flying');for(let i=0;i<8;i++)step(130);
  const arrival=state();console.log('Actual North Quarter interchange train platform exit',arrival);assert.equal(arrival.rideMode,'walk');assert(Math.hypot(arrival.x-east.x,arrival.z-east.z)<.7&&Math.abs(arrival.y-Y)<.40);
- const northStart={x:99.55,z:-1260},eastPath=rounded([northStart,{x:MAX+5.1,z:-1260},{x:MAX+5.1,z:Z}]).reverse();
- if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');
- walkControls([east,...eastPath,{x:120,z:-1260}],'Physical interchange walk to original North Quarter platform');
+ const northStart=east.access,eastPath=survey.approaches[0].slice().reverse();if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');walkControls([east,...eastPath.filter((_,i)=>i%2===0),northStart,{x:120,z:-1260}],'Physical interchange walk to original North Quarter platform');
  click('[data-menu]');click('[data-metro]');const northOpts=Array.from(q('[aria-label="Metro destination station"]').options).map(o=>o.value);assert.deepEqual(northOpts,['rail-east-gardens'],'actual regional service reachable after walking transfer');click('[data-dialog-close]');
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Original Mountain platform → real walking transfer → new train → original North Quarter platform, Reset and Exit PASS (CPU renderer)');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
