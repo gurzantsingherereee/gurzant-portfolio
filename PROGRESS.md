@@ -944,3 +944,33 @@ ac8f4d15880bdeccfab33acba2f5147b9e808bc2d7bfbe162fd0fe4b6b17a26e  /atlas/boot-ac
 93e95120a087d9265da9ee0d295333392d6825f7f7718d90b01b16dbc26c1163  /atlas/manifest.json
 2ca1d8175ab0458e3c58a9ac8ae9c5244e4b1b03f4270e78740eec8ba9cc2436  /atlas/viewer-2ca1d8175ab0.js
 ```
+
+
+## Astra Snow Peak — surveyed physical summit (isolated review, deployment requires root gate)
+- Rebased on exact published Descent parent `c80794c9c4042412b426dd6919d98a14c432f874`, tree `1461139c110474827d2067dd21b49ffd6814d1c7`; runtime source c5e439564de6743690e6a4c51bbee5c2900c9c02/tree c188b1e11ec8f039d0ff1b6a5c904c12a18aea6d before documentation. Original canonical map, portfolio content, existing road/rail/airport grades and ports retained. Local original rocky terrain 1,450m summit at (-11004,-9800), bounded 2,730m radius and R+20m interpolation; canonical terrain conservative upper bound prior 945.8m plus localized uplifts remains below summit. Snowline 1,050m and local snowflakes only close to upper ground (Low180/medium420/High820 points, one lazy draw). Actual route from existing West Ridge shoulder: 4.5×3m physical pedestrian ramp, 11.111% grade; 9,421.405m ascent, ≈10.305km total nominal approach+ascent. 2,731 shared physical samples max uphill23.1066%, cross1.7236%. Not a new road, railway, teleport or disconnected map. Full trail sampled; bounded public motion, not whole hike, verified.
+- Actual desktop/mobile-emulated full game controller 426/416 frames PASS: ramp and off-road walking, separate 76.3069m drone segment with min terrain gap5.513m, upper walking segment attained1450.025m, localized snow, Reset/Exit. All four actual civilian charter plan legs/stats strict exact to original profile+vegetation (Capital/West Ridge durations280.968/297.081s, Capital/East Reach 776.603/789.493s). 4,842 actual survey samples accepted no water/road/rail/airfield/development/solid conflicts. Existing Sunset Port exact coexistence 1,554 samples.
+- Actual Chromium131 ANGLE SwiftShader diagnostic fixture five views 0 GL/shader/page/console errors, distinct white cap and localized flurries; High wide83k/34 draws, Low wide31,174/16 draws, localized not nationwide. Summit High15,740tris/43draws/820flakes, Low8,168/21/180. Local stitching 32 mixed LOD pairs, 3,024 exact boundary position/normal pairs, horizon rectangles zero overlap; non-alpine original geometry exactly 10 meshes/24,240 indices and attributes. Major seam bands corrected; faint Low line and stylized distant rocks remain, not photoreal/AAA. Physical-device FPS unverified.
+- Public desktop/mobile map PASS, same actual one-country runtime 201 roads/22 highways, 8 rail/metro runs, 29 stations, 3 runways. Existing 116 atlas records/body preserved exactly aside from one real 549-point pedestrian path and six contours; added two surveyed places (118 indexed), same-country desktop/mobile registries byte-identical. Actual hosted static bootstrap, offline search/zoom/fit and preserved exact prior geometric paths tested. Offline hash d38522ba3479005484f29cfefb59dc37c9bb2feacfe2ac8f1b83357ab5a4cbb9; body 266ff529d033d88de8fa6b84a82f5b26ac2daf3e50d8ee3e7592211876bcb697.
+- Complete deterministic suite 168 files (42 each), 147+179+143+174=643/643 pass (294.358s). Added one test-only exact terrain parity after batch1; exact final module rerun9/9 passed (3.611s), 644 unique tests total. No runtime change during test-only edit. Zero failures/cancel/skip/todo. Final Vite18.84s build exit0, world /assets/world-Ckurwu5v.js 3823906 bytes SHA 01da8a56cf9dc493ab7e2dfadad606a2eeea6d0b979d47c8c189aab2ce7d6471. Existing Vite chunk warning only plus original dynamic import warning. dist/atlas matches public/atlas exactly. Root handles publication. Review and detailed evidence in ASTRA_PEAK_REVIEW.md.
+
+### Expected served build SHA256
+
+```text
+b46942386289297a9ac8a95848db6cf6aa2af2c0c73a5b78f31cbb086ef4ac98  /index.html
+2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b  /work/index.html
+25188315e657370d37fa09e39b68bb7e87c0550183d9eb486f8c0d0de4d00d8e  /assets/home-DCN7iImg.js
+95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941  /assets/site-E8qC3wMo.js
+01da8a56cf9dc493ab7e2dfadad606a2eeea6d0b979d47c8c189aab2ce7d6471  /assets/world-Ckurwu5v.js
+68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329  /assets/world-DHQO2D-F.css
+0310f796590f4e4def5040385672bdaed4f828cc7b74b1f0e46fbc431a460c53  /assets/drone-engine-DIilPGxK.js
+8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d  /assets/work-Bu-rkOSn.js
+525282fa1a81a39a452192c29acbcd825e36b6c24028e2aa6d23dd3100ad6932  /atlas/atlas-body-266ff529d033-00.bin
+422c6386f36dbbef975e54b8b57d0160e0096427b9aa982ccdae20db1e689aa1  /atlas/atlas-body-266ff529d033-01.bin
+2bd021632242615c4ae3c61f4c41558985575426a68f4e111f1b2316e30b77ea  /atlas/atlas-body-266ff529d033-02.bin
+660d2a10c95623ae355cec65a5f2c95c6e82f2ac64b7da878200f6fac809bad4  /atlas/atlas-body-266ff529d033-03.bin
+597187a40c16044bc3a949d21e704eee884c6f53e8167d32c45a24b5f4286f60  /atlas/atlas-body-266ff529d033-04.bin
+a7268af3cc9a7a375cd6e3714bdfa1a0c5a12d76dfccd8f8743546e8f93c6f49  /atlas/boot-a7268af3cc9a.js
+cd0dd406d4af550b6ddc999f070a4eaa98ad1daf5d0078bbafbf5a422c7383b5  /atlas/index.html
+2a93d3e102436abd3259e35aaee8e0d0c691ccf9fae20af726bddd2b08d7ec15  /atlas/manifest.json
+bd5dcaadb9136c0948f6113400e6808706eda42bf39e7fbafd375c9201871b1e  /atlas/viewer-bd5dcaadb913.js
+```
