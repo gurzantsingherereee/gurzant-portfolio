@@ -21,7 +21,7 @@ const queued=[];globalThis.document=doc;globalThis.window=win;globalThis.request
 const requested=[];globalThis.fetch=async u=>{assert.equal(u.protocol,'file:');const resolved=path.resolve(decodeURIComponent(u.pathname));assert(resolved.startsWith(path.resolve(folder)+path.sep));requested.push(path.basename(resolved));return new Response(fs.readFileSync(resolved))};
 await import(new URL('file://'+path.resolve(folder,manifest.bootFile)));
 for(const f of queued.splice(0))f(16);
-assert.equal(win.__atlasTest.DATA.counts.airports,3);assert.equal(win.__atlasTest.DATA.places.length,105);assert.equal(doc.querySelectorAll('[data-map-world]').length,1);
+assert.equal(win.__atlasTest.DATA.counts.airports,3);assert.equal(win.__atlasTest.DATA.places.length,106);assert.equal(win.__atlasTest.DATA.counts.roads,164);assert(win.__atlasTest.DATA.places.some(p=>p.id==='ridge-green'&&p.status==='built'&&p.x===-17330&&p.z===-7794));assert.equal(doc.querySelectorAll('[data-map-world]').length,1);
 assert.deepEqual(requested.sort(),manifest.chunks.map(c=>c.name).sort());
 doc.querySelector('#zoomIn').click();assert.equal(win.__atlasTest.camera.snapshot().span,win.__atlasTest.camera.maxSpan/2);
 console.log(JSON.stringify({identicalOfflineBody:true,identicalViewerCode:true,offlineHash:manifest.offlineSha256,chunks:manifest.chunks,compressedBytes:manifest.compressedBytes,hostedBootstrap:true,places:win.__atlasTest.DATA.places.length,airports:win.__atlasTest.DATA.counts.airports,scope:'same origin only; external scripts compatible with existing CSP'}));

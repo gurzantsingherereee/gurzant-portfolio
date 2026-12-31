@@ -16,7 +16,7 @@ for(const attr of ['data-map-physical-road','data-physical-rail-run','data-map-p
  assert.deepEqual(vals(svg),vals(old),attr);
 }
 assert.equal(svg.querySelectorAll('[data-map-island-shoreline]').length,3);
-assert.equal(app.DATA.counts.airports,3);assert.equal(app.DATA.counts.stations,29);assert.equal(app.DATA.counts.roads,152);assert.equal(app.DATA.unresolved.length,0);
+assert.equal(app.DATA.counts.airports,3);assert.equal(app.DATA.counts.stations,29);assert.equal(app.DATA.counts.roads,164);assert.equal(app.DATA.counts.highways,22);assert.equal(app.DATA.places.length,106);const rg=app.DATA.places.find(p=>p.id==='ridge-green');assert(rg&&rg.status==='built'&&rg.x===-17330&&rg.z===-7794);assert.equal(app.DATA.unresolved.length,0);
 assert.equal(new Set(app.DATA.places.map(p=>p.id)).size,app.DATA.places.length);assert(app.DATA.places.every(p=>Number.isFinite(p.x+p.z)));
 assert.equal(app.DATA.places.filter(p=>p.category==='airport'&&p.status==='built').length,3);
 assert.equal(app.DATA.places.filter(p=>p.category==='airport'&&p.status==='planned').length,0);
