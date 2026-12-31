@@ -1,0 +1,125 @@
+✔ complete physical approaches synchronize; incomplete heads remain dark, clearance interlocked (3.928204ms)
+✔ moving fleet enters controlled true junction only on matching green, no OBB overlaps (2730.178483ms)
+{
+  lite: true,
+  triangles: 22484,
+  draw: 35,
+  length: 2.030981719493866,
+  width: 0.8081978559494019,
+  height: 1.1698944568634033,
+  contactErrors: [
+    1.1102230246251565e-16,
+    2.220446049250313e-16,
+    1.1102230246251565e-16,
+    2.220446049250313e-16
+  ]
+}
+{
+  lite: false,
+  triangles: 37776,
+  draw: 35,
+  length: 2.0316889882087708,
+  width: 0.8081978559494019,
+  height: 1.1698944568634033,
+  contactErrors: [
+    1.1102230246251565e-16,
+    2.220446049250313e-16,
+    1.1102230246251565e-16,
+    2.220446049250313e-16
+  ]
+}
+✔ original detailed roadster exact engineering-scale rolling gear Low (347.898296ms)
+✔ original detailed roadster exact engineering-scale rolling gear High (133.579951ms)
+✔ mirror camera reflects eye and clips geometry below horizontal surface (6.452175ms)
+✔ only High renders real mirrored target, throttled and state restored; no geometry overlay (8.993873ms)
+✔ failed mirror restores visibility, XR, shadow flags, previous target and render stream; fallback stays active (2.134367ms)
+✔ dry land and graded water do not allocate rectangular reflections; absolute water queries remain correct with floating origin (5.518889ms)
+✔ swimming suspends the old High mirror and immediate dry-camera return recaptures (1.53913ms)
+[{"min":[1.838808439589096,0.9794496978998097,-0.805047318020204],"max":[2.4611916131024945,2.4196111194626013,-0.04241471803655106],"triangles":4392},{"min":[3.2702818438882373,0.9819727916560623,0.07115145958355207],"max":[3.829712734328327,2.3025560852780416,0.8299560677370983],"triangles":4931}]
+✔ two licensed seated passenger skins, car-local clearance, nearest-only budget and disposal (265.330503ms)
+✔ cabin pose follows the exact physical angled train basis even when direction changes, legacy camera remains unchanged (27.92381ms)
+✔ deterministic dry layout, physical road reservation and tier budgets (943.212952ms)
+✔ grassland roadside additions require current tile/tree clearance; no blind placement (1.996458ms)
+Actual GLB + crop low-budget submitted: {"tier":"low","fields":2,"settlements":1,"solid":3,"draws":25,"triangles":6756,"built":1,"village":null,"crops":null,"basin":null,"sandstone":null}
+✔ real original GLB modules load before enabling solids, crop ground samples and cleanup (1222.447809ms)
+✔ asset-load failure never creates invisible solid collisions (6.449807ms)
+{"routes":12,"totalDirectionalMetres":5950.99513086935,"routeProbes":25557,"actualCentreMeshSamples":13306,"maxYDelta":0.0000308929719139428}
+{"movingSamples":18522,"pairChecks":64778,"peak":8,"servicedRoutes":["northern-through-lanes","scenic-connector-circuit","north-quarter-cross-circuit","north-quarter-circuit","east-gardens-circuit","east-gardens-cross-circuit"]}
+✔ real network directional lanes survey three visible fleet sizes and close loops, including both east junctions (102.422438ms)
+✔ runtime cooperative survey, actual moving poses across three playable areas, never overlap traffic, budgets and exit (3413.210341ms)
+{"actualManualImpact":4.546666666666666,"playerDamage":0.22854349951124142,"otherDamage":0.22854349951124142}
+{"stopped":true,"actualMeshes":42,"loadRequests":1}
+✔ real original GLB rendered mesh requests, player stops traffic, physical box fits near model, reset clears (1839.708327ms)
+Old max analytical error: 5.3407664019015035
+✔ retained regional outskirts use actual visible triangles, not absent continental chunks or theoretical elevations (3231.214477ms)
+✔ fallback names actual water first, never conceptual capital downtown outside developed nodes (0.370185ms)
+✔ Goldie keeps original side formation, falls back to a collision-checked narrow shelf and rejects wet or steep alternatives (5.139882ms)
+✔ legacy flat saves migrate without writing on read and preserve each existing field and exact raw backup (10.244512ms)
+✔ sanitize malicious/invalid fields, bound typed collections and respect actual catalogs (0.978338ms)
+✔ corrupt and future records are never overwritten; recover last-good or archived legacy for session-only play (1.981903ms)
+✔ versioned repair preserves exact source rather than silently losing unknown removed IDs (1.748824ms)
+✔ storage unavailable/read-only/no-op/quota and concurrent save all stay honest and non-destructive (1.488083ms)
+✔ extension fields validated strictly; an older reader cannot erase a newer extension or future nested version (1.96611ms)
+✔ reset requires explicit confirmation, retains in-memory identity, and legacy API remains readable (1.816456ms)
+✔ explicit corrupt reset archives original and keeps recoverable previous progress; no automatic erase (0.961092ms)
+✔ audio mix clamps finite individual levels and persists without mutating legacy defaults (2.058098ms)
+✔ new optional extension defaults are additive even after an earlier repair archive (1.686931ms)
+✔ confirmed reset retains exact pre-reset progress separately and applies monotonic extension override in a single write (0.662534ms)
+✔ recheck after archive write rejects a tab change interleaved before save/reset primary commit (1.525199ms)
+✔ responsive startup yields until paint completes and clears fallback (2.566501ms)
+✔ stalled compositor gets a bounded fallback instead of a hanging startup frame (0.386459ms)
+✔ exit cancels pending paint and timeout, including a queued paint completion (0.337987ms)
+✔ already aborted startup never schedules new work (0.192198ms)
+✔ bounded harbour earthworks preserve outside object identity and existing shoreline kind (130.307975ms)
+✔ physical dry interconnected road network and surveyed quay entrance (11.048027ms)
+✔ actual two berths share continuous supported pedestrian floor, vessel draft clear (5.012081ms)
+✔ real mesh road ray hits match physical sample; distant mount unloads (240.870112ms)
+✔ native local vehicle and pedestrian controllers traverse real port approaches (265.912178ms)
+✔ one bounded nearby crane visibly transfers a container from ship to fenced quay and back (90.838192ms)
+station visual +triangles 3008 draws 3 bounds Box3 {
+  isBox3: true,
+  min: Vector3 { x: -12, y: 5.9604643443123e-10, z: -1.774999976158142 },
+  max: Vector3 { x: 12, y: 3.237490177154541, z: 1.774999976158142 }
+}
+physical mesh parity {
+  digest: '68113239174f871e7898462a73a579250c563fd38a09c7e5755b04f554bfd9d9',
+  meshes: 70
+} floor/collider checks 486 486 same timetable/actual alight cases 54
+✔ Sylvan heritage detailing stays inside existing shelter envelope with same merged draw count (71.491512ms)
+✔ only actual three-stop Sylvan route gets heritage styling (0.354332ms)
+✔ original PBR tiles deterministic, compact and masonry remap leaves physical buffers exact (38.84784ms)
+✔ visual refinement changes no surveyed rail/platform/approach geometry, colliders or journeys (224.541381ms)
+✔ all deterministic slot types respect scaled crowns, trunks and actual road/rail reservation (1.287819ms)
+✔ legacy exact-point road samplers cannot hide a trunk-edge overlap (0.536848ms)
+{"fasterRides":{"car":{"oneSecond":6.2000000000000055,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":24,"stopDistance":31.104666666666787},"bike":{"oneSecond":5.5000000000000036,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":21,"stopDistance":27.387777777777785},"cycle":{"oneSecond":3.6000000000000028,"local":7.2,"localBoost":8.5,"arterial":8.5,"expressway":8.5,"expresswayBoost":8.5,"stopDistance":6.157666666666671},"jeep":{"oneSecond":5.200000000000008,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":21,"stopDistance":25.766388888888827},"dirtbike":{"oneSecond":5.8,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":20,"stopDistance":24.8333333333334}}}
+{"groundGrip":{"car":{"grass":3.9359999999999995,"wetGrass":2.88,"snowRoad":8.58,"clearRoad":13},"bike":{"grass":3.9359999999999995,"wetGrass":2.88,"snowRoad":8.58,"clearRoad":13},"cycle":{"grass":4.6739999999999995,"wetGrass":3.42,"snowRoad":5.61,"clearRoad":8.5},"jeep":{"grass":9.025,"wetGrass":7.6000000000000005,"snowRoad":9.88,"clearRoad":13},"dirtbike":{"grass":10.45,"wetGrass":8.8,"snowRoad":9.88,"clearRoad":13}},"fromRestCases":105}
+✔ faster acceleration and explicit road-class boost for all five rides, narrow and sidewalk caps retained (288.06288ms)
+✔ actual terrain wheel contacts distinguish dirt, wet grass, snow and ice; no low-grip deadlock (457.721961ms)
+✔ jeep and dirtbike climb actual surveyed natural slope where city rides safely refuse, stop at water and sheer step (173.118459ms)
+✔ maximum boosted speed cannot tunnel through a thin body or leap unsupported water at maximum accepted frame step (29.596385ms)
+{ occupancyComparisons: 16621, dynamicCalls: 6998 }
+✔ immutable West Ridge solids preserve inclusive boundaries, malformed/large fallback and dynamic callback semantics (245.083787ms)
+{
+  solidBounds: 8742,
+  marketBounds: 58,
+  routeRows: 7257,
+  probes: 36285,
+  pierCount: 2576,
+  approachPoints: [ 64, 149 ],
+  distance: 19317.228056629534,
+  firstBlock: {
+    reason: 'solid',
+    x: -11142.587859787955,
+    z: -5969.978884238459,
+    d: 11571.00278598111
+  }
+}
+✔ actual West Ridge rail planner returns identical 19km survey, pierDs, stations and both physical approaches (47191.758292ms)
+ℹ tests 55
+ℹ suites 0
+ℹ pass 55
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 60808.66091
