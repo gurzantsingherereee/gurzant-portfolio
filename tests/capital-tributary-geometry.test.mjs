@@ -50,7 +50,7 @@ for(const lite of [true,false])test('actual source spring, descending tributary 
   for(let i=0;i<20;i++)assert(nav.step(swimmer,{vertical:1},.1));
   assert.equal(move(300,-457,{stopAtBarrier:true}),false);assert(swimmer.x<291);
   move(280,-450);move(before.x,before.z);assert(nav.exit(swimmer));console.log({lite,swimDistance:distance,diveDepth:depth,returned:[swimmer.x,swimmer.z]});
-  const audit=auditOrganicTerrain(profile,{step:1.5});assert.equal(audit.wetGround.length,0);assert.equal(audit.heightIntersections.length,0);assert.equal(audit.bridges.length,8);
+  const audit=auditOrganicTerrain(profile,{step:1.5});assert.equal(audit.wetGround.length,0);assert.equal(audit.heightIntersections.length,0);assert.equal(audit.bridges.filter(b=>b.road!=='mountain-south-lakeshore').length,8);assert(audit.bridges.find(b=>b.road==='mountain-south-lakeshore')?.minClearance>1.2);
  }finally{terrain.dispose();}
  assert.equal(scene.children.length,0);
 });

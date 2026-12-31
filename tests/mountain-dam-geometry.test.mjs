@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as T from 'three';import {ORGANIC_CITY as plan} from '../assets/drone/planning/organic-plan.js';import {createOrganicTerrainProfile,createOrganicTerrain,auditOrganicTerrain} from '../assets/drone/planning/organic-terrain.js';import {damPoint,damLocal,damLevel,damScope,damReservoirEdge} from '../assets/drone/planning/mountain-dam-geography.js';import {grassMeshHeight} from '../assets/drone/grass-detail.js';import {createMountainDamStructure} from '../assets/drone/mountain-dam-structure.js';import {createSwimNavigation,createRenderedBedSampler} from '../assets/drone/swim-navigation.js';import {LIMITS} from '../assets/drone/flight.js';import {DAM_CLIP} from '../assets/drone/planning/mountain-dam-water.js';
+for(const lite of [true,false])test('actual reservoir, crest spillway, open gorge and sea mouth '+(lite?'Low':'High'),()=>{
+ const scene=new T.Scene(),profile=createOrganicTerrainProfile(plan),m=createOrganicTerrain(scene,plan,{profile,lite,reservoirVisuals:false}),struct=createMountainDamStructure(scene,profile,{lite}),ray=new T.Raycaster();scene.updateMatrixWorld(true);
+ try{
+ const sea=m.root.getObjectByName('Western sea'),lake=m.root.getObjectByName('Northern mountain reservoir'),outlet=m.root.getObjectByName('Mountain reservoir controlled spillway');const water=[sea,lake,outlet];
+ let clipEdge=0;const arr=outlet.geometry.attributes.position.array;for(let i=0;i<arr.length;i+=3){const [s,n]=damLocal(arr[i],arr[i+2]);if(Math.abs(Math.abs(n)-DAM_CLIP)<.001)clipEdge++;}
+ let wet=0,wetMismatch=0,maxError=0,groundMismatch=0,duplicate=0,centers=0,minDepth=Infinity,maxGroundVariance=0,first=[],maxMismatch=null;
+ function hits(x,z){ray.set(new T.Vector3(x,100,z),new T.Vector3(0,-1,0));const h=grassMeshHeight(m.ground,m.stats.grid,x,z);return{h,wet:ray.intersectObjects(water,false).filter(q=>q.point.y>h+1e-5)}}
+ for(let s=-22;s<=77;s+=.25){const[x,z]=damPoint(s),q=hits(x,z),w=profile.waterAt(x,z);assert(q.wet.length,JSON.stringify({s,x,z,h:q.h,w,lite}));assert(w,JSON.stringify({s,x,z,lite}));centers++;minDepth=Math.min(minDepth,q.wet[0].point.y-q.h)}
+ for(let s=-22.17;s<=78;s+=.63)for(let n=-12.23;n<=12;n+=.67){const[x,z]=damPoint(s,n),q=hits(x,z),w=profile.waterAt(x,z),h=profile.heightAt(x,z);if(damScope(x,z)&&Math.abs(h-q.h)>1e-6)groundMismatch++;
+  if(!w!==!q.wet.length){wetMismatch++;if(first.length<8)first.push({s,n,h:q.h,w,ray:q.wet.map(q=>[q.object.name,q.point.y])})}if(!q.wet.length||!w)continue;
+  wet++;if(Math.abs(q.wet[0].point.y-w.level)>maxError){maxError=Math.abs(q.wet[0].point.y-w.level);maxMismatch={s,n,w,ray:q.wet.map(q=>[q.object.name,q.point.y])}};if(q.wet.filter(a=>Math.abs(a.point.y-q.wet[0].point.y)<.00001).some(a=>a.object!==q.wet[0].object))duplicate++;
+ }
+ const audit=auditOrganicTerrain(profile,{step:1.5}),crest=audit.bridges.find(b=>b.road==='mountain-south-lakeshore');
+ console.log({lite,wet,wetMismatch,groundMismatch,maxError,duplicate,centers,minDepth,first:JSON.stringify(first),maxMismatch,roads:audit.wetGround.length,roadTerrain:audit.heightIntersections.length,crest,geometryTriangles:outlet.geometry.attributes.position.count/3,clipEdge,structSolids:struct.solids.length,structDraws:struct.root.children.length});
+ assert.equal(wetMismatch,0);assert.equal(groundMismatch,0);assert(maxError<.00002);assert.equal(clipEdge,0);assert.equal(duplicate,0);assert(crest.minClearance>1.2);assert.equal(audit.wetGround.length,0);assert.equal(audit.heightIntersections.length,0);assert(struct.root.children.length<=4);
+ // Real open grate bars physically stop swimmer. Water still traverses actual
+ // ray-visible gate section at exactly the same height.
+ const [x,z]=damPoint(-5.4,0),w=profile.waterAt(x,z),swimmer={x,z,y:w.level+.05,yaw:Math.atan2(-.7264453101998456*-1,-.6872242801943556)};
+ const nav=createSwimNavigation({terrain:profile,bounds:{minX:LIMITS.minX,maxX:LIMITS.maxX,minZ:LIMITS.far,maxZ:LIMITS.near},bedAt:createRenderedBedSampler(m.ground,m.stats.grid,profile),boxes:()=>struct.solids});assert(nav.inspect(swimmer));const [tx,tz]=damPoint(1,0);let stopped=false;for(let i=0;i<70;i++){swimmer.yaw=Math.atan2(-(tx-swimmer.x),-(tz-swimmer.z));if(!nav.step(swimmer,{forward:1,boost:true},.05)){stopped=true;break}}assert(stopped);assert(damLocal(swimmer.x,swimmer.z)[0]<-3.45);console.log({gateBlockedAt:damLocal(swimmer.x,swimmer.z),swimmerInspect:!!nav.inspect(swimmer)});
+ }finally{struct.dispose();m.dispose()}assert.equal(scene.children.length,0)
+});
