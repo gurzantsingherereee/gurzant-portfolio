@@ -18,7 +18,7 @@ const stationName=s=>s.name.replace(/ rail station$/i,'').toUpperCase();
 export function stationVisualInfo(station,plan){
  const id=station.id||station.name.toLowerCase(),theme=id.includes('sandstone-east')?'sandstoneEast':id.includes('east-reach')?'eastReach':id.includes('sandstone')?'sandstone':id.includes('west-ridge')?'west':id.includes('north-ridge')?'north':id.includes('east-country')?'east':id.includes('cedar')?'cedar':'mountain';
  const [ink,roof,highlight,region,shape]=THEMES[theme],dest=plan.stations.find(s=>s.index!==station.index),duration=t=>{const s=Math.round(t);return s<60?s+' sec':Math.floor(s/60)+'m '+s%60+'s';},travel=duration(plan.travel),serviceGap=duration(plan.period/2);
- return {theme,ink,roof,highlight,region,shape,title:stationName(station),destination:dest?stationName(dest):'REGIONAL SERVICE',travel,serviceGap};
+ return {theme,ink,roof,highlight,region,shape,title:stationName(station),destination:plan.multiStop?'MULTIPLE STATIONS':dest?stationName(dest):'REGIONAL SERVICE',travel,serviceGap};
 }
 function panelTexture(info){
  if(typeof document==='undefined')return null;
