@@ -10,7 +10,7 @@ import {createColliderQuery} from './spatial-colliders.js';
 import {segmentHit,aabb} from './collision.js';
 import {makePerson} from './npc-characters.js';
 import {walkerIdentity} from './phase4-resident-dialogue.js';
-import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate} from './character-motion.js';
+import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate,animateResidentTravel} from './character-motion.js';
 import {createDeerAssets,createBirdBatch} from './wildlife-models.js';
 export const LOCAL_LIFE_BUDGETS=Object.freeze({
  low:{people:2,deer:3,birds:6,peopleRadius:28,deerRadius:55,birdRadius:62,height:19,pose:8},
@@ -162,7 +162,7 @@ export function createPhase5LocalLife(scene,{terrain,roadSurface=null,authoredSu
   if(a.mode==='takeoff'&&t-a.changedAt>1.65)a.mode='flight';if(t-a.changedAt>8&&!near&&dist(a,a.home)<.45&&Math.abs(a.y-a.home.y)<.45){Object.assign(a,a.home);a.mode='perch';}
  }
  function show(a,t){const obj=a.kind==='deer'?a.model.root:a.model,m=a.motion;presentCharacter(obj,m,t);if(duePose(m,t,a.kind==='deer'?LOCAL_LIFE_BUDGETS[tier].pose:residentPoseRate(!!obj.userData.character.realMesh,dist(a,lastPlayer),tier==='low'))){
-   if(a.kind==='deer')a.model.animate(t,a.speed,a.mode==='flee'||a.mode==='alert',a.phase);else obj.userData.character.animate(t,a.speed,a.phase);
+   if(a.kind==='deer')a.model.animate(t,a.speed,a.mode==='flee'||a.mode==='alert',a.phase);else animateResidentTravel(obj,t,a.speed,a.phase);
   }}
  function update(player,t,context={}){if(closed)return stats;const nextTier=LOCAL_LIFE_BUDGETS[context.quality]?context.quality:tier,tierChanged=nextTier!==tier;tier=nextTier;lastPlayer=player;const b=LOCAL_LIFE_BUDGETS[tier],height=context.heightAboveGround??Math.max(0,player.y-terrain.heightAt(player.x,player.z));
   // A teleport/time discontinuity never runs accumulated movement; budget

@@ -1,6 +1,7 @@
 // Local bounded human stream using the existing licensed Rocketbox assets.
 // Unloaded or failed rigs are never drawn, collidable or interactable.
 import * as T from 'three';
+import {animateResidentTravel} from './character-motion.js';
 import {planSylvanResidents,sylvanResidentPoint,advanceSylvanResident,sylvanCanTalk,SYLVAN_RESIDENT_BUDGETS as budgets,SYLVAN_RESIDENT_RADIUS as radius} from './sylvan-resident-routes.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const quality=t=>budgets[t]?t:'low';
@@ -39,8 +40,8 @@ export function createSylvanResidents(parent,plan,upgraderFactory,site,{hasTileA
   for(const [id,a] of active){
    if(!hasTileAt(a.x,a.z)){active.delete(id);a.obj.removeFromParent();continue;}
    if(actual(a)&&!a.obj.visible&&!(Math.abs(a.y-p.y)<1.9&&distance(a,p)<1.4))a.obj.visible=true;
-   if(represented(a)){if(dt>0)Object.assign(a,advanceSylvanResident(a,dt,p,[...active.values()],hasTileAt));if(dt>0)a.obj.userData.character.animate(t,a.walkingSpeed,a.d*.12);}
-   a.obj.position.set(a.x-site.x,a.y,a.z-site.z);a.obj.rotation.y=a.yaw;
+   if(represented(a)&&dt>0)Object.assign(a,advanceSylvanResident(a,dt,p,[...active.values()],hasTileAt));
+   a.obj.position.set(a.x-site.x,a.y,a.z-site.z);a.obj.rotation.y=a.yaw;if(represented(a))animateResidentTravel(a.obj,t,a.walkingSpeed,a.d*.12);
   }
   upgrader.setActive([...active.values()].map(a=>a.obj));
   const visible=[...active.values()].filter(represented);Object.assign(stats,{visible:visible.length,walkers:visible.filter(a=>a.walkingSpeed>.05).length,loading:active.size-visible.length});

@@ -47,11 +47,12 @@ try{
  function menu(){if(!q('.drone-interface').classList.contains('flight-menu-open'))click('[data-menu]')}
  function change(s,value){const e=q(s);assert(e,s);e.value=value;e.dispatchEvent(new win.Event('change',{bubbles:true}))}
  await launch();assert(q('.flight-body-actions').hidden,'not visible in flight');
- menu();click('[data-walk]');await until(()=>rig());step();assert(!q('.flight-body-actions').hidden,'walk controls visible');
+ menu();click('[data-walk]');await until(()=>rig());step();assert.equal(q('.flight-body-actions').hidden,desktop,'touch action HUD only visible on mobile walking');
  const pose=()=>rig().parent.userData.character.realPose;
- click('[data-player-action="sit"]');for(let i=0;i<5;i++)step();
+ function action(kind){if(desktop){const k={sit:'z',crouch:'x',jump:'j'}[kind];q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true}));q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));}else click('[data-player-action="'+kind+'"]')}
+ action('sit');for(let i=0;i<5;i++)step();
  assert.equal(pose(),'sit');assert.equal(q('[data-player-action="sit"]').getAttribute('aria-pressed'),'true');
- click('[data-player-action="sit"]');for(let i=0;i<5;i++)step();assert.equal(pose(),'idle');
+ action('sit');for(let i=0;i<5;i++)step();assert.equal(pose(),'idle');
  function key(k,type='keydown'){doc.dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true}));}
  if(desktop){const canvas=q('.flight-canvas');canvas.dispatchEvent(new win.KeyboardEvent('keydown',{key:'x',bubbles:true}));}else click('[data-player-action="crouch"]');
  for(let i=0;i<5;i++)step();assert.equal(pose(),'crouch');
@@ -60,9 +61,9 @@ try{
  for(let i=0;i<5;i++)step();assert(!['crouch','sit'].includes(pose()));
  if(desktop)q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:'w',bubbles:true}));
  for(let i=0;i<8;i++)step();
- click('[data-player-action="jump"]');step();assert.equal(pose(),'jump');for(let i=0;i<10;i++)step();assert.equal(pose(),'idle');
+ action('jump');step();assert.equal(pose(),'jump');for(let i=0;i<10;i++)step();assert.equal(pose(),'idle');
  menu();click('[data-wardrobe]');assert(q('.flight-body-actions').hidden);change('[data-wardrobe-outfit]','red');click('[data-wardrobe-apply]');await until(()=>rig()?.getObjectByName('m112_hipoly_81_bones_static')?.material.map.name==='red-jacket.webp');
- click('[data-player-action="sit"]');for(let i=0;i<5;i++)step();assert.equal(pose(),'sit');
+ action('sit');for(let i=0;i<5;i++)step();assert.equal(pose(),'sit');
  menu();click('[data-walk]');step();assert(!rig());assert(q('.flight-body-actions').hidden);
  menu();click('[data-walk]');await until(()=>rig());step();assert.equal(pose(),'idle');
  menu();click('[data-reset]');step();assert(q('.flight-body-actions').hidden);

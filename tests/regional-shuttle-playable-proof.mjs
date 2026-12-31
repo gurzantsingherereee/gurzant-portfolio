@@ -64,7 +64,7 @@ try{
  let hit=0,distance=0;
  for(const target of points){let reached=false;for(let n=0;n<140;n++){
   const model=avatar(),pos=model.position,dx=target.x-pos.x,dz=target.z-pos.z;if(Math.hypot(dx,dz)<.32){reached=true;break}
-  const aim=Math.atan2(-dx,-dz),angle=Math.atan2(Math.sin(aim-model.rotation.y),Math.cos(aim-model.rotation.y)),old=pos.clone();
+  const controlYaw=model.userData.controlYaw;assert(Number.isFinite(controlYaw),'actual player input heading');const aim=Math.atan2(-dx,-dz),angle=Math.atan2(Math.sin(aim-controlYaw),Math.cos(aim-controlYaw)),old=pos.clone();
   set('a',angle>.13);set('d',angle<-.13);set('w',Math.abs(angle)<.28);step(65);distance+=Math.hypot(avatar().position.x-old.x,avatar().position.z-old.z);
  }for(const k of ['a','d','w'])set(k,false);step(65);assert(reached,'walker blocked at '+JSON.stringify({target,pose:avatar().position}));hit++;}
  console.log('Physical ramp walk',JSON.stringify({actual:avatar().position,waypoints:hit,distance}));assert(Math.abs(avatar().position.x-118)<.7&&Math.abs(avatar().position.z+1260)<.7);

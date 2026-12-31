@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import {ORGANIC_CITY} from '../assets/drone/planning/organic-plan.js';
 import {createOrganicTerrainProfile,createOrganicTerrain} from '../assets/drone/planning/organic-terrain.js';
-import {advanceWalk} from '../assets/drone/pedestrian.js';
+import {advanceWalk,WALK_SPEED} from '../assets/drone/pedestrian.js';
 import {CONTINENT_DESTINATIONS,CONTINENT_RIVERS,CONTINENT_LAKES} from '../assets/drone/continent-zoning.js';
 import {CONTINENT_BOUNDS,CAPITAL_TERRAIN_EDGE,createContinentalProfile,createContinentalTerrain,inCapitalTerrain} from '../assets/drone/planning/continental-terrain.js';
 const base=createOrganicTerrainProfile(ORGANIC_CITY);
@@ -136,12 +136,15 @@ test('accepted RAF token shares one regular chunk budget and manual walking cros
   if(Array.from({length:32},(_,i)=>seam-5+i*.5).some(x=>p.waterAt(x,z,.34)))continue;chosen=z;break;}
  assert.ok(Number.isFinite(chosen),'survey found clear actual 15m manual walking corridor');let player={x:seam-5,z:chosen,y:p.heightAt(seam-5,chosen)+.025,vx:0,vz:0,yaw:-Math.PI/2};
  const start=player.x,physical=(x,z,opts)=>p.waterAt(x,z,.34)?null:{y:p.heightAt(x,z),kind:'ground'};
- for(let f=0;f<100;f++){const token=f+1000;layer.prepare(player,{frameToken:token});advanceWalk(player,{forward:1},.05,layer.nearObstacles(player.x,player.z,4),physical);layer.update(player,{frameToken:token});layer.update(player,{frameToken:token});
+ // Preserve the original 14m nominal travel budget after adopting a realistic
+ // 1.7m/s default walk, keeping each accepted RAF and collision assertion.
+ const frames=Math.ceil(14/(WALK_SPEED*.05));
+ for(let f=0;f<frames;f++){const token=f+1000;layer.prepare(player,{frameToken:token});advanceWalk(player,{forward:1},.05,layer.nearObstacles(player.x,player.z,4),physical);layer.update(player,{frameToken:token});layer.update(player,{frameToken:token});
   const s=layer.stats.scheduling;assert.ok(s.lastRegular<=1&&s.lastEssential<=4);assert.ok(!s.lastEssential||!s.lastRegular,'synchronous safety work replaces regular loading budget');assert.ok(layer.hasTileAt(player.x,player.z));
   const collision=layer.nearObstacles(player.x,player.z,24),planned=layer.nearPlannedObstacles(player.x,player.z,24);assert.equal(collision.length,planned.length,'all trees near walker are visibly selected');
  }
  assert.ok(player.x>seam+5&&player.x-start>12,'manual input traversed actual chunk boundary');
- const s=layer.stats.scheduling;assert.ok(s.maxRegular<=1&&s.prepares===100);layer.dispose();
+ const s=layer.stats.scheduling;assert.ok(s.maxRegular<=1&&s.prepares===frames);layer.dispose();
 });
 
 test('split preparation/RAF updates keep synchronous current tile but spend at most one Low regular load',()=>{

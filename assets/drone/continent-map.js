@@ -1,4 +1,4 @@
-import {attrIfChanged,removeAttrIfPresent,styleIfChanged} from './hud-dom.js';
+import {attrIfChanged,styleIfChanged} from './hud-dom.js';
 // One HUD, shared world metres at capital, nearby, built-rail and country zooms.
 // The authored district controls remain available at capital zoom.
 // Geographic inputs use fictional world metres, not latitude/longitude.
@@ -68,120 +68,114 @@ export function physicalWaterPath(mesh){
  for(let i=0;i+2<count;i+=3){const p=v(i),q=v(i+1),r=v(i+2);if(p&&q&&r)parts.push('M'+p+'L'+q+'L'+r+'Z');}
  return parts.join('');
 }
-// Existing district selections stay in the same HUD and remain functional when
-// city map returns; no world/page switch. Geography is injected by caller to
-// keep this module independent of procedural terrain and graph generation.
-export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localRailStations=[],localWaterMeshes=[],localSites=[],localWalks=[],localRange=3000,countryRoads=[],localCorridorNear=()=>false}){
-  if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
-  const document=plot.ownerDocument,projection=continentMapProjection(bounds),cityRail=cityRailData(cityMap);
-  const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
-  const svg=make('svg',{viewBox:`0 0 ${SIZE} ${SIZE}`,role:'img','aria-label':'Continental world map','data-continent-map':'',preserveAspectRatio:'xMidYMid meet'});
-  Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',display:'none'});
-  const continentalLayer=make('g',{'data-continent-overview':''}),networkLayer=make('g',{'data-rail-network-overview':'',display:'none'}),localLayer=make('g',{'data-regional-local':'',display:'none'});
-  continentalLayer.append(make('rect',{width:SIZE,height:SIZE,fill:'#102a38'}));networkLayer.append(make('rect',{width:SIZE,height:SIZE,fill:'#28443a'}));svg.append(continentalLayer,networkLayer,localLayer);
-  const title=make('title',{},'Continent · current position, capital and selected destination');svg.append(title);
-  const points=pts=>pts.map(projection.project).filter(Boolean).map(p=>`${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ');
-  const shore=points(coast);
-  if(shore)continentalLayer.append(make('polygon',{points:shore,fill:'#365d50',stroke:'#7c9b86','stroke-width':1.4,'stroke-linejoin':'round'}));
-  for(const river of rivers){const p=points(Array.isArray(river)?river:river.points||[]);if(p)continentalLayer.append(make('polyline',{points:p,fill:'none',stroke:'#65b3c1','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'}));}
-  for(const path of countryRoads){const p=points((path||[]).map(asPoint));if(p)continentalLayer.append(make('polyline',{points:p,fill:'none',stroke:'#f5d49b','stroke-width':1.1,'stroke-linecap':'round','data-overview-physical-road':''}));}
-  // Regional destination dots are discovery markers, not representations of
-  // completed buildings. Do not draw unbuilt roads or rail as real infrastructure.
-  for(const d of destinations){const p=projection.project(d);if(!p||d.x===capital.x&&d.z===capital.z)continue;const dot=make('circle',{cx:p.x,cy:p.y,r:2.2,fill:'#c8c1a2',opacity:.7});dot.append(make('title',{},d.name||'Geographic destination'));continentalLayer.append(dot);}
-  const cp=projection.project(capital);
-  if(cp){const cap=make('g',{'data-capital':'',transform:`translate(${cp.x} ${cp.y})`});cap.append(make('circle',{r:6.2,fill:'#172330',stroke:'#f9dfa3','stroke-width':1.2}),make('path',{d:'M-3 1L0 -3L3 1L3 3H-3Z',fill:'#f9dfa3'}),make('title',{},'Capital · existing portfolio city'));continentalLayer.append(cap);}
-  // Country and fitted built-network views share the same measured
-  // runs. At country scale the urban region is genuinely tiny; the fitted
-  // view makes that built footprint legible without fictional links.
-  const countryRailLayer=make('g',{'data-overview-physical-rails':''}),networkRailLayer=make('g',{'data-network-physical-rails':''});
-  continentalLayer.append(countryRailLayer);networkLayer.append(networkRailLayer);
-  let networkProjection=null,railNear=()=>false,railStations=[];
-  const projectedPoints=(pts,p)=>{const out=[];let last=null;for(const q of pts){const v=p.project(q);if(!v)continue;const k=v.x.toFixed(6)+','+v.y.toFixed(6);if(k!==last){out.push(k);last=k;}}return out.join(' ');};
-  function overviewRails(layer,p,rails,stations,network=false){
-   layer.replaceChildren();
-   rails.forEach((path,i)=>{const pts=projectedPoints(path,p);if(!pts.includes(' '))return;
-    layer.append(make('polyline',{points:pts,fill:'none',stroke:'#102733','stroke-width':network?2.6:2.0,'stroke-linecap':'round','stroke-linejoin':'round'}),make('polyline',{points:pts,fill:'none',stroke:'#8de8ef','stroke-width':network?1.25:.9,'stroke-linecap':'round','stroke-linejoin':'round','data-physical-rail-run':i}));
-   });
-   for(const s of stations){const q=p.project(s);if(!q)continue;const dot=make('circle',{cx:q.x,cy:q.y,r:network?1.7:1.1,fill:'#f4fff7',stroke:'#163b48','stroke-width':.55,'data-map-rail-station':s.id||s.name||'station'});dot.append(make('title',{},s.name||'Physical rail station'));layer.append(dot);}
+// A single camera, always in real world metres. Full country / neighbourhood
+// are zoom positions, never alternative maps. Interactive camera persists
+// across menu toggles; the same SVG follows the player when the menu is shut.
+export function createMapViewport(bounds,{minSpan=120,size=SIZE}={}){
+ const extent=Math.max(bounds.maxX-bounds.minX,bounds.maxZ-bounds.minZ),maxSpan=extent*size/(size-PAD*2),mid={x:(bounds.minX+bounds.maxX)/2,z:(bounds.minZ+bounds.maxZ)/2};
+ let view={...mid,span:maxSpan};
+ function set(x,z,span){if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(span))return snapshot();span=clamp(span,minSpan,maxSpan);const half=span/2;
+  const axis=(v,min,max)=>max-min<=span?(min+max)/2:clamp(v,min+half,max-half);
+  view={x:axis(x,bounds.minX,bounds.maxX),z:axis(z,bounds.minZ,bounds.maxZ),span};return snapshot();}
+ function snapshot(){return {...view,scale:size/view.span};}
+ function project(p){p=asPoint(p);return validPoint(p)?{x:size/2+(p.x-view.x)*size/view.span,y:size/2+(p.z-view.z)*size/view.span}:null;}
+ function unproject(x,y){return{x:view.x+(x-size/2)*view.span/size,z:view.z+(y-size/2)*view.span/size};}
+ function zoom(factor,x=size/2,y=size/2){if(!Number.isFinite(factor)||factor<=0)return snapshot();const anchor=unproject(x,y),span=clamp(view.span/factor,minSpan,maxSpan);return set(anchor.x-(x-size/2)*span/size,anchor.z-(y-size/2)*span/size,span);}
+ return{set,snapshot,project,unproject,zoom,pan(dx,dy){return set(view.x-dx*view.span/size,view.z-dy*view.span/size,view.span);},fit(){return set(mid.x,mid.z,maxSpan)},minSpan,maxSpan};
+}
+function worldPoints(path){return path.map(p=>asPoint(p)).filter(validPoint).map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' ');}
+const insideView=(p,pad=0)=>p&&p.x>=pad&&p.x<=SIZE-pad&&p.y>=pad&&p.y<=SIZE-pad;
+// Local cartography uses actual physical signed-water queries. The outer
+// 140m grid covers the full 840m capital + 1,800m terrain stitch; a nested
+// 28m grid preserves the playable coast. The same sampled land/water shape
+// remains in the shared map at all zooms. No square city background seam.
+export function physicalTerrainWetMap(sample,{outer=2800,step=140,inner=840,fine=28}={}){
+ if(typeof sample!=='function')return {path:'',samples:0};
+ const cache=new Map(),pieces=[];const point=(x,z)=>{const k=x+':'+z;if(cache.has(k))return cache.get(k);const q=sample(x,z),metric=Number.isFinite(q?.distance)?q.distance:q?.kind?-1:1,p={x,z,d:metric};cache.set(k,p);return p;};
+ const cross=(a,b)=>{const t=clamp(a.d/(a.d-b.d),0,1);return{x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};};
+ function triangle(points){const out=[];for(let i=0;i<3;i++){const a=points[i],b=points[(i+1)%3],wa=a.d<0,wb=b.d<0;if(wa)out.push(a);if(wa!==wb)out.push(cross(a,b));}if(out.length>=3)pieces.push('M'+out.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join('L')+'Z');}
+ function cell(x,z,d){const a=point(x,z),b=point(x+d,z),c=point(x,z+d),e=point(x+d,z+d);triangle([a,b,c]);triangle([e,c,b]);}
+ for(let z=-outer;z<outer;z+=step)for(let x=-outer;x<outer;x+=step){if(x>=-inner&&x<inner&&z>=-inner&&z<inner)continue;cell(x,z,step);}
+ for(let z=-inner;z<inner;z+=fine)for(let x=-inner;x<inner;x+=fine)cell(x,z,fine);
+ return{path:pieces.join(''),samples:cache.size,outer,step,inner,fine};
+}
+const biomeColors={forest:'#3c654b',farmland:'#788953',mountain:'#797e75',desert:'#b89160',urban:'#797b70',grassland:'#56715a',coast:'#a69771'};
+const siteColors={forest:'#a5d596',farmland:'#d3c970',coast:'#aad4dd',desert:'#eac08f',urban:'#e5d9c0'};
+export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],lakes=[],destinations=[],biomeAt=null,cove=null,terrainSample=null,capitalTerrainSample=null,cityBounds,capital={x:0,z:0},districtPads=[],localRoads=[],localRails=[],localRailStations=[],localWaterMeshes=[],localSites=[],localWalks=[],countryRoads=[]}){
+ if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
+ const document=plot.ownerDocument,cityRail=cityRailData(cityMap),camera=createMapViewport(bounds),interactive=createMapViewport(bounds),padPositions=new Map(districtPads.map(p=>[p.id,p]));
+ const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
+ const svg=make('svg',{viewBox:'0 0 200 200',role:'img','aria-label':'One continuous country map','data-continent-map':'',preserveAspectRatio:'xMidYMid meet'});
+ Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',display:'block'});
+ const world=make('g',{'data-map-world':''}),atlas=make('g',{'data-atlas-geography':''}),physicalCapital=make('g',{'data-map-physical-capital-terrain':''}),localCity=make('g',{'data-local-city-footprint':''}),waterLayer=make('g',{'data-local-physical-water':''}),roadsLayer=make('g',{'data-local-physical-roads':''}),railLayer=make('g',{'data-local-physical-rails':''}),walkLayer=make('g',{'data-physical-walks':''});
+ const screen=make('g',{'data-map-screen':''}),stationLayer=make('g',{'data-map-stations':''}),siteLayer=make('g',{'data-map-sites':''}),labelLayer=make('g',{'data-map-labels':''});
+ svg.append(make('title',{},'Continuous geography and surveyed transport; planned destinations are not complete cities'),make('rect',{width:SIZE,height:SIZE,fill:'#132f43'}),world,screen);
+ world.append(atlas,physicalCapital,localCity,waterLayer,roadsLayer,walkLayer,railLayer);
+ const shore=worldPoints(coast);
+ if(shore){atlas.append(make('polygon',{points:shore,fill:'#56715a','data-map-shoreline':''}));const defs=make('defs'),clip=make('clipPath',{id:'air-atlas-land-clip','clipPathUnits':'userSpaceOnUse'});clip.append(make('polygon',{points:shore}));defs.append(clip);svg.prepend(defs);
+  if(biomeAt){const colors=new Map(),nx=64,nz=36,w=(bounds.maxX-bounds.minX)/nx,h=(bounds.maxZ-bounds.minZ)/nz;for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const x=bounds.minX+ix*w,z=bounds.minZ+iz*h,g=biomeAt(x+w/2,z+h/2),color=biomeColors[g?.biome];if(color)colors.set(color,(colors.get(color)||'')+'M'+x+' '+z+'h'+w+'v'+h+'h-'+w+'Z');}const layer=make('g',{'clip-path':'url(#air-atlas-land-clip)','data-atlas-biomes':''});const soft=make('filter',{id:'air-atlas-biome-soft',filterUnits:'objectBoundingBox',x:'-4%',y:'-4%',width:'108%',height:'108%','color-interpolation-filters':'sRGB'});soft.append(make('feGaussianBlur',{stdDeviation:10000}));defs.append(soft);const blend=make('g',{filter:'url(#air-atlas-biome-soft)'});for(const [color,d]of colors)blend.append(make('path',{d,fill:color,stroke:color,'stroke-width':1000,'stroke-linejoin':'round'}));layer.append(blend);atlas.append(layer);}
+  atlas.append(make('polygon',{points:shore,fill:'none',stroke:'#91aa91','stroke-width':1.15,'data-map-stroke':'.6','stroke-linejoin':'round'}));
+ }
+ // Ocean classification takes priority over historical inland river lines.
+ // The same physical country polygon clips schematic hydrography, including
+ // rivers absorbed by the new southern sea inlet. No floating river overlay.
+ const atlasHydro=make('g',{'data-map-atlas-hydro':''});if(shore)atlasHydro.setAttribute('clip-path','url(#air-atlas-land-clip)');atlas.append(atlasHydro);
+ for(const river of rivers){const pts=river.points||river;if(!pts?.length)continue;const p=worldPoints(pts);if(p)atlasHydro.append(make('polyline',{points:p,fill:'none',stroke:'#34768d','stroke-width':Math.max(60,(river.widthStart||600)),'data-map-river-width':Math.max(60,(river.widthStart||600)),'stroke-linecap':'round','stroke-linejoin':'round','data-map-river':''}));}
+ for(const l of lakes)if(validPoint(l)&&l.rx>0&&l.rz>0)atlasHydro.append(make('ellipse',{cx:l.x,cy:l.z,rx:l.rx,ry:l.rz,fill:'#34768d','data-map-lake':l.id||'lake'}));
+ // Sample the existing Coral Cove physical raised terrain, not a fictional
+ // archipelago. Coarse visual shoreline cells have no collision consequences.
+ const islandPoints=[];
+ if(cove&&terrainSample&&biomeAt){let dry='';const step=30,span=Math.min(650,cove.span||650);for(let z=cove.z-span;z<cove.z+span;z+=step)for(let x=cove.x-span;x<cove.x+span;x+=step){const cx=x+step/2,cz=z+step/2,g=biomeAt(cx,cz),t=terrainSample(cx,cz);if(t&&g?.waterKind==='ocean'&&t.distance>=0){dry+='M'+x+' '+z+'h'+step+'v'+step+'h-'+step+'Z';islandPoints.push({x:cx,z:cz});}}if(dry)atlas.append(make('path',{d:dry,fill:'#859a72','data-map-physical-coastal-land':''}));}
+ let islandSite=null;if(islandPoints.length){const centre=cove.islandCenter||cove,near=islandPoints.filter(p=>Math.hypot(p.x-centre.x,p.z-centre.z)<95);if(near.length){const nearest=near.reduce((a,b)=>Math.hypot(b.x-centre.x,b.z-centre.z)<Math.hypot(a.x-centre.x,a.z-centre.z)?b:a);islandSite={...nearest,id:'coral-rocky-island',name:'Coral Cove island',state:'physical-coast',regionType:'coast'};}}
+ // Keep actual city geometry in the unified geographic group. The source
+ // city SVG is retained only for compatibility, never simultaneously visible.
+ const actualCapital=physicalTerrainWetMap(capitalTerrainSample);if(actualCapital.samples){const o=actualCapital.outer;physicalCapital.dataset.samples=String(actualCapital.samples);physicalCapital.append(make('rect',{x:-o,y:-o,width:o*2,height:o*2,fill:'#56715a'}),make('path',{d:actualCapital.path,fill:'#132f43','data-map-sampled-water':''}));}
+ let cityCount=0;const dynamicCity=[];function syncCity(){const nodes=cityMap?.children||[];for(let i=cityCount;i<nodes.length;i++){const n=nodes[i];if(n.localName==='line'||n.hasAttribute('data-map-city-rail')||n.hasAttribute('data-map-city-station')||actualCapital.samples&&(i===0&&n.localName==='rect'||(i===1||i===2)&&n.localName==='polygon'&&n.getAttribute('fill')==='#193f55'))continue;const copy=n.cloneNode(true);localCity.append(copy);if(cityCount>0)dynamicCity.push([n,copy]);}cityCount=nodes.length;for(const [n,copy]of dynamicCity)attrIfChanged(copy,'display',n.getAttribute('display')||'inline');}
+ syncCity();
+ for(const mesh of localWaterMeshes){const d=physicalWaterPath(mesh);if(d)waterLayer.append(make('path',{d,fill:'#34768d','data-physical-water':mesh.name||'river'}));}
+ const roadRuns=[];function setLocalRoads(roads=[]){roadsLayer.replaceChildren();roadRuns.length=0;const seen=new Set();for(const run of physicalRailRuns([...roads,...countryRoads])){const a=run[0],b=run.at(-1),key=[run.length,a.x,a.z,b.x,b.z].join(':');if(seen.has(key))continue;seen.add(key);let last=null;const pts=[];for(const p of run){if(!last||p===b||Math.hypot(p.x-last.x,p.z-last.z)>=6){pts.push(p);last=p;}}const attrs={points:worldPoints(pts),fill:'none','stroke-linejoin':'round','stroke-linecap':'round'};roadsLayer.append(make('polyline',{...attrs,stroke:'#272b31','stroke-width':2.2,'data-map-stroke':'2.0'}),make('polyline',{...attrs,stroke:'#e1bc83','stroke-width':1.1,'data-map-stroke':'1.1','data-map-physical-road':roadRuns.length}));roadRuns.push(run);}}
+ setLocalRoads(localRoads);
+ let railStations=[],runs=[],stationNodes=[];
+ function setLocalRails(rails=[],stations=localRailStations){railLayer.replaceChildren();stationLayer.replaceChildren();runs=physicalRailRuns([...cityRail.paths,...rails]);railStations=uniqueStations([...cityRail.stations,...stations]);for(const [i,path]of runs.entries()){const attrs={points:worldPoints(path),fill:'none','stroke-linecap':'round','stroke-linejoin':'round'};railLayer.append(make('polyline',{...attrs,stroke:'#17353f','stroke-width':2.5,'data-map-stroke':'2.5'}),make('polyline',{...attrs,stroke:i<cityRail.paths.length?'#d4eaff':'#93eef0','stroke-width':1.4,'data-map-stroke':'1.35','data-metro-dash':i<cityRail.paths.length?'true':'false','data-physical-rail-run':i}));}stationNodes=railStations.map(s=>{const n=make('circle',{r:1.9,fill:'#f4fff7',stroke:'#1b4650','stroke-width':.6,'data-map-rail-station':s.id||s.name||'station'});n.append(make('title',{},s.name||'Physical station'));stationLayer.append(n);return n;});}
+ setLocalRails(localRails);
+ for(const path of physicalRailRuns(localWalks))walkLayer.append(make('polyline',{points:worldPoints(path),fill:'none',stroke:'#c7bd99','stroke-width':2,'stroke-dasharray':'3 3'}));
+ const globalSites=destinations.filter(validPoint).map(s=>({...s,planned:s.state!=='existing-capital'&&s.state!=='local-hamlet'})),builtSites=localSites.filter(validPoint).map(s=>({...s,planned:false})),allSites=uniqueStations([...builtSites,...globalSites,...(islandSite?[islandSite]:[])]);
+ const siteNodes=allSites.map(s=>{const n=make('circle',{r:s.id==='capital'?3.7:2,fill:s.planned?'#192f35':siteColors[s.regionType]||'#e5d9c0',stroke:s.planned?'#aaaa9b':'#17353f','stroke-width':.7,'stroke-dasharray':s.planned?'1.2 1':'none','data-map-site':s.id||s.name||'site','data-planned':String(!!s.planned)});n.append(make('title',{},(s.name||'Regional site')+(s.planned?' · planned geography':' · surveyed site')));siteLayer.append(n);return n;});
+ const line=make('line',{stroke:'#f8ad6e','stroke-width':1.2,'stroke-dasharray':'3 3',opacity:.85,display:'none','data-regional-guide':''}),target=make('circle',{r:3.5,fill:'none',stroke:'#f8ad6e','stroke-width':1.3,display:'none','data-regional-destination':''}),player=make('g',{'data-regional-player':''});player.append(make('path',{d:'M0 -5L3.8 4L0 2.3L-3.8 4Z',fill:'#ff7636',stroke:'#fff2da','stroke-width':1,'stroke-linejoin':'round'}));
+ screen.append(siteLayer,stationLayer,labelLayer,line,target,player);
+ const north=make('text',{x:188,y:14,fill:'#e3ede6','font-size':8,'font-family':'sans-serif','text-anchor':'middle','font-weight':700},'N'),scaleBar=make('path',{fill:'none',stroke:'#c5d0c7','stroke-width':1}),scaleLabel=make('text',{x:31,y:190,fill:'#e3ede6','font-size':7,'font-family':'sans-serif','text-anchor':'middle'},'');screen.append(north,scaleBar,scaleLabel);
+ plot.prepend(svg);
+ const savedDisplays=new Map();function hide(el){if(!el)return;if(!savedDisplays.has(el))savedDisplays.set(el,el.style.display);styleIfChanged(el,'display','none');}
+ hide(cityMap);hide(marker);
+ let disposed=false,isMenu=false,lastState=capital,lastDestination=null,lastView='',lastSpan=-1,mapMode='country',drag=new Map(),lastPinch=null;
+ function labels(project,candidates,wide){const signature=wide+':'+candidates.map(c=>c.name+':'+c.p.x.toFixed(1)+':'+c.p.y.toFixed(1)).join('|');if(labelLayer.dataset.signature===signature)return;labelLayer.dataset.signature=signature;labelLayer.replaceChildren();const used=[[2,173,58,197],[178,1,198,21]],names=new Set();for(const c of candidates){const p=c.p;if(!insideView(p,7))continue;const name=(c.name||'').replace(/\s*\(.*\)$/,'');if(!name||names.has(name))continue;const max=wide?20:21,text=name.length>max?name.slice(0,max-1)+'…':name,font=wide?5.25:5.6,w=text.length*font*.60+1.5,h=font+2;const choices=[[p.x+3,p.y-3],[p.x-w-3,p.y-3],[p.x+3,p.y+h],[p.x-w-3,p.y+h]];let selected=null;for(const [x,y]of choices){const box=[x-1,y-h,x+w,y+1];if(box[0]<2||box[2]>198||box[1]<2||box[3]>197||used.some(b=>!(b[2]+1<box[0]||box[2]+1<b[0]||b[3]+1<box[1]||box[3]+1<b[1])))continue;selected={x,y,box};break;}if(!selected)continue;const{x,y,box}=selected;used.push(box);names.add(name);labelLayer.append(make('text',{x,y,fill:c.planned?'#dddccc':'#f2f0e5','font-size':font,'font-family':'sans-serif','font-weight':500,'paint-order':'stroke','stroke':'#173238','stroke-width':.85,'stroke-linejoin':'round','data-map-label':name},text));if(used.length>=20)break;}}
+ function paint(state,destination,menu){
+  const v=camera.snapshot(),key=[v.x.toFixed(2),v.z.toFixed(2),v.span.toFixed(2),menu].join(':');const changed=key!==lastView;lastView=key;
+  if(changed){attrIfChanged(world,'transform',`translate(100 100) scale(${v.scale}) translate(${-v.x} ${-v.z})`);if(lastSpan!==v.span){lastSpan=v.span;for(const n of world.querySelectorAll('[data-map-stroke]'))attrIfChanged(n,'stroke-width',Number(n.dataset.mapStroke)/v.scale);for(const n of world.querySelectorAll('[data-metro-dash="true"]'))attrIfChanged(n,'stroke-dasharray',2/v.scale+' '+1.4/v.scale);for(const n of atlas.querySelectorAll('[data-map-river-width]'))attrIfChanged(n,'stroke-width',Math.max(Number(n.dataset.mapRiverWidth),.8/v.scale));const biomes=atlas.querySelector('[data-atlas-biomes]');if(biomes)attrIfChanged(biomes,'display',v.span>200000?'inline':'none');}const cityVisible=v.span<18000&&Math.abs(v.x)<v.span/2+1200&&Math.abs(v.z)<v.span/2+1200;attrIfChanged(localCity,'display',cityVisible?'inline':'none');attrIfChanged(waterLayer,'display',cityVisible?'inline':'none');attrIfChanged(walkLayer,'display',v.span<12000?'inline':'none');
+   mapMode=v.span<2500?'neighbourhood':v.span<150000?'region':'country';svg.dataset.mapScale=mapMode;svg.dataset.mapSpan=String(v.span);
+   const u=niceMapScale(45/v.scale),width=u*v.scale;attrIfChanged(scaleBar,'d',`M${31-width/2} 177v4h${width}v-4`);scaleLabel.textContent=formatMapDistance(u);
+   const candidates=[];for(let i=0;i<allSites.length;i++){const s=allSites[i],p=camera.project(s),active=insideView(p,3)&&(s.planned?v.span>80000:v.span<180000||s.id==='capital'||s===islandSite);const n=siteNodes[i];attrIfChanged(n,'display',active?'inline':'none');if(active){attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu)candidates.push({name:s.name,p,planned:s.planned});}}
+   for(let i=0;i<railStations.length;i++){const s=railStations[i],p=camera.project(s),n=stationNodes[i];const visible=insideView(p,1);attrIfChanged(n,'display',visible?'inline':'none');if(visible){attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu&&v.span<35000&&insideView(p,4))candidates.unshift({name:s.name,p});}}
+   if(menu||labelLayer.children.length)labels(camera.project,candidates,v.span>180000);
   }
-  // Local layer pans in world metres around the same player. Clone the actual
-  // original city cartographic geometry (not its dynamic guide line). Connector
-  // lines are supplied from the physical road sections, never atlas plans.
-  localLayer.append(make('rect',{width:SIZE,height:SIZE,fill:'#28443a'}));
-  const localWorld=make('g',{'data-local-world':''});localLayer.append(localWorld);
-  const localCity=make('g',{'data-local-city-footprint':''});
-  for(const child of Array.from(cityMap?.children||[]))if(child.localName!=='line'&&!child.hasAttribute('data-map-city-rail')&&!child.hasAttribute('data-map-city-station'))localCity.append(child.cloneNode(true));
-  if(!localCity.children.length)localCity.append(make('rect',{x:cityBounds.minX,y:cityBounds.minZ??cityBounds.far,width:cityBounds.maxX-cityBounds.minX,height:(cityBounds.maxZ??cityBounds.near)-(cityBounds.minZ??cityBounds.far),fill:'#365d50',stroke:'#8eac99','stroke-width':3}));
-  localWorld.append(localCity);
-  const waterLayer=make('g',{'data-local-physical-water':''});
-  for(const mesh of localWaterMeshes){const d=physicalWaterPath(mesh);if(d)waterLayer.append(make('path',{d,fill:'#65b3c1','data-physical-water':mesh.name||'river'}));}
-  localWorld.append(waterLayer);
-  const roadsLayer=make('g',{'data-local-physical-roads':''});localWorld.append(roadsLayer);
-  function setLocalRoads(roads=[]){
-    roadsLayer.replaceChildren();
-    for(const path of roads){
-      const pts=(Array.isArray(path)?path:path?.sections||path?.points||[]).map(asPoint).filter(validPoint);
-      if(pts.length<2)continue;let last=null;const reduced=[];
-      for(let i=0;i<pts.length;i++){const p=pts[i];if(!last||i===pts.length-1||Math.hypot(p.x-last.x,p.z-last.z)>=6){reduced.push(p);last=p;}}
-      const pointString=reduced.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' ');
-      const attrs={points:pointString,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'};
-      roadsLayer.append(make('polyline',{...attrs,stroke:'#102733','stroke-width':14}),make('polyline',{...attrs,stroke:'#d7c39f','stroke-width':8}));
-    }
-  }
-  setLocalRoads(localRoads);
-  const railLayer=make('g',{'data-local-physical-rails':''});localWorld.append(railLayer);
-  function setLocalRails(rails=[],stations=localRailStations){
-   railLayer.replaceChildren();const runs=physicalRailRuns([...cityRail.paths,...rails]);railStations=uniqueStations([...cityRail.stations,...stations]);
-   railNear=createRailMapProximity(runs);const box=railMapBounds(runs,railStations,cityBounds);networkProjection={...continentMapProjection(box),bounds:box};
-   for(const [i,path] of runs.entries()){const points=path.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' ');railLayer.append(make('polyline',{points,fill:'none',stroke:'#163b48','stroke-width':6,'stroke-linecap':'round'}),make('polyline',{points,fill:'none',stroke:'#86dfed','stroke-width':2.8,'stroke-dasharray':'4 2','stroke-linecap':'round','data-physical-rail-run':i}));}
-   for(const s of railStations){const dot=make('circle',{cx:s.x,cy:s.z,r:4.2,fill:'#f4fff7',stroke:'#163b48','stroke-width':1.2,'data-map-rail-station':s.id||s.name||'station'});dot.append(make('title',{},s.name||'Physical rail station'));railLayer.append(dot);}
-   overviewRails(countryRailLayer,projection,runs,railStations);overviewRails(networkRailLayer,networkProjection,runs,railStations,true);const cap=networkProjection.project(capital);networkRailLayer.append(make('circle',{cx:cap.x,cy:cap.y,r:4,stroke:'#f9dfa3','stroke-width':.8,fill:'none','data-rail-capital':''}));
-  }
-  setLocalRails(localRails);
-  for(const route of localWalks){const pts=(route||[]).map(asPoint).filter(validPoint);if(pts.length<2)continue;localWorld.append(make('polyline',{points:pts.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' '),fill:'none',stroke:'#c0a989','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round'}));}
-  const line=make('line',{'data-regional-guide':'',stroke:'#f7c67d','stroke-width':1.5,'stroke-dasharray':'4 3',opacity:.9,display:'none'}),target=make('circle',{'data-regional-destination':'',r:5,fill:'none',stroke:'#ffb26c','stroke-width':2,display:'none'});
-  svg.append(line,target);
-  const player=make('g',{'data-regional-player':'',transform:'translate(100 100)'});
-  player.append(make('path',{d:'M0 -9L6.5 7L0 4L-6.5 7Z',fill:'#ff7636',stroke:'#fff2da','stroke-width':1.5,'stroke-linejoin':'round'}));svg.append(player);
-  svg.append(make('text',{x:100,y:21,fill:'#e3ede6','font-size':12,'font-family':'sans-serif','text-anchor':'middle','font-weight':700},'N'));
-  const scale=500000*projection.scale,scaleX=100-scale/2;
-  const scaleBar=make('path',{d:`M${scaleX} 163v5h${scale}v-5`,fill:'none',stroke:'#c5d0c7','stroke-width':1.2}),scaleLabel=make('text',{x:100,y:181,fill:'#d9e2d8','font-size':11,'font-family':'sans-serif','text-anchor':'middle'},'500 km');
-  svg.append(scaleBar,scaleLabel);
-  plot.prepend(svg);
-  let regional=false,disposed=false,mapMode='city';
-  const hidden=new Map();
-  function hideCity(){for(const el of hidden.keys())if(!el.isConnected)hidden.delete(el);for(const el of [cityMap,marker,...plot.querySelectorAll('.flight-map-pad')])if(el&&!hidden.has(el)){hidden.set(el,el.style.display);el.style.display='none';}}
-  function restoreCity(){for(const [el,display] of hidden)el.style.display=display;hidden.clear();}
-  function update(state,destination,overview=false){
-    if(disposed||!validPoint(state))return false;
-    const inside=inCityMapBounds(state,cityBounds),requested=typeof overview==='string'?overview:overview?'continent':'auto';
-    const active=!inside||requested==='continent'||requested==='rail';
-    if(active){hideCity();styleIfChanged(svg,'display','block');}
-    else if(regional){restoreCity();styleIfChanged(svg,'display','none');}
-    regional=active;
-    if(!active){mapMode='city';return false;}
-    const local=requested!=='continent'&&requested!=='rail'&&(Math.hypot(state.x-capital.x,state.z-capital.z)<=localRange||localSites.some(p=>Math.hypot(state.x-p.x,state.z-p.z)<=localRange)||railStations.some(p=>Math.hypot(state.x-p.x,state.z-p.z)<=220)||localCorridorNear(state)||railNear(state));
-    const mode=requested==='rail'?'rail':local?'local':'continent';
-    let p,d,targetInView=true;
-    if(mode!==mapMode){
-      continentalLayer.setAttribute('display',mode==='continent'?'inline':'none');networkLayer.setAttribute('display',mode==='rail'?'inline':'none');localLayer.setAttribute('display',local?'inline':'none');
-      const m=local?SIZE/LOCAL_VIEW_METRES:mode==='rail'?networkProjection.scale:projection.scale;
-      const unit=local?100:mode==='rail'?niceMapScale(42/m):500000,barLength=unit*m;
-      scaleBar.setAttribute('d','M'+(100-barLength/2)+' 163v5h'+barLength+'v-5');scaleLabel.textContent=formatMapDistance(unit);
-      svg.setAttribute('aria-label',local?'Local regional navigation map':mode==='rail'?'Built railway network map':'Continental world map');svg.dataset.mapScale=mode;mapMode=mode;
-    }
-    if(local){
-      const m=SIZE/LOCAL_VIEW_METRES;attrIfChanged(localWorld,'transform',`translate(100 100) scale(${m}) translate(${-state.x} ${-state.z})`);
-      p={x:100,y:100};
-      if(validPoint(destination)){const dx=(destination.x-state.x)*m,dy=(destination.z-state.z)*m,len=Math.hypot(dx,dy),k=Math.min(1,81/Math.max(.001,len));d={x:100+dx*k,y:100+dy*k};targetInView=len<=81;}
-    }else{const proj=mode==='rail'?networkProjection:projection;p=proj.project(state);d=projection.project(destination);if(mode==='rail')d=validPoint(destination)&&inCityMapBounds(destination,networkProjection.bounds)?proj.project(destination):null;}
-
-    const inNetwork=mode!=='rail'||inCityMapBounds(state,networkProjection.bounds);attrIfChanged(player,'data-map-outside',inNetwork?'false':'true');if(inNetwork)removeAttrIfPresent(player,'display');else attrIfChanged(player,'display','none');
-    const degrees=-((Number.isFinite(state.yaw)?state.yaw:0)*180/Math.PI);
-    attrIfChanged(player,'transform',`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${degrees.toFixed(2)})`);
-    if(d&&inNetwork){removeAttrIfPresent(line,'display');if(targetInView)removeAttrIfPresent(target,'display');else attrIfChanged(target,'display','none');for(const [k,v] of Object.entries({x1:p.x,y1:p.y,x2:d.x,y2:d.y}))attrIfChanged(line,k,v);attrIfChanged(target,'cx',d.x);attrIfChanged(target,'cy',d.y);}
-    else{attrIfChanged(line,'display','none');attrIfChanged(target,'display','none');}
-    return true;
-  }
-  return{svg,update,setLocalRoads,setLocalRails,get regional(){return regional;},get mapMode(){return mapMode;},get playerOutsideRailNetwork(){return player.getAttribute('data-map-outside')==='true';},dispose(){if(disposed)return;disposed=true;restoreCity();svg.remove();regional=false;}};
+  syncCity();
+  for(const b of plot.querySelectorAll('.flight-map-pad')){if(!savedDisplays.has(b))savedDisplays.set(b,b.style.display);const p=camera.project(padPositions.get(b.dataset.pad)),active=v.span<3500&&insideView(p,6);styleIfChanged(b,'display',active?'grid':'none');if(active){styleIfChanged(b,'left',(p.x/SIZE*100)+'%');styleIfChanged(b,'top',(p.y/SIZE*100)+'%');}}
+  const p=camera.project(state),d=camera.project(destination),seen=insideView(p,1);attrIfChanged(player,'display',seen?'inline':'none');if(p)attrIfChanged(player,'transform',`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${(-((Number.isFinite(state.yaw)?state.yaw:0)*180/Math.PI)).toFixed(2)})`);
+  if(seen&&d){const dx=d.x-p.x,dy=d.y-p.y,fit=Math.min(1,Math.abs(dx)>1e-8?(dx>0?SIZE-5-p.x:5-p.x)/dx:1,Math.abs(dy)>1e-8?(dy>0?SIZE-5-p.y:5-p.y)/dy:1);attrIfChanged(line,'display','inline');for(const [k,n]of Object.entries({x1:p.x,y1:p.y,x2:p.x+dx*Math.max(0,fit),y2:p.y+dy*Math.max(0,fit)}))attrIfChanged(line,k,n);attrIfChanged(target,'display',insideView(d,4)?'inline':'none');attrIfChanged(target,'cx',d.x);attrIfChanged(target,'cy',d.y);}else{attrIfChanged(line,'display','none');attrIfChanged(target,'display','none');}
+ }
+ function update(state,destination,menu=false){if(disposed||!validPoint(state))return false;lastState=state;lastDestination=destination;isMenu=menu===true||menu==='interactive';if(isMenu){const v=interactive.snapshot();camera.set(v.x,v.z,v.span);}else camera.set(state.x,state.z,LOCAL_VIEW_METRES);paint(state,destination,isMenu);return true;}
+ function refresh(){if(!isMenu)return;const v=interactive.snapshot();camera.set(v.x,v.z,v.span);paint(lastState,lastDestination,true);}
+ function zoom(f,x=100,y=100){if(!isMenu)return;interactive.zoom(f,x,y);refresh();}
+ function setSpan(span){if(!isMenu||!Number.isFinite(span))return;const v=interactive.snapshot();interactive.set(v.x,v.z,span);refresh();}
+ function fit(){interactive.fit();refresh();}
+ function locate(){interactive.set(lastState.x,lastState.z,1300);refresh();}
+ function pan(dx,dy){if(!isMenu)return;interactive.pan(dx,dy);refresh();}
+ const listeners=[];function on(el,event,fn,opts){el.addEventListener(event,fn,opts);listeners.push(()=>el.removeEventListener(event,fn,opts));}
+ function pointer(e){const r=plot.getBoundingClientRect(),w=Math.min(r.width,r.height);if(!(w>0)||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return{x:SIZE/2,y:SIZE/2};return{x:(e.clientX-r.left-(r.width-w)/2)*SIZE/w,y:(e.clientY-r.top-(r.height-w)/2)*SIZE/w};}
+ on(plot,'wheel',e=>{if(!isMenu)return;e.preventDefault();e.stopPropagation();const p=pointer(e);zoom(Math.exp(clamp(-e.deltaY*.002,-.8,.8)),p.x,p.y);},{passive:false});
+ on(plot,'pointerdown',e=>{if(!isMenu||e.target.closest?.('.flight-map-pad')||e.button>0)return;e.preventDefault();drag.set(e.pointerId,pointer(e));plot.setPointerCapture?.(e.pointerId);if(drag.size===2){const [a,b]=drag.values();lastPinch={distance:Math.hypot(a.x-b.x,a.y-b.y),x:(a.x+b.x)/2,y:(a.y+b.y)/2};}});
+ on(plot,'pointermove',e=>{if(!isMenu||!drag.has(e.pointerId))return;const p=pointer(e),old=drag.get(e.pointerId);drag.set(e.pointerId,p);if(drag.size===1)pan(p.x-old.x,p.y-old.y);else if(drag.size===2){const [a,b]=drag.values(),n={distance:Math.max(.1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(lastPinch){pan(n.x-lastPinch.x,n.y-lastPinch.y);zoom(n.distance/Math.max(.1,lastPinch.distance),n.x,n.y);}lastPinch=n;}});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])on(plot,type,e=>{drag.delete(e.pointerId);lastPinch=null;});
+ on(plot,'keydown',e=>{if(!isMenu||e.target.closest?.('.flight-map-pad'))return;const move={ArrowLeft:[35,0],ArrowRight:[-35,0],ArrowUp:[0,35],ArrowDown:[0,-35]}[e.key];if(move){e.preventDefault();e.stopPropagation();pan(...move);}else if(['+','=','-','_','Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();if(e.key==='Home')fit();else if(e.key==='End')locate();else zoom(['+','='].includes(e.key)?2:.5);}});
+ return{svg,update,setLocalRoads,setLocalRails,zoom,setSpan,fit,locate,pan,get viewport(){return camera.snapshot()},get maxSpan(){return camera.maxSpan},get minSpan(){return camera.minSpan},get mapMode(){return mapMode},get regional(){return true},dispose(){if(disposed)return;disposed=true;for(const remove of listeners)remove();for(const [el,display]of savedDisplays)el.style.display=display;svg.remove();}};
 }

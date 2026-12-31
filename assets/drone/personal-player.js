@@ -192,7 +192,7 @@ export async function buildPersonalPlayer(gltf,animations,{textureLoad,bodySourc
    if(['sit','crouch','jump'].includes(active))stand();
    const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);last=time;
    const moving=speed>.15,running=speed>=(active==='run'?RUN_SPEED-.20:RUN_SPEED);
-   moveTo(running?'run':moving?'walk':'idle');current.timeScale=running?T.MathUtils.clamp(speed/RUN_NOMINAL_SPEED,.68,1.45):moving?T.MathUtils.clamp(speed/.95,.38,1.8):1;
+   moveTo(running?'run':moving?'walk':'idle');current.timeScale=running?T.MathUtils.clamp(speed/RUN_NOMINAL_SPEED,.68,1.45):moving?T.MathUtils.clamp(speed/.95,.16,1.8):1;
    const contactTransition=!!blend&&(active==='run'||(blend.from.get(actions.get('run'))||0)>0);
    if(blend){blend.elapsed+=delta;const u=Math.min(1,blend.elapsed/.20),w=u*u*(3-2*u);for(const [a,v] of blend.from){a.setEffectiveWeight(v+(Number(a===current)-v)*w);if(u===1&&a!==current)a.stop()}if(u===1)blend=null}
    mixer.update(delta);ground(contactTransition)

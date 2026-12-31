@@ -3,6 +3,7 @@
 // CPU double; ideal RAF timestamps test scheduling, not GPU or device FPS.
 import {mkdirSync,writeFileSync} from "node:fs";
 import assert from 'node:assert/strict';
+import {CAPITAL_BAY_COAST,capitalBayGeography} from '../assets/drone/capital-bay-geography.js';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
@@ -51,18 +52,24 @@ try{
 
 
 
- // Run the actual map controls, not a fabricated map fixture.
- const map=q('.flight-map'),svg=q('[data-continent-map]'),selector=q('[data-map-zoom]');assert(map&&svg&&selector);
- const out=process.env.MAP_PROOF_DIR||'../map-qa-evidence';mkdirSync(out,{recursive:true});
- const snap=(name,node)=>writeFileSync(out+'/'+name+'.svg',node.outerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
- const capture=mode=>{selector.value=mode;selector.dispatchEvent(new win.Event('change',{bubbles:true}));for(let i=0;i<10;i++)step(130);};
- const worldRail=svg.querySelector('[data-overview-physical-rails]'),network=svg.querySelector('[data-network-physical-rails]'),local=svg.querySelector('[data-local-physical-rails]');
- function counts(layer){return{paths:layer.querySelectorAll('[data-physical-rail-run]').length,stations:layer.querySelectorAll('[data-map-rail-station]').length,ids:Array.from(layer.querySelectorAll('[data-map-rail-station]')).map(n=>n.getAttribute('data-map-rail-station'))}}
- console.log('Integrated rail maps',JSON.stringify({world:counts(worldRail),network:counts(network),local:counts(local)}));assert.deepEqual(counts(network),counts(worldRail));assert.deepEqual(counts(local),counts(worldRail));assert(counts(worldRail).paths>3);assert(counts(worldRail).stations>8);assert(counts(worldRail).ids.includes('rail-north-quarter'));
- if(!overlay.classList.contains('flight-menu-open'))click('[data-menu]');capture('continent');console.log('menu/map',overlay.classList.toString(),selector.value,svg.dataset.mapScale,svg.style.display,svg.getAttribute('style'),'phase',overlay.dataset.playerPhase,'raf',callbacks.size,'debug',q('[data-air-debug]').textContent,'map count',doc.querySelectorAll('[data-continent-map]').length,'legend',q('[data-map-legend]').textContent,'same',svg===q('[data-continent-map]'));assert.equal(svg.dataset.mapScale,'continent');snap('whole-country',svg);assert.equal(svg.style.display,'block');
- capture('rail');assert.equal(svg.dataset.mapScale,'rail');assert.equal(svg.querySelector('[data-regional-player]').getAttribute('data-map-outside'),'false');snap('built-rail-network',svg);
- capture('auto');assert.equal(svg.style.display,'none');const city=map.querySelector('svg:not([data-continent-map])');assert(city);assert.notEqual(city.style.display,'none');assert(city.querySelector('[data-map-city-rail]'));assert(map.querySelector('.flight-map-pad').style.display!=='none');snap('capital',city);
- if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');for(let i=0;i<5;i++)step();assert.equal(svg.style.display,'none');
+ // Inspect actual public map controls; one map DOM and exact measured paths.
+ const map=q('.flight-map'),plot=q('.flight-map-plot'),svg=q('[data-continent-map]'),range=q('[data-map-range]');assert(map&&plot&&svg&&range);
+ const out=process.env.MAP_PROOF_DIR||'../one-country-map-evidence';mkdirSync(out,{recursive:true});
+ const snap=name=>writeFileSync(out+'/'+name+'.svg',svg.outerHTML.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" '));
+ const same=()=>{assert.equal(q('[data-continent-map]'),svg);assert.equal(doc.querySelectorAll('[data-continent-map]').length,1);assert.equal(svg.style.display,'block');assert.equal(q('.flight-city-map').style.display,'none');};
+ const advance=()=>{for(let i=0;i<8;i++)step(130);same();},span=()=>Number(svg.dataset.mapSpan);
+ assert(svg.querySelectorAll('[data-physical-rail-run]').length>3);const ids=()=>Array.from(svg.querySelectorAll('[data-map-rail-station]')).map(n=>n.dataset.mapRailStation);
+ const atlasCoast=svg.querySelector('[data-map-shoreline]');assert(atlasCoast);const coastString=CAPITAL_BAY_COAST.map(([x,z])=>x.toFixed(2)+','+z.toFixed(2)).join(' ');assert.equal(atlasCoast.getAttribute('points'),coastString);assert.equal(svg.querySelector('[data-map-atlas-hydro]').getAttribute('clip-path'),'url(#air-atlas-land-clip)');assert.equal(capitalBayGeography(0,0).isLand,true);assert(capitalBayGeography(0,0).coastDistance<1000);assert.equal(capitalBayGeography(-230000,540000).waterKind,'ocean');
+ const sampled=svg.querySelector('[data-map-sampled-water]');assert(sampled&&sampled.getAttribute('d').length>1000);const waterD=sampled.getAttribute('d');assert(waterD.includes(',2800.00'),'physical local sea must meet sample boundary into actual bay');const railGeometry=Array.from(svg.querySelectorAll('[data-physical-rail-run]')).map(n=>n.getAttribute('points'));const initialIds=ids(),rails=svg.querySelectorAll('[data-physical-rail-run]').length,roads=svg.querySelectorAll('[data-map-physical-road]').length;assert(initialIds.length>=29&&initialIds.includes('rail-north-quarter'));
+ assert(roads>5);assert.equal(svg.querySelectorAll('[data-map-site][data-planned="true"]').length>8,true);
+ if(!overlay.classList.contains('flight-menu-open'))click('[data-menu]');advance();const country=span();assert(country>2000000);assert(svg.querySelector('[data-atlas-biomes]'));snap('country');
+ click('[data-map-cmd="in"]');advance();assert.equal(span(),country/2);click('[data-map-cmd="in"]');advance();assert.equal(span(),country/4);assert.deepEqual(ids(),initialIds);snap('country-zoom');
+ click('[data-map-cmd="locate"]');advance();assert.equal(span(),1300);assert(q('.flight-map-pad').style.display==='grid'||Array.from(plot.querySelectorAll('.flight-map-pad')).some(b=>b.style.display==='grid'));const oldTransform=svg.querySelector('[data-map-world]').getAttribute('transform');plot.dispatchEvent(new win.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));advance();assert.notEqual(svg.querySelector('[data-map-world]').getAttribute('transform'),oldTransform);snap('city-panned');
+ click('[data-map-cmd="locate"]');advance();snap('nearby');
+ range.value='385';range.dispatchEvent(new win.Event('input',{bubbles:true}));advance();assert(span()>10000&&span()<country);snap('rail-region');
+ const zoom=span();if(overlay.classList.contains('flight-menu-open'))click('[data-menu]');advance();assert.equal(span(),440);click('[data-menu]');advance();assert.equal(span(),zoom);
+ click('[data-map-cmd="fit"]');advance();assert.equal(span(),country);assert.deepEqual(ids(),initialIds);assert.equal(svg.querySelector('[data-map-sampled-water]'),sampled);assert.equal(sampled.getAttribute('d'),waterD);assert.equal(svg.querySelector('[data-map-shoreline]'),atlasCoast);assert.equal(atlasCoast.getAttribute('points'),coastString);assert.deepEqual(Array.from(svg.querySelectorAll('[data-physical-rail-run]')).map(n=>n.getAttribute('points')),railGeometry);
+ console.log('One geographic map controller',JSON.stringify({country,rails,stations:initialIds.length,roads,capitalShoreSamples:Number(svg.querySelector('[data-map-physical-capital-terrain]').dataset.samples),capitalCoastMetres:capitalBayGeography(0,0).coastDistance,physicalSeaReachesSampleBoundary:waterD.includes(',2800.00'),physicalCoral:!!svg.querySelector('[data-map-physical-coastal-land]'),menuOpen:overlay.classList.contains('flight-menu-open')}));
  click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
- console.log('Actual capital public menu map controls, shared roads/rail paths and station IDs PASS (CPU renderer double).');
+ console.log('One persistent country map: actual capital Menu, zoom+/−, locate, pan, slider, nearby follow, retain view, fit, Exit PASS (CPU renderer double).');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}

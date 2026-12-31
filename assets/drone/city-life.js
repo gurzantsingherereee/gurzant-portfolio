@@ -21,7 +21,7 @@ import {selectVisibleResidents} from './resident-budget.js';
 import {companionSpot,companionStep} from './companion-navigation.js';
 import {planDowntownAmbientRoutes} from './downtown-walkers.js';
 import {createColliderQuery} from './spatial-colliders.js';
-import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate} from './character-motion.js';
+import {characterMotion,presentCharacter,planCharacter,duePose,residentPoseRate,animateResidentTravel} from './character-motion.js';
 import {walkSurface,resolvePedestrianFloor,prepareWalkObstacles,pedestrianClear,safeWalkSpawn,companionInReach} from './pedestrian.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createStaticTriangleStream} from './static-triangle-stream.js';
@@ -119,7 +119,7 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
     }
     planCharacter(obj,motion,t,x,y,z,yaw,.17)
    }
-   if(duePose(motion,t,residentPoseRate(!!ch.realMesh,dist,tier==='low')))ch.animate(t,motion.speed,n.phase)
+   if(duePose(motion,t,residentPoseRate(!!ch.realMesh,dist,tier==='low')))animateResidentTravel(obj,t,motion.speed,n.phase)
   }
   beachPets.update(candidates,visible,s,t,tier,height);
   updateGoldie(s,t,tier);
