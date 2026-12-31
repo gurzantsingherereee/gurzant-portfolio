@@ -12,10 +12,10 @@ export function planSylvanEastRail({profile,roadSample,sylvanRoad,existingShuttl
 }
 export function createSylvanEastRail(scene,opts){
  const oldPlan=planSylvanEastRail(opts);if(!oldPlan)return null;const plan=(opts.through===true&&planSylvanThroughExtension(oldPlan,opts))||oldPlan;const line=createMountainRail(scene,{...opts,plan});
- const old=opts.existingShuttle.lines?.find(l=>l.stations.some(s=>s.id==='rail-west-ridge-market')),market=opts.westMarket,west=opts.westCorridor,road=opts.sylvanRoad,a=plan.approaches[0],oldRamp=old?.plan?.approaches[1];
+ const old=opts.existingShuttle.lines?.find(l=>l.stations.some(s=>s.id==='rail-west-ridge-market')),market=opts.westMarket,west=opts.westCorridor,road=opts.sylvanRoad,a=plan.approaches[0],oldStop=old?.stations?.find(s=>s.id==='rail-west-ridge-market'),oldRamp=old?.plan?.approaches[oldStop?.index];
  // Real walking transfer follows the surveyed market and existing fork roads.
  // Keep the route reference in the actual scene for QA; it is not a teleport.
- const transferWalk=oldRamp&&market?.paths&&west?.sections?[old.stations[1],...oldRamp.points.slice().reverse(),{x:-18603,z:-7986},{x:-18603,z:-8020},{x:-18523,z:-8020},...market.paths[1].slice().reverse(),...west.sections.filter(p=>p.x> -18500&&p.x<road.sections[0].x).reverse(),road.sections[0],...road.sections.filter(p=>p.d<380),a.start]:[];
- line.root.userData.railSurvey={length:plan.length,travel:plan.travel,legTravel:plan.multiStop?.travel,stations:plan.stations,approaches:plan.approaches.map(a=>a.points),transferWalk,oldStation:old?.stations[1]};
+ const transferWalk=oldRamp&&market?.paths&&west?.sections?[oldStop,...oldRamp.points.slice().reverse(),{x:-18603,z:-7986},{x:-18603,z:-8020},{x:-18523,z:-8020},...market.paths[1].slice().reverse(),...west.sections.filter(p=>p.x> -18500&&p.x<road.sections[0].x).reverse(),road.sections[0],...road.sections.filter(p=>p.d<380),a.start]:[];
+ line.root.userData.railSurvey={length:plan.length,travel:plan.travel,legTravel:plan.multiStop?.travel,stations:plan.stations,approaches:plan.approaches.map(a=>a.points),transferWalk,oldStation:oldStop};
  return line;
 }

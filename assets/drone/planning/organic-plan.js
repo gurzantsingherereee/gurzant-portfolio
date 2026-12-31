@@ -74,8 +74,8 @@ export function organicMinimap(doc,metroData=null){
  svg.append(e('rect',{x:PALM_QUAY.minX,y:PALM_QUAY.minZ,width:PALM_QUAY.maxX-PALM_QUAY.minX,height:PALM_QUAY.maxZ-PALM_QUAY.minZ,fill:'#233f38'}));
  for(const r of [...organicRoads,...MOUNTAIN_ROADS]){svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:r.kind==='expressway'?'#d6b78b':r.kind==='arterial'?'#819fac':'#536d76','stroke-width':Math.max(1,r.width*.56),'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
  for(const r of organicWalks)svg.append(e('polyline',{points:r.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#c3daa8','stroke-width':1,'stroke-dasharray':'2 2',fill:'none'}));
- const line=metroData?.loop?.points||metroData?.points||[];if(line.length)svg.append(e('polyline',{points:line.map(p=>p.x+','+p.z).join(' '),stroke:'#6be1e1','stroke-width':2,fill:'none','stroke-linejoin':'round'}));
- for(const s of metroData?.stations||[])svg.append(e('circle',{cx:s.x,cy:s.z,r:2.6,fill:'#b6f4fa',stroke:'#15424c','stroke-width':.7}));
+ const line=metroData?.loop?.points||metroData?.points||[];if(line.length)svg.append(e('polyline',{'data-map-city-rail':'',points:line.map(p=>p.x+','+p.z).join(' '),stroke:'#6be1e1','stroke-width':2,fill:'none','stroke-linejoin':'round'}));
+ for(const s of metroData?.stations||[])svg.append(e('circle',{'data-map-city-station':s.id,'data-map-station-name':s.name,cx:s.x,cy:s.z,r:2.6,fill:'#b6f4fa',stroke:'#15424c','stroke-width':.7}));
  for(const d of ORGANIC_CITY.anchors)svg.append(e('circle',{cx:d.x,cy:d.z,r:10,fill:'none',stroke:'#8db9bd','stroke-width':1.2,opacity:.7}));
  svg.append(e('circle',{cx:FOREST_CABIN_SITE.x,cy:FOREST_CABIN_SITE.z,r:4.5,fill:'#f0bd88',stroke:'#203b32','stroke-width':1.3}));
  const guide=e('line',{stroke:'#f6ad78','stroke-width':2.5,'stroke-dasharray':'5 5',opacity:.9});svg.append(guide);

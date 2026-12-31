@@ -35,3 +35,27 @@ test('local river cartography uses actual indexed and unindexed clipped water tr
  const n=createContinentMap({plot,cityMap:city,marker,bounds,cityBounds,localWaterMeshes:[mesh],localRoads:[[{x:550,z:-537},{x:562,z:-548}]]});
  n.update({x:557,z:-545,yaw:0});assert.equal(n.mapMode,'local');const layer=n.svg.querySelector('[data-local-physical-water]');assert.equal(layer.children[0].getAttribute('d'),path);assert.equal(layer.nextElementSibling.getAttribute('data-local-physical-roads'),'');n.dispose();geometry.dispose();mesh.material.dispose();
 });
+
+test('explicit nearby, fitted real rail and whole country views share one physical coordinate space even in capital',()=>{
+ const {d,plot,city,marker,pad,m:old}=fixture();old.dispose();
+ const rail=d.createElementNS('http://www.w3.org/2000/svg','polyline');rail.setAttribute('data-map-city-rail','');rail.setAttribute('points','0,0 30,50 0,0');city.append(rail);
+ const station=d.createElementNS('http://www.w3.org/2000/svg','circle');station.setAttribute('data-map-city-station','metro-one');station.setAttribute('cx','30');station.setAttribute('cy','50');city.append(station);
+ const paths=[[{x:4000,z:5000},{x:20000,z:5000},null,{x:31000,z:7000},{x:40000,z:10000}],[{x:31000,z:7000},{x:31000,z:18000}]];
+ const stations=[{id:'real-a',x:4000,z:5000,name:'A'},{id:'real-b',x:40000,z:10000,name:'B'}];
+ const m=createContinentMap({plot,cityMap:city,marker,bounds,cityBounds,localRails:paths,localRailStations:stations});
+ for(const selector of ['[data-local-physical-rails]','[data-overview-physical-rails]','[data-network-physical-rails]']){
+  const layer=m.svg.querySelector(selector);assert.equal(layer.querySelectorAll('[data-physical-rail-run]').length,4);assert.equal(layer.querySelectorAll('[data-map-rail-station]').length,3);
+ }
+ m.update({x:30,z:50,yaw:0},null,'continent');assert.equal(m.mapMode,'continent');assert.equal(pad.style.display,'none');
+ const p=continentMapProjection(bounds).project({x:30,z:50}),dot=m.svg.querySelector('[data-overview-physical-rails] [data-map-rail-station="metro-one"]');
+ assert.equal(Number(dot.getAttribute('cx')),p.x);assert.equal(Number(dot.getAttribute('cy')),p.y);
+ assert.match(m.svg.querySelector('[data-regional-player]').getAttribute('transform'),new RegExp('translate\\('+p.x.toFixed(2)+' '+p.y.toFixed(2)+'\\)'));
+ m.update({x:30,z:50,yaw:0},null,'rail');assert.equal(m.mapMode,'rail');const nd=m.svg.querySelector('[data-network-physical-rails] [data-map-rail-station="metro-one"]');assert.equal(m.playerOutsideRailNetwork,false);
+ assert.match(m.svg.querySelector('[data-regional-player]').getAttribute('transform'),new RegExp('translate\\('+Number(nd.getAttribute('cx')).toFixed(2)+' '+Number(nd.getAttribute('cy')).toFixed(2)+'\\)'));
+ m.update({x:12000,z:5000,yaw:0},null,'auto');assert.equal(m.mapMode,'local','near line between stations in absence of road');
+ m.update({x:25000,z:6000,yaw:0},null,'auto');assert.equal(m.mapMode,'continent','invalid path gap must not fabricate route');
+ m.update({x:80000,z:90000,yaw:0},null,'rail');assert.equal(m.playerOutsideRailNetwork,true);
+ assert.equal(m.svg.querySelector('[data-regional-player]').getAttribute('display'),'none');
+ m.update({x:30,z:50,yaw:0},null,'auto');assert.equal(m.mapMode,'city');assert.equal(pad.style.display,'grid');assert.equal(city.querySelectorAll('[data-map-city-rail]').length,1);
+ m.dispose();
+});

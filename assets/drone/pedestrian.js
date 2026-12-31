@@ -306,9 +306,9 @@ export function makeCityMap(doc){
  for(const road of roadPaths){svg.append(create('polyline',{points:road.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#5a777d','stroke-width':8,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))}
  for(const street of districtStreetRoutes())svg.append(create('polyline',{points:street.path.points.map(p=>p.x+','+p.z).join(' '),stroke:street.graded?'#9cbbc2':'#5a777d','stroke-width':street.width*.57,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
  // Rail lines are drawn separately (dashed), reflecting the actual elevated corridors rather than curved roads.
- svg.append(create('polyline',{points:METRO_LOOP.points.map(p=>p.x+','+p.z).join(' '),stroke:'#79d8e4','stroke-width':2.2,fill:'none','stroke-linejoin':'round'}));
+ svg.append(create('polyline',{'data-map-city-rail':'',points:METRO_LOOP.points.map(p=>p.x+','+p.z).join(' '),stroke:'#79d8e4','stroke-width':2.2,fill:'none','stroke-linejoin':'round'}));
  for(const p of stationPedestrianLinks())svg.append(create('polyline',{points:p.path.points.map(p=>p.x+','+p.z).join(' '),stroke:'#bbe1d3','stroke-width':1,fill:'none','stroke-dasharray':'2 2'}));
- for(const s of METRO_STATIONS)svg.append(create('circle',{cx:s.x,cy:s.z,r:2.8,fill:'#b5f4ff',stroke:'#1b4b62','stroke-width':.6}));
+ for(const s of METRO_STATIONS)svg.append(create('circle',{'data-map-city-station':s.id,'data-map-station-name':s.name,cx:s.x,cy:s.z,r:2.8,fill:'#b5f4ff',stroke:'#1b4b62','stroke-width':.6}));
  svg.append(create('line',{x1:AVENUE.start.x,y1:AVENUE.start.z,x2:AVENUE.end.x,y2:AVENUE.end.z,stroke:'#f1c897','stroke-width':5,'stroke-linecap':'round'}));
  svg.append(create('polyline',{points:downtownHighway.points.map(p=>p.x+','+p.z).join(' '),stroke:'#9cbbc2','stroke-width':5,fill:'none','stroke-linejoin':'round','stroke-linecap':'round'}));
  for(const p of pads)svg.append(create('circle',{cx:p.x,cy:p.z,r:p===LAUNCH?14:22,fill:p.color,opacity:.11,stroke:p.color,'stroke-width':1.4}));

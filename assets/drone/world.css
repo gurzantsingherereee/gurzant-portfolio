@@ -480,3 +480,5 @@
 .drone-interface.air-dancing .interior-hud button:not([data-room-mute]):not([data-room-exit]),.drone-interface.air-dancing .interior-hud a{display:none!important}
 @media(max-height:420px){.drone-interface .air-dance-hud{width:min(340px,calc(100% - var(--air-left) - var(--air-right) - 12px));gap:3px;padding:7px 9px;max-height:calc(100% - var(--air-top) - var(--air-bottom) - 48px)}.drone-interface .air-dance-buttons button{min-height:44px}.drone-interface .air-dance-head button{min-height:35px}}
 @media(prefers-reduced-motion:reduce){.drone-interface .air-dance-hud *{transition:none!important;animation:none!important}}
+
+.flight-hud .flight-map [data-map-legend]{display:none}.flight-menu-open .flight-hud .flight-map [data-map-legend]{display:block;font-size:10px;line-height:1.35;color:#cee2e4;margin:6px 0 0}
