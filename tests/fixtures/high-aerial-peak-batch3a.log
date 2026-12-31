@@ -1,0 +1,101 @@
+✔ dry near-ground drone/vehicle only; low off; bounded gpu data (48.614914ms)
+✔ same seed and input are deterministic; coordinates stay local at continental distances (22.111182ms)
+✔ surface-aware footsteps and subtle sand breeze share bounded pool (18.389796ms)
+✔ only High contributes; daylight/weather fade without full-screen passes (3.478651ms)
+✔ single depth-tested solar quad follows actual camera and sun; behind/off-screen hides (7.240789ms)
+✔ material callback chains and inserts transmission after existing directional-shadow attenuation (0.977363ms)
+✔ multiple explicit leaf materials are bound once and restore safely on dispose (3.487564ms)
+✔ boat throttle, reverse, touch steering and collision preserve the verified waterline (23.840709ms)
+✔ original directional water phases vary with river/sea class and remain finite normalized normals (1.23503ms)
+✔ fixed Three fish and wake batches remain inside water, tier budgets and lifecycle (25.282031ms)
+✔ tiny original flow texture and real shader hook are bounded, directional and safely reversible (6.707635ms)
+✔ current PBR water normal hook preserves existing optional mirror shader and reverses independently (19.145485ms)
+✔ safe local First Person to Follow transition eases out without reach-snap at 30/60 Hz (22.317523ms)
+✔ transitioning never bypasses actual wall or near-plane safety (3.718171ms)
+{
+  lite: true,
+  centers: 384,
+  minDepth: 1.439643223244612,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 2099
+}
+{
+  lite: false,
+  centers: 384,
+  minDepth: 1.6057907790167723,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 3013
+}
+✔ continuous physical upstream channel rendered water and exact dry bank Low (7083.459736ms)
+✔ continuous physical upstream channel rendered water and exact dry bank High (10707.445907ms)
+✔ render-only ridge never obscures the playable northern river corridor (81.761988ms)
+✔ Cedar architecture only enriches valid approved parcels: explicit roles, original IDs, uniform scale and one landmark (756.126418ms)
+✔ actual accepted ordinary walking remains below real run gait threshold; Shift reaches 4.5m/s (20.702586ms)
+✔ rendered own-body faces actual backwards or strafe movement; stop holds heading; idle control turn works (11.562767ms)
+✔ NPC pose follows measured movement rather than clamped navigation time; identical timestamp never retoggles idle (0.556252ms)
+✔ 2,720 × 2,800km planning envelope, capital origin, finite coordinates and census is net not sum (3.618859ms)
+✔ all 25 unique destinations have valid dry arrival locations and matching region ids (12.314939ms)
+✔ macro water uses consistent signed shore distance and tapered river widths (3.16286ms)
+✔ roads form connected loops across all 25 places, every endpoint snaps exactly (1.66591ms)
+✔ road/rail paths stay on land or cross rivers, no ocean/lake segment at 1km station spacing (175.787342ms)
+✔ deterministic classification and palette across representative map sample (270.298612ms)
+{
+  scalarParitySamples: 3081,
+  exactComparisons: 30810,
+  fieldsAndWaterRadii: true
+}
+{
+  exactRouteSections: 12392,
+  exactTerrainMeshes: 1,
+  exactTreeBounds: 65
+}
+✔ scalar-only height, water and material queries match full metadata on real terrain, seams and mountain detail (4622.064436ms)
+✔ 99km of physical road planning and streamed first regional terrain tile are bit-identical (3808.711949ms)
+{
+  candidateChecksBaseline: 4800000,
+  candidateChecksIndexed: 1332071,
+  reduction: 0.7224852083333333
+}
+{
+  trees: 2583,
+  realQueriesPerSample: 24000,
+  linearMedianMs: 746.408112000001,
+  indexedMedianMs: 278.01357499999904,
+  speedRatio: 2.684790165372333,
+  hits: 441464
+}
+✔ ordered candidate index exactly preserves radius contacts, boundaries and large-query fallback (389.631655ms)
+✔ actual North Connector and mountain forest collision/placement queries remain byte-identical across active LOD, movement and unload (11377.639323ms)
+{"exactProbePoints":59561,"exactComparisons":476488,"sections":12392}
+{"nonMonotoneProbePoints":3683,"exactComparisons":29464}
+✔ compact immutable index matches old spatial lookup exactly on 99km of actual physical route geometry (3372.945101ms)
+✔ future non-monotone loop preserves disjoint bucket runs and exact old tie order (203.504813ms)
+✔ import creates no audio; blocked resume remains quiet, trusted later gesture invokes a fresh resume and unlocks (8.034401ms)
+✔ distance ambience, separate rain and speed-driven drone/car/bike/boat pitch; walk and cycle have no engine (6.738338ms)
+✔ mute, zero volume, hidden tab and radio switch cancel queued tones; resumed audio no catch-up voices (15.012676ms)
+✔ bounded procedural one-shots and footstep/impact cooldown, all nodes disconnect on Exit (6.966954ms)
+✔ hidden initial mount and unsupported environments stay silent and recover only after explicit visibility/gesture (1.726618ms)
+✔ permanently pending browser resume cannot accumulate unbounded requests on game input (2.420446ms)
+✔ three separate signal paths, category zero cancels only its own voices and global mute preserves the mix (5.400668ms)
+✔ one music timer schedules original patterns without frame updates, skips stalled beats and stops on channel zero, hidden or Exit (1.948153ms)
+✔ original horn uses effects only, mode-specific stable concurrent tones, cooldown and complete cleanup (22.749804ms)
+✔ optional dance clock pauses existing music without changing selection, uses original effect click, mute respected, no timer leak (2.326714ms)
+✔ career route has five ordered, distinct public facts and valid zones (6.709185ms)
+✔ story requires visiting each room in sequence, persists and can replay (4.509582ms)
+✔ malformed or skipped save cannot unlock later chapters (0.439964ms)
+✔ Free dry ground landing uses exact local position, physical skid contact and safe vertical takeoff (3.207375ms)
+✔ Water, slopes, tight walls and moving vehicles reject free landing (1.093392ms)
+✔ Original project pad retains exact center and panel destination only when path clear (0.493786ms)
+✔ Grade-confirmed bridge over water supports local landing, rejects missing actual rendered triangles (1.581359ms)
+✔ Rooftop must be actual flat rendered geometry, with 9 sampled support points and unobstructed rotor corridor (25.798288ms)
+✔ Moving hazard during descent causes cancellation rather than penetration (0.74139ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25560.276363
