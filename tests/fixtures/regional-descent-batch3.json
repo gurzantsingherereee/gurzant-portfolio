@@ -1,0 +1,15 @@
+{
+  "runtimeTree": "f1b7b639b4d10ccb82758bfc9ff59b2afc44ddd5",
+  "batch": 3,
+  "files": 42,
+  "exitCode": 0,
+  "tests": 172,
+  "pass": 172,
+  "fail": 0,
+  "skipped": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "durationMs": 48351.166748,
+  "logSha256": "d31ff43329ee558f2ffeaf7937e0e7f70a22ac727127f536fe5680af0c3209d8",
+  "logBytes": 23706
+}
