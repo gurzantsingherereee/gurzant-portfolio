@@ -482,3 +482,21 @@
 @media(prefers-reduced-motion:reduce){.drone-interface .air-dance-hud *{transition:none!important;animation:none!important}}
 
 .flight-hud .flight-map [data-map-legend]{display:none}.flight-menu-open .flight-hud .flight-map [data-map-legend]{display:block;font-size:10px;line-height:1.35;color:#cee2e4;margin:6px 0 0}
+
+/* One map surface; the open menu enlarges it without switching projections. */
+.flight-map-controls{display:none}
+.flight-menu-open .flight-hud .flight-map{width:clamp(240px,30vw,340px);max-height:calc(var(--flight-vp-height,100dvh) - 100px);overflow:auto;overscroll-behavior:contain}
+.flight-menu-open .flight-hud .flight-map-plot{width:100%;height:auto;aspect-ratio:1;border-radius:8px;touch-action:none;cursor:grab;flex-shrink:0}
+.flight-menu-open .flight-hud .flight-map-plot:active{cursor:grabbing}
+.flight-menu-open .flight-hud .flight-map-plot:focus-visible{outline:2px solid #e8bf90;outline-offset:-2px}
+.flight-menu-open .flight-hud .flight-map-controls{display:grid;grid-template-columns:32px 1fr 32px;gap:4px;align-items:center;margin-top:7px}
+.flight-menu-open .flight-hud .flight-map-controls button{min-height:31px;padding:3px 5px;font-size:12px}
+.flight-menu-open .flight-hud .flight-map-controls [data-map-cmd="fit"]{grid-column:1/3}
+.flight-menu-open .flight-hud .flight-map-controls input{width:100%;min-width:0;margin:0}
+.flight-menu-open .flight-hud .flight-map-controls [data-map-cmd="locate"]{grid-column:3}
+@media(max-width:760px),(pointer:coarse){
+ .drone-interface.flight-menu-open .flight-hud .flight-map{width:min(255px,43vw);max-height:calc(var(--flight-vp-height,100dvh) - var(--air-top) - var(--air-bottom) - 64px);overflow:auto}
+ .drone-interface.flight-menu-open .flight-hud .flight-map-plot{width:100%;height:auto;aspect-ratio:1}
+ .flight-menu-open .flight-hud .flight-map-controls{grid-template-columns:40px 1fr 40px}
+ .flight-menu-open .flight-hud .flight-map-controls button{min-height:40px;font-size:11px}
+}

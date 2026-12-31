@@ -185,11 +185,14 @@ export function beginWalkJump(s,time,obstacles=[],surface=walkSurface){
  if(!pedestrianClear({...s,y:s.y+.24},obstacles))return false;
  startWalkAir(s,WALK_JUMP_V,time);return true;
 }
+// The licensed walking clip's planted foot travels about 0.95 m/s at unit speed.
+// Its established 1.8x pace limit supports a realistic 1.7 m/s brisk walk.
+export const WALK_SPEED=1.7,WALK_SPRINT_SPEED=4.5;
 export function advanceWalk(s,input,dt,obstacles=[],surface=walkSurface,physics=null){
  dt=clamp(dt,0,.13);
  s.yaw=(s.yaw||0)+(input.turn||0)*dt*2.35+(input.swipeYaw||0);
  const f=forwardVector(s.yaw),r=rightVector(s.yaw),a=input.forward||0,b=input.strafe||0,n=Math.max(1,Math.hypot(a,b));
- const speed=input.sprint?4.5:2.8,blend=1-Math.exp(-10*dt);
+ const speed=input.sprint?WALK_SPRINT_SPEED:WALK_SPEED,blend=1-Math.exp(-10*dt);
  s.vx+=(speed*(a*f.x+b*r.x)/n-s.vx)*blend;s.vz+=(speed*(a*f.z+b*r.z)/n-s.vz)*blend;
  const dx=s.vx*dt,dz=s.vz*dt,oldX=s.x,oldZ=s.z;
  // Bound horizontal and vertical displacement together. Even the lowest

@@ -1,6 +1,7 @@
 // AIR original physically connected wilderness settlements. Terrain is never
 // flattened; ribbons and walkable interiors use the actual rendered triangles.
-import * as T from 'three';import {createHumanUpgrader} from './rocketbox-human.js';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import * as T from 'three';import {createHumanUpgrader} from './rocketbox-human.js';
+import {animateResidentTravel} from './character-motion.js';import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createWoodlandBuildingMaps,woodlandMeterUV} from './woodland-architecture-materials.js';
 import {WOODLAND_HAMLET_ANCHOR as A,WOODLAND_HAMLET_BOUNDS,woodlandHamletNear,nearestWoodlandRoad,woodlandRoadNear,surveyWoodlandHamlets} from './woodland-hamlets-layout.js';
 const inside=(b,x,z,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r,C=t=>Math.max(0,Math.min(1,t));
@@ -93,7 +94,7 @@ export function createWoodlandHamlets(scene,{profile,tier='low',physicalTileAt=(
   if(!resident||resident.id!==nearest.id){clearResident();if(!residentKit)residentKit=createHumanUpgrader({lite:true,limit:1});const obj=new T.Group(),mesh=new T.Group();mesh.visible=false;obj.userData.character={mesh,animate:()=>{},variant:nearest.variant};obj.name=nearest.role+' · game fiction';const y=pav.sample(nearest.x,nearest.z)?.y??profile.heightAt(nearest.x,nearest.z);resident={...nearest,homeX:nearest.x,y,obj,speed:0,yaw:0};active.group.add(obj);residentKit.setActive([obj]);}
   const a=resident,dt=lastTime===null?0:Math.min(.12,Math.max(0,t-lastTime));lastTime=t;a.speed=0;const target=a.homeX+Math.sin(t*.27+a.phase)*5.4;
   if(actual()&&Math.hypot(a.x-p.x,a.z-p.z)<3.1){a.yaw=Math.atan2(a.x-p.x,a.z-p.z);}else if(actual()&&dt){const dx=Math.sign(target-a.x)*Math.min(Math.abs(target-a.x),dt*.82),x=a.x+dx,q=pav.sample(x,a.z);if(q?.kind==='sidewalk'&&Math.hypot(x-p.x,a.z-p.z)>1.35&&!active.arch.solids.some(b=>inside(b,x,a.z,.45))){a.x=x;a.y=q.y;a.yaw=dx>0?-Math.PI/2:Math.PI/2;a.speed=Math.abs(dx)/dt;}}
-  a.obj.position.set(a.x-A.x,a.y,a.z-A.z);a.obj.rotation.y=a.yaw;if(actual())a.obj.userData.character.animate(t,a.speed,a.phase);
+  a.obj.position.set(a.x-A.x,a.y,a.z-A.z);a.obj.rotation.y=a.yaw;if(actual())animateResidentTravel(a.obj,t,a.speed,a.phase);
  }
  function residentObstacle(){const a=resident;if(!actual())return null;return{id:a.id,kind:'regional-resident',minX:a.x-.38,maxX:a.x+.38,minZ:a.z-.38,maxZ:a.z+.38,minY:a.y,maxY:a.y+1.85};}
  function residentPriority(p){return !!active&&residentAnchors.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<50)&&p.y-profile.heightAt(p.x,p.z)<18;}

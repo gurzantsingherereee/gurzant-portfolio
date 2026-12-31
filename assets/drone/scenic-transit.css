@@ -50,3 +50,13 @@
 
 /* Cabin walls and window frames are actual rendered 3D geometry. */
 .metro-window[data-cabin-view]::before,.metro-window[data-cabin-view]::after{display:none}
+
+/* Exterior camera has no fake windshield. Keep all controls together
+   in one responsive bottom dock so landscape and portrait never overlap. */
+.metro-window[data-outside-view]::before,.metro-window[data-outside-view]::after{display:none}
+.metro-window[data-scenic-transit] .air-transit-view-controls{
+ position:static;transform:none;flex:1 1 100%;justify-content:center;flex-wrap:wrap;
+ background:transparent;border:0;padding:0;gap:4px;
+}
+.metro-window[data-scenic-transit] [data-train-alight]{min-height:38px}
+.metro-window[data-scenic-transit] [data-train-alight][aria-pressed=true]{background:#f3b473;color:#202b32}

@@ -7,6 +7,7 @@ import {closestRoad,distanceToRoadNetwork,ROAD_WIDTH} from './traffic-paths.js';
 import * as T from 'three';
 import {makePerson} from './npc-characters.js';
 import {createPersonalPlayer} from './personal-player.js';
+import {walkBodyFacing} from './character-motion.js';
 import {seatRealPlayer} from './seated-rider.js';
 import {makePersonalBike,posePersonalRider} from './ronin-inspired-bike.js';
 import {makeOffroadSUV,makeDirtBike} from './offroad-models.js';
@@ -42,7 +43,7 @@ export function createRides(scene,lite,{wardrobe,playerOptions={},onWardrobeStat
  const bike=makePersonalBike(lite),rider=makePerson('player');bike.add(rider);bike.userData.riderContacts=posePersonalRider(rider,bike);const seated=new T.Group();bike.add(seated);rider.removeFromParent();seated.add(rider);seated.userData.character={mesh:rider,variant:'player',animate:()=>{},seatPose:model=>seatRealPlayer(model,bike)};const walk=makePerson('player');const player=createPersonalPlayer({...playerOptions,lite,initial:wardrobe,onStatus:onWardrobeStatus});
  const carSeat=new T.Group();carSeat.name='driver-cabin-protected';carSeat.userData.character={variant:'player'};car.add(carSeat);
  const slots={car:{group:carSeat,seat:model=>fitVehicleDriver(model,car,CAR_DRIVER)},walk:{group:walk,fallback:walk.userData.character.mesh},bike:{group:seated,fallback:rider,seat:model=>seatRealPlayer(model,bike)},cycle:{group:cycleSeat,fallback:cycleFallback,seat:model=>seatRealPlayer(model,cycle,cycleContact)}};
- const twoWheelMotion=createRideVisualMotion({bikeWheels:bike.userData.wheels,cycleWheels});let sports=null,sportsMotion=null,loadingSports=false,walkCycle=0,lastTime=null,active=true;const fallbackCarParts=car.children.filter(o=>o!==carSeat);const models={car,bike,cycle,walk};Object.entries(models).forEach(([kind,g])=>{g.name='player-'+kind;scene.add(g);g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}})});
+ const twoWheelMotion=createRideVisualMotion({bikeWheels:bike.userData.wheels,cycleWheels});let sports=null,sportsMotion=null,loadingSports=false,walkFacing=null,lastTime=null,active=true;const fallbackCarParts=car.children.filter(o=>o!==carSeat);const models={car,bike,cycle,walk};Object.entries(models).forEach(([kind,g])=>{g.name='player-'+kind;scene.add(g);g.visible=false;g.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite}})});
  // New original models are constructed only on first selection/garage inspection.
  function prepareRide(mode,quality=lite?'low':'high'){
   if(models[mode]||!['jeep','dirtbike'].includes(mode))return models[mode]||null;
@@ -50,14 +51,14 @@ export function createRides(scene,lite,{wardrobe,playerOptions={},onWardrobeStat
   const seat=new T.Group();seat.name='driver-cabin-protected';seat.userData.character={variant:'player'};g.add(seat);slots[mode]={group:seat,seat:model=>mode==='jeep'?fitVehicleDriver(model,g,g.userData.driverConfig):seatRealPlayer(model,g,g.userData.riderConfig)};
   return g;
  }
- function update(s,mode,t,hideOwn=false,vehicleSlot=null,lightInput={}){const dt=lastTime===null?0:Math.max(0,Math.min(.14,t-lastTime));lastTime=t;const quality=lightInput.quality|| (lite?'low':'high');prepareRide(mode,quality);if(s.parkedRide)prepareRide(s.parkedRide.rideMode,quality);
+ function update(s,mode,t,hideOwn=false,vehicleSlot=null,lightInput={}){const dt=lastTime===null?0:Math.max(0,Math.min(.14,t-lastTime));lastTime=t;const quality=lightInput.quality|| (lite?'low':'high');if(mode!=='walk')walkFacing=null;prepareRide(mode,quality);if(s.parkedRide)prepareRide(s.parkedRide.rideMode,quality);
   if(mode==='car'&&!sports&&!loadingSports){loadingSports=true;mountSportsCar(car,lite,{quality}).then(result=>{if(!active){result.disposeDriverCabin();result.root.removeFromParent();return;}clearVehicleDamage(car);sports=result;sportsMotion=createRideVisualMotion({sportsWheels:sports.wheels});fallbackCarParts.forEach(o=>o.visible=false)}).catch(e=>console.warn('Licensed car fallback:',e?.message))}
   sports?.setQuality?.(quality);
   for(const [k,g] of Object.entries(models)){const parked=s.parkedRide?.rideMode===k&&mode!==k&&Math.hypot(s.x-s.parkedRide.x,s.z-s.parkedRide.z)<100;
    g.visible=parked||mode===k&&!hideOwn;if(k==='jeep'||k==='dirtbike'){if(g.visible&&g.userData.appliedQuality!==quality){g.userData.setQuality?.(quality);g.userData.appliedQuality=quality}}
    if(parked){const p=s.parkedRide;g.position.set(p.x,Math.max(0,p.y-.10),p.z);g.rotation.set(p.pitch||0,p.yaw||0,p.roll||0,'YXZ');if(k==='car'){renderVehicleDamage(car,p.rideDamage);sportsMotion?.update(p,k,0,true)}else if(k==='jeep'||k==='dirtbike'){g.userData.updateMotion(p,0,true);if(k==='jeep')renderVehicleDamage(g,p.rideDamage)}else twoWheelMotion.update(p,k,0,true)}
    if(k!=='walk'&&(parked||mode===k))lamps.update(g,{...lightInput,parked,speed:parked?0:Number.isFinite(s.groundSpeed)?s.groundSpeed:Math.hypot(s.vx||0,s.vz||0),brake:!parked&&lightInput.brake,indicator:parked?null:lightInput.indicator,hazard:!parked&&lightInput.hazard},t);
-   if(mode===k){g.position.set(s.x,k==='walk'?s.y:Math.max(0,s.y-.10),s.z);if(k==='walk')g.rotation.set(0,s.yaw||0,0,'YXZ');else g.rotation.set(s.pitch||0,s.yaw||0,(s.roll||0)+rideVisualLean(s,k),'YXZ');if(k==='car')sportsMotion?.update(s,k,dt);else if(k==='jeep'||k==='dirtbike')g.userData.updateMotion(s,dt);else twoWheelMotion.update(s,k,dt);if(k==='car'||k==='jeep')renderVehicleDamage(g,s.rideDamage);if(k==='walk'&&walk.userData.character.mesh.visible&&!hideOwn){const speed=Math.hypot(s.vx||0,s.vz||0);walk.userData.character.animate(t,speed)}}}
+   if(mode===k){g.position.set(s.x,k==='walk'?s.y:Math.max(0,s.y-.10),s.z);if(k==='walk'){walkFacing=walkBodyFacing(s,walkFacing,dt);g.rotation.set(0,walkFacing.yaw,0,'YXZ')}else g.rotation.set(s.pitch||0,s.yaw||0,(s.roll||0)+rideVisualLean(s,k),'YXZ');if(k==='car')sportsMotion?.update(s,k,dt);else if(k==='jeep'||k==='dirtbike')g.userData.updateMotion(s,dt);else twoWheelMotion.update(s,k,dt);if(k==='car'||k==='jeep')renderVehicleDamage(g,s.rideDamage);if(k==='walk'&&walk.userData.character.mesh.visible&&!hideOwn){const speed=Math.hypot(s.vx||0,s.vz||0);walk.userData.character.animate(t,speed)}}}
   player.update(hideOwn?null:mode==='boat'?vehicleSlot:mode==='car'&&!sports?null:slots[mode]||null,t,Math.hypot(s.vx||0,s.vz||0),mode==='walk'?s.bodyAction:null);
   // A dismounted two-wheeler remains empty; the controller restores its
   // fallback rider on detach, so explicitly suppress that on parked models.

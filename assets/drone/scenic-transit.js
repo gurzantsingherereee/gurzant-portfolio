@@ -3,6 +3,7 @@
 // Use a cab-mounted camera just beyond the original windshield, not an
 // invented second train, an independent route, or a hidden teleport.
 import {metroSample} from './metro-network.js';
+import {protectCinematicEye} from './camera-safety.js';
 const PAN=Math.PI*22/180;
 export const SCENIC_VIEWS=Object.freeze(['left','forward','right']);
 const panFor=view=>view==='left'?-PAN:view==='right'?PAN:0;
@@ -47,10 +48,25 @@ export function scenicRailCabinPose({train}={}){
  const local=(x,y,z)=>[train.x+f[0]*x+u[0]*y+r[0]*z,train.y+f[1]*x+u[1]*y+r[1]*z,train.z+f[2]*x+u[2]*y+r[2]*z];
  return {position:local(-3.55,2.14,-.30),target:local(2.15,1.94,.35),fov:68,underground:false,station:!!train.dwell};
 }
+// Open exterior panorama follows the real vehicle's physical centre and
+// forward tangent. A conservative padded eye is lifted out of terrain and
+// authored solids; no additional camera, render pass or animated model.
+export function scenicExteriorPose({train,front,floorAt=null,boxesNear=()=>[]}={}){
+ if(!train||!front||![train.x,train.y,train.z,...front.position,...front.target].every(Number.isFinite))return null;
+ const dx=front.target[0]-front.position[0],dz=front.target[2]-front.position[2],length=Math.hypot(dx,dz);
+ if(length<1e-6)return null;
+ const fx=dx/length,fz=dz/length;
+ // Oblique rear-quarter shot: clear of the real train's roof/side and
+ // close enough to reveal carriage, bridges, landmarks and surrounding city.
+ const position=[train.x-fx*9-fz*11,train.y+6.8,train.z-fz*9+fx*11];
+ const solid=boxesNear(position)||[],safe=protectCinematicEye(position,solid,floorAt);
+ return {position:safe,target:[train.x+fx*13,train.y+1.8,train.z+fz*13],
+  fov:72,underground:false,station:!!front.station};
+}
 // Optional cab-pan control, one DOM overlay and no additional 3D geometry,
 // textures, draw calls or framebuffers. The view control stays inside the
 // existing metro overlay's lifecycle, so reset/exit removes it with the HUD.
-export function createScenicTransitView(container,{cabin=false}={}){
+export function createScenicTransitView(container,{cabin=false,outside=false}={}){
  if(!container?.ownerDocument)return null;
  const doc=container.ownerDocument,group=doc.createElement('div');
  container.dataset.scenicTransit='';
@@ -58,12 +74,13 @@ export function createScenicTransitView(container,{cabin=false}={}){
  group.setAttribute('role','group');group.setAttribute('aria-label','Scenic train view');
  const options=[['left','Left'],['forward','Front'],['right','Right']];
  if(cabin)options.push(['cabin','Cabin']);
+ if(outside)options.push(['outside','Outside']);
  const buttons=[];let view='forward',angle=0,disposed=false;
- function setView(next){if(disposed||!options.some(([id])=>id===next))return false;view=next;if(view==='cabin')container.dataset.cabinView='';else delete container.dataset.cabinView;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.trainView===view));return true}
+ function setView(next){if(disposed||!options.some(([id])=>id===next))return false;view=next;if(view==='cabin')container.dataset.cabinView='';else delete container.dataset.cabinView;if(view==='outside')container.dataset.outsideView='';else delete container.dataset.outsideView;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.trainView===view));return true}
  for(const [id,label] of options){
   const b=doc.createElement('button');b.type='button';b.dataset.trainView=id;b.textContent=label;b.setAttribute('aria-label',label+' scenic view');b.setAttribute('aria-pressed',String(id===view));b.addEventListener('click',()=>setView(id));group.append(b);buttons.push(b);
  }
- container.append(group);
+ (container.querySelector('.metro-frame')||container).append(group);
  return {group,setView,get view(){return view;},step(dt=0){const t=Number.isFinite(dt)?clamp(dt,0,.13):0;angle+=(panFor(view)-angle)*(1-Math.exp(-4.5*t));return angle;},
-  reset(){angle=0;setView('forward');},dispose(){if(disposed)return;disposed=true;group.remove();delete container.dataset.scenicTransit;delete container.dataset.cabinView;}};
+  reset(){angle=0;setView('forward');},dispose(){if(disposed)return;disposed=true;group.remove();delete container.dataset.scenicTransit;delete container.dataset.cabinView;delete container.dataset.outsideView;}};
 }

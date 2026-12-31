@@ -2,7 +2,7 @@
 // This is a world-geometry/near-plane test, not a physical phone FPS claim.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import {gunzipSync} from 'node:zlib';
-import * as T from 'three';import {createServer} from 'vite';
+import * as T from 'three';import {createColliderQuery} from '../assets/drone/spatial-colliders.js';import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';installGLTFTestTransport();
 const gradient=()=>({addColorStop(){}});
 globalThis.document={createElement(tag){if(tag==='canvas')return{width:512,height:512,getContext(){return new Proxy({createImageData(w,h){return{data:new Uint8ClampedArray(w*h*4)}},createRadialGradient:gradient,createLinearGradient:gradient,measureText(){return{width:120}}},{get:(o,k)=>k in o?o[k]:()=>{}})}};if(tag==='video')return {play:async()=>{},pause(){},removeAttribute(){},load(){},addEventListener(){},removeEventListener(){}};return {}},createElementNS(){return{addEventListener(){},removeEventListener(){},set src(v){this._src=v;},get src(){return this._src;}}}};
@@ -10,7 +10,7 @@ const laneCache=JSON.parse(gunzipSync(fs.readFileSync('assets/drone/planning/org
 const server=await createServer({configFile:false,logLevel:'error',server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true,include:[]},appType:'custom'}),load=n=>server.ssrLoadModule('/assets/drone/'+n+'.js');
 let world;
 try{
- const [{buildScene},{projects},{LAUNCH,DISTRICTS,CONTACT},{METRO_TRACKS,METRO_STATIONS,metroSample,metroTrain},{scenicMetroPose,SCENIC_VIEWS}]=await Promise.all(['scene','projects','flight','metro-network','scenic-transit'].map(load));
+ const [{buildScene},{projects},{LAUNCH,DISTRICTS,CONTACT},{METRO_TRACKS,METRO_STATIONS,metroSample,metroTrain},{scenicMetroPose,SCENIC_VIEWS,scenicExteriorPose}]=await Promise.all(['scene','projects','flight','metro-network','scenic-transit'].map(load));
  const textures=new Map(projects.filter(p=>p.image).map(p=>[p.id,new T.Texture({width:600,height:480})])),logo=new T.Texture({width:193,height:184});
  world=buildScene(null,textures,logo,true,{deferHDR:true,laneCache});let t=0;
  for(const s of [LAUNCH,...DISTRICTS,CONTACT]){const p={x:s.x,y:7.52,z:s.z};world.camera.position.set(p.x,p.y,p.z);world.camera.lookAt(p.x,p.y,p.z-30);for(let i=0;i<5;i++)world.update(p,t+=.15,world.camera)}
@@ -36,6 +36,22 @@ try{
    }samples++;
   }
  }
+ // The new outside view uses the same actual complete city collision
+ // volumes and terrain/water height, sampled along both whole loops.
+ const broad=createColliderQuery();broad.sync(solids);let exteriorSamples=0,exteriorProbes=0,maxLift=0;
+ const floorAt=(x,z)=>Math.max(world.terrainProfile.heightAt(x,z),world.terrainProfile.waterAt(x,z)?.level??-Infinity);
+ for(const track of METRO_TRACKS){
+  for(let along=0;along<track.path.length;along+=.65){
+   const train={...metroSample(track.path,along),along,open:false},front=scenicMetroPose({track,train}),p=scenicExteriorPose({train,front,floorAt,boxesNear:([x,y,z])=>broad.near(x,z,1)});
+   assert(p.position[1]>=floorAt(p.position[0],p.position[2])+.499);
+   maxLift=Math.max(maxLift,p.position[1]-train.y-6.8);
+   const eye=new T.Vector3(...p.position),f=new T.Vector3(...p.target).sub(eye).normalize(),r=new T.Vector3().crossVectors(f,new T.Vector3(0,1,0)).normalize(),u=new T.Vector3().crossVectors(r,f).normalize(),points=[eye];
+   for(const aspect of [390/844,21/9])for(const a of [-1,0,1])for(const b of [-1,0,1])points.push(eye.clone().addScaledVector(f,.075).addScaledVector(r,a*.075*Math.tan(Math.PI/5)*aspect).addScaledVector(u,b*.075*Math.tan(Math.PI/5)));
+   for(const q of points){for(const b of broad.near(q.x,q.z,.1)){exteriorProbes++;assert(!(q.x>b.minX&&q.x<b.maxX&&q.y>b.minY&&q.y<b.maxY&&q.z>b.minZ&&q.z<b.maxZ),'outside view near-plane clips actual scene solid');}}
+   exteriorSamples++;
+  }
+ }
+ assert(exteriorSamples>500);console.log(JSON.stringify({exteriorSamples,exteriorProbes,maxLift,physicalDeviceFPS:'not measured'}));
  // Actual scene live render/update at every station and sampled running
  // pose, not a teleported location. Check the camera and train are both
  // attached to the real scene and their positions fit physical route.

@@ -122,7 +122,7 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,l
     const delta=last===null?0:T.MathUtils.clamp(time-last,0,.25);if(last===null&&phase&&current.getClip().name==='idle')current.time=((phase%1)+1)%1*current.getClip().duration;last=time;
     if(speed>.15)speakingFor=0;else speakingFor=Math.max(0,speakingFor-delta);
     moveTo(speed>.15?'walk':speakingFor>0?'talk':'idle');
-    current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.38,1.6):1;blendPose(delta);mixer.update(delta);ground()
+    current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.16,1.6):1;blendPose(delta);mixer.update(delta);ground()
    };
   }).catch(e=>{if(!stopped)console.warn('Optional posed human fallback:',e?.message)});
  }

@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {planCedarWalkRoutes,cedarWalkPoint,cedarResidentFloor,advanceCedarWalker} from './cedar-life-routes.js';
 import {createHumanUpgrader} from './rocketbox-human.js';
+import {animateResidentTravel} from './character-motion.js';
 import {planHarvestWalkRoutes,harvestWalkAdapter} from './harvest-town-life.js';
 
 const CELL=48,EDGE=840,HUMAN_RADIUS=.38;
@@ -141,7 +142,7 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
   if(force||t-lastSelect>.65||t<lastSelect)choose(p,t);
   last=t;lastPlayer={x:p.x,z:p.z};root.visible=active.size>0;
   for(const a of active.values())move(a,p,t,moved?0:t0);
-  if(t-lastPose>=1/b.hz||t<lastPose){for(const a of active.values())if(actual(a))a.obj.userData.character.animate(t,a.speed,a.phase);lastPose=t;}
+  if(t-lastPose>=1/b.hz||t<lastPose){for(const a of active.values())if(actual(a))animateResidentTravel(a.obj,t,a.speed,a.phase);lastPose=t;}
   const visible=[...active.values()].filter(actual);
   Object.assign(stats,{residents:visible.length,loading:active.size-visible.length,walkers:visible.filter(a=>a.speed>.05).length,tier:current});return stats;
  }
