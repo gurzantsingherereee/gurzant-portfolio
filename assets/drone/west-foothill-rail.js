@@ -50,7 +50,7 @@ function propose({profile,roadSample,existing,apex,occupied,old,xStart,zStart,xL
 export function planWestFoothillRail({profile,roadSample,existingShuttle,apex,nearObstacles=()=>[],solidBounds=[],debug=null}={}){const old=existingShuttle?.stations?.find(s=>s.id==='rail-mountain-interchange');if(!old||!apex||!profile||typeof roadSample!=='function')return null;
  const localSolids=solidBounds.filter(b=>b.minX< -90&&b.maxX> -240&&b.minZ< -1250&&b.maxZ> -2670);const occupied=(x,z,r)=>localSolids.some(b=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r)||nearObstacles(x,z,r).some(b=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r);
  for(const xLane of [-131,-132,-130,-129.5])for(const xStart of [-165,-162,-168])for(const zStart of [-1313,-1317,-1322]){const p=propose({profile,roadSample,existing:existingShuttle,apex,occupied,old,xStart,zStart,xLane,zCurve:-1405,zEnd:-2600,debug});if(p)return p;}return null;}
-function addTransferHandrails(rail,plan){const geometry=new T.BoxGeometry(1,1,1),material=new T.MeshStandardMaterial({color:'#627581',roughness:.48,metalness:.55}),parts=[],bounds=[];
+export function addTransferHandrails(rail,plan){const geometry=new T.BoxGeometry(1,1,1),material=new T.MeshStandardMaterial({color:'#627581',roughness:.48,metalness:.55}),parts=[],bounds=[];
  const line=(a,b,width)=>{parts.push({a,b,width});};
  for(const ramp of plan.approaches)for(const sign of [-1,1])for(let i=1;i<ramp.points.length;i++){const a=ramp.points[i-1],b=ramp.points[i];if(a.d<.9||b.d>ramp.length-.9)continue;const p=side(a,sign*1.09),q=side(b,sign*1.09);
   for(const h of [.45,.98])line({...p,y:p.y+h},{...q,y:q.y+h},.045);
