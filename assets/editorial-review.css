@@ -1,0 +1,164 @@
+/* Forward Fold editorial system. Scope to the two review pages; case studies,
+   artwork and the simulator remain on their original styles. */
+.portfolio-editorial{
+  --unit:8px;
+  --s1:8px;--s2:16px;--s3:24px;--s4:32px;--s5:40px;--s6:48px;--s8:64px;--s10:80px;--s12:96px;
+  --paper:#f8f7f2;--ink:#191917;--flame:#ff551e;--soft:#56554e;--faint:#dad8cf;
+  --type-xs:12px;--type-sm:14px;--type-body:16px;--type-lead:20px;--type-card:clamp(24px,2.1vw,32px);
+  --type-section:clamp(40px,5.2vw,80px);--type-display:clamp(56px,7.2vw,120px);
+  --edge:24px;--space:64px;--edit-ease:cubic-bezier(.23,.8,.25,1);
+  background:var(--paper)
+}
+@media(min-width:640px){.portfolio-editorial{--edge:32px;--space:80px}}
+@media(min-width:1001px){.portfolio-editorial{--edge:64px;--space:96px}}
+@media(min-width:1600px){.portfolio-editorial{--edge:96px;--space:96px}}
+.portfolio-editorial .site-head .bar{height:80px}
+.portfolio-editorial .site-head .actions{gap:var(--s2)}
+.portfolio-editorial .site-head .talk,.portfolio-editorial #main .button{height:48px;padding-inline:24px;gap:var(--s2);border-radius:4px;transition:background-color .24s,color .24s,translate .24s var(--edit-ease),box-shadow .24s}
+.portfolio-editorial :is(.talk,.button):active{translate:0 2px;box-shadow:none;transform:none}
+.portfolio-editorial #main .line-link{padding-block:8px;gap:var(--s1)}
+.portfolio-editorial :is(.editorial-kicker,.editorial-chapter){font:650 var(--type-xs)/1.5 DM,sans-serif;letter-spacing:.11em;text-transform:uppercase}
+.portfolio-editorial .editorial-kicker{display:flex;gap:var(--s2);align-items:center;color:var(--soft)}
+.portfolio-editorial .editorial-kicker::before{content:"";display:block;width:24px;height:2px;background:var(--flame);flex:none}
+.portfolio-editorial .editorial-chapter{display:flex;align-items:center;gap:var(--s2);margin-bottom:var(--s3);color:var(--soft)}
+.portfolio-editorial .editorial-chapter::after{content:"";flex:1;height:1px;background:linear-gradient(to right,var(--flame) 0 var(--chapter-progress,24px),var(--faint) var(--chapter-progress,24px))}
+.portfolio-editorial .editorial-chapter span{font-variant-numeric:tabular-nums}
+.portfolio-editorial #main .section{padding-top:var(--s8);padding-bottom:var(--space)}
+.portfolio-editorial #main .section-title{gap:var(--s3);margin-bottom:var(--s4)}
+.portfolio-editorial #main .section-title h2{font-size:var(--type-section);font-weight:680;letter-spacing:-.045em}
+.portfolio-editorial #main .project-grid,.portfolio-work .work-groups.is-filtered{gap:var(--s6) var(--s3)}
+.portfolio-editorial #main .project-stage{border-radius:4px}
+.portfolio-editorial #main .project-info{padding:var(--s2) 0 var(--s2);border-bottom:1px solid var(--faint);gap:var(--s2)}
+.portfolio-editorial #main .project-info h3{font-size:var(--type-card);font-weight:650;letter-spacing:-.035em}
+.portfolio-editorial #main .project-info p{font-size:var(--type-sm);margin-top:var(--s1)}
+.portfolio-editorial #main .project-info>span{width:40px;height:40px;border-radius:4px;flex:none;transition:background-color .25s,color .25s,translate .25s var(--edit-ease)}
+.portfolio-editorial #main .project-tile:is(:hover,:focus-visible) .project-info>span{color:var(--paper);background:var(--ink);border-color:var(--ink);translate:2px -2px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .portfolio-editorial #main .project-tile:hover .project-stage img{transform:scale(1.025)}
+  .portfolio-editorial #main .project-info>span svg{transition:translate .24s var(--edit-ease)}
+  .portfolio-editorial #main .project-tile:hover .project-info>span svg{translate:2px -2px}
+}
+
+/* The image is always the hero. The neutral exhibition frame lets actual brand
+   colours be seen intact, and an optically dimensional print floats at the seam.
+   No remote assets, WebGL context, canvas, autoplay or game import are introduced. */
+.portfolio-home .focus-hero{grid-template-columns:minmax(0,46%) minmax(0,54%);min-height:calc(100svh - 80px);background:var(--paper)}
+.portfolio-home .focus-copy{padding:var(--s8) var(--s3) 144px max(var(--edge),calc((100vw - 1480px)/2));isolation:isolate}
+.portfolio-home .focus-press{opacity:.44}
+.portfolio-home .focus-message .editorial-kicker{margin-bottom:var(--s4)}
+.portfolio-home .focus-message h1{font-size:var(--type-display);letter-spacing:-.072em;line-height:.93;margin-bottom:var(--s4)}
+.portfolio-home .focus-person{gap:var(--s1)}
+.portfolio-home .focus-person a{font-size:var(--type-lead);font-weight:700}
+.portfolio-home .focus-person p{font-size:var(--type-body);line-height:1.35}
+.portfolio-home .focus-cta{margin-top:var(--s4)}
+.portfolio-home .focus-visual{background:#22211f;box-shadow:inset 1px 0 #ffffff14;overflow:hidden}
+.portfolio-home .focus-campaign{inset:var(--s3) var(--s3) 72px;background:var(--focus-color);border-radius:2px;box-shadow:0 16px 32px #0002}
+.portfolio-home .focus-campaign img{object-fit:contain}
+.portfolio-home .focus-caption{position:absolute;inset:auto var(--s3) 0;height:72px;display:flex;align-items:center;gap:var(--s3);color:#f8f7f2;pointer-events:none;border-top:1px solid #ffffff1c}
+.portfolio-home .focus-caption .focus-caption-count{font-size:var(--type-xs);color:#d3d0c9;font-variant-numeric:tabular-nums}
+.portfolio-home .focus-caption strong{font-size:var(--type-body);font-weight:650;flex:1}
+.portfolio-home .focus-caption small{font-size:var(--type-xs);color:#dedcd4;white-space:nowrap}
+.portfolio-home .focus-caption svg{width:16px;height:16px;color:var(--flame)}
+.portfolio-home .focus-thumbs{bottom:var(--s4);gap:var(--s1)}
+.portfolio-home .focus-thumb{height:64px;width:clamp(40px,3.6vw,56px);border:1px solid var(--faint);background:#fff7;border-radius:4px}
+.portfolio-home .focus-thumb[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 -3px var(--flame);background:#fff}
+.portfolio-home .focus-thumb:active{transform:translateY(1px);box-shadow:inset 0 -2px var(--flame)}
+.portfolio-home .focus-floats{perspective:900px}
+.portfolio-home .focus-float{left:46%;top:56%;width:clamp(72px,7.6vw,120px);filter:drop-shadow(8px 15px 10px #19191730)}
+.portfolio-home .focus-float-wide{width:clamp(128px,12vw,192px)}
+.portfolio-home .focus-float-bag{width:clamp(104px,10vw,160px)}
+.portfolio-home .focus-float-narrow{width:clamp(40px,5vw,80px)}
+.portfolio-home .identity-disciplines{padding:var(--s6) 0 var(--s3)}
+.portfolio-home .discipline-heading{gap:var(--s2);margin-bottom:var(--s2)}
+.portfolio-home .discipline-heading h2{font-size:var(--type-card);letter-spacing:-.035em}
+.portfolio-home .discipline-link{min-height:120px;padding:var(--s2);gap:var(--s2)}
+.portfolio-home .flight-invite{margin-top:var(--s4);margin-bottom:var(--s6);padding:var(--s4);border-radius:4px}
+.portfolio-home .motion-room{padding-block:var(--space);background:#191917}
+.portfolio-home .motion-room .editorial-chapter{color:#c9c6bd;--faint:#ffffff38}
+.portfolio-home .motion-room .screening{gap:var(--s6)}
+.portfolio-home .journal-tease{padding-bottom:var(--s4)}
+.portfolio-home .track-shelf{border-radius:4px}
+.portfolio-home .closing h2{letter-spacing:-.045em}
+
+/* Brand and discipline controls use a consistent compact architecture.
+   Original buttons, SVG marks, names, keywords, scopes and card hrefs untouched. */
+.portfolio-work .index-wrap{padding-top:var(--s6);padding-bottom:var(--space)}
+.portfolio-work .index-title{align-items:end;margin-bottom:var(--s6);gap:var(--s3)}
+.portfolio-work .editorial-work-intro .editorial-kicker{margin-bottom:var(--s2)}
+.portfolio-work .page-title{font-size:var(--type-display);font-weight:700;letter-spacing:-.06em}
+.portfolio-work .editorial-work-intro p{font-size:var(--type-body);line-height:1.5;color:var(--soft);margin-top:var(--s2)}
+.portfolio-work .find{border-radius:4px;padding:0 var(--s2);gap:var(--s1);height:48px}
+.portfolio-work .work-category-caption{font-size:var(--type-sm);margin-bottom:var(--s2)}
+.portfolio-work .master-filterrow{gap:var(--s1)}
+.portfolio-work .master-filterrow .filter{min-height:88px;gap:var(--s1);padding:var(--s1);border-radius:4px;border:1px solid var(--faint);transition:background-color .25s,border-color .25s,color .25s,translate .2s}
+.portfolio-work .master-filterrow .filter[aria-pressed=true]{box-shadow:inset 0 -3px var(--flame);border-color:var(--ink)}
+.portfolio-work .master-filterrow .filter:active,.portfolio-work .brand-tile:active,.portfolio-work .team-filter:active{translate:0 2px}
+.portfolio-work .brand-browser{margin:var(--s4) 0 var(--s3);padding:var(--s3) 0}
+.portfolio-work .brand-head{gap:var(--s2);margin-bottom:var(--s2)}
+.portfolio-work .brand-head h2{font-size:var(--type-lead);letter-spacing:-.035em}
+.portfolio-work .brand-grid{gap:var(--s1)}
+.portfolio-work .brand-tile{border-radius:4px;border-color:var(--faint);transition:border-color .2s,box-shadow .2s,translate .2s}
+.portfolio-work .brand-tile:is(:hover,:focus-visible){outline:none;border-color:var(--ink)}
+.portfolio-work .brand-tile:focus-visible{outline:3px solid #da4010;outline-offset:2px}
+.portfolio-work .brand-tile[aria-pressed=true]{outline:none;border-color:var(--ink);box-shadow:inset 0 -3px var(--flame)}
+.portfolio-work .brand-logo{height:72px;padding:var(--s1)}
+.portfolio-work .brand-meta{padding:var(--s1);gap:4px}
+.portfolio-work .team-row{gap:var(--s1);margin-top:var(--s2)}
+.portfolio-work .team-filter{border-radius:4px;min-height:40px;padding:var(--s1);gap:var(--s1)}
+.portfolio-work .results{margin:var(--s3) 0 var(--s4);padding:var(--s2) 0;border-bottom:1px solid var(--faint)}
+.portfolio-work .work-group-title{font-size:var(--type-card);margin-bottom:var(--s3);padding-left:var(--s2);border-left:3px solid var(--flame)}
+.portfolio-work .work-group:not(:first-child){margin-top:var(--space)}
+@media(max-width:1000px) and (min-width:781px){
+ .portfolio-home .focus-copy{padding-right:var(--s1)}
+ .portfolio-home .focus-message h1{font-size:clamp(52px,6.4vw,64px)}
+ .portfolio-home .focus-thumb{width:40px;height:56px}
+ .portfolio-home .focus-campaign{inset:var(--s2) var(--s2) 64px}
+ .portfolio-home .focus-caption{inset:auto var(--s2) 0;height:64px}
+}
+@media(max-width:780px){
+ .portfolio-editorial .site-head .bar{height:72px}
+ .portfolio-editorial{--type-display:clamp(48px,11.8vw,80px);--type-section:clamp(40px,8vw,56px);--space:64px}
+ .portfolio-home .focus-hero{grid-template-columns:1fr;min-height:0}
+ .portfolio-home .focus-copy{padding:var(--s4) var(--edge) var(--s3);grid-column:1;grid-row:1}
+ .portfolio-home .focus-message h1{margin-bottom:var(--s3);font-size:var(--type-display)}
+ .portfolio-home .focus-message .editorial-kicker{margin-bottom:var(--s2)}
+ .portfolio-home .focus-person a{font-size:18px}
+ .portfolio-home .focus-person p{font-size:var(--type-sm)}
+ .portfolio-home .focus-cta{margin-top:var(--s3)}
+ .portfolio-home .focus-thumbs{margin-top:var(--s3);position:static;gap:var(--s1);max-width:480px}
+ .portfolio-home .focus-thumb{width:calc((100% - 48px)/7);max-width:56px;height:48px}
+ .portfolio-home .focus-visual{grid-column:1;grid-row:2;aspect-ratio:4/5}
+ .portfolio-home .focus-campaign{inset:var(--s2) var(--s2) 56px}
+ .portfolio-home .focus-caption{height:56px;inset:auto var(--s2) 0;gap:var(--s2)}
+ .portfolio-home .focus-caption small{display:none}
+ .portfolio-home .focus-floats{display:none}
+ .portfolio-home .flight-invite{padding:var(--s3)}
+ .portfolio-editorial #main .section{padding-top:var(--s6)}
+ .portfolio-editorial #main .section-title{margin-bottom:var(--s3)}
+ .portfolio-home .motion-room .screening{gap:var(--s4)}
+ .portfolio-work .index-wrap{padding-top:var(--s4)}
+ .portfolio-work .index-title{display:grid;gap:var(--s2);margin-bottom:var(--s4);align-items:start}
+ .portfolio-work .find{width:100%;max-width:none}
+ .portfolio-work .master-filterrow .filter{min-height:72px}
+ .portfolio-work .brand-grid{gap:var(--s1)}
+ .portfolio-work .brand-logo{height:64px}
+ .portfolio-work .brand-meta{min-height:48px}
+}
+@media(max-width:370px){
+ .portfolio-editorial{--edge:16px}
+ .portfolio-home .focus-thumbs{gap:4px}
+ .portfolio-home .focus-thumb{width:calc((100% - 24px)/7)}
+ .portfolio-work .master-filterrow .filter{padding:4px}
+}
+@media(prefers-reduced-motion:reduce){
+ .portfolio-editorial :is(.talk,.button,.filter,.brand-tile,.team-filter,.project-tile,.project-info>span){transition:none!important;animation:none!important;translate:none!important}
+ .portfolio-editorial .editorial-chapter::after{background:var(--faint)}
+ .portfolio-editorial #main .project-tile:hover img{transform:none!important}
+}
+@media(forced-colors:active){.portfolio-editorial .editorial-chapter::after{background:CanvasText}}
+
+@media(min-width:781px) and (prefers-reduced-motion:no-preference){
+  .portfolio-home .focus-float{transform-style:preserve-3d}
+  .portfolio-home .focus-float .focus-product-shape{transform:rotateY(-8deg) rotateX(4deg)}
+}
+@media(min-width:1001px) and (max-width:1200px){.portfolio-home .focus-message h1{font-size:clamp(60px,6.15vw,76px)}}
