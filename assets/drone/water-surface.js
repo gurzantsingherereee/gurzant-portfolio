@@ -138,10 +138,14 @@ void main(){
   float foam=smoothstep(.40,.88,streak*.76+waterNoise(vec2(damN*3.8,stream*1.6))*.24);
   col=mix(col,vec3(.88,.94,.92),damFlow*(.08+.38*foam)*(1.-night*.62)*(1.-.4*smoothstep(.5,1.8,pixel)));
  }
- float dist=length(cameraPosition-p);col=mix(col,haze,smoothstep(105.,800.-weather*370.,dist));
+ // Match Three's standard fog stage in the current render target's colour
+ // space. Direct sRGB output must not tone-map the terminal haze a second
+ // time; linear composer/reflection targets retain the original blend.
+ float dist=length(cameraPosition-p),airHazeAmount=smoothstep(105.,800.-weather*370.,dist);
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+ if(airHazeAmount>0.)gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(haze,1.)).rgb,airHazeAmount);
 }`;
 export function createWaterSurface(skyUniform,lite=false){
  // References follow the actual sky continuously; no copied or extra sky resource.
