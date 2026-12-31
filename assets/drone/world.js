@@ -132,6 +132,7 @@ import {vehicleCapabilities,resolveVehicleIntent,createVehicleControls} from './
 import {planRideRecovery} from './ride-recovery.js';
 import {garageCatalog,createGaragePreview} from './garage-preview.js';
 import {cameraFov,cameraSmoothing} from './camera-profiles.js';
+import {aerialDepthNear,DEFAULT_NEAR,HIGH_AERIAL_NEAR,AERIAL_DEPTH_ENTER,AERIAL_DEPTH_EXIT} from './aerial-depth.js';
 import {createInteractionResolver,nativeInputOwns} from './interaction-resolver.js';
 import {createAirEventBus,AIR_EVENT} from './air-event-bus.js';
 import {createPlayerStateMachine,PLAYER_ACTION as PA} from './player-state-machine.js';
@@ -1007,6 +1008,9 @@ export async function startDrone({entry,onExit,runtime={}}) {
     graphicsTimer=setTimeout(()=>{if(disposed||!QUALITY_SETTINGS[governor.tier].post||!model||composer)return;if(!postprocessingSupported()){governor.choose('medium');q('[data-quality]').value='medium';applyGraphics('medium');return}try{model.enableHDR?.();composer=new EffectComposer(renderer);renderPass=new RenderPass(model.scene,model.camera);bloom=new UnrealBloomPass(new T.Vector2(overlay.clientWidth,overlay.clientHeight),.17,.31,.97);outputPass=new OutputPass();composer.addPass(renderPass);composer.addPass(bloom);boostBlur=createBoostMotionBlurPass();composer.addPass(boostBlur);composer.addPass(outputPass);resize(true);queueAO()}catch(e){console.warn('Optional high graphics skipped',e?.message);disposePostprocessing()}},delay);
   }
   function renderFrame(scene,camera){
+    // Immediate photo/transit/ride switches can render outside the regular
+    // camera update. Never carry the high drone near plane into another mode.
+    if(scene===model?.scene&&(phase!=='flying'||rideMode!=='drone'||cameraMode!==0||firstFrame||elapsed<cameraTransitionUntil)&&camera.near!==DEFAULT_NEAR){camera.near=DEFAULT_NEAR;camera.updateProjectionMatrix();}
     if(scene===model?.scene){winterSurface?.update(camera.position,elapsed);astraSnow?.update(camera.position,elapsed,cycleWeather);astraRamp?.update(camera.position);}
     const draw=()=>{
     const info=renderer?.info,autoReset=info?.autoReset,aggregate=debugEnabled&&typeof info?.reset==='function';if(aggregate){info.autoReset=false;info.reset()}
@@ -1324,7 +1328,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
     if(force===true||w!==lastViewportW||h!==lastViewportH||Math.abs(ratio-lastRatio)>.015){
       lastViewportW=w;lastViewportH=h;lastRatio=ratio;renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);
       if(composer){composer.setPixelRatio(ratio);composer.setSize(w,h);if(aoPass)aoPass.setSize(Math.max(128,Math.ceil(w*ratio*.67)),Math.max(128,Math.ceil(h*ratio*.67)))}
-      interior?.resize(w,h);model.camera.aspect=w/h;model.camera.near=.075;model.camera.updateProjectionMatrix();
+      interior?.resize(w,h);model.camera.aspect=w/h;model.camera.near=DEFAULT_NEAR;model.camera.updateProjectionMatrix();
     }
   }
   on(window,'resize',resize);
@@ -1476,7 +1480,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
       // The drone can also hover over a raised highway, under a bridge, or
       // beside a ramp. Use only road top layers below its actual flight centre;
       // never pull a legitimately under-deck camera up through an overhead slab.
-      const droneNearRoad=rideMode==='drone'&&state.y<=cameraFloor(state.x,state.z)+18;
+      const droneBase=rideMode==='drone'?cameraFloor(state.x,state.z):NaN,droneNearRoad=rideMode==='drone'&&state.y<=droneBase+18;
       const useRoadFloor=(groundCamera||droneNearRoad)&&roadLayers,authoredWalk=groundCamera&&(marine||model.villa||model.forestCabin||model.walkSurface),gradeMemo=useRoadFloor||authoredWalk?new Map():null;
       const belowGarage=groundCamera&&model.villa?.garage?.below(state);
       const followFloor=gradeMemo?(x,z)=>{const k=x+':'+z;if(gradeMemo.has(k))return gradeMemo.get(k);let y=cameraFloor(x,z);
@@ -1486,12 +1490,20 @@ export async function startDrone({entry,onExit,runtime={}}) {
        // walkable surfaces, not necessarily members of the road index.
        if(authoredWalk){const opts={priorY:state.y},q=marine?.walkSurface(x,z,opts)??model.villa?.walkSurface(x,z,opts)??model.forestCabin?.walkSurface(x,z,opts)??model.walkSurface?.(x,z,opts);if(q&&Number.isFinite(q.y)&&q.y<=state.y+.43)y=Math.max(y,q.y)}
        gradeMemo.set(k,y);return y}:cameraFloor;
-      const protectedPose=rideMode==='swim'?{position:[state.x,state.y,state.z],target:[state.x-Math.sin(state.yaw+lookYaw)*4,state.y-lookPitch*4,state.z-Math.cos(state.yaw+lookYaw)*4],hideOwn:true}:follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:[...staticQuery().camera(state,pose.position,previousEye,4.6),...visualCameraBoxes(state,pose.position,previousEye),...regionSolids(state,24),...(model.cityLife.movingObstacles?.(state)||[])],floorAt:followFloor,allowBelowGround:!!belowGarage,mode:rideMode,firstPerson:cameraMode===2,manualLook:Math.abs(lookPitch)>.02,transitioning:!firstFrame&&elapsed<cameraTransitionUntil,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
+      const cameraBoxes=follow&&rideMode!=='swim'?[...staticQuery().camera(state,pose.position,previousEye,4.6),...visualCameraBoxes(state,pose.position,previousEye),...regionSolids(state,24),...(model.cityLife.movingObstacles?.(state)||[])]:[];
+      const protectedPose=rideMode==='swim'?{position:[state.x,state.y,state.z],target:[state.x-Math.sin(state.yaw+lookYaw)*4,state.y-lookPitch*4,state.z-Math.cos(state.yaw+lookYaw)*4],hideOwn:true}:follow?protectFlightCamera({state,wanted:pose.position,target:pose.target,boxes:cameraBoxes,floorAt:followFloor,allowBelowGround:!!belowGarage,mode:rideMode,firstPerson:cameraMode===2,manualLook:Math.abs(lookPitch)>.02,transitioning:!firstFrame&&elapsed<cameraTransitionUntil,previous:previousEye,previousTarget:firstFrame?null:cameraTarget.toArray(),smooth}):null;
       if(protectedPose){cameraPosition.fromArray(protectedPose.position);cameraTarget.fromArray(protectedPose.target)}
       else{cameraPosition.lerp(new T.Vector3(...pose.position),smooth);cameraPosition.fromArray(protectCinematicEye(cameraPosition.toArray(),staticQuery().near(cameraPosition.x,cameraPosition.z,.4),cameraFloor));cameraTarget.lerp(new T.Vector3(...pose.target),smooth)}
+      const cameraTransitioning=firstFrame||elapsed<cameraTransitionUntil;
       model.drone.visible=rideMode==='drone'&&(phase==='sweeping'||(!protectedPose?.hideOwn&&cameraMode!==2));firstFrame=false;
       model.camera.position.copy(cameraPosition);model.camera.lookAt(cameraTarget);const portrait=lastViewportH>lastViewportW,wantedFov=cameraFov(rideMode,cameraMode,{portrait,speed});
-      const nextFov=model.camera.fov+(wantedFov-model.camera.fov)*(1-Math.exp(-3*dt));if(Math.abs(nextFov-model.camera.fov)>.05){model.camera.fov=nextFov;model.camera.updateProjectionMatrix()}
+      const agl=state.y-droneBase,eligibleAerial=phase==='flying'&&rideMode==='drone'&&cameraMode===0&&!cameraTransitioning&&!protectedPose?.hideOwn&&agl>=(model.camera.near===HIGH_AERIAL_NEAR?AERIAL_DEPTH_EXIT:AERIAL_DEPTH_ENTER);
+      const near=eligibleAerial?aerialDepthNear({previous:model.camera.near,phase,mode:rideMode,cameraMode,transitioning:cameraTransitioning,pose:protectedPose,player:[state.x,state.y,state.z],
+        agl,cameraAGL:cameraPosition.y-cameraFloor(cameraPosition.x,cameraPosition.z),fov:Math.max(model.camera.fov,wantedFov),aspect:model.camera.aspect,boxes:cameraBoxes}):DEFAULT_NEAR;
+      const nextFov=model.camera.fov+(wantedFov-model.camera.fov)*(1-Math.exp(-3*dt));let projectionChanged=false;
+      if(Math.abs(nextFov-model.camera.fov)>.05){model.camera.fov=nextFov;projectionChanged=true;}
+      if(model.camera.near!==near){model.camera.near=near;projectionChanged=true;}
+      if(projectionChanged)model.camera.updateProjectionMatrix();
       state.walking=rideMode==='walk';state.rideMode=rideMode;state.metroTime=elapsed+metroClockOffset;model.setStars(stars(progress));model.update(state,elapsed,model.camera);if(continent){airfields?.update(state);harvestTrunk?.update(state);sylvanRoad?.update(state);sylvanTown?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});westCorridor?.update(state);westMarket?.update(state,elapsed);ridgeGreen?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});eastVillage?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});eastWorkyard?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});eastReach?.update(state);countryCorridor?.update(state);sandstoneDistricts?.update(state);caravanQuarter?.update(state);continent.update(state,{frameToken:now});capitalArchitecture?.update(state,model.camera,{heightAboveGround:state.y-localFloor(state.x,state.z)});capitalRoadside?.update(state);cedarFrontages?.update(state);if(continent.foliageMaterial)model.bindRegionalFoliage?.(continent.foliageMaterial);regionalFeatures?.update(state);regionalHotel?.update(state);sunsetPort?.update(state,elapsed);cedarCivic?.update(state);cedarCivic?.updateDance(state,elapsed,danceVenue==='cedar'?danceFrame:null,matchMedia('(prefers-reduced-motion: reduce)').matches);harvestTown?.update(state);harvestTown?.updateDance(state,elapsed,danceVenue==='harvest'?danceFrame:null,matchMedia('(prefers-reduced-motion: reduce)').matches);woodlandHamlets?.update(state,elapsed);regionalGrass?.update(state,elapsed,{heightAboveGround:state.y-localFloor(state.x,state.z)});continentLife?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});regionalResidents?.update(state,elapsed,{quality:governor.tier,heightAboveGround:woodlandHamlets?.residentPriority(state)?100:state.y-localFloor(state.x,state.z)});regionalTraffic?.update(state,elapsed,{quality:governor.tier,heightAboveGround:state.y-localFloor(state.x,state.z)});if(model.distantVista?.mesh)model.distantVista.mesh.visible=insideCity(state.x,state.z)&&Math.abs(state.x)<280&&state.z>-545;}marine?.update(state,rideMode,elapsed,dt,model.camera,governor.tier,cameraMode===2||!!protectedPose?.hideOwn);const lamps=vehicleControls.lamps(performance.now()),signedThrottle=(keys.has('w')||keys.has('arrowup')?1:0)-(keys.has('s')||keys.has('arrowdown')?1:0)||-touch.z,braking=Math.abs(state.groundSpeed||0)>.12&&signedThrottle*(state.groundSpeed||0)<0;
       rides?.update(state,rideMode,elapsed,cameraMode===2||!!protectedPose?.hideOwn,marine?.driverSlot,{time:sceneTime(),weather:q('[data-weather]').value,quality:governor.tier,brake:braking,indicator:['left','right'].includes(lamps.signal)?lamps.signal:null,hazard:lamps.hazard});outdoorMotion.update(model.camera.position,controlsActive()&&!document.hidden,now);ambientDust?.update(state,elapsed,dt,{mode:rideMode,weather:q('[data-weather]').value});
       swimVisuals?.update(state,elapsed,governor.tier);renderFrame(model.scene,model.camera);
