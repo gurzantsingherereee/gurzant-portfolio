@@ -1,0 +1,120 @@
+{
+  "runtimeTree": "f1b7b639b4d10ccb82758bfc9ff59b2afc44ddd5",
+  "runtimeCommit": "3c314d6beb384262909bea8f6cb06f7a3dc84536",
+  "baseCommit": "2b2103a1fff273b6f98b9083efac46af2b888849",
+  "inventoryHash": "b1176ac7c4c82f1ac61ef0bce6bd47ed45362040f37aca01c975e23cfd91f998",
+  "totalFiles": 167,
+  "totalTests": 635,
+  "pass": 635,
+  "fail": 0,
+  "skip": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "batches": [
+    {
+      "batch": 1,
+      "files": 42,
+      "count": 179,
+      "durationMs": 57988.392611,
+      "sha256": "03941bde3d83d3689c3d809d1d2709d8b76a5c9a91dba8ac59ee653a74dfdaab"
+    },
+    {
+      "batch": 2,
+      "files": 42,
+      "count": 142,
+      "durationMs": 51217.166604,
+      "sha256": "86cd98229b0692063c201b449f307c44d4fb835dfece22a18c77229ad4bf87cd"
+    },
+    {
+      "batch": 3,
+      "files": 42,
+      "count": 172,
+      "durationMs": 48351.166748,
+      "sha256": "d31ff43329ee558f2ffeaf7937e0e7f70a22ac727127f536fe5680af0c3209d8"
+    },
+    {
+      "batch": 4,
+      "files": 41,
+      "count": 142,
+      "durationMs": 100372.545271,
+      "sha256": "3fa1f90d72797bc25d3fa2f64d06712bc92f1939a7d0555ad887732a861ba310"
+    }
+  ],
+  "aggregateDurationMs": 257929.27123399999,
+  "build": {
+    "exitCode": 0,
+    "seconds": 14.2,
+    "logSha256": "569d7ad3c819379276b8396fa189d419946b1385157c3eb0b5fe4e21531324c1",
+    "atlasMatchesPublic": true
+  },
+  "servedFiles": [
+    {
+      "sha256": "392e4621800d39971ff1c6d2e0b921c1ebb13d3339d42e4356c32d21f055fb28",
+      "path": "/index.html"
+    },
+    {
+      "sha256": "2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b",
+      "path": "/work/index.html"
+    },
+    {
+      "sha256": "a0a10e9de457955dee790c399517d49c9f53905488344fca20d401ab60bc600b",
+      "path": "/assets/home-DT2AY3od.js"
+    },
+    {
+      "sha256": "95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941",
+      "path": "/assets/site-E8qC3wMo.js"
+    },
+    {
+      "sha256": "fc32bbd8d2a5fb89f16c309f5934ddfde1bd3622430df9703735b4ba5ffa4f4d",
+      "path": "/assets/world-DGv_6M-W.js"
+    },
+    {
+      "sha256": "68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329",
+      "path": "/assets/world-DHQO2D-F.css"
+    },
+    {
+      "sha256": "fb155b6e0a8891910f8bf69c71a781710798993231638e64568287a87af17e72",
+      "path": "/assets/drone-engine-E03_Gaja.js"
+    },
+    {
+      "sha256": "8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d",
+      "path": "/assets/work-Bu-rkOSn.js"
+    },
+    {
+      "sha256": "26c3a9916f76424c7c782f1c08e2103b659d25864ed26039e591a70352241fa9",
+      "path": "/atlas/atlas-body-b6d4aa33506c-00.bin"
+    },
+    {
+      "sha256": "0b66f2c655d51671b4483caeae785a85740d6ae986c1343de9659cf02a18edb9",
+      "path": "/atlas/atlas-body-b6d4aa33506c-01.bin"
+    },
+    {
+      "sha256": "0008ff59be6f35c7367441d9c307307a20c66626e49d7e7ef554a330a7d99b9c",
+      "path": "/atlas/atlas-body-b6d4aa33506c-02.bin"
+    },
+    {
+      "sha256": "325eb5081c067d40b1bd318c0cbe3a8c1764635b109be89a1df478f0d011c957",
+      "path": "/atlas/atlas-body-b6d4aa33506c-03.bin"
+    },
+    {
+      "sha256": "3b48ee518e144bae38382f38365ac12ad2f3cc80ca5a38589d4532104794f084",
+      "path": "/atlas/atlas-body-b6d4aa33506c-04.bin"
+    },
+    {
+      "sha256": "ac8f4d15880bdeccfab33acba2f5147b9e808bc2d7bfbe162fd0fe4b6b17a26e",
+      "path": "/atlas/boot-ac8f4d15880b.js"
+    },
+    {
+      "sha256": "8f63f877105871e861271425a8272e1b7abb4c6d4604b7491954ef9368bb5798",
+      "path": "/atlas/index.html"
+    },
+    {
+      "sha256": "93e95120a087d9265da9ee0d295333392d6825f7f7718d90b01b16dbc26c1163",
+      "path": "/atlas/manifest.json"
+    },
+    {
+      "sha256": "2ca1d8175ab0458e3c58a9ac8ae9c5244e4b1b03f4270e78740eec8ba9cc2436",
+      "path": "/atlas/viewer-2ca1d8175ab0.js"
+    }
+  ]
+}
