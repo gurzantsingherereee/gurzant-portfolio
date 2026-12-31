@@ -487,8 +487,8 @@ export async function startDrone({entry,onExit,runtime={}}) {
   on(q('[data-train-exit-world]'),'click',()=>exit());
 
   // Civilian passenger charter boards only at a surveyed dry terminal apron.
-  // Until the long-haul physical controller tests pass, expose the tested
-  // short pair alone. An unsafe route is absent rather than teleporting.
+  // The exact shared registry exposes only physically controller-tested
+  // directions. An unsafe route is absent rather than teleporting.
   const CHARTER_ENABLED=new Set(CHARTER_VERIFIED_ROUTES.map(r=>r.from+'--'+r.to));
   function currentCharterSpot(){return phase==='flying'&&rideMode==='walk'?charterBoardingSpot({...state,rideMode,walking:true},airfields):null;}
   function charterCeiling(x,z,r=8){

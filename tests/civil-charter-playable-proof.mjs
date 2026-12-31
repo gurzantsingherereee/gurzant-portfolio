@@ -7,7 +7,8 @@ import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
 installGLTFTestTransport();
-const desktop=process.argv.includes('--desktop'),target=desktop?60:30;
+const desktop=process.argv.includes('--desktop'),target=desktop?60:30,outEast=process.argv.includes('--east-outbound'),returnEast=process.argv.includes('--east-return');
+assert(!(outEast&&returnEast),'run long directions separately');
 const win=new Window({url:'https://air.test/?debug=1'}),doc=win.document;
 for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:!desktop&&q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
 Object.defineProperty(doc,'hidden',{value:false,writable:true,configurable:true});
@@ -46,7 +47,7 @@ try{
 
 
  const root=rendererStats.scene.getObjectByName('AIR surveyed country airports');assert(root);const sites=root.userData.airfieldSummary;assert.equal(sites.length,3);assert.deepEqual(sites.map(s=>s.stats.runway),[2000,1000,1200]);
- const capital=sites[0],west=sites[1];console.log('Exact current rail/terrain-reserved airport sites incl taxi elbows',JSON.stringify(sites.map(s=>({id:s.id,x:s.x,z:s.z,stats:s.stats}))));
+ const capital=sites[0],west=sites[1],east=sites[2],from=returnEast?east:capital,to=outEast?east:returnEast?capital:west;console.log('Exact current rail/terrain-reserved airport sites incl taxi elbows',JSON.stringify(sites.map(s=>({id:s.id,x:s.x,z:s.z,stats:s.stats}))));
  const phase=()=>overlay.dataset.playerPhase;
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk'),aircraft=()=>rendererStats.scene.getObjectByName('AIR civil passenger charter');
  const key=(type,k)=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true}));
@@ -54,7 +55,7 @@ try{
  const menu=()=>{if(!overlay.classList.contains('flight-menu-open'))click('[data-menu]');};
  const dialog=()=>{menu();click('[data-charter-menu]');assert(!q('[data-dialog]').hidden);};
  dialog();assert(!q('[data-charter-board]'),'cannot board remotely in drone');assert(q('[data-dialog-content]').textContent.includes('only on foot'));click('[data-dialog-close]');
- menu();click('[data-places]');click('[data-place=capital-airport]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<20;i++)step();assert.equal(phase(),'flying');
+ menu();click('[data-places]');click('[data-place='+from.id+']');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<20;i++)step();assert.equal(phase(),'flying');
  menu();click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<12;i++)step();assert.equal(overlay.dataset.playerMode,'walk');assert(avatar());
  dialog();assert(!q('[data-charter-board]'),'cannot board from landside road');click('[data-dialog-close]');
  function basis(s){const [a,b]=s.runway,d=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/d,dz=(b.z-a.z)/d,off=Math.hypot(s.x-s.stats.roadTie.x,s.z-s.stats.roadTie.z),nx=(s.x-s.stats.roadTie.x)/off,nz=(s.z-s.stats.roadTie.z)/off,pr=s.id==='capital-airport',roadV=pr?-117:-84,v=pr?-38:-25,end=(pr?128:66)/2+17,at=(u,v)=>({x:s.x+dx*u+nx*v,z:s.z+dz*u+nz*v});
@@ -64,27 +65,33 @@ try{
    for(const k of [...held])set(k,false);step(65);assert(reached,'physical foot approach blocked '+JSON.stringify({target:t,pos:avatar().position}));passed++;
   }console.log('Actual terminal→apron walk',JSON.stringify({moved,passed,end:avatar().position}));
  }
- walkPath(basis(capital).path);assert(Math.hypot(avatar().position.x-basis(capital).stand.x,avatar().position.z-basis(capital).stand.z)<1.0);
+ walkPath(basis(from).path);assert(Math.hypot(avatar().position.x-basis(from).stand.x,avatar().position.z-basis(from).stand.z)<1.0);
  function board(id){dialog();const select=q('[aria-label="Charter destination airport"]');assert(select,'actual charter selection at marked apron: '+q('[data-dialog-content]').textContent);assert([...select.options].some(o=>o.value===id),'safe route missing '+q('[data-dialog-content]').textContent+' '+JSON.stringify(root.userData.charterDiagnostics));select.value=id;const b=q('[data-charter-board]');assert(b&&!b.disabled);b.click();assert.equal(phase(),'air-charter');assert(aircraft(),'actual model');return aircraft().userData.charterService;}
- const before=avatar().position.clone();let info=board(west.id);click('[data-charter-cancel]');assert.equal(phase(),'flying');for(let i=0;i<5;i++)step();assert(Math.hypot(avatar().position.x-before.x,avatar().position.z-before.z)<.4,'ground boarding cancel preserves exact apron');
- const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),results=[];
+ const before=avatar().position.clone();let info=board(to.id);click('[data-charter-cancel]');assert.equal(phase(),'flying');for(let i=0;i<5;i++)step();assert(Math.hypot(avatar().position.x-before.x,avatar().position.z-before.z)<.4,'ground boarding cancel preserves exact apron');
+ const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),results=[],terrainRoot=rendererStats.scene.getObjectByName('AIR continuous continental terrain stream');assert(terrainRoot);
  function gearProof(plane,site){const mount=root.children.find(o=>o.name==='Physical airport '+site.id);assert(mount,'airport streamed for ground flight');rendererStats.scene.updateMatrixWorld(true);const surfaces=mount.children.filter(o=>o.name==='Airport physical paved surface'||o.name==='Airport concrete apron');assert(surfaces.length>=2);const {x,y,z}=plane.position,yaw=plane.rotation.y,dx=-Math.sin(yaw),dz=-Math.cos(yaw);let n=0,err=0;
   for(const a of [-2.4,0,2.4])for(const b of [-1.1,0,1.1]){const px=x+dx*a+dz*b,pz=z+dz*a-dx*b;ray.set(new T.Vector3(px,y+8,pz),down);const hit=ray.intersectObjects(surfaces,false)[0];assert(hit,'actual plane gear over missing pavement '+JSON.stringify({site:site.id,x:px,z:pz,stage:plane.userData.charterStage}));err=Math.max(err,Math.abs(hit.point.y-y));assert(Math.abs(hit.point.y-y)<.12,'invalid gear surface height');n++;}
   return{n,err};
  }
  function fly(from,to){const service=board(to.id);console.log('Actual charter surveyed plan',JSON.stringify(service));assert(service.stats.airProbes>100&&service.stats.gearProbes>1000&&service.stats.minAirClearance>=55-1e-5);
-  let prior=aircraft().position.clone(),distance=0,frames=0,gear=0,maxGearErr=0,maxStep=0,cameraChecks=0,stages=new Set(),checkedNoExit=false,checkedView=false,lastPos=prior.clone();
+  let prior=aircraft().position.clone(),distance=0,frames=0,gear=0,maxGearErr=0,maxStep=0,cameraChecks=0,terrainRays=0,minTerrainGap=Infinity,minCameraGap=Infinity,maxTiles=0,maxHorizon=0,maxHeap=0,stages=new Set(),checkedNoExit=false,checkedView=false,lastPos=prior.clone();
   for(let i=0;i<Math.ceil((service.duration+12)/.13);i++){
    step(130);if(phase()!=='air-charter')break;
    const plane=aircraft();assert(plane&&plane.visible);const stage=plane.userData.charterStage;stages.add(stage);const p=plane.position,delta=Math.hypot(p.x-prior.x,p.z-prior.z,p.y-prior.y);assert(delta<19.1,'noncontinuous trip '+delta);distance+=delta;maxStep=Math.max(maxStep,delta);prior=p.clone();lastPos=p.clone();frames++;
    if(i%8===0&&stage!=='Scenic flight'){const site=stage==='Taxi to terminal'||stage==='Landing roll'?to:from,proof=gearProof(plane,site);gear+=proof.n;maxGearErr=Math.max(maxGearErr,proof.err);}
-   const cam=rendererStats.camera.position;assert([cam.x,cam.y,cam.z].every(Number.isFinite));for(const s of sites)for(const b of s.solid)assert(!(cam.x>b.minX&&cam.x<b.maxX&&cam.y>b.minY&&cam.y<b.maxY&&cam.z>b.minZ&&cam.z<b.maxZ),'camera inside airport solid');cameraChecks++;
+   const cam=rendererStats.camera.position;assert([cam.x,cam.y,cam.z].every(Number.isFinite));const tiles=terrainRoot.children.filter(o=>o.name.startsWith('Continental physical tile')),horizon=terrainRoot.children.filter(o=>o.name.startsWith('Continental aerial horizon strip'));maxTiles=Math.max(maxTiles,tiles.length);maxHorizon=Math.max(maxHorizon,horizon.length);assert(tiles.length<=55&&horizon.length<=8,'unbounded streamed region');
+   if((outEast||returnEast)&&stage==='Scenic flight'&&i%60===0){
+     rendererStats.scene.updateMatrixWorld(true);
+     for(const [kind,point] of [['aircraft',p],['camera',cam]]){ray.set(new T.Vector3(point.x,point.y+10,point.z),down);const hit=ray.intersectObjects(tiles,true)[0];assert(hit,'actual terrain tile absent under '+kind);const gap=point.y-hit.point.y;assert(gap>=-.06,'terrain intersection under '+kind+' '+gap);if(kind==='aircraft')minTerrainGap=Math.min(minTerrainGap,gap);else minCameraGap=Math.min(minCameraGap,gap);terrainRays++;}
+   }
+   if(i%1000===0){const heap=process.memoryUsage().heapUsed;maxHeap=Math.max(maxHeap,heap);console.log('Long continuous route progress',JSON.stringify({frame:i,stage,remaining:plane.userData.charterRemaining,pose:{...p},tiles:tiles.length,horizon:horizon.length,heapMiB:Math.round(heap/1048576)}));}
+   for(const s of sites)for(const b of s.solid)assert(!(cam.x>b.minX&&cam.x<b.maxX&&cam.y>b.minY&&cam.y<b.maxY&&cam.z>b.minZ&&cam.z<b.maxZ),'camera inside airport solid');cameraChecks++;
    if(!checkedNoExit&&stage==='Scenic flight'){assert(q('[data-charter-cancel]').hidden);key('keydown','Escape');key('keyup','Escape');assert.equal(phase(),'air-charter','no midair cancel');checkedNoExit=true;}
    if(!checkedView&&stage==='Scenic flight'&&frames>100){click('[data-charter-view]');checkedView=true;}
   }
-  assert.equal(phase(),'flying','actual safe arrival');assert.equal(overlay.dataset.playerMode,'walk');assert(!aircraft(),'aircraft released');for(let i=0;i<10;i++)step();const expected=basis(to).stand,actual=avatar().position;assert(Math.hypot(expected.x-actual.x,expected.z-actual.z)<.7,'correct destination apron');assert(frames*.13>=service.duration-.5&&checkedNoExit&&checkedView);assert.equal(stages.size,5);assert(gear>120);assert(distance>=service.length*.97&&distance<service.length*1.05);const result={id:service.id,duration:service.duration,length:service.length,stats:service.stats,frames,gear,maxGearErr,maxStep,distance,cameraChecks,stages:[...stages],arrival:{...actual},arrivalLastPose:{...lastPos}};results.push(result);console.log('Actual charter trip PASSED',JSON.stringify(result));
+  assert.equal(phase(),'flying','actual safe arrival');assert.equal(overlay.dataset.playerMode,'walk');assert(!aircraft(),'aircraft released');for(let i=0;i<10;i++)step();const expected=basis(to).stand,actual=avatar().position;assert(Math.hypot(expected.x-actual.x,expected.z-actual.z)<.7,'correct destination apron');assert(frames*.13>=service.duration-.5&&checkedNoExit&&checkedView);assert.equal(stages.size,5);assert(gear>120);assert(distance>=service.length*.97&&distance<service.length*1.05);const result={id:service.id,duration:service.duration,length:service.length,stats:service.stats,frames,gear,maxGearErr,maxStep,distance,cameraChecks,terrainRays,minTerrainGap:Number.isFinite(minTerrainGap)?minTerrainGap:null,minCameraGap:Number.isFinite(minCameraGap)?minCameraGap:null,maxTiles,maxHorizon,maxHeapMiB:Math.round(maxHeap/1048576),stages:[...stages],arrival:{...actual},arrivalLastPose:{...lastPos}};results.push(result);console.log('Actual charter trip PASSED',JSON.stringify(result));
  }
- fly(capital,west);fly(west,capital);
+ fly(from,to);if(!outEast&&!returnEast)fly(west,capital);
  menu();click('[data-reset]');for(let i=0;i<10;i++)step();assert.equal(overlay.dataset.playerMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
- console.log(JSON.stringify({status:'actual public bidirectional civil charter PASS',results,desktop,rendererFrames:rendererStats.renders,resetExit:true,test:'CPU renderer only, not physical hardware FPS'}));
+ console.log(JSON.stringify({status:outEast||returnEast?'actual public East charter direction PASS':'actual public bidirectional civil charter PASS',results,desktop,rendererFrames:rendererStats.renders,resetExit:true,test:'CPU renderer only, not physical hardware FPS'}));
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
