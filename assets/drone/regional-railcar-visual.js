@@ -71,7 +71,7 @@ function buildKit(){
 }
 // Idempotent and only affects explicitly named original scenic regional train
 // groups. The older 15m straight commuter rolling stock remains distinct.
-export function upgradeRegionalRailcars(shuttle,{passengerOptions}={}){if(!shuttle?.root||shuttle.railcarVisuals)return shuttle?.railcarVisuals||null;const groups=[];shuttle.root.traverse(o=>{if(o.isGroup&&NAME.test(o.name))groups.push(o);});if(!groups.length)return null;const kit=buildKit(),records=[];
+export function upgradeRegionalRailcars(shuttle,{passengerOptions}={}){if(!shuttle?.root||shuttle.railcarVisuals)return shuttle?.railcarVisuals||null;const groups=[];shuttle.root.traverse(o=>{if(o.isGroup&&(NAME.test(o.name)||o.userData?.cedarCoupledCoach===true))groups.push(o);});if(!groups.length)return null;const kit=buildKit(),records=[];
  for(const g of groups){const originals=[];for(const o of [...g.children]){const door=o.name==='Actual mountain station sliding doors'||o.name==='Moving door glazing',wheel=o.isInstancedMesh&&o.geometry?.type==='CylinderGeometry';if(door){originals.push({o,visible:o.visible,material:o.material});o.material=o.name==='Actual mountain station sliding doors'?kit.mats.navy:kit.mats.glass;continue;}if(wheel)continue;originals.push({o,visible:o.visible,material:o.material});o.visible=false;}
   const detail=new T.Group();detail.name='Original AIR regional scenic carriage detail';for(const {g:geo,m} of kit.parts){const o=new T.Mesh(geo,m);o.name='Regional carriage material detail';o.castShadow=false;o.receiveShadow=true;detail.add(o);}g.add(detail);records.push({g,detail,originals});}
  const passengers=createRailPassengers(groups,passengerOptions),priorUpdate=shuttle.update;

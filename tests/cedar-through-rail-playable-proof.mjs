@@ -1,7 +1,7 @@
 // Cedar Junction actual connected two-service world proof at emulated iPhone
 // landscape/portrait or desktop cadence (--desktop). Renderer is an instrumented
 // CPU double; ideal RAF timestamps test scheduling, not GPU or device FPS.
-import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';import * as T from 'three';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
@@ -96,24 +96,28 @@ try{
  click('[data-menu]');click('[data-metro]');const cedarDest=q('[aria-label="Metro destination station"]');
  assert(cedarDest&&Array.from(cedarDest.options).some(o=>o.value==='rail-east-country-railhead'),'through service must exist in full game');
  assert(!Array.from(cedarDest.options).some(o=>o.value==='rail-north-quarter'),'other physical line remains independent');
- const groups=[];rendererStats.scene.traverse(o=>{if(o.isGroup&&o.name.startsWith('Actual scenic blue mountain passenger train'))groups.push(o)});
+ const groups=[];rendererStats.scene.traverse(o=>{if(o.isGroup&&(o.name.startsWith('Actual scenic blue mountain passenger train')||o.userData?.cedarCoupledCoach===true))groups.push(o)});
  assert(groups.length>=2);
  cedarDest.value='rail-east-country-railhead';const cedarBoard=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(cedarBoard&&!cedarBoard.disabled);cedarBoard.click();
  if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
- let aboardFrames=0,intermediate=new Set(),selected=null,seenConnector=false,cabinFrames=0;
+ let aboardFrames=0,intermediate=new Set(),selectedTrain=null,seenConnector=false,cabinFrames=0,exitCentre=null;
  for(let i=0;i<2300;i++){step(130);if(q('[data-train-view=forward]')){
    aboardFrames++;assert(q('[data-train-arrive]').hidden,'cannot skip once aboard');
    if(aboardFrames===5){click('[data-train-view=cabin]');step(130);assert.equal(rendererStats.cam.fov,68);assert('cabinView'in q('.metro-window').dataset);}
    if('cabinView'in q('.metro-window').dataset)cabinFrames++;
    if(aboardFrames===90){click('[data-train-view=forward]');step(130);assert.equal(rendererStats.cam.fov,60);assert(!('cabinView'in q('.metro-window').dataset));}
-   const camera=rendererStats.cam.position;if(!selected){selected=groups.find(g=>g.visible&&Math.hypot(g.position.x-camera.x,g.position.z-camera.z)<6)}
-   if(selected){const s=selected.position;assert(Math.hypot(s.x-camera.x,s.z-camera.z)<6,'same visual train follows actual passenger camera');if(Math.hypot(s.x-780,s.z+1280)<4.5)intermediate.add(1);if(Math.hypot(s.x-834,s.z+1280)<4.5)intermediate.add(2);if(s.x>=792&&s.x<=820)seenConnector=true;}
+   const camera=rendererStats.cam.position,actual=groups.filter(g=>g.visible&&g.userData.cedarTrainId?.startsWith('cedar-through-')).sort((a,b)=>Math.hypot(a.position.x-camera.x,a.position.z-camera.z)-Math.hypot(b.position.x-camera.x,b.position.z-camera.z));
+   if(!selectedTrain&&actual.length)selectedTrain=actual[0].userData.cedarTrainId;
+   if(selectedTrain){const train=actual.filter(g=>g.userData.cedarTrainId===selectedTrain);assert.equal(train.length,3,'real three-car consist exists in full game');const middle=train.find(g=>g.userData.cedarCoachIndex===1),lead=train.find(g=>g.userData.cedarCoachIndex===(middle.userData.cedarDirection<0?0:2)),observed='cabinView'in q('.metro-window').dataset?middle:lead;assert(middle&&lead&&observed);assert(Math.hypot(observed.position.x-camera.x,observed.position.z-camera.z)<6,'actual leading cab or middle cabin view stays on this same train');
+    const s=middle.position;if(Math.hypot(s.x-780,s.z+1280)<4.5)intermediate.add(1);if(Math.hypot(s.x-834,s.z+1280)<4.5)intermediate.add(2);if(s.x>=792&&s.x<=820)seenConnector=true;
+    if(middle.userData.cedarDwell&&middle.userData.cedarStation===3){const f=new T.Vector3(1,0,0).applyQuaternion(middle.quaternion),l=Math.hypot(f.x,f.z)||1,sign=selectedTrain.endsWith('-0')?-1:1;exitCentre={x:s.x-f.z/l*sign*3.2,z:s.z+f.x/l*sign*3.2};}
+   }
   }if(overlay.dataset.playerPhase==='flying')break;}
  assert(cabinFrames>=80&&cabinFrames<100,'real controller cabin toggled then returned to front');
- assert(aboardFrames>900&&selected&&seenConnector,'actual train continuously moves across physical join');
+ assert(aboardFrames>900&&selectedTrain&&seenConnector,'actual train continuously moves across physical join');
  assert.deepEqual([...intermediate],[1,2],'both intermediate stops observed without exiting');
  assert.equal(overlay.dataset.playerPhase,'flying');assert(!q('[data-train-view=cabin]'));assert(!('cabinView'in q('.metro-window').dataset));for(let i=0;i<8;i++)step(130);
  const arrivalThrough=state();console.log('Actual direct train physical platform exit',arrivalThrough,{aboardFrames,intermediate:[...intermediate],seenConnector,cabinFrames});
- assert.equal(arrivalThrough.rideMode,'walk');assert(Math.hypot(arrivalThrough.x-1938.611,arrivalThrough.z+200.383)<1);
+ assert.equal(arrivalThrough.rideMode,'walk');assert(exitCentre&&Math.hypot(arrivalThrough.x-exitCentre.x,arrivalThrough.z-exitCentre.z)<2.4,'real exit remains beside the actual middle carriage doorway');
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Actual Cedar four-station direct same-train service, all physical travel, reset and exit PASS (CPU renderer).');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
