@@ -57,6 +57,18 @@ try{
  console.log('Regional destination',state());assert(Math.hypot(state().x-site.x,state().z-site.z)<1);
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<10;i++)step(130);
  assert.equal(state().rideMode,'walk');console.log('Regional bank walked',state());
+ // On the existing upper pool route, inspect the actual main Capital
+ // forest scene, not an isolated generated model or different grove.
+ let mainForest=null;const selectedRiparian=new Set(),forestStats=[];
+ function sampleMainForest(){
+  if(!upper)return;
+  mainForest=mainForest||rendererStats.scene.children.find(o=>o.name==='original-surveyed-forest-vegetation'&&o.userData.placements===2068);
+  assert(mainForest,'actual main Capital forest root mounted');
+  const ids=new Set();mainForest.traverse(o=>{if(o.isInstancedMesh)for(const id of o.userData.instanceIds||[])ids.add(id)});
+  for(const id of ids)if(id.startsWith('upper-riparian-'))selectedRiparian.add(id);
+  forestStats.push({active:mainForest.userData.active,draws:mainForest.userData.draws,triangles:mainForest.userData.triangles});
+ }
+ sampleMainForest();
  click('[data-menu]');click('[data-ride]');click('[data-swim-option]');click('[data-enter-swim]');for(let i=0;i<10;i++)step(130);
  assert.equal(state().rideMode,'swim',q('.photo-notice').textContent);console.log('Regional water entry',state());
  const before=state(),down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
@@ -71,9 +83,10 @@ try{
  }
  const waypoints=spring?[{x:280,z:-450},{x:275,z:-450},{x:286,z:-450}]:upper?[36,25,50].map(s=>{const [x,z]=upperPoint(s);return {x,z}}):[{x:400,z:-394},{x:430,z:-420},{x:460,z:-441},{x:475,z:-452}];
  for(const target of waypoints)go(target);
- const far=state();if(spring){assert(far.y>25);assert(Math.hypot(far.x-286,far.z+450)<1);console.log('Actual swimmer traversed high mountain spring',far,{distance});}else if(upper){assert(far.y>4.8);assert(Math.hypot(far.x-waypoints.at(-1).x,far.z-waypoints.at(-1).z)<1);console.log('Actual swimmer traversed elevated pool',far,{distance});}else{assert(far.x>470&&far.z<-449);console.log('Actual swimmer crossed old cap into extension',far,{distance});}
+ sampleMainForest();const far=state();if(spring){assert(far.y>25);assert(Math.hypot(far.x-286,far.z+450)<1);console.log('Actual swimmer traversed high mountain spring',far,{distance});}else if(upper){assert(far.y>4.8);assert(Math.hypot(far.x-waypoints.at(-1).x,far.z-waypoints.at(-1).z)<1);console.log('Actual swimmer traversed elevated pool',far,{distance});}else{assert(far.x>470&&far.z<-449);console.log('Actual swimmer crossed old cap into extension',far,{distance});}
  down('q');for(let i=0;i<12;i++)step(130);up('q');const deep=state();assert(far.y-deep.y>.4,'actual dive');down('e');for(let i=0;i<20;i++)step(130);up('e');for(const t of waypoints.slice(0,-1).reverse())go(t);go(before);
  down('f');up('f');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'walk',q('.photo-notice').textContent);console.log('Upper river real controller return and bank exit',state(),{distance,diveDepth:far.y-deep.y});
+ sampleMainForest();if(upper){assert(selectedRiparian.size>0,'actual selected upper river foliage');assert(forestStats.some(s=>s.active>0&&s.draws>0&&s.triangles>0));console.log('Actual main forest near upper river',JSON.stringify({selectedRiparian:selectedRiparian.size,forestStats}));}
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');
- click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));console.log('Upper Capital River real AIR control proof PASS '+site.id+'; CPU renderer double only.');
+ click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));if(upper)assert(!mainForest.parent,'actual main Capital forest released on Exit');console.log('Upper Capital River real AIR control proof PASS '+site.id+'; CPU renderer double only.');
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}
