@@ -1,0 +1,170 @@
+{
+  "runtimeCommit": "a7a5b2d4dbe182ede6e730de7bde45ba748032fa",
+  "runtimeTree": "807fd4622791cfcf4a97265f7bb75f93f40bbe9f",
+  "baseCommit": "d952724e4775cd36a561784f624ddcee1546cbb3",
+  "inventorySha256": "afc471fb79a5f26278114498596602d9c5101b33605dadd14b844203e70829ee",
+  "totalFiles": 169,
+  "totalTests": 648,
+  "failed": 0,
+  "skipped": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "groups": [
+    {
+      "id": "1",
+      "files": 43,
+      "count": 174,
+      "time": 86210.516922,
+      "hash": "126d8594bd65a0fbef934d1743d8b908220d36099f4c017314e603f738153044"
+    },
+    {
+      "id": "2a",
+      "files": 14,
+      "count": 78,
+      "time": 41627.464929,
+      "hash": "e3b4f436ec58496d0c50dd8826326ed2ce05263242ab0fbec190686abb35a9b6"
+    },
+    {
+      "id": "2b",
+      "files": 14,
+      "count": 47,
+      "time": 25308.142749,
+      "hash": "4fcf1b0eadc57eda05ecfd54f0a852fc8a62a523eea1ba8efddeee9948ad239f"
+    },
+    {
+      "id": "2c",
+      "files": 14,
+      "count": 55,
+      "time": 60808.66091,
+      "hash": "7b44d8ed44cc7b986bf76a9156640d84604a1eb8f32c96a81ddf178bc4673941"
+    },
+    {
+      "id": "3a",
+      "files": 14,
+      "count": 52,
+      "time": 25560.276363,
+      "hash": "10ad939979710d0529a6f83021bb47f67dff1be329c71af95f1e304a4e080e2e"
+    },
+    {
+      "id": "3b",
+      "files": 14,
+      "count": 47,
+      "time": 34577.704231,
+      "hash": "f3778fa6934247c739d4961256930694d658827a986ef196b816491df504f223"
+    },
+    {
+      "id": "3c",
+      "files": 14,
+      "count": 50,
+      "time": 20263.622459,
+      "hash": "bec2a19d6693269bc5f76db63fd3ba3a705ac4a02a7186e50b0cf85e72a2661c"
+    },
+    {
+      "id": "4a",
+      "files": 14,
+      "count": 48,
+      "time": 37119.49121,
+      "hash": "9be560083f9639a1ae1f915d700af70a68ac01d8c2197fe608d9b5b508604956"
+    },
+    {
+      "id": "4b",
+      "files": 14,
+      "count": 57,
+      "time": 18875.679809,
+      "hash": "7d5f9db06b2e628ac493846759be9daf7c746f67e8c6f1f24c8f6327e64b9db6"
+    },
+    {
+      "id": "4c",
+      "files": 14,
+      "count": 40,
+      "time": 20064.437195,
+      "hash": "f9d482afb7f1e138a7bb9903a6bfe4635bb6a7de7e9525fbed8050fe3277df52"
+    }
+  ],
+  "groupMethod": "batch1 = sorted index mod4=0; original groups2–4 sorted mod4=1/2/3 each sliced 1–14,15–28,29–42; exact union 169 files",
+  "seconds": 370.415996777,
+  "build": {
+    "exitCode": 0,
+    "seconds": 18.49,
+    "logSha256": "490d214284fa85b9401c388645e091df77cb25f3ba2121a069d6337d53b2b06f",
+    "distAtlasMatchesPublic": true
+  },
+  "hashes": [
+    {
+      "sha256": "5b23e08eea0b74681eabff0683bf6150bddd93aeba2a32c41205090dd05edcc6",
+      "path": "/index.html"
+    },
+    {
+      "sha256": "2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b",
+      "path": "/work/index.html"
+    },
+    {
+      "sha256": "65e74b5d59bf36cf9baa3486645d61b152591b0dc337f3383a5cfcb23a22d02f",
+      "path": "/assets/home-B___Fc-N.js"
+    },
+    {
+      "sha256": "95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941",
+      "path": "/assets/site-E8qC3wMo.js"
+    },
+    {
+      "sha256": "78b42f3ae15888ee79644de685b526b4294d400ade7e42b44e71101adadabcb5",
+      "path": "/assets/world-DuG0As0R.js"
+    },
+    {
+      "sha256": "68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329",
+      "path": "/assets/world-DHQO2D-F.css"
+    },
+    {
+      "sha256": "0310f796590f4e4def5040385672bdaed4f828cc7b74b1f0e46fbc431a460c53",
+      "path": "/assets/drone-engine-DIilPGxK.js"
+    },
+    {
+      "sha256": "8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d",
+      "path": "/assets/work-Bu-rkOSn.js"
+    },
+    {
+      "sha256": "94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6",
+      "path": "/assets/atlas-capital-region-kstlgPjT.webp"
+    },
+    {
+      "sha256": "b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f",
+      "path": "/assets/atlas-relief-0geZ1azh.webp"
+    },
+    {
+      "sha256": "525282fa1a81a39a452192c29acbcd825e36b6c24028e2aa6d23dd3100ad6932",
+      "path": "/atlas/atlas-body-266ff529d033-00.bin"
+    },
+    {
+      "sha256": "422c6386f36dbbef975e54b8b57d0160e0096427b9aa982ccdae20db1e689aa1",
+      "path": "/atlas/atlas-body-266ff529d033-01.bin"
+    },
+    {
+      "sha256": "2bd021632242615c4ae3c61f4c41558985575426a68f4e111f1b2316e30b77ea",
+      "path": "/atlas/atlas-body-266ff529d033-02.bin"
+    },
+    {
+      "sha256": "660d2a10c95623ae355cec65a5f2c95c6e82f2ac64b7da878200f6fac809bad4",
+      "path": "/atlas/atlas-body-266ff529d033-03.bin"
+    },
+    {
+      "sha256": "597187a40c16044bc3a949d21e704eee884c6f53e8167d32c45a24b5f4286f60",
+      "path": "/atlas/atlas-body-266ff529d033-04.bin"
+    },
+    {
+      "sha256": "a7268af3cc9a7a375cd6e3714bdfa1a0c5a12d76dfccd8f8743546e8f93c6f49",
+      "path": "/atlas/boot-a7268af3cc9a.js"
+    },
+    {
+      "sha256": "cd0dd406d4af550b6ddc999f070a4eaa98ad1daf5d0078bbafbf5a422c7383b5",
+      "path": "/atlas/index.html"
+    },
+    {
+      "sha256": "2a93d3e102436abd3259e35aaee8e0d0c691ccf9fae20af726bddd2b08d7ec15",
+      "path": "/atlas/manifest.json"
+    },
+    {
+      "sha256": "bd5dcaadb9136c0948f6113400e6808706eda42bf39e7fbafd375c9201871b1e",
+      "path": "/atlas/viewer-bd5dcaadb913.js"
+    }
+  ]
+}
