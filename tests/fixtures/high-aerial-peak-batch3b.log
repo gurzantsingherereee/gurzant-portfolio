@@ -1,0 +1,136 @@
+✔ narrow PC and touchscreen laptop still use keyboard; primary coarse phone uses touch (105.450253ms)
+✔ Shift or held sprint input actually increases player movement speed on a clear surface (6.602162ms)
+Conservative 4.05×2.50m carriage SAT separation: 0.421
+✔ 8 unique stations; closed route joins and actual platform are straight (27.74703ms)
+✔ no opposing train swept carriage collision; full actual box plus margin (274.183058ms)
+✔ all station stairs transition from street to accessible platform and actual footpath (3.173028ms)
+✔ 84 audited supports, maximum span 27 metres; continuous ride and dwell (37.755906ms)
+✔ credits only actual loaded, visible original artwork in the shutter view (5.436817ms)
+✔ opaque mesh between lens and artwork blocks a photo; wall behind it does not (8.639185ms)
+✔ centred unsaved target wins; entering a coordinate or saving twice cannot earn extra posters (7.20522ms)
+✔ target list is unique, capped at ten real images and has no fictional hit-box coordinates (0.884312ms)
+✔ large city batches use the registered local walls and terrain, without treating a rotated lot AABB as solid (5.958087ms)
+Active graded render probes 13917 walk and drive probes 13356 wet deck probes 804
+✔ Every interdistrict road, new street, river crossing and flyover is attached to one routable geometric component (43.007169ms)
+✔ Rerouted and connector street centers avoid original building colliders; Palm Avenue remains exact (39.156969ms)
+✔ Active bridges, redesigned downtown ramps and ring decks have actual merged pavement, walkable grade and level-aware lane snap (23817.762638ms)
+✔ GPU costs bounded; every night/weather preset keeps readable ambient and no low HDR (3.171419ms)
+✔ no-env metallic fallback is reversible and never touches campaign texture/Basic materials or roughness (3.250545ms)
+✔ material switches quality through live uniform without creating new shader program (0.767437ms)
+✔ visual streaming cadence reacts immediately to steep turns or teleports (0.252071ms)
+✔ two cheap nearest night lamps Low, five High; fixed pool no shadows or dynamic count per radius (10.433176ms)
+✔ instanced contact shadows bounded and only rendered at compatible actual road height (5.443827ms)
+✔ night headlight pools use one bounded emissive draw, reject wrong grade, vanish in day (49.867482ms)
+✔ rain keeps the exact authored trajectories without per-frame CPU buffers in any tier (14.554389ms)
+✔ Far capital state hysteresis never changes inside playable city and avoids boundary flapping (0.854836ms)
+✔ Actual original capital roads remain physical across visual proxy switches; scenic road included (4982.796789ms)
+✔ AIR optional start cards call existing game actions, device tutorial, sound toggle and free exploration (28.570365ms)
+✔ HUD updates only changed values and never caches stale external DOM changes (24.87352ms)
+✔ unchanged real regional and city map guide produces zero repeated SVG attribute writes (308.183609ms)
+✔ default-off, explicit consent, actual verified mission earnings, no pre-enable income, no duplicate token or collection debit (11.657005ms)
+✔ save extension migrates additively; reload defaults OFF and retains actual collection and token balance; failed save is session only (5.451036ms)
+✔ strict state validation, impossible spend does not mint tokens or overwrite collection, confirmed full reset clears extension (3.977663ms)
+✔ stamina stays optional; no walking restriction, bounded active time, safe-house context and reset lifecycle (4.016963ms)
+✔ feed strictly local enumerated game events, bounded at 12, duplicate suppression and no arbitrary messages (3.081918ms)
+✔ actual phone callbacks retain existing apps, optional game panel consent, collection persistence denial and house rest (125.502565ms)
+✔ new challenge receipts are bound to live start/finish, one reward, monotonic IDs, explicit cancellation and reload (4.163692ms)
+✔ challenge receipt storage caps, aborted and disabled missions cannot award (2.764832ms)
+{"pairs":56,"journeys":448,"physicalStops":448,"maxWait":143.8538581054654,"maxRide":133.98075858834318}
+physical walk steps 3704
+✔ station entrance and platform only; reject remote/drone/car and floor mismatch (1.795496ms)
+✔ all 56 ordered ticket pairs bind actual timetable door-open stops and accessible platforms across clock wraps (479.608042ms)
+✔ all eight arrivals physically walk from the surveyed platform to the stair foot (494.115718ms)
+{
+  lite: true,
+  wet: 1826,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.000001420200836266261,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.10009945199253012,
+  first: '[]',
+  maxMismatch: {
+    s: 63.51000000000011,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 0.20859999999998524,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 478,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+{
+  lite: false,
+  wet: 1864,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.0000011900383785068414,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.09562739752997818,
+  first: '[]',
+  maxMismatch: {
+    s: 56.580000000000084,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 1.1787999999999843,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 862,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+✔ actual reservoir, crest spillway, open gorge and sea mouth Low (10468.076244ms)
+✔ actual reservoir, crest spillway, open gorge and sea mouth High (11764.841048ms)
+Goldie model unavailable: fetch failed
+✔ Each named resident uses articulated, coloured one-draw clothing and anatomy (486.77851ms)
+✔ Goldie has golden-retriever sized articulated silhouette and one draw (34.592581ms)
+✔ NPC visit memory persists independently and fictional dialogues identify themselves (1.929774ms)
+✔ Same resident attire shares immutable fallback geometry but not bone pose or visit identity (30.003278ms)
+{"exactComparisons":35577,"blockers":1506}
+{"exactPlacements":1250,"forced":2}
+✔ conservative spatial blocker lookup exactly preserves strict boundary, corners, large and invalid fallbacks (3465.718459ms)
+✔ deterministic placement output, order and forced audit match original independently copied planner (400.364387ms)
+✔ circular minimap fits every actual graph route, flight-bound corner and district marker with truthful positions (40.858014ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34577.704231

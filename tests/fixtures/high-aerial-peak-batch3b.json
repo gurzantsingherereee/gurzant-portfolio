@@ -1,0 +1,14 @@
+{
+  "batch": "3b",
+  "files": 14,
+  "exitCode": 0,
+  "tests": 47,
+  "pass": 47,
+  "fail": 0,
+  "skip": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "durationMs": 34577.704231,
+  "logSha256": "f3778fa6934247c739d4961256930694d658827a986ef196b816491df504f223",
+  "logBytes": 7137
+}
