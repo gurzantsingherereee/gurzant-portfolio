@@ -1,0 +1,247 @@
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=true (60.69789ms)
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=false (51.298285ms)
+✔ only High contributes; daylight/weather fade without full-screen passes (2.225403ms)
+✔ single depth-tested solar quad follows actual camera and sun; behind/off-screen hides (4.434581ms)
+✔ material callback chains and inserts transmission after existing directional-shadow attenuation (1.563725ms)
+✔ multiple explicit leaf materials are bound once and restore safely on dispose (1.359648ms)
+✔ boat throttle, reverse, touch steering and collision preserve the verified waterline (31.937263ms)
+✔ original directional water phases vary with river/sea class and remain finite normalized normals (2.027425ms)
+✔ fixed Three fish and wake batches remain inside water, tier budgets and lifecycle (45.765174ms)
+✔ tiny original flow texture and real shader hook are bounded, directional and safely reversible (10.14962ms)
+✔ current PBR water normal hook preserves existing optional mirror shader and reverses independently (19.300986ms)
+✔ safe local First Person to Follow transition eases out without reach-snap at 30/60 Hz (16.596662ms)
+✔ transitioning never bypasses actual wall or near-plane safety (1.896096ms)
+{
+  lite: true,
+  centers: 384,
+  minDepth: 1.439643223244612,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 2099
+}
+{
+  lite: false,
+  centers: 384,
+  minDepth: 1.6057907790167723,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 3013
+}
+✔ continuous physical upstream channel rendered water and exact dry bank Low (4385.330634ms)
+✔ continuous physical upstream channel rendered water and exact dry bank High (7321.755984ms)
+✔ render-only ridge never obscures the playable northern river corridor (43.263777ms)
+✔ Cedar architecture only enriches valid approved parcels: explicit roles, original IDs, uniform scale and one landmark (456.534794ms)
+✔ actual accepted ordinary walking remains below real run gait threshold; Shift reaches 4.5m/s (2.930044ms)
+✔ rendered own-body faces actual backwards or strafe movement; stop holds heading; idle control turn works (0.72363ms)
+✔ NPC pose follows measured movement rather than clamped navigation time; identical timestamp never retoggles idle (0.726054ms)
+✔ 2,720 × 2,800km planning envelope, capital origin, finite coordinates and census is net not sum (2.577663ms)
+✔ all 25 unique destinations have valid dry arrival locations and matching region ids (2.067725ms)
+✔ macro water uses consistent signed shore distance and tapered river widths (0.733525ms)
+✔ roads form connected loops across all 25 places, every endpoint snaps exactly (0.603629ms)
+✔ road/rail paths stay on land or cross rivers, no ocean/lake segment at 1km station spacing (33.308458ms)
+✔ deterministic classification and palette across representative map sample (52.409834ms)
+{
+  scalarParitySamples: 3081,
+  exactComparisons: 30810,
+  fieldsAndWaterRadii: true
+}
+{
+  exactRouteSections: 12392,
+  exactTerrainMeshes: 1,
+  exactTreeBounds: 65
+}
+✔ scalar-only height, water and material queries match full metadata on real terrain, seams and mountain detail (3142.08219ms)
+✔ 99km of physical road planning and streamed first regional terrain tile are bit-identical (2160.095283ms)
+{
+  candidateChecksBaseline: 4800000,
+  candidateChecksIndexed: 1332071,
+  reduction: 0.7224852083333333
+}
+{
+  trees: 2583,
+  realQueriesPerSample: 24000,
+  linearMedianMs: 595.0244350000003,
+  indexedMedianMs: 276.61294799999996,
+  speedRatio: 2.1511083964153417,
+  hits: 441464
+}
+✔ ordered candidate index exactly preserves radius contacts, boundaries and large-query fallback (284.14533ms)
+✔ actual North Connector and mountain forest collision/placement queries remain byte-identical across active LOD, movement and unload (8085.368815ms)
+{"exactProbePoints":59561,"exactComparisons":476488,"sections":12392}
+{"nonMonotoneProbePoints":3683,"exactComparisons":29464}
+✔ compact immutable index matches old spatial lookup exactly on 99km of actual physical route geometry (2518.419008ms)
+✔ future non-monotone loop preserves disjoint bucket runs and exact old tie order (160.549481ms)
+✔ import creates no audio; blocked resume remains quiet, trusted later gesture invokes a fresh resume and unlocks (3.653364ms)
+✔ distance ambience, separate rain and speed-driven drone/car/bike/boat pitch; walk and cycle have no engine (0.88449ms)
+✔ mute, zero volume, hidden tab and radio switch cancel queued tones; resumed audio no catch-up voices (1.899577ms)
+✔ bounded procedural one-shots and footstep/impact cooldown, all nodes disconnect on Exit (1.470892ms)
+✔ hidden initial mount and unsupported environments stay silent and recover only after explicit visibility/gesture (0.470708ms)
+✔ permanently pending browser resume cannot accumulate unbounded requests on game input (0.360883ms)
+✔ three separate signal paths, category zero cancels only its own voices and global mute preserves the mix (2.788283ms)
+✔ one music timer schedules original patterns without frame updates, skips stalled beats and stops on channel zero, hidden or Exit (1.295629ms)
+✔ original horn uses effects only, mode-specific stable concurrent tones, cooldown and complete cleanup (2.012146ms)
+✔ optional dance clock pauses existing music without changing selection, uses original effect click, mute respected, no timer leak (0.839742ms)
+✔ career route has five ordered, distinct public facts and valid zones (1.718854ms)
+✔ story requires visiting each room in sequence, persists and can replay (2.501702ms)
+✔ malformed or skipped save cannot unlock later chapters (0.189655ms)
+✔ Free dry ground landing uses exact local position, physical skid contact and safe vertical takeoff (1.800197ms)
+✔ Water, slopes, tight walls and moving vehicles reject free landing (0.562056ms)
+✔ Original project pad retains exact center and panel destination only when path clear (0.210577ms)
+✔ Grade-confirmed bridge over water supports local landing, rejects missing actual rendered triangles (0.523197ms)
+✔ Rooftop must be actual flat rendered geometry, with 9 sampled support points and unobstructed rotor corridor (8.553982ms)
+✔ Moving hazard during descent causes cancellation rather than penetration (0.294654ms)
+✔ narrow PC and touchscreen laptop still use keyboard; primary coarse phone uses touch (0.895246ms)
+✔ Shift or held sprint input actually increases player movement speed on a clear surface (0.859502ms)
+Conservative 4.05×2.50m carriage SAT separation: 0.421
+✔ 8 unique stations; closed route joins and actual platform are straight (7.53431ms)
+✔ no opposing train swept carriage collision; full actual box plus margin (75.3914ms)
+✔ all station stairs transition from street to accessible platform and actual footpath (1.026925ms)
+✔ 84 audited supports, maximum span 27 metres; continuous ride and dwell (4.690644ms)
+✔ credits only actual loaded, visible original artwork in the shutter view (3.272761ms)
+✔ opaque mesh between lens and artwork blocks a photo; wall behind it does not (2.304575ms)
+✔ centred unsaved target wins; entering a coordinate or saving twice cannot earn extra posters (1.623481ms)
+✔ target list is unique, capped at ten real images and has no fictional hit-box coordinates (0.342775ms)
+✔ large city batches use the registered local walls and terrain, without treating a rotated lot AABB as solid (1.034786ms)
+Active graded render probes 13917 walk and drive probes 13356 wet deck probes 804
+✔ Every interdistrict road, new street, river crossing and flyover is attached to one routable geometric component (19.753709ms)
+✔ Rerouted and connector street centers avoid original building colliders; Palm Avenue remains exact (18.38746ms)
+✔ Active bridges, redesigned downtown ramps and ring decks have actual merged pavement, walkable grade and level-aware lane snap (16271.89736ms)
+✔ GPU costs bounded; every night/weather preset keeps readable ambient and no low HDR (1.406284ms)
+✔ no-env metallic fallback is reversible and never touches campaign texture/Basic materials or roughness (1.921019ms)
+✔ material switches quality through live uniform without creating new shader program (0.639452ms)
+✔ visual streaming cadence reacts immediately to steep turns or teleports (0.210847ms)
+✔ two cheap nearest night lamps Low, five High; fixed pool no shadows or dynamic count per radius (2.681763ms)
+✔ instanced contact shadows bounded and only rendered at compatible actual road height (2.243594ms)
+✔ night headlight pools use one bounded emissive draw, reject wrong grade, vanish in day (4.316861ms)
+✔ rain keeps the exact authored trajectories without per-frame CPU buffers in any tier (2.748463ms)
+✔ Far capital state hysteresis never changes inside playable city and avoids boundary flapping (1.049899ms)
+✔ Actual original capital roads remain physical across visual proxy switches; scenic road included (2635.067932ms)
+✔ AIR optional start cards call existing game actions, device tutorial, sound toggle and free exploration (24.368043ms)
+✔ original infill leases isolate mutable node, material and texture wrappers; raw geometry and immutable image source live until final release (7.407835ms)
+✔ pending original lease may be released early; a new consumer joins the one pending load; all abandoned resources retire (1.194908ms)
+✔ failed shared original infill fetch does not poison a new lease or leak pending refs (2.662855ms)
+✔ optional exact shape and foot reference; supporting deck and mountable kerb rejected, overhead and oriented rail retained (4.170563ms)
+✔ earliest wall contact, bounded forward rebound and callback geometry; cooldown suppresses duplicate damage and rebound (1.286426ms)
+✔ backing into an obstacle rebounds in the forward direction (0.41179ms)
+✔ traffic object identity and actual both-car damage callback survive a substep cast (0.459672ms)
+✔ person tagged contact comes to a stop without body damage, impact callback, rebound or graphic response (0.559873ms)
+✔ null cast retains exact legacy wall/no-overlap safety; grade and water remain physical wheel constraints (0.36527ms)
+✔ vertical contact retains its normal and stops without invented horizontal rebound (0.410148ms)
+✔ default clean schema, fictional wallet/wanted OFF, old AIR score authoritative & unmodified (3.93506ms)
+✔ actual eight-ring completion, legacy score preserved once and no stale/fake replay reward (1.715451ms)
+✔ actual legacy delivery increment required; no duplicate or wrong object completion (0.825682ms)
+✔ actual makePosters and photograph unique collection; real career sequence and known case review (0.916609ms)
+✔ explicit future fictional wallet opt-in rewards only proven mission attempts, separate balance and no replay cash import (0.90399ms)
+✔ wanted level bounded and default disabled; only phase authorization + explicit fictional consent, not ordinary activity (0.369837ms)
+✔ fail/restart/reset/reload is safe; fresh evidence and explicit destructive confirmation (0.940335ms)
+✔ strict validation denies malformed/future/forged-inconsistent data; snapshot isolation and old storage unchanged (1.473717ms)
+✔ bounded rolling history and capped ledger remain strict, small and idempotent across repeated real deliveries (38.664334ms)
+{
+  lite: true,
+  tier: 'low',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: true,
+  tier: 'medium',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5110
+}
+{
+  lite: true,
+  tier: 'high',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5350
+}
+{
+  lite: false,
+  tier: 'low',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: false,
+  tier: 'medium',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5030
+}
+{
+  lite: false,
+  tier: 'high',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5330
+}
+✔ original cast concrete maps deterministic and correctly encoded (124.201181ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail Low (2240.110998ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail High (4383.462378ms)
+{
+  pads: 829,
+  points: 99708,
+  exact: true,
+  exhaustiveMs: 6821.149819,
+  indexedMs: 1777.4688410000008
+}
+✔ complete actual flatten survey exact source-order height, including overlapping plot edges and 5m cutoff (8977.911652ms)
+✔ deterministic dense trees remain off road, water, buildings and track; actual ground heights match (7.495362ms)
+✔ V3 graph has 292 connected roads, 8 real districts, nonnegative valid widths and no orphan endpoints (6.669707ms)
+✔ Prior Y selects lower Palm roadway versus higher flyover, and central plaza vehicle clear while walk approach remains (9.1521ms)
+✔ actual bus bay and relocated sidewalk have matching pedestrian floors (2.172025ms)
+✔ all eight actual metro approach paths have matching pedestrian floor (0.555737ms)
+✔ AIR phone uses real callbacks, accessible navigation, original radio and fictional wallet (80.032436ms)
+✔ Absent or invalid integrations are honestly disabled; no invented currency or contact (11.022985ms)
+✔ all actual website entries have same-origin install metadata and intact brand intro CSP (4.827844ms)
+✔ standalone app intro is independent of load, ends at 880ms, and never repeats in same session (4.010644ms)
+✔ normal browser intro still waits for existing load/minimum and uses original session key (2.24614ms)
+using deprecated parameters for the initialization function; pass a single object instead
+✔ actual Rapier WASM detects a swept sphere crossing a thin wall with normalized outward contact (55.195807ms)
+✔ touching wall blocks inward movement but never impedes tangent motion or backing away (1.96694ms)
+✔ two measured OBB cars moving toward each other collide in continuous relative-motion query (0.679673ms)
+✔ real person capsule stops a fast measured car, not a mere endpoint overlap (0.549327ms)
+✔ safe pedestrian/vehicle underpass, drone descent onto the real deck thickness, and floor support (0.56459ms)
+✔ surveyed 4-corner oriented rectangle preserves open corner outside its broad AABB; convex footprints respected (3.72154ms)
+✔ pure angular motion uses substep and endpoint contact instead of fictitious linear translation (1.204492ms)
+✔ local broad phase skips far boxes; disposal and independent re-entry remain safe (3.394117ms)
+{"existingLoop":1514.359792753126,"existingTracks":[1524.9157980530902,1503.8037944677503],"existingStations":8,"usableStraight":51.72069672480859,"oppositeTrackCrossing":{"branchLane":1,"existingLane":0,"segment":978,"along":15.097215371248026,"x":15.337859544886713,"z":-212.68,"maximumRise":0.6038886148499211,"clearanceDeficit":3.186111385150079},"minimumRamp":94.75,"connectedForService":false}
+✔ North metro spur is NOT serviceable with original closed-loop traffic: measured opposite track crossing requires reconstruction (21.641532ms)
+{"samples":120025,"sum":133.353789089688,"baselineMs":[970.6578870000001,1037.1813590000002,967.2271269999997],"optimizedMs":[151.134096,129.85321699999986,127.36873299999979],"baselineMedian":970.6578870000001,"optimizedMedian":129.85321699999986}
+{"tier":"LOW","bytes":157696,"hash":"62b3efb9bb79a4dfc7dc566d28fd0e7d5847e1e84aec3d361c2ad36dacf16895","stats":{"wet":21644,"bank":3545,"maxDepth":7.340000033378601},"baselineMs":[997.5318420000003,814.2184219999999,890.7446870000003],"optimizedMs":[223.8512069999997,320.9617079999998,228.4330889999983],"baselineMedian":890.7446870000003,"optimizedMedian":228.4330889999983}
+{"tier":"HIGH","bytes":157696,"hash":"568fc8b8f8f3c5287e048e9c77e61c80ab8c4b65f27504eb949693680c8c9afa","stats":{"wet":21635,"bank":3549,"maxDepth":7.340000033378601},"baselineMs":[802.5675149999988,1004.4907509999994,833.4386030000005],"optimizedMs":[251.31795700000112,225.0820130000011,218.9221039999993],"baselineMedian":833.4386030000005,"optimizedMedian":225.0820130000011}
+✔ visual row sampler exactly matches shared physical signed distance for every depth texel, shoreline and far sample (3518.39414ms)
+✔ actual Low/High rendered reservoir texture bytes and physical surfaces stay identical to reference visual calculation (12207.368866ms)
+✔ terrain classifier agrees with geography and existing rendered verge rules; real road wins (142.70203ms)
+✔ real wheel contact material changes limits/braking, distinct ground rides keep collision shape and lean (11.051168ms)
+✔ actual named sports pivots steer only front; roll not changing centres; reverse unwinds; park neutral (3.907379ms)
+✔ actual country bounds, southeast Capital and real offshore geographic union (14.225694ms)
+✔ protected Capital, actual regional terrain and three airport envelopes reuse exact original geography (128.148913ms)
+✔ new north-west land, curved rivers and ocean genuinely sample through the physical terrain profile (1.769035ms)
+✔ exact visible cells and physics source restore false (8.707509ms)
+✔ exact visible cells and physics source restore true (2.005854ms)
+✔ Medium selects actual shadow-eye cells independently and restores source across main/shadow/high (1.821014ms)
+✔ underwater render, throw, and shore return preserve sky, fog, water, floating origin and exact physical sources (18.593209ms)
+✔ one-thumb joystick run activates at edge with hysteresis and resets at release (1.477896ms)
+✔ actual walking controller sprint increases displacement without violating flat floor (1.018541ms)
+✔ non-conflicting key edges and touch use identical active ride actions (2.158775ms)
+✔ inactive/modal/native input and unsupported modes are not intercepted (0.665867ms)
+✔ turn signals and hazards blink at one bounded shared phase, cancel/change and clear on exit (0.906902ms)
+✔ global horn spam lock independent of mode, reset or inactive UI; matches audio safety (0.786199ms)
+✔ actual moving jump integrates feet height and lands; repeat cannot restart midair (2.852233ms)
+✔ road shoulder step and low dry edge drop work without falling through surface (1.482552ms)
+✔ real jump cannot tunnel through walls, ceiling or unsupported wet terrain (1.838271ms)
+✔ clear jump on ride/reset or mode exit never leaves stale vertical state (0.219642ms)
+✔ distinct deterministic original timber, slate and stone PBR maps are correctly encoded (535.73888ms)
+✔ material UVs use actual metre units rather than stretching over facade boxes (2.085965ms)
+ℹ tests 142
+ℹ suites 0
+ℹ pass 142
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51217.166604
