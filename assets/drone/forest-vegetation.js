@@ -171,13 +171,43 @@ export function normalizeForestPlacements(input){
   return{id,kind,x:p.x,y:p.y,z:p.z,scale:[...scale],yaw,tree,center,sphere};
  });
 }
+// For the actual large surveyed forest only, reject entire conservative
+// X/Z cells before the original exact sphere/distance selection. Cell bounds
+// use authored centres and largest sphere, not nominal cell edges; Y-only
+// road regrades cannot invalidate them. Small regional groves keep old path.
+export const FOREST_SPATIAL_MIN=256;
+export function createForestSelectionIndex(placements,cellSize=32){
+ if(!Number.isFinite(cellSize)||cellSize<=0)throw new TypeError('Invalid forest selection cell size');
+ const bins=new Map();let extent=1;
+ for(let i=0;i<placements.length;i++){
+  const p=placements[i],key=(p.tree?'T':'U')+Math.floor(p.x/cellSize)+':'+Math.floor(p.z/cellSize);
+  let b=bins.get(key);if(!b){b={tree:p.tree,minX:p.x,maxX:p.x,minZ:p.z,maxZ:p.z,radius:0,indices:[]};bins.set(key,b)}
+  b.minX=Math.min(b.minX,p.x);b.maxX=Math.max(b.maxX,p.x);b.minZ=Math.min(b.minZ,p.z);b.maxZ=Math.max(b.maxZ,p.z);b.radius=Math.max(b.radius,p.sphere.radius);b.indices.push(i);
+  extent=Math.max(extent,Math.abs(p.x),Math.abs(p.z),p.sphere.radius);
+ }
+ const cells=[...bins.values()];
+ return {placements,cells:cells.length,candidates(eye,budget,alt){
+  // Non-finite inputs retain exact existing exhaustive semantics. Floating
+  // boundary slack only adds candidates; exact Math.hypot below is authoritative.
+  if(!Number.isFinite(eye.x)||!Number.isFinite(eye.z))return null;
+  const slack=1e-6+Number.EPSILON*8*Math.max(extent,Math.abs(eye.x),Math.abs(eye.z)),out=[];
+  for(const b of cells){
+   if(!b.tree&&alt>=35)continue;
+   const r=(b.tree?budget.farRadius:budget.underRadius)+b.radius+slack;
+   if(eye.x<b.minX-r||eye.x>b.maxX+r||eye.z<b.minZ-r||eye.z>b.maxZ+r)continue;
+   for(const i of b.indices)out.push(i);
+  }
+  return out;
+ }};
+}
 const eye=V(),forward=V(),vp=new T.Matrix4(),frustum=new T.Frustum();
-export function selectForest(placements,camera,tier='high',{player=null,height=null}={}){
+export function selectForest(placements,camera,tier='high',{player=null,height=null}={},index=null){
  const budget=FOREST_BUDGETS[tier]||FOREST_BUDGETS.low,using=!!camera?.isCamera;
  if(using){camera.updateWorldMatrix(true,false);camera.getWorldPosition(eye);frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));}
  else eye.set(player?.x??camera?.x??placements[0]?.x??0,player?.y??camera?.y??placements[0]?.y??0,player?.z??camera?.z??placements[0]?.z??0);
  const origin=player||eye,alt=Number.isFinite(height)?Math.max(0,height):0,nearFactor=1-clamp((alt-12)/45,0,1),nearCap=Math.round(budget.near*nearFactor),midCap=Math.round(budget.mid*nearFactor),near=[],mid=[],far=[],under=[],treeCandidates=[],underCandidates=[];
- for(let i=0;i<placements.length;i++){const p=placements[i],d=Math.hypot(p.x-eye.x,p.z-eye.z),pd=Math.hypot(p.x-origin.x,p.z-origin.z);
+ const candidates=index?.placements===placements?index.candidates(eye,budget,alt):null,count=candidates?.length??placements.length;
+ for(let k=0;k<count;k++){const i=candidates?candidates[k]:k,p=placements[i],d=Math.hypot(p.x-eye.x,p.z-eye.z),pd=Math.hypot(p.x-origin.x,p.z-origin.z);
   if(d>(p.tree?budget.farRadius:budget.underRadius)+p.sphere.radius)continue;
   // Keep nearby shadow casters just outside the camera edges, but never
   // force offscreen distant tree batches or invisible understory.
@@ -194,8 +224,8 @@ export function selectForest(placements,camera,tier='high',{player=null,height=n
  if(alt<35){underCandidates.sort((a,b)=>a.d-b.d||a.i-b.i);for(const c of underCandidates){if(under.length>=budget.under)break;under.push(c.i);}}
  return {near,mid,far,under};
 }
-export function createForestVegetation(scene,input,{tier='high'}={}){
- if(!FOREST_BUDGETS[tier])tier='low';const placements=normalizeForestPlacements(input),root=new T.Group();root.name='original-surveyed-forest-vegetation';scene.add(root);
+export function createForestVegetation(scene,input,{tier='high',spatialSelection=true}={}){
+ if(!FOREST_BUDGETS[tier])tier='low';const placements=normalizeForestPlacements(input),spatial=spatialSelection&&placements.length>=FOREST_SPATIAL_MIN?createForestSelectionIndex(placements):null,root=new T.Group();root.name='original-surveyed-forest-vegetation';scene.add(root);
  const atlas=createForestAtlas(),barkAtlas=createForestBark(),material=new T.MeshStandardMaterial({map:atlas,alphaTest:.32,side:T.DoubleSide,roughness:.94,metalness:0,vertexColors:true,transparent:false}),bark=new T.MeshStandardMaterial({map:barkAtlas,vertexColors:true,roughness:1,metalness:0});
  // Thin foliage shares live hemisphere light as restrained transmitted fill.
  // This approximates daylight through foliage without a second texture or
@@ -222,16 +252,27 @@ export function createForestVegetation(scene,input,{tier='high'}={}){
  let closed=false,last=null,lastCamera=null,lastContext=null,lastSignature='',currentTier=tier;
  const stats={placements:placements.length,near:0,mid:0,far:0,under:0,active:0,draws:0,triangles:0,shadowTriangles:0,updates:0,atlasBytes:FOREST_TEXTURE_BYTES,atlasMipBytes:FOREST_TEXTURE_MIP_BYTES,barkBytes:FOREST_BARK_BYTES};
  function apply(selection,viewEye,height){
-  const allowed=Object.fromEntries(Object.entries(selection).map(([key,v])=>[key,new Set(v)]));let submitted=0,draws=0,shadowTriangles=0;
+  let submitted=0,draws=0,shadowTriangles=0;
   const aerial=height>=27,billboardKey=aerial?'aerial':Math.round(viewEye.x/4)+':'+Math.round(viewEye.z/4);
   const keys=Object.fromEntries(Object.entries(selection).map(([k,v])=>[k,v.join(',')+';'+currentTier+(k==='far'?';'+billboardKey:'')]));
   const signature=Object.values(keys).join('|');if(signature===lastSignature)return;lastSignature=signature;
+  // Preserve the original source-order writing, even though selection is
+  // distance-ordered. Build each selected kind/LOD list once instead of
+  // scanning the full authored kind repeatedly for each render primitive.
+  let allowed=null,byKind=null;
+  if(spatial){
+   byKind={};for(const [lod,ids] of Object.entries(selection)){
+    const groups=byKind[lod]=new Map();
+    for(const i of [...ids].sort((a,b)=>a-b)){const kind=placements[i].kind;let v=groups.get(kind);if(!v)groups.set(kind,v=[]);v.push(i);}
+   }
+  }else allowed=Object.fromEntries(Object.entries(selection).map(([key,v])=>[key,new Set(v)]));
   const billboard=new T.Matrix4(),pp=V(),ss=V(),qq=new T.Quaternion();
   for(const b of batches){
    if(b.key!==keys[b.lod]){
     b.key=keys[b.lod];let n=0,ids=[];
     if(b.lod==='far'){const geo=prototypes.get(b.kind)[aerial?'farAerial':'far'].leaf;if(b.mesh.geometry!==geo)b.mesh.geometry=geo;b.triangles=geo.attributes.position.count/3;}
-    for(const i of b.indices){if(!allowed[b.lod].has(i))continue;if(n>=b.capacity)throw Error('Forest LOD capacity exceeded');
+    const eligibleIndices=spatial?(byKind[b.lod].get(b.kind)||[]):b.indices;
+    for(const i of eligibleIndices){if(!spatial&&!allowed[b.lod].has(i))continue;if(n>=b.capacity)throw Error('Forest LOD capacity exceeded');
      let matrix=matrices[i];const placement=placements[i];
      if(b.lod==='far'&&!aerial){const yaw=Math.atan2(viewEye.x-placement.x,viewEye.z-placement.z);matrix=billboard.compose(pp.set(placement.x,placement.y,placement.z),qq.setFromAxisAngle(UP,yaw),ss.set(...placement.scale));}
      b.mesh.setMatrixAt(n,matrix);b.mesh.setColorAt(n,(b.type==='wood'?woodTints:leafTints)[i]);ids.push(placement.id);n++;
@@ -251,7 +292,7 @@ export function createForestVegetation(scene,input,{tier='high'}={}){
   if(use){use.getWorldPosition(eye);use.getWorldDirection(forward);}else{eye.set(context.player?.x??camera?.x??0,context.player?.y??camera?.y??0,context.player?.z??camera?.z??0);forward.set(0,0,-1);}
   const h=context.height??0,skip=last&&last.tier===currentTier&&last.eye.distanceTo(eye)<2.25&&last.forward.dot(forward)>.997&&Math.abs(last.height-h)<2;
   if(skip)return;
-  last={eye:eye.clone(),forward:forward.clone(),tier:currentTier,height:h};const selected=selectForest(placements,lastCamera,currentTier,context);apply(selected,last.eye,h);
+  last={eye:eye.clone(),forward:forward.clone(),tier:currentTier,height:h};const selected=selectForest(placements,lastCamera,currentTier,context,spatial);apply(selected,last.eye,h);
  }
  // Keep real forest visuals and collision roots aligned if a surveyed road
  // cut locally changes terrain after scene construction. No model replacement.
