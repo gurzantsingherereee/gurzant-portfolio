@@ -1,0 +1,114 @@
+✔ Full cross-section of actual Downtown/Bazaar and Palm road pavement clears every original building envelope (1850.362694ms)
+✔ Variable six-metre western choke has exact rendered width, gradual widening, and no painted curb through junction (45.520481ms)
+✔ iPhone landscape/portrait toolbar geometry, notebook DPR and exact page unlock (43.529233ms)
+✔ sustained mobile lag still lowers physical pixel budget in Low tier, recovers slowly (0.595164ms)
+✔ camera never remains inside drone after wall forces close follow, first-person hides self (3.347012ms)
+✔ steep ground, roof and sudden view change do not cut into collision or ground (0.509724ms)
+✔ deadline carry yields exactly 30/60 scheduled renders on ideal 60/90/120/144/165Hz callbacks without false Auto downgrade (90.072673ms)
+✔ missed slots and multi-second suspension never create a draw backlog (8.961986ms)
+✔ target changes rebase from last draw; graphics tier changes keep the same cadence (0.488131ms)
+✔ spatial broad phase preserves order, streamed appends, in-place edits, multilevel/oversized bounds and projected footprints (5.96163ms)
+✔ mobile Auto trials Medium only after sustained full-scale active cadence across refresh rates (20.257248ms)
+✔ mobile trial requires full scale and consecutive active windows; paused and low-resolution time cannot qualify (3.63569ms)
+✔ bad Medium probe retreats quickly and cannot oscillate during active retry cooldown or suspension (9.328842ms)
+✔ marginal trial cannot stay unvalidated indefinitely; stable Medium later degrades, manual choices never auto-change (6.373627ms)
+✔ ground camera follows an elevated surface without being lifted from an underpass (1.570695ms)
+✔ short follow camera rejects stale smoothed aim facing very near blocker (0.338014ms)
+✔ drone camera is raised only above a road deck below the actual craft, never through an overhead bridge (5.043597ms)
+✔ emergency follow camera remains finite and level while first-person upward look stays explicit (0.521702ms)
+✔ mobile smooth-first Auto stays in Low; explicit Medium and High are available (1.022241ms)
+✔ an offscreen failed pass cannot leave subsequent direct renders in disposed target (2.795845ms)
+✔ a failed AO pass is removed before disposal even after partial insertion (0.239934ms)
+✔ matching original paving color and tangent normals describe the same staggered geometry (47.912988ms)
+✔ wet road, concrete and soil retain live quality and clock, do not touch campaign art (1.736667ms)
+✔ shared water uses real sky uniforms and bounded analytic reflection, no reflection render target (3.114032ms)
+✔ the exact original detailed fallback remains visible before and after a photo source failure (439.398448ms)
+✔ inactive by default, only explicit fictional venue and difficulty; fail-closed host checks (3.750694ms)
+✔ all three wanted levels are bounded; pause/reset clear patrols and safe checkpoint (25.74809ms)
+✔ safe fictional tag, timeout escape and reset are separate outcomes (52.891376ms)
+✔ safe road-only motion cannot teleport, enter red junctions or overlap player/objects (44.668113ms)
+✔ regional photo opt-in binds only after all three textures; tier, fallback and coast hooks coexist (187.717862ms)
+✔ photographic sampler keeps derivatives and three physical material channels (0.46152ms)
+✔ original infill leases isolate mutable node, material and texture wrappers; raw geometry and immutable image source live until final release (33.348687ms)
+✔ pending original lease may be released early; a new consumer joins the one pending load; all abandoned resources retire (8.568759ms)
+✔ failed shared original infill fetch does not poison a new lease or leak pending refs (6.705439ms)
+✔ optional exact shape and foot reference; supporting deck and mountable kerb rejected, overhead and oriented rail retained (9.855182ms)
+✔ earliest wall contact, bounded forward rebound and callback geometry; cooldown suppresses duplicate damage and rebound (3.144083ms)
+✔ backing into an obstacle rebounds in the forward direction (0.760013ms)
+✔ traffic object identity and actual both-car damage callback survive a substep cast (2.165778ms)
+✔ person tagged contact comes to a stop without body damage, impact callback, rebound or graphic response (3.754781ms)
+✔ null cast retains exact legacy wall/no-overlap safety; grade and water remain physical wheel constraints (0.741014ms)
+✔ vertical contact retains its normal and stops without invented horizontal rebound (3.510609ms)
+✔ default clean schema, fictional wallet/wanted OFF, old AIR score authoritative & unmodified (9.119734ms)
+✔ actual eight-ring completion, legacy score preserved once and no stale/fake replay reward (4.388523ms)
+✔ actual legacy delivery increment required; no duplicate or wrong object completion (1.709636ms)
+✔ actual makePosters and photograph unique collection; real career sequence and known case review (1.980296ms)
+✔ explicit future fictional wallet opt-in rewards only proven mission attempts, separate balance and no replay cash import (4.551229ms)
+✔ wanted level bounded and default disabled; only phase authorization + explicit fictional consent, not ordinary activity (0.956322ms)
+✔ fail/restart/reset/reload is safe; fresh evidence and explicit destructive confirmation (1.364151ms)
+✔ strict validation denies malformed/future/forged-inconsistent data; snapshot isolation and old storage unchanged (4.106604ms)
+✔ bounded rolling history and capped ledger remain strict, small and idempotent across repeated real deliveries (167.147317ms)
+{
+  lite: true,
+  tier: 'low',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: true,
+  tier: 'medium',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5110
+}
+{
+  lite: true,
+  tier: 'high',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5350
+}
+{
+  lite: false,
+  tier: 'low',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: false,
+  tier: 'medium',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5030
+}
+{
+  lite: false,
+  tier: 'high',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5330
+}
+✔ original cast concrete maps deterministic and correctly encoded (446.568809ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail Low (5541.260655ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail High (6068.488805ms)
+{
+  pads: 829,
+  points: 99708,
+  exact: true,
+  exhaustiveMs: 9883.693811000001,
+  indexedMs: 1905.6017909999991
+}
+✔ complete actual flatten survey exact source-order height, including overlapping plot edges and 5m cutoff (12130.070052ms)
+✔ deterministic dense trees remain off road, water, buildings and track; actual ground heights match (13.347876ms)
+✔ V3 graph has 292 connected roads, 8 real districts, nonnegative valid widths and no orphan endpoints (16.755398ms)
+✔ Prior Y selects lower Palm roadway versus higher flyover, and central plaza vehicle clear while walk approach remains (18.107559ms)
+ℹ tests 57
+ℹ suites 0
+ℹ pass 57
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18875.679809
