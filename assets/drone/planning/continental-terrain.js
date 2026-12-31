@@ -12,6 +12,7 @@ import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-mat
 import {mountainCorridorRelief,mountainRockStyle,inMountainDetail,mountainDetailTile,MOUNTAIN_DETAIL_CELL} from '../mountain-corridor-relief.js';
 import {desertMesaHeight,desertRockTone} from '../desert-relief.js';
 import {sculptCoralCoast,coralCoastDepth} from '../coral-coast-geography.js';
+import {sculptSunsetPort} from '../sunset-port-geography.js';
 import {createCoralShoreSpray} from '../coral-shore-spray.js';
 import {sculptWoodlandRelief,woodlandGroundTone,woodlandLandscapeAt} from '../woodland-relief.js';
 import {sylvanGroveWeight,sylvanGroveVicinity,sylvanGroveTile,sylvanGroveCandidate,SYLVAN_GROVE_CELL} from '../sylvan-wooded-verges.js';
@@ -81,7 +82,7 @@ function gridCell(extras,q,step=CELL){let lo=Math.floor(q/step)*step,hi=lo+step;
 /** Preserve the exact original city query semantics and data objects. Outside
  * the city, heightAt follows the same fixed 14m triangulation as near render
  * tiles, not an unrelated invisible physics plane. Distant LOD has skirts. */
-export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true,mountainDetail=true,woodlandDetail=true,scalarSamples=true}={}){
+export function createContinentalProfile(base,{geography=continentGeography,capitalGround=null,capitalGrid=null,coastalSculpt=true,mountainDetail=true,woodlandDetail=true,scalarSamples=true,sunsetPortDetail=false}={}){
  if(!base?.heightAt||!base?.waterAt)throw new TypeError('existing capital terrain profile is required');
  const cache=new Map(),detailCache=new Map(),capitalSampler=capitalGridSampler(capitalGround,capitalGrid);
  // Existing geography contains a discontinuous analytical sea bank beyond
@@ -94,7 +95,7 @@ export function createContinentalProfile(base,{geography=continentGeography,capi
   const h=capitalHeight(x,z),w=base.waterAt(x,z,radius);if(h<SEA+Math.max(0,radius)*.02)return {kind:'sea',level:SEA};return w?.kind!=='sea'?w:null;}
  function raw(x,z){
   const m=macroSample(x,z,geography),[ex,ez]=capCoord(x,z),d=Math.max(Math.abs(x),Math.abs(z))-CAPITAL_TERRAIN_EDGE;
-  if(d>=JOIN){const coast=coastalSculpt?sculptCoralCoast(m,x,z):m;return woodlandDetail?sculptWoodlandRelief(coast,x,z):coast;}
+  if(d>=JOIN){const coast=coastalSculpt?sculptCoralCoast(m,x,z):m;const land=woodlandDetail?sculptWoodlandRelief(coast,x,z):coast;return sunsetPortDetail?sculptSunsetPort(land,x,z):land;}
   const h=capitalHeight(ex,ez),w=capitalWater(ex,ez),wLevel=w?.level??SEA;
   const localSea=finite(base.seaSigned?.(ex,ez),w?-Math.max(.1,wLevel-h):Math.max(.1,h-wLevel));
   const localDistance=w?Math.min(-.001,localSea):Math.max(.001,localSea);

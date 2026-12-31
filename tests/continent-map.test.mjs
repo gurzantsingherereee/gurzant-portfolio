@@ -89,3 +89,13 @@ test('remote Coastal terrain follow never recentres the full country or its Capi
  m.update(remote,null,false);m.update(remote,null,true);assert.equal(m.viewport.span,m.maxSpan);assert.equal(Number(marker.getAttribute('cx')),151);assert.equal(Number(marker.getAttribute('cy')),151);assert.equal(plot.querySelectorAll('[data-continent-map]').length,1);
  m.dispose();
 });
+
+
+test('major physically built local port is labelled nationally but planned coastal site remains separate',()=>{
+ const canonical={minX:-2200000,maxX:520000,minZ:-2240000,maxZ:560000},port={id:'sunset-cargo-harbour',name:'Sunset Cargo Harbour',x:24415.84577161719,z:-1494819.5020721215,majorBuiltSite:true,regionType:'urban',transportStatus:'local roads and berths only; national routes planned'},planned={id:'sunset-surf',name:'Sunset Surf',x:19762.4946,z:-1504204.4372,state:'planned-geography'},road=[{x:port.x,z:port.z},{x:port.x+100,z:port.z}],deck=[{x:port.x,z:port.z},{x:port.x+10,z:port.z},{x:port.x+10,z:port.z+10},{x:port.x,z:port.z+10}];
+ const {m}=fixture({bounds:canonical,destinations:[planned],localSites:[port],localRoads:[road],localFacilityDecks:[deck]});
+ m.update(port,null,true);const svg=m.svg,marker=svg.querySelector('[data-map-major-built-site]'),plannedMarker=svg.querySelector('[data-map-site="sunset-surf"]'),facility=svg.querySelector('[data-map-physical-facility-decks]');
+ assert.equal(marker.getAttribute('display'),'inline');assert.equal(marker.dataset.planned,'false');assert.match(marker.textContent,/local roads and berths only/);assert.equal(plannedMarker.dataset.planned,'true');assert.equal(facility.getAttribute('display'),'none');assert.equal(svg.querySelectorAll('[data-map-physical-highway]').length,0);assert.equal(svg.querySelectorAll('[data-map-physical-road]').length,1);
+ assert.ok([...svg.querySelectorAll('text')].some(n=>n.textContent==='Sunset Cargo Harbour'),'national port name visible, not a renamed planned site');
+ m.locate();assert.equal(marker.getAttribute('display'),'inline');assert.equal(facility.getAttribute('display'),'inline');assert.equal(facility.querySelectorAll('[data-map-facility-deck]').length,1);assert.equal(m.svg,svg);m.fit();assert.equal(facility.getAttribute('display'),'none');m.dispose();
+});
