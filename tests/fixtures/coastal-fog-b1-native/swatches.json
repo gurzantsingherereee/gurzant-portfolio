@@ -1,0 +1,889 @@
+{
+  "metadata": {
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "width": 393,
+    "height": 722
+  },
+  "colorCases": [
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        207,
+        184,
+        178,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 22,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        207,
+        184,
+        178,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 22,
+      "afterError": 0
+    },
+    {
+      "time": "day",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        198,
+        207,
+        213,
+        255
+      ],
+      "after": [
+        180,
+        199,
+        211,
+        255
+      ],
+      "standard": [
+        180,
+        199,
+        211,
+        255
+      ],
+      "expected": [
+        180,
+        199,
+        211
+      ],
+      "beforeError": 18,
+      "afterError": 0
+    },
+    {
+      "time": "day",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        198,
+        207,
+        213,
+        255
+      ],
+      "after": [
+        180,
+        199,
+        211,
+        255
+      ],
+      "standard": [
+        180,
+        199,
+        211,
+        255
+      ],
+      "expected": [
+        180,
+        199,
+        211
+      ],
+      "beforeError": 18,
+      "afterError": 0
+    },
+    {
+      "time": "night",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        45,
+        67,
+        100,
+        255
+      ],
+      "after": [
+        57,
+        73,
+        97,
+        255
+      ],
+      "standard": [
+        57,
+        73,
+        97,
+        255
+      ],
+      "expected": [
+        57,
+        73,
+        97
+      ],
+      "beforeError": 12,
+      "afterError": 0
+    },
+    {
+      "time": "night",
+      "weather": "clear",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        45,
+        67,
+        100,
+        255
+      ],
+      "after": [
+        57,
+        73,
+        97,
+        255
+      ],
+      "standard": [
+        57,
+        73,
+        97,
+        255
+      ],
+      "expected": [
+        57,
+        73,
+        97
+      ],
+      "beforeError": 12,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "rain",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        169,
+        179,
+        187,
+        255
+      ],
+      "after": [
+        147,
+        158,
+        169,
+        255
+      ],
+      "standard": [
+        147,
+        158,
+        169,
+        255
+      ],
+      "expected": [
+        147,
+        158,
+        169
+      ],
+      "beforeError": 22,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "rain",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        169,
+        179,
+        187,
+        255
+      ],
+      "after": [
+        147,
+        158,
+        169,
+        255
+      ],
+      "standard": [
+        147,
+        158,
+        169,
+        255
+      ],
+      "expected": [
+        147,
+        158,
+        169
+      ],
+      "beforeError": 22,
+      "afterError": 0
+    },
+    {
+      "time": "day",
+      "weather": "fog",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        196,
+        203,
+        207,
+        255
+      ],
+      "after": [
+        179,
+        191,
+        198,
+        255
+      ],
+      "standard": [
+        179,
+        191,
+        198,
+        255
+      ],
+      "expected": [
+        179,
+        191,
+        198
+      ],
+      "beforeError": 17,
+      "afterError": 0
+    },
+    {
+      "time": "day",
+      "weather": "fog",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        196,
+        203,
+        207,
+        255
+      ],
+      "after": [
+        179,
+        191,
+        198,
+        255
+      ],
+      "standard": [
+        179,
+        191,
+        198,
+        255
+      ],
+      "expected": [
+        179,
+        191,
+        198
+      ],
+      "beforeError": 17,
+      "afterError": 0
+    },
+    {
+      "time": "night",
+      "weather": "snow",
+      "exposure": 1.08,
+      "kind": "far-water",
+      "before": [
+        82,
+        107,
+        132,
+        255
+      ],
+      "after": [
+        81,
+        100,
+        119,
+        255
+      ],
+      "standard": [
+        81,
+        100,
+        119,
+        255
+      ],
+      "expected": [
+        81,
+        100,
+        119
+      ],
+      "beforeError": 13,
+      "afterError": 0
+    },
+    {
+      "time": "night",
+      "weather": "snow",
+      "exposure": 1.08,
+      "kind": "horizon",
+      "before": [
+        82,
+        107,
+        132,
+        255
+      ],
+      "after": [
+        81,
+        100,
+        119,
+        255
+      ],
+      "standard": [
+        81,
+        100,
+        119,
+        255
+      ],
+      "expected": [
+        81,
+        100,
+        119
+      ],
+      "beforeError": 13,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 0.45,
+      "kind": "far-water",
+      "before": [
+        151,
+        122,
+        115,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 47,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 0.45,
+      "kind": "horizon",
+      "before": [
+        151,
+        122,
+        115,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 47,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 2.2,
+      "kind": "far-water",
+      "before": [
+        233,
+        220,
+        216,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 60,
+      "afterError": 0
+    },
+    {
+      "time": "sunset",
+      "weather": "clear",
+      "exposure": 2.2,
+      "kind": "horizon",
+      "before": [
+        233,
+        220,
+        216,
+        255
+      ],
+      "after": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "standard": [
+        198,
+        163,
+        156,
+        255
+      ],
+      "expected": [
+        198,
+        163,
+        156
+      ],
+      "beforeError": 60,
+      "afterError": 0
+    }
+  ],
+  "nearCases": [
+    {
+      "kind": "near-water",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        96,
+        111,
+        123,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        115,
+        118,
+        126,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        115,
+        118,
+        126,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        160,
+        159,
+        184,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        160,
+        159,
+        184,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "sunset",
+      "weather": "clear",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        160,
+        159,
+        184,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "day",
+      "weather": "rain",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        65,
+        135,
+        158,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "day",
+      "weather": "rain",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        85,
+        145,
+        166,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "day",
+      "weather": "rain",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        85,
+        145,
+        166,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "day",
+      "weather": "rain",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        133,
+        165,
+        199,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "day",
+      "weather": "rain",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        133,
+        165,
+        199,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "day",
+      "weather": "rain",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        133,
+        165,
+        199,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "night",
+      "weather": "snow",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        13,
+        36,
+        58,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "night",
+      "weather": "snow",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        16,
+        39,
+        61,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "night",
+      "weather": "snow",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        16,
+        39,
+        61,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "night",
+      "weather": "snow",
+      "clock": 0,
+      "exactPatch": true,
+      "pixel": [
+        48,
+        74,
+        103,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "night",
+      "weather": "snow",
+      "clock": 1.25,
+      "exactPatch": true,
+      "pixel": [
+        48,
+        74,
+        103,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "night",
+      "weather": "snow",
+      "clock": 4.7,
+      "exactPatch": true,
+      "pixel": [
+        48,
+        74,
+        103,
+        255
+      ]
+    }
+  ],
+  "composerCases": [
+    {
+      "kind": "near-water",
+      "time": "sunset",
+      "weather": "clear",
+      "maxCodeDifference": 0,
+      "before": [
+        117,
+        119,
+        126,
+        255
+      ],
+      "after": [
+        117,
+        119,
+        126,
+        255
+      ]
+    },
+    {
+      "kind": "near-water",
+      "time": "night",
+      "weather": "snow",
+      "maxCodeDifference": 0,
+      "before": [
+        17,
+        39,
+        61,
+        255
+      ],
+      "after": [
+        17,
+        39,
+        61,
+        255
+      ]
+    },
+    {
+      "kind": "far-water",
+      "time": "sunset",
+      "weather": "clear",
+      "maxCodeDifference": 0,
+      "before": [
+        207,
+        184,
+        178,
+        255
+      ],
+      "after": [
+        207,
+        184,
+        178,
+        255
+      ]
+    },
+    {
+      "kind": "far-water",
+      "time": "night",
+      "weather": "snow",
+      "maxCodeDifference": 0,
+      "before": [
+        82,
+        107,
+        132,
+        255
+      ],
+      "after": [
+        82,
+        107,
+        132,
+        255
+      ]
+    },
+    {
+      "kind": "horizon",
+      "time": "sunset",
+      "weather": "clear",
+      "maxCodeDifference": 0,
+      "before": [
+        207,
+        184,
+        178,
+        255
+      ],
+      "after": [
+        207,
+        184,
+        178,
+        255
+      ]
+    },
+    {
+      "kind": "horizon",
+      "time": "night",
+      "weather": "snow",
+      "maxCodeDifference": 0,
+      "before": [
+        82,
+        107,
+        132,
+        255
+      ],
+      "after": [
+        82,
+        107,
+        132,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "sunset",
+      "weather": "clear",
+      "maxCodeDifference": 0,
+      "before": [
+        160,
+        159,
+        184,
+        255
+      ],
+      "after": [
+        160,
+        159,
+        184,
+        255
+      ]
+    },
+    {
+      "kind": "upper-sky",
+      "time": "night",
+      "weather": "snow",
+      "maxCodeDifference": 0,
+      "before": [
+        48,
+        74,
+        103,
+        255
+      ],
+      "after": [
+        48,
+        74,
+        103,
+        255
+      ]
+    }
+  ],
+  "coast": []
+}
