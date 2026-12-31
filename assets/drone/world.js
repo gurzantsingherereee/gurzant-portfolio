@@ -58,6 +58,7 @@ import {createBoostMotionBlurPass} from './boost-motion-blur.js';
 import {createPlanarWaterReflection} from './planar-water-reflection.js';
 import {createAmbientDust} from './ambient-dust.js';
 import {createRegionalGrass} from './regional-grass.js';
+import {createWaterNavigationDomain} from './water-navigation-domain.js';
 import {createSwimNavigation,createRenderedBedSampler} from './swim-navigation.js';
 import {createSwimVisuals} from './swim-visuals.js';
 import {regionalSwimDestinations,regionalSwimBank,regionalSwimLabel,createRegionalSwimNavigation} from './regional-swim-site.js';
@@ -190,7 +191,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   let huntActive=false,launchHubPending=runtime.skipStartHub!==true,posterLocations=[],posterMountCount=-1,lastObjectiveUpdate=-Infinity;
   const vehicleControls=createVehicleControls();let race=null,delivery=null,gameScene=null,danceRound=null,danceFrame=null,danceVenue=null,lastDanceCue=-1,danceSaved=false,rides=null,rideMode='drone',composer=null,renderPass=null,bloom=null,aoPass=null,outputPass=null,boostBlur=null,zoneIntro=null,zoneSeen=new Set(),travel=null;
   let audio=null,marine=null,marineRequest=null,marineGuide=false,physics=null,impactParticles=null,continent=null,regionMap=null,continentLife=null,highway=null,apexExpressway=null,regionalShuttle=null,capitalExpansion=null,capitalArchitecture=null,capitalRoadside=null,winterSurface=null,regionalFeatures=null,regionalResidents=null,regionalTraffic=null,planar=null,ambientDust=null,regionalGrass=null,regionalHotel=null,cedarRoad=null,cedarCivic=null,cedarFrontages=null,harvestTown=null,woodlandHamlets=null,countryCorridor=null,eastReach=null,eastVillage=null,westCorridor=null,westMarket=null,sylvanRoad=null,sylvanTown=null,harvestTrunk=null,sandstoneDistricts=null;
-  let swimNav=null,swimVisuals=null,swimReturnCamera=0,swimRegion=false;
+  let swimNav=null,swimVisuals=null,swimReturnCamera=0,swimRegion=false,waterDomain=null;
   const waterborne=()=>rideMode==='boat'||rideMode==='swim';
   let cruiseTarget=null;
   const worldTerrain=()=>continent?.profile||activeTerrain();
@@ -804,7 +805,19 @@ export async function startDrone({entry,onExit,runtime={}}) {
   }
   on(q('[data-vehicle-recover]'),'click',recoverVehicleDialog);
   function rideDialog(){if(rideMode==='swim'){swimDialog();return}if(rideMode==='boat'){boatDialog();return}const w=document.createElement('div'),p=document.createElement('p');p.textContent='Drive the sports car or off-road 4×4, ride the motorcycle, dirt bike or cycle. Hold Shift / Boost to accelerate faster on roads. Snow, grass and loose terrain change grip. Walk on sidewalks, roads and open plazas. Stop and press F to step beside your parked ride. Walk up and press E/tap Enter to drive it again. F while walking returns to the drone.';w.append(p);for(const m of RIDES){const b=document.createElement('button');b.textContent=(RIDE_LABELS[m]||m)+(m===rideMode?' · active':'');b.dataset.rideId=m;w.append(b);on(b,'click',()=>setRide(m))}const swim=document.createElement('button');swim.textContent='Swim / dive from the waterfront';swim.dataset.swimOption='';w.append(swim);on(swim,'click',swimDialog);const boat=document.createElement('button');boat.textContent='Motor launch / West Marina';boat.dataset.boatOption='';w.append(boat);on(boat,'click',boatDialog);if(model?.villa){const home=document.createElement('button');home.textContent='Fly to Coastal Mansion';home.dataset.villaGuide='';w.append(home);on(home,'click',guideVilla)}if(model?.forestCabin){const cabin=document.createElement('button');cabin.textContent='Fly to Forest Cabin';cabin.dataset.forestGuide='';w.append(cabin);on(cabin,'click',guideForest)}showDialog('Switch ride',w)}
+  function physicalWaterDomain(){if(!waterDomain&&continent)waterDomain=createWaterNavigationDomain(model,continent);return waterDomain}
+  function regionalWaterCeiling(x,z,level){const road=regionalRoadAt(x,z);return Number.isFinite(road?.y)&&road.y>=level-.03?road.y-.58:Infinity}
   function prepareSwim(){
+    const domain=physicalWaterDomain();
+    if(domain&&swimNav)return swimNav;
+    if(domain){
+      const t=domain.terrain,docks=marinaBoatObstacles(MARINA_DECKS,model.terrainProfile.cfg.waterLevels.sea);
+      swimNav=createSwimNavigation({terrain:t,bounds:domain.bounds,minWetDepth:w=>w.owner==='regional-water'?.035:.25,
+        walkFloor:(x,z,opts)=>Number.isFinite(t.heightAt(x,z))?pedestrianFloor(x,z,opts):null,
+        boxes:(p,r)=>[...staticQuery().near(p.x,p.z,r+1),...regionSolids(p,r+1),...docks,...(state.parkedRide?[parkedRideBounds(state.parkedRide)]:[]),...(marine?.boatState?[{minX:marine.boatState.x-(Math.abs(Math.sin(marine.boatState.yaw))*2.1+Math.abs(Math.cos(marine.boatState.yaw))*.825),maxX:marine.boatState.x+(Math.abs(Math.sin(marine.boatState.yaw))*2.1+Math.abs(Math.cos(marine.boatState.yaw))*.825),minZ:marine.boatState.z-(Math.abs(Math.cos(marine.boatState.yaw))*2.1+Math.abs(Math.sin(marine.boatState.yaw))*.825),maxZ:marine.boatState.z+(Math.abs(Math.cos(marine.boatState.yaw))*2.1+Math.abs(Math.sin(marine.boatState.yaw))*.825),minY:marine.boatState.y-.45,maxY:marine.boatState.y+1.5}]:[])],
+        ceilingAt:(x,z)=>{const level=t.waterAt(x,z)?.level;return Math.min(regionalWaterCeiling(x,z,level),...(model.cityLife.roadSurface?.sampleLayers(x,z,true)||[]).filter(q=>q.y>=level-.03).map(q=>q.y-.58))}});
+      swimVisuals=createSwimVisuals(model.scene,swimNav);return swimNav;
+    }
     const localRegional=regional(state.x,state.z)&&!capitalRiverSwimArea(state.x,state.z,model?.terrainProfile,LIMITS);
     if(swimNav&&swimRegion===localRegional)return swimNav;
     swimVisuals?.dispose();swimNav=swimVisuals=null;swimRegion=localRegional;
@@ -823,7 +836,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   function enterSwim(){
     if(phase4Mode||rideMode!=='walk'||phase!=='flying'){toast('Switch to Walk and approach a clear waterfront first.');return}
     const p=prepareSwim()?.entry(state);if(!p){toast('No safe water entry here. Walk closer to an open bank or pontoon.');return;}
-    closeDialog();clearInput();clearBodyAction(state);swimReturnCamera=cameraMode;cameraMode=2;verifiedPlayer(PA.ENTER_SWIM);Object.assign(state,p,{walking:false,rideMode:'swim',groundSpeed:0});
+    closeDialog();clearInput();clearBodyAction(state);swimReturnCamera=cameraMode;cameraMode=2;verifiedPlayer(PA.ENTER_SWIM);Object.assign(state,p,{walking:false,rideMode:'swim',groundSpeed:0});if(waterDomain)swimRegion=waterDomain.ownerAt(state.x,state.z)==='regional-water';
     automatic=null;marineGuide=false;transition=null;firstFrame=true;resetLook(true);setMenu(false);syncControlHud();canvas.focus({preventScroll:true});toast('Swimming · Q to dive, E to surface · F to leave near shore');
   }
   function leaveSwim(){
@@ -840,7 +853,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
   async function prepareMarine(){
     if(marine)return marine;if(!marineRequest)marineRequest=import('./boat-runtime.js').then(({createBoatRuntime})=>{
       if(disposed||phase==='error')return null;
-      marine=createBoatRuntime(model,{tier:governor.tier,queryBoxes:b=>staticQuery().rect(b.minX,b.minZ,b.maxX,b.maxZ)});
+      marine=createBoatRuntime(model,{tier:governor.tier,waterDomain:physicalWaterDomain(),regionalCeilingAt:regionalWaterCeiling,queryBoxes:b=>[...staticQuery().rect(b.minX,b.minZ,b.maxX,b.maxZ),...regionSolids({x:(b.minX+b.maxX)/2,z:(b.minZ+b.maxZ)/2,y:state.y},Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+1)]});
       return marine;
     }).catch(e=>{marineRequest=null;if(!disposed&&phase!=='error')toast('Boat unavailable: '+(e.message||'retry later'));return null});
     return marineRequest;
@@ -1331,7 +1344,7 @@ export async function startDrone({entry,onExit,runtime={}}) {
         const route=automatic?routeInput(state,automatic):null;
         if(rideMode==='walk'){tickBodyAction(state,elapsed,manual||Math.hypot(touch.x,touch.z)>.08||Math.abs(swipeYaw)>.001);if(!state.bodyAction||state.bodyAction.kind==='jump')advanceWalk(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,sprint:(keys.has('shift')||sprintPointers.size>0||mobile&&autoTouchRun)&&life.canSprint()},dt,walkObstacles(.5+dt*Math.max(4.5,Math.hypot(state.vx,state.vz))),pedestrianFloor,regional(state.x,state.z)?null:physics);else {state.vx=state.vz=0;}}
         else if(rideMode==='swim'&&swimNav){
-          swimNav.step(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,vertical:Number(keys.has('e'))-Number(keys.has('q'))+heightButton,boost:keys.has('shift')||swimRegion&&mobile&&Math.hypot(touch.x,touch.z)>.85},dt);
+          swimNav.step(state,{forward:manual?Number(up)-Number(down):-touch.z,strafe:manual?0:touch.x,turn:Number(left)-Number(right),swipeYaw,vertical:Number(keys.has('e'))-Number(keys.has('q'))+heightButton,boost:keys.has('shift')||swimRegion&&mobile&&Math.hypot(touch.x,touch.z)>.85},dt);if(waterDomain)swimRegion=waterDomain.ownerAt(state.x,state.z)==='regional-water';
         }
         else if(rideMode==='boat'&&marine){
           const throttle=up||down?Number(up)-Number(down):-touch.z,turn=left||right?Number(left)-Number(right):-touch.x;

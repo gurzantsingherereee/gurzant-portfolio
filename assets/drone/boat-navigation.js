@@ -39,7 +39,7 @@ export function createBoatWaterQuery({terrain,bounds=PROPOSED_WATER_BOUNDS,query
   if(bounds&&(rect.minX<bounds.minX||rect.maxX>bounds.maxX||rect.minZ<bounds.minZ||rect.maxZ>bounds.maxZ))return{ok:false,why:'boundary'};
   let minLevel=Infinity,maxLevel=-Infinity,minDepth=Infinity,minHeadroom=Infinity,center=null;
   for(const [u,v] of hullSamples(h)){
-   const x=p.x+r.x*u+f.x*v,z=p.z+r.z*u+f.z*v,w=terrain.waterAt(x,z),bed=terrain.heightAt(x,z);
+   const x=p.x+r.x*u+f.x*v,z=p.z+r.z*u+f.z*v,sample=terrain.sampleAt?.(x,z),w=sample?sample.water:terrain.waterAt(x,z),bed=sample?sample.bed:terrain.heightAt(x,z);
    if(!w||!finite(w.level,bed))return{ok:false,why:'land',at:{x,z}};
    if(u===0&&v===0)center=w;
    const depth=w.level-bed;minDepth=Math.min(minDepth,depth);minLevel=Math.min(minLevel,w.level);maxLevel=Math.max(maxLevel,w.level);
