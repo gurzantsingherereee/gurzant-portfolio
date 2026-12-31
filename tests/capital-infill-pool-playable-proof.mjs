@@ -62,8 +62,10 @@ try{
  const heading=()=>Number(q('[data-regional-player]').getAttribute('transform').match(/rotate\(([-\d.]+)\)/)?.[1]);
  // Turn toward east in small actual simulation increments, reading the map
  // heading (not manipulating world state or private runtime).
- let h=heading();for(let i=0;i<80&&Math.abs(h-90)>1.2;i++){const key=h<90?'d':'a';down(key);step(17);up(key);step(17);h=heading();}assert(Math.abs(h-90)<2.5,'heading '+h);
- down('w');for(let i=0;i<150&&state().x<909;i++)step(130);up('w');for(let i=0;i<10;i++)step(130);const gateway=state();assert(gateway.x>901&&gateway.x<945&&Math.abs(gateway.z+1160)<4.5,JSON.stringify(gateway));
+ let h=heading();
+ if(desktop){for(let i=0;i<80&&Math.abs(h-90)>1.2;i++){const key=h<90?'d':'a';down(key);step(17);up(key);step(17);h=heading();}assert(Math.abs(h-90)<2.5,'heading '+h);}
+ else{for(let i=0;i<250&&Math.abs(h-90)>1.2;i++){const old=90-h,key=old>0?'d':'a',draws=rendererStats.renders;down(key);step(1000/target+.5);up(key);assert(rendererStats.renders>draws);step(150);h=heading();if(old*(90-h)<0&&Math.abs(h-90)<3.5)break;}assert(Math.abs(h-90)<3.5,'heading '+h);}
+ down('w');for(let i=0;i<180&&state().x<909;i++){if(!desktop){const p=state(),desired=Math.atan2(909-p.x,p.z+1160)*180/Math.PI,err=desired-heading();if(Math.abs(err)>2.5){const k=err>0?'d':'a';down(k);step(1000/target+.5);up(k);continue;}}step(130)}up('w');for(let i=0;i<10;i++)step(130);const gateway=state();assert(gateway.x>901&&gateway.x<945&&Math.abs(gateway.z+1160)<4.5,JSON.stringify(gateway));
  const roadRoot=rendererStats.scene.getObjectByName('AIR Cedar–Sandstone streamed physical country road');assert(roadRoot&&roadRoot.children.length>0&&roadRoot.children.length<=9);
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=car]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'car');const before=state();
  down('w');for(let i=0;i<22;i++)step(130);up('w');for(let i=0;i<15;i++)step(130);const driven=state();assert(driven.x>before.x+10&&driven.x>920,JSON.stringify({before,driven}));assert(q('[data-air-debug]').textContent.includes('Country road '));
