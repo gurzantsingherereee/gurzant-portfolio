@@ -21,7 +21,7 @@ if(!process.argv.includes('--materials-only')){
  const server=http(async(req,res)=>{try{const path=basename(new URL(req.url,'http://localhost').pathname)||'index.html';const bytes=await fs.readFile(resolve(dir,path));res.setHeader('content-type',path.endsWith('.html')?'text/html':path.endsWith('.json')?'application/json':'application/octet-stream');res.end(bytes)}catch(e){res.statusCode=404;res.end(String(e))}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));try{await chrome('http://127.0.0.1:'+server.address().port+'/index.html','owner')}finally{await new Promise(r=>server.close(r))}
 }
-if(!process.argv.includes('--owner-only')){
+if(process.argv.includes('--materials-only')||process.argv.includes('--with-materials')){
  const server=await vite({configFile:false,logLevel:'error',server:{host:'127.0.0.1',port:0,strictPort:false},appType:'custom'});await server.listen();try{const addr=server.httpServer.address();await chrome('http://127.0.0.1:'+addr.port+'/tests/high-aerial-native-materials.html','materials')}finally{await server.close()}
 }
 
