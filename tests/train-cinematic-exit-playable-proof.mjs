@@ -48,7 +48,7 @@ try{
  const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return {x:Number(m?.[1]),y:Number(m?.[2]),z:Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
  click('[data-menu]');click('[data-metro]');assert(!q('[aria-label="Metro destination station"]'));click('[data-dialog-close]');
  click('[data-places]');assert(q('[data-place=rail-westbound-transfer]'),'real Mountain Overlook westbound station in Places');click('[data-place=rail-westbound-transfer]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<20;i++)step(130);assert.equal(overlay.dataset.playerPhase,'flying');
- const rail=rendererStats.scene.getObjectByName('AIR Mountain Overlook – West Ridge – Sylvan through railway');assert(rail,'actual joined rail must be mounted, not independent services');const survey=rail.userData.railSurvey,station=survey.stations[0],endStation=survey.stations[6],arrival=state();assert.equal(survey.stations.length,7);console.log('Actual Mountain Overlook rail access',arrival,station.access);assert(Math.hypot(arrival.x-station.access.x,arrival.z-station.access.z)<1.1);
+ const rail=rendererStats.scene.getObjectByName('AIR North Quarter – Mountain Overlook – Sylvan through railway');assert(rail,'actual joined rail must be mounted, not independent services');const survey=rail.userData.railSurvey,station=survey.stations[2],endStation=survey.stations[8],arrival=state();assert.equal(survey.stations.length,9);console.log('Actual Mountain Overlook rail access',arrival,station.access);assert(Math.hypot(arrival.x-station.access.x,arrival.z-station.access.z)<1.1);
  click('[data-menu]');click('[data-ride]');click('[data-ride-id=walk]');for(let i=0;i<16;i++)step(130);assert.equal(state().rideMode,'walk');
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk');assert(avatar());
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
@@ -65,12 +65,12 @@ try{
  }
 
 
- const route=survey.approaches[0];walkControls([station.access,...route.filter((_,i)=>i%2===0),route.at(-1),station],'Actual Mountain Overlook walk onto westbound train platform');
- click('[data-menu]');click('[data-metro]');const d=q('[aria-label="Metro destination station"]');assert(d);assert.deepEqual(Array.from(d.options).map(o=>o.value),['rail-north-ridge-road','rail-north-ridge-westbound','rail-west-ridge-market','rail-west-ridge-sylvan-interchange','rail-sylvan-east-approach','rail-sylvan-west-bank']);d.value='rail-sylvan-west-bank';const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
+ const route=survey.approaches[2];walkControls([station.access,...route.filter((_,i)=>i%2===0),route.at(-1),station],'Actual Mountain Overlook walk onto westbound train platform');
+ click('[data-menu]');click('[data-metro]');const d=q('[aria-label="Metro destination station"]');assert(d);assert.deepEqual(Array.from(d.options).map(o=>o.value),['rail-north-quarter-interchange','rail-mountain-interchange','rail-north-ridge-road','rail-north-ridge-westbound','rail-west-ridge-market','rail-west-ridge-sylvan-interchange','rail-sylvan-east-approach','rail-sylvan-west-bank']);d.value='rail-sylvan-west-bank';const board=Array.from(q('[data-dialog]').querySelectorAll('button')).find(b=>b.textContent==='Board metro');assert(board&&!board.disabled);board.click();if(!q('[data-train-fastwait]').hidden)click('[data-train-fastwait]');
  // Request an exit while physically moving. Check exterior mode, return
  // to the original cab and cancel/re-request; no skip or jump from track.
  let moving=0,chosen=null,requested=false,lastPosition=null,stopped=false,frames=0;
- const expected=survey.stations[1];
+ const expected=survey.stations[3];
  for(let i=0;i<1800;i++){
   step(130);if(overlay.dataset.playerPhase==='flying')break;
   if(!q('[data-train-view=forward]'))continue;
@@ -94,7 +94,7 @@ try{
    click('[data-train-alight]');step(130);assert(q('[data-train-status]').textContent.includes('next safe platform'));assert.equal(overlay.dataset.playerPhase,'metro');
    requested=true;lastPosition=eye.clone();console.log('Actual onboard outside FOV '+rendererStats.cam.fov+' / queued exit',chosen,lastPosition.toArray());
   }
-  if(requested&&g.userData.cedarDwell&&g.userData.cedarStation===1)stopped=true;
+  if(requested&&g.userData.cedarDwell&&g.userData.cedarStation===3)stopped=true;
   if(requested&&i%100===0)console.log('Actual requested exit moving frame',i,g.userData.cedarStation,g.position.toArray());
  }
  assert(requested&&chosen&&stopped,'same physical train reached the first intermediate stop');assert.equal(overlay.dataset.playerPhase,'flying');assert.equal(state().rideMode,'walk');
