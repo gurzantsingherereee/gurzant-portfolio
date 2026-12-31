@@ -17,10 +17,43 @@ function clearDry(profile,x,z,pad=.55){
  if(x>=FOREST_CABIN_SITE.minX-2-pad&&x<=FOREST_CABIN_SITE.maxX+2+pad&&z>=FOREST_CABIN_SITE.minZ-2-pad&&z<=FOREST_CABIN_SITE.maxZ+2+pad)return false;
  return true;
 }
+// The depth texture visits 39,424 points, scanning the same immutable
+// 192 shoreline edges per point. Prepare edge arithmetic once and row-
+// constant crossings once per texture row. Skip a segment only when its
+// bounding-box distance in an axis exceeds the already exact best distance;
+// plausible candidates still use the original Math.hypot and source order.
+// This is visual-only: the shared physical reservoirSigned stays untouched.
+const SHORE_EDGES=LAKE_RESERVOIR_SHORE.map((b,i)=>{
+ const a=LAKE_RESERVOIR_SHORE[(i+LAKE_RESERVOIR_SHORE.length-1)%LAKE_RESERVOIR_SHORE.length],dx=b[0]-a[0],dz=b[1]-a[1];
+ return {ax:a[0],az:a[1],bz:b[1],dx,dz,n:dx*dx+dz*dz||1,minX:Math.min(a[0],b[0]),maxX:Math.max(a[0],b[0]),minZ:Math.min(a[1],b[1]),maxZ:Math.max(a[1],b[1])};
+});
+export function reservoirVisualSignedRow(z){
+ const crossings=[],rows=SHORE_EDGES.map(e=>{
+  const fromZ=z-e.az;
+  if((e.az>z)!==(e.bz>z))crossings.push(e.dx*fromZ/e.dz+e.ax);
+  return {...e,fromZ,zTerm:fromZ*e.dz,zLower:Math.max(e.minZ-z,z-e.maxZ,0)};
+ });
+ const boundZ=Math.max(RESERVOIR_BOUNDS.minZ-z,z-RESERVOIR_BOUNDS.maxZ,0),epsilon=1e-9;
+ return x=>{
+  const far=Math.hypot(Math.max(RESERVOIR_BOUNDS.minX-x,x-RESERVOIR_BOUNDS.maxX,0),boundZ);
+  if(far>24)return far;
+  let inside=false,best=Infinity;
+  for(const c of crossings)if(x<c)inside=!inside;
+  for(const e of rows){
+   // A generous numerical margin keeps ties in the exact hypot path.
+   const limit=best+epsilon;
+   if(e.zLower>limit||e.minX-x>limit||x-e.maxX>limit)continue;
+   const fromX=x-e.ax,t=clamp((fromX*e.dx+e.zTerm)/e.n);
+   const qx=fromX-e.dx*t,qz=e.fromZ-e.dz*t;
+   best=Math.min(best,Math.hypot(qx,qz));
+  }
+  return inside?-best:best;
+ };
+}
 function* reservoirDepthRows(profile,ground,grid,{width=224,height=176}={}){
  const bytes=new Uint8Array(width*height*4),spanX=B.maxX-B.minX,spanZ=B.maxZ-B.minZ;let wet=0,maxDepth=0,bank=0;
- for(let j=0;j<height;j++){for(let i=0;i<width;i++){
-  const x=B.minX+(i+.5)*spanX/width,z=B.minZ+(j+.5)*spanZ/height,d=reservoirSigned(x,z),k=(j*width+i)*4;
+ for(let j=0;j<height;j++){const z=B.minZ+(j+.5)*spanZ/height,signed=reservoirVisualSignedRow(z);for(let i=0;i<width;i++){
+  const x=B.minX+(i+.5)*spanX/width,d=signed(x),k=(j*width+i)*4;
   const bed=d<0?grassMeshHeight(ground,grid,x,z):null,depth=d<0&&Number.isFinite(bed)?Math.max(0,MOUNTAIN_LAKE.level-bed):0;
   // R = actual rendered depth (0..8m), G = signed shoreline distance
   // (-8..8m), B = dry bank mask protecting road/cabin, A = true wet.
