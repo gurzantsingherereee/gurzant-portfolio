@@ -1,0 +1,324 @@
+✔ typed events reject unknown/invalid payload before subscribers run (2.482515ms)
+✔ registered extensions are validated; duplicate types do not redefine the contract (1.209255ms)
+✔ nested delivery is FIFO, subscriber errors isolated and once listener disposes before callback (0.548117ms)
+✔ scope removes only its own listeners across room exit; full exit releases all (0.929552ms)
+✔ subscription removed mid-delivery does not receive stale callback (1.086039ms)
+✔ recursive event cascade is bounded with explicit diagnostic (4.992973ms)
+✔ actual gzip, already HTTP-decoded GLB, native and bundled JS paths are byte exact (1012.594284ms)
+{"infillRaw":3436312,"infillGzip":812454,"savingBytes":2623858,"ratio":0.23643196543270809}
+✔ bounded isolated decoder rejects truncated/unsupported/bad checksum and header (125.904547ms)
+✔ network or invalid compressed body retries one exact raw asset; successful response fetches once; abort does not retry (13.922014ms)
+✔ new infill candidate lossless static compression shrinks stored bytes significantly (147.33362ms)
+{"near":{"bytes":535624,"triangles":11127,"draws":18,"size":[1.6260000467300415,1.3006992936134338,4.173684358596802],"keel":-0.3130001425743103,"top":0.9876991510391235},"far":{"bytes":62196,"triangles":1158,"draws":9,"size":[1.6199860572814941,1.2400000095367432,4.141491174697876],"keel":-0.3100000023841858,"top":0.9300000071525574},"realModelData":true,"physicalDeviceFPS":false}
+✔ actual original motor launch preserves waterline, matching near and far dimensions, and strict web budgets (7.765597ms)
+✔ decoded articulated propeller and steering mesh remain inside the declared virtual hull while turning (27.748816ms)
+✔ padded face contact permits outward and tangential camera rays; blocks entry (1.456307ms)
+✔ fallback camera chooses a genuine view when looking at a padded wall (3.80456ms)
+{"northQuarter":{"connections":4,"oldConnections":2,"plots":27,"roadLength":600.5228327423793,"maxGrade":0.10500000000000043,"physicalTriangles":1812,"draws":6,"checks":980,"minClearance":0.35727403793003987,"loopDrive":{"seconds":67.44999999999746,"waypoints":271,"distance":527.7755555555494,"collisions":0},"crossDrive":{"seconds":27.483333333333054,"waypoints":77,"distance":144.33966666666683,"collisions":0}}}
+✔ North Quarter preserves old city, mounts two connected roads, reserves dry disjoint frontage (9427.082668ms)
+{
+  lite: true,
+  centers: 331,
+  columns: 2364,
+  minDepth: 0.21389198303224077,
+  maxError: 0.0000034775582946622308,
+  overlaps: 0,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  clipEdges: 0,
+  area: 332.28211157908663,
+  triangles: 2813,
+  components: 1,
+  dryMismatches: []
+}
+{
+  lite: true,
+  swimDistance: 46.992000000002605,
+  diveDepth: 1.1399999999999864,
+  returned: [ 280.0018906220247, -458.4720842708615 ]
+}
+{
+  lite: false,
+  centers: 331,
+  columns: 2339,
+  minDepth: 0.2548450469970689,
+  maxError: 0.0000035005532623699764,
+  overlaps: 0,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  clipEdges: 0,
+  area: 333.31800892809406,
+  triangles: 4519,
+  components: 1,
+  dryMismatches: []
+}
+{
+  lite: false,
+  swimDistance: 47.915999999997474,
+  diveDepth: 1.1399999999999864,
+  returned: [ 279.3733396041419, -458.9687191965688 ]
+}
+✔ actual source spring, descending tributary and equal-level main river merge Low (12744.366744ms)
+✔ actual source spring, descending tributary and equal-level main river merge High (16993.314928ms)
+{
+  cedarDirections: 14,
+  actualLaneMetres: 7023.979157484781,
+  wheelBodyProbes: 28079,
+  centreRoadMeshSamples: 15748,
+  maxDelta: 0.000002624776820780994
+}
+✔ actual Cedar directions accepted only after original full visible fleet wheel/body survey, roads match rendered asphalt (2861.79132ms)
+{
+  actualMovingVehicleSamples: 195,
+  vehiclePoseSamples: 203,
+  pairChecks: 665,
+  peak: 8,
+  stopped: true,
+  originalFleetLoad: 1
+}
+{
+  physicalSidewalkSamples: 883,
+  paths: [
+    [ 'cedar-resident:market', 60 ],
+    [ 'cedar-resident:station', 80 ],
+    [ 'cedar-resident:park', 80 ]
+  ]
+}
+✔ real single-pool Cedar AI vehicles move, avoid each other and the walking player, use native original GLB and release on exit (1122.81057ms)
+✔ Cedar schedule paths stay on actual sidewalk, move and reverse, stop for physical obstruction (278.81624ms)
+{
+  loadedLicensedHumanFiles: [ 'rocketbox-anims-female.glb', 'Female_Adult_05.glb' ],
+  actualWalkerFootSamples: 90,
+  role: 'cedar-market'
+}
+✔ actual licensed Cedar resident mounts, walks, pauses for conversation, persists response, and releases (2116.204649ms)
+✔ asymmetric world has same scale in both axes and full-country camera equals prior projection (1.391236ms)
+✔ same persistent SVG from player follow to country, continuous zoom, pan and locate; restored district button remains clickable (72.775896ms)
+✔ anchor zoom mathematical invertibility and pan bounded over country (0.266772ms)
+✔ distance labels and bounds preserve existing semantics (0.191649ms)
+✔ physical roads/rails and stations share actual coordinates; do not join invalid gaps or draw planned roads (16.836591ms)
+✔ keyboard controls pan and zoom accessible map, no separate map node (14.136442ms)
+✔ actual indexed clipped water triangles retained, roads layer above water (79.584546ms)
+✔ coast detail uses surveyed dry physical samples only; no fictional island or routes (25.665264ms)
+✔ wheel and two-finger pinch drive same geographic viewport, drag pans and ends cleanly (17.929319ms)
+✔ physical capital shore water comes from sampled world terrain, not separate coarse atlas; one shape persists across zoom (44.947602ms)
+✔ future corridors are opt-in visible only at overview, while built paths and markers remain physically sourced (20.866794ms)
+✔ canonical satellite atlas uses two static geographically registered relief images, not per-entry biome sampling or SVG blur (9.502709ms)
+✔ physical local relief shades reuse exact signed-water height samples and hide at broad atlas zoom (30.924531ms)
+✔ island coast and real runways use one map; airport surveys remain planned and are hidden at national zoom (10.740505ms)
+✔ remote Coastal terrain follow never recentres the full country or its Capital on menu reopen (8.384855ms)
+✔ major physically built local port is labelled nationally but planned coastal site remains separate (7.843199ms)
+✔ fixed-cell candidates repeat, stay inside radius, exclude existing capital and unnatural biomes (6.301065ms)
+✔ real Three.js rigs stream only nearby, update ground positions in a local frame, cap and dispose (101.248211ms)
+✔ deer placement avoids real nearby trunk colliders (0.572723ms)
+✔ regional woodland animals never spawn directly on existing road corridors (0.864502ms)
+{ terrainChangedVertices: 584, changedBounds: 12, frustaAffected: 0 }
+✔ Actual render-only origin scope keeps cached static triangle selections exact, indexed=true (60.08382ms)
+✔ Actual render-only origin scope keeps cached static triangle selections exact, indexed=false (66.835514ms)
+✔ Actual authored highway pruning precedes stream partition; compact draw never resurrects removed source triangles (11.972952ms)
+✔ Actual northern highway regrades a previously partitioned city terrain; cached AABBs follow its vertex version and restore (3994.852667ms)
+✔ A same-camera vertex Y change actually crosses frustum and invalidates cached selection (6.350035ms)
+✔ airport geometry classifies only pavement/sidewalk as physical surfaces, not building roofs (462.069374ms)
+✔ 20 minute cycle starts golden sunset, transitions smoothly, wraps (2.691063ms)
+✔ manual presets are exact; paused and invalid time cannot advance cycle (0.403277ms)
+✔ one authored flyby reuses the actual campaign stream, never starts a decoder or draws pending artwork (59.17368ms)
+✔ separate front and back faces show the campaign right way round and the balloon volume stays above the playable area (27.343617ms)
+{
+  peakKmh: 693.4641725778865,
+  simulationSeconds: 58.55,
+  minimumClearance: 3.505389528938492,
+  arrivalDistance: 1.2134727189875987
+}
+✔ real-time simulated cruise climbs first, reaches 500+ km/h, follows terrain and brakes without teleport (70.575658ms)
+✔ bounded options reject out-of-world points and low altitude command never exceeds safe speed (0.422677ms)
+✔ ordinary launch speed remains identical, high speed attitude only clamps the visual bank (0.967128ms)
+✔ auto quality only lowers after sustained poor measured active FPS (2.653358ms)
+✔ manual modes are preserved and hidden/transition frames do not count (0.392491ms)
+✔ visible severe desktop stalls retreat promptly, but isolated and hidden stalls do not (0.36488ms)
+Exact Downtown metro instance culling { total: 12120, visible: 3545, draws: 14 }
+✔ Modular infrastructure has exact rail/platform heights, real tread count, repeated rail hardware and clear passenger walkway (520.538793ms)
+✔ Detailed body and sliding leaves fit actual car pitch, track separation and station platform edge (308.806705ms)
+✔ Hardware tiles preserve every sleeper/clip matrix, and independently cull offscreen instances (700.697625ms)
+Active lane snap probes 4812 worst metres 2.842170943040401e-14 traffic poses 10263 peak 36
+Active walk probes 23104 raised water crossings 404 worst metres 0.0484544511570274
+✔ organic roads preserve exact authored entrances; selected curves have smooth grades and modest length (3.30493ms)
+✔ continuous ribbons use path points, true world height, normals and path-following markings (39.317896ms)
+✔ Active NPC lanes and player snaps use the same directed, level-aware roads including the rural gateway (3221.316302ms)
+✔ Active 292 roads and dual-track metro retain continuous physical pedestrian grade without walking into water (2264.922442ms)
+✔ World projection gives each road and junction identical tiled UV at the same actual coordinate (2.324742ms)
+✔ Actual mapped asphalt material clones texture transforms without stretching or changing original Palm Avenue (1.788655ms)
+✔ asphalt async load preserves active rain roughness and a shared packed ARM costs one lookup (1.253068ms)
+Active transport volume checks 22587 train poses 95129 physical overhead rays 7287 support boxes 96 metro triangles 130766
+✔ four directional lanes, median and long graded ramps leave actual bus-height ground clearance (13.982227ms)
+✔ Active road vehicle volumes clear the actual constructed metro supports, deck and swept passenger carriages (6808.736221ms)
+✔ inside and outside traffic paths run fully through each ramp and merge in the correct left-hand direction (9.548836ms)
+{"survey":{"length":70461.61761525444,"sections":8810,"chunks":147,"maxGrade":0.023505762863088187,"maxCut":0.6599999999999966,"dryChecks":44050,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0,"service":{"dryChecks":1200,"maxCut":0.747541257858515,"loopLength":317.2884034272248,"spine":120,"parkingBays":8},"roadsideMarkers":7,"activeMarkers":0,"serviceLoaded":false},"service":{"dryChecks":1200,"maxCut":0.747541257858515,"loopLength":317.2884034272248,"spine":120,"parkingBays":8},"tie":{"x":20000,"z":19639.893617021276,"d":0,"dx":0.9999719364809844,"dz":-0.007491745488862676,"natural":71.72700112562967,"y":72.38700112562967,"left":{"x":19999.970033018046,"z":19635.89372927535,"y":72.38700112562967},"right":{"x":20000.029966981954,"z":19643.893504767202,"y":72.38700112562967}},"terminal":{"x":76005,"z":-23000,"d":70461.61761525444,"dx":0.9999811030108997,"dz":-0.00614765167397687,"natural":116.86659377658873,"y":117.48659377658873,"left":{"x":76004.9754093933,"z":-23003.999924412044,"y":117.48659377658873},"right":{"x":76005.0245906067,"z":-22996.000075587956,"y":117.48659377658873}}}
+{"stream":{"checked":441,"minClearance":0.4793274279197277,"maxError":0.000007284746885716231,"maxActive":7,"maxTriangles":2948,"built":147,"removed":143}}
+{"actualDrive":{"reverse":false,"distance":70458.24981629563,"seconds":2937.499999997986,"collisions":0,"maxActive":8,"end":{"x":76001.44884048778,"z":-23000.212509022564}}}
+{"actualDrive":{"reverse":true,"distance":70458.45047404272,"seconds":2937.633333331319,"collisions":0,"maxActive":8,"end":{"x":20003.35227335609,"z":19640.149334308506}}}
+{"actualJunction":{"distance":77.05977777779091,"seconds":17.666666666666703,"collisions":0,"maxActive":4,"end":{"x":20054.278910629422,"z":19637.19763649535}}}
+{"loopDrive":{"distance":315.7053333335871,"seconds":71.33333333333185,"collisions":0,"maxActive":4,"end":{"x":76005.03310743853,"z":-22998.35400112541}},"walkToRest":{"metres":13.01877332726508,"seconds":7.766666666666644,"arrived":true,"stamina":100,"restRestored":true},"serviceSolids":17}
+✔ actual dry road continuation and service footprint preserve the original Sandstone village (120.811132ms)
+✔ route streaming bounds and actual road mesh/terrain clearance across every physical chunk (8964.599243ms)
+✔ actual driver travels complete 70km physical route in both directions (4032.115237ms)
+✔ actual car turns from existing Sandstone road into new highway without teleport (9.277196ms)
+✔ actual driver circulates full service loop and pedestrian reaches the rest pavilion (573.054375ms)
+✔ conservative forest spatial candidates preserve exact ordered distance/frustum/mandatory boundary LODs (216.481709ms)
+✔ live spatial forest compaction is byte-identical to exhaustive source-order writes across motion, quality, regrade and disposal (462.429921ms)
+✔ small groups preserve old optional-camera pathway and exact source transforms (151.117698ms)
+{
+  trees: 63,
+  hedges: 48,
+  exactClearanceProbes: 185592,
+  allSixFields: 6
+}
+✔ actual Harvest terrain trees and hedges preserve all plots, access and road swept margins (196.918927ms)
+✔ existing nearContext rank and stable exact tie order: doorway > transit > district > named person > inspection > eligible Goldie (4.834154ms)
+✔ explicit parked ownership beats dock and every other candidate; a moving vehicle can never be entered (0.847406ms)
+✔ real registered approach obeys front side and measured radius, no room invented for unregistered storefront (0.249206ms)
+✔ current source real station, district, bazaar thresholds preserve legacy result (1.398868ms)
+✔ drone E is held height-up, space exact landing; landing display does not run exact probe (1.342273ms)
+✔ walking Space is jump even next to a context; E and native inputs remain independent (0.600515ms)
+✔ vehicle and boat E owner matches desktop/mobile, boat exit request still validated off dock (0.284709ms)
+✔ room venue exact E and tap owner, no outdoor candidate leak, no venue is quiet (0.279882ms)
+✔ landed Space returns via actual takeoff owner (including walking-return panel), free landing only has floating tap (1.191465ms)
+✔ modal/hidden/native, transition and repeated input cannot trigger duplicate actions (0.390909ms)
+✔ fresh activation and optional prompt token: stale touch never opens a different target, blocked owner never falls through (3.066821ms)
+✔ native input: textareas, video, links and focused buttons own native keyboard behaviour (0.684892ms)
+✔ exact Sylvan shop threshold stays accessible beside a local pedestrian, otherwise talk remains available (0.265199ms)
+✔ ground throttle smooth acceleration/brake, capped speeds, reverse, no teleport steering (17.339545ms)
+✔ same-level actual kerb road/sidewalk sampler, slow crawl, no water or decks, no high step (34.776096ms)
+✔ swept car-car collision is non-overlapping and damages both, level-separated car ignored (14.251301ms)
+✔ static index avoids full city scan; safe spawn rejects occupied road and car body, damage geometry isolated (26.531555ms)
+✔ same-place offroad spawn, physical curb and bridge deck, signal courtesy; preserve water/overhead/rail barriers (16.974996ms)
+✔ rain changes vehicle grip, braking and steering without changing collision or dry tuning (15.783039ms)
+✔ Low cloudy sky uses compact original panorama and no HDR or mip chain (2.047595ms)
+✔ streamed and resident rail geometry keeps exact original Float32 bytes and station meshes (153.567579ms)
+✔ direct scalar bounds retain every original railway bed box value (67.928726ms)
+✔ deterministic road-facing parcels use actual building bounds and clear every road, rail and occupied lot (34.104734ms)
+✔ locked cache equals complete validated build exactly, including paths, cumulative distances, topology, and deterministic fleet (17808.051218ms)
+✔ cache invalidates exact graph, bus/terrain config or width/water behavior changes and falls back on damaged payload (37.805469ms)
+✔ level-aware closest route includes legal turn connectors, not a different road deck (315.11123ms)
+V3 placement counts {
+  WaterManhole: 126,
+  UtilityCabinet: 15,
+  MetalWasteBin: 0,
+  StreetBench: 0,
+  MarketCrate: 0,
+  TrafficSignal: 16,
+  TrafficSignalArm: 0,
+  WayfindingPole: 0,
+  ReflectiveBollard: 8,
+  Guardrail4m: 0,
+  StormDrain: 99,
+  BusShelter: 0,
+  SlowSign: 0
+} {
+  'sidewalk-clearance': 890,
+  rail: 32,
+  'road-or-lane': 71,
+  'fixed-or-plot': 16,
+  junction: 2,
+  node: 1
+}
+✔ indexed street placement preserves full ordered plan and reasons against exhaustive corridors (484.000034ms)
+✔ actual V3 graph furnishing placement deterministic and collision-checked (130.670049ms)
+✔ reserved physical V3 bus shelters only mounted from swept-safe actual lay-bys (1.337956ms)
+✔ protected mask rejects full site (57.160815ms)
+✔ actual standard GLB mounts and updates instanced High/Low detail then disposes (147.032436ms)
+✔ car parks exact pose and allows safe adjacent exit/re-entry (3.369756ms)
+✔ bike parks exact pose and allows safe adjacent exit/re-entry (0.342106ms)
+✔ cycle parks exact pose and allows safe adjacent exit/re-entry (0.25879ms)
+✔ jeep parks exact pose and allows safe adjacent exit/re-entry (0.174543ms)
+✔ dirtbike parks exact pose and allows safe adjacent exit/re-entry (0.180261ms)
+✔ high-speed drone contact clamps movement before wall and rebounds away while retaining tangential velocity (1.339608ms)
+✔ drone exit contact remains unblocked and capsule ignores support floors (0.797001ms)
+✔ vehicle follow, close and first person have distinct actual eye distances without jumping grade (0.43804ms)
+Work QA: 43 unique destinations, 230 local media files, 12 video+poster pairs.
+✔ 43 published items have 43 real local destinations, anchors, image and video URLs; truthful families/source types (450.221121ms)
+✔ actual Work controls restore and clear legacy links, combine search and brand, and leave no fabricated result (354.678398ms)
+✔ all three soundtrack shelves keep four accessible Spotify links and working shuffle; no recordings or embeds (117.316523ms)
+✔ case page IntersectionObserver never starts video; native/toggle Play works explicitly and hides pause (63.90824ms)
+✔ cedar-junction preserves target unless actual surface clearance demands a higher floor (3.213822ms)
+✔ country-corridor preserves target unless actual surface clearance demands a higher floor (0.632203ms)
+✔ east-reach-corridor preserves target unless actual surface clearance demands a higher floor (0.453784ms)
+✔ east-reach-village-layout preserves target unless actual surface clearance demands a higher floor (0.519793ms)
+✔ country-airfields preserves target unless actual surface clearance demands a higher floor (0.203006ms)
+✔ east-reach-farms preserves target unless actual surface clearance demands a higher floor (0.578181ms)
+✔ east-reach-industry preserves target unless actual surface clearance demands a higher floor (0.188424ms)
+✔ orchard-lane preserves target unless actual surface clearance demands a higher floor (0.647736ms)
+✔ orchard-ridge-village preserves target unless actual surface clearance demands a higher floor (2.548429ms)
+✔ sandstone-districts preserves target unless actual surface clearance demands a higher floor (0.67685ms)
+✔ woodland-hamlets preserves target unless actual surface clearance demands a higher floor (0.213802ms)
+✔ arcade-expressway preserves target unless actual surface clearance demands a higher floor (1.211726ms)
+✔ world-inline preserves target unless actual surface clearance demands a higher floor (0.493734ms)
+✔ actual flight advance accumulates uninterrupted held descents and ascents through layered placements (31.039597ms)
+✔ actual vertical collision can still reset requested altitude; empty occupancy cannot (0.943632ms)
+✔ fixed regional guard survey deterministic and excludes unloaded terrain, water, roads, structures and player (5.837654ms)
+Real regional terrain/settlement candidate count: 10
+✔ actual country terrain and real planned agricultural house footprints select farmers only once GLBs have a physical footprint (1208.352093ms)
+Actual original farm house solids: 137 actual loaded country villagers: 3 licensed GLB requests: [
+  'rocketbox-anims-male.glb',
+  'rocketbox-anims-female.glb',
+  'Male_Adult_15.glb',
+  'Male_Adult_02.glb',
+  'Female_Adult_14.glb'
+]
+✔ actual agricultural GLB feature stream activates village humans only after solid home mesh loads (3117.889349ms)
+Real licensed avatar assets requested: [
+  'rocketbox-anims-male.glb',
+  'rocketbox-anims-female.glb',
+  'Wood_Male_01.glb',
+  'Female_Adult_08.glb',
+  'Female_Adult_14.glb'
+] skinned mesh count: 8
+✔ actual licensed GLB loads, no placeholder or collider while pending, streamed walk/talk and bounded cleanup (132.234559ms)
+✔ bounded resident memory can save regional visits but retains original city residents (5.328598ms)
+✔ Near characters prioritized with explicit low/high caps and distance (1.640982ms)
+✔ Above-ground height turns off ground actors while camera frustum excludes distant behind-player actors (2.390762ms)
+✔ AI can check a route at 6 Hz while close poses update 18/24 Hz, far stays at 6 Hz (0.546664ms)
+✔ Visual position stays on its short accepted segment and headings cross ±π by the shortest route (0.472702ms)
+✔ Walking keeps nearby residents warm when turning the camera, still within the existing hard cap (0.266872ms)
+✔ all five original desert architectural styles fit their real surveyed lot envelope (631.826699ms)
+✔ licensed McLaren uses exact PBR solid batching in Medium, original High and bounded Low LOD; 13→3 cockpit draw merge (3692.904437ms)
+{ originals: 49075, lowVertices: 36603, reduced: 16 }
+✔ Low licensed car reduces rendered triangles, compacts original vertices, retains full bounds, textures, exact normals and pivot transforms (426.142852ms)
+✔ Low licence indices unavailable: exact batching fallback, no game failure (75.03436ms)
+✔ full lamp source fetched once; exact geometry/texture shared, independent material/node leases (5.46995ms)
+✔ early exit never mounts late clone; re-entry while pending can reuse decode, then final release frees source (0.824401ms)
+✔ all leases closed before decode frees uncached resources and future entry reloads (1.11559ms)
+✔ failed shared load releases cache, subsequent entry retries without invalidating replacement (0.707175ms)
+✔ 12 original bilingual fictional signs, bounded one atlas and correct Punjabi text coverage (2.995231ms)
+✔ UV rectangles do not bleed, exact measured face aspect ratio (0.680946ms)
+✔ actual sign mesh is one batch; uses the original front facing planes and disposes (5.352563ms)
+Exterior train camera sampled 585 actual metro states.
+Metro exit probes allowed 39 / blocked 725
+✔ outside camera watches real trains and eye clears roof and terrain; reversible controls (38.687698ms)
+✔ regional requested exit only next real same-service door and safe platform, never moving, wrong service or blocked deck (1.773462ms)
+✔ metro voluntary exit respects actual direction-side platform, open doors and collision (7.492276ms)
+✔ artwork streaming bounded to authored nearby mounted work, no imaginary artwork or new loader (0.479632ms)
+✔ all original fleet LODs recognize real front and rear lens vertices without new geometry (61.181492ms)
+✔ real optical state distinguishes brake, coasting, parking, signals and hazard; slow 1Hz (0.517109ms)
+✔ lighting uniforms are actor-specific, geometry shared, safely released and re-bound on LOD changes (5.415537ms)
+✔ bounded single instanced headlight pass rejects actual walls and wrong road grade (10.090291ms)
+{"survey":{"length":20712.46093762375,"sections":2592,"chunks":44,"maxGrade":0.09500042674725927,"maxCut":9.997468796252946,"dryChecks":12960,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0},"tie":{"x":0,"z":-1272,"d":0,"dx":0,"dz":-1,"natural":17.917762703732766,"y":18.527762703732762,"left":{"x":-4,"z":-1272,"y":18.527762703732762},"right":{"x":4,"z":-1272,"y":18.527762703732762}},"terminal":{"x":-18500,"z":-8000,"d":20712.46093762375,"dx":-0.9683699933420263,"dz":-0.24951864859116976,"natural":108.83721053320107,"y":109.45721053320108,"left":{"x":-18500.998074594365,"z":-7996.126520026632,"y":109.45721053320108},"right":{"x":-18499.001925405635,"z":-8003.873479973368,"y":109.45721053320108}},"terminalPad":[[[-18500,-8030,108.99709124951931],[-18500,-8000,108.95721053320108],[-18500,-7970,108.86825456353789]],[[-18525,-8030,109.08138304969204],[-18525,-8000,108.95721053320108],[-18525,-7970,108.63468984510612]],[[-18550,-8030,108.97606416556039],[-18550,-8000,108.8209641998339],[-18550,-7970,108.65746362919775]],[[-18575,-8030,108.89059373185265],[-18575,-8000,108.83816540394419],[-18575,-7970,108.77995884798659]],[[-18600,-8030,108.93156181526014],[-18600,-8000,108.91960473650197],[-18600,-7970,108.90441171447866]]]}
+{"stream":{"checked":666,"minClearance":0.42847626611574086,"maxError":0.000003849454927262741,"maxActive":7,"maxTriangles":2946,"built":44,"removed":40}}
+{"actualDrive":{"reverse":false,"distance":20709.324460796,"seconds":864.599999999871,"collisions":0,"maxActive":8,"end":{"x":-18496.675938198285,"z":-7999.143493278095}}}
+{"actualDrive":{"reverse":true,"distance":20709.3244607209,"seconds":864.599999999871,"collisions":0,"maxActive":8,"end":{"x":7.973876498808685e-12,"z":-1275.433393987458}}}
+{"junctionDrive":{"distance":81.33844444444613,"seconds":18.633333333333418,"collisions":0,"maxActive":4,"end":{"x":-6.055219870826717e-8,"z":-1326.2087521425221}}}
+✔ westward milestone is dry and closes real mountain approach without claiming Harvest (19.878726ms)
+✔ actual road mesh and terrain clearance every chunk and detailed mountain saddle (11103.695718ms)
+✔ actual complete westbound and eastbound road drive (1501.695514ms)
+✔ actual turning at existing scenic loop junction (25.510611ms)
+✔ unpulled artwork is a flat continuous print and the last pulled edge clears the panel (7.383883ms)
+✔ all desktop and mobile mesh triangles stay attached, finite and positively oriented through the complete pull (76.527109ms)
+✔ upper edge moves before lower edge; progress is native-scroll scrubbed, reversible and clipped (0.436257ms)
+✔ homepage only enhancement and existing campaign available (21.928944ms)
+ℹ tests 174
+ℹ suites 0
+ℹ pass 174
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 86210.516922
