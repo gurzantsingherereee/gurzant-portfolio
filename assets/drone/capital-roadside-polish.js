@@ -79,7 +79,14 @@ export function planCapitalRoadsidePolish(expansion,arch){
    solids.push({id:name,minX:x-r,maxX:x+r,minZ:z-r,maxZ:z+r,minY:y-.06,maxY:y+5.05});
   }
  }
+ // The accepted ramps are immutable. A conservative aggregate bound avoids
+ // scanning every ramp on distant continent and ocean floor queries.
+ const rampBounds=ramps.length?ramps.reduce((b,r)=>({
+  minX:Math.min(b.minX,r.bounds.minX),maxX:Math.max(b.maxX,r.bounds.maxX),
+  minZ:Math.min(b.minZ,r.bounds.minZ),maxZ:Math.max(b.maxZ,r.bounds.maxZ)
+ }),{minX:Infinity,maxX:-Infinity,minZ:Infinity,maxZ:-Infinity}):null;
  const sample=(x,z)=>{
+  if(!rampBounds||!intersect({x,z},rampBounds,.001))return null;
   for(const r of ramps){if(!intersect({x,z},r.bounds,.001))continue;
    let y=-Infinity;for(const tri of r.tris){const h=triangleY(x,z,...tri);if(h!==null)y=Math.max(y,h);}
    if(Number.isFinite(y))return {y,kind:'sidewalk',material:'paving',route:(expansion.zoneAt(x,z)?.id||'north-quarter')+'-frontage'};

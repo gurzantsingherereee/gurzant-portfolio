@@ -214,6 +214,22 @@ function outsideOldOcean(poly){
  const mid=clip(clip(poly,p=>p.x+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.x);
  return [clip(poly,p=>-OLD_OCEAN_EDGE-p.x),clip(poly,p=>p.x-OLD_OCEAN_EDGE),clip(mid,p=>-OLD_OCEAN_EDGE-p.z),clip(mid,p=>p.z-OLD_OCEAN_EDGE)].filter(p=>p.length>=3);
 }
+// Preserve the original polygon clipping sequence on every boundary case.
+// Strictly interior legacy sea adds no vertices; wholly wet triangles need
+// no wet-distance clipping; only a single original exterior strip can bypass
+// the rectangle clips without changing polygon order or triangulation.
+export function clipContinentalWaterTriangle(tri){
+ const E=OLD_OCEAN_EDGE,L=SEA+.02,e=1e-7;
+ const bounded=tri.every(p=>Math.abs(p.x)<1e8&&Math.abs(p.z)<1e8&&
+  Math.abs(p.height)<1e6&&Math.abs(p.level)<1e6);
+ if(bounded&&tri.every(p=>p.x>-E+e&&p.x<E-e&&p.z>-E+e&&p.z<E-e&&p.level<L-e))return [];
+ const wet=bounded&&tri.every(p=>p.level-p.height>=0)?tri:clip(tri,p=>p.level-p.height);
+ if(wet.length<3)return [];
+ if(bounded&&(wet.every(p=>p.x<-E)||wet.every(p=>p.x>E)||
+  (wet.every(p=>p.x>-E&&p.x<E)&&(wet.every(p=>p.z<-E)||wet.every(p=>p.z>E)))))return [wet];
+ const inner=clip(clip(clip(clip(wet,p=>p.x+E),p=>E-p.x),p=>p.z+E),p=>E-p.z),raised=clip(inner,p=>p.level-L);
+ return [...outsideOldOcean(wet),...(raised.length>=3?[raised]:[])];
+}
 function geometry(p,c,i){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));if(c)g.setAttribute('color',new T.Float32BufferAttribute(c,3));if(i)g.setIndex(i);g.computeVertexNormals();g.computeBoundingSphere();return g;}
 const TIERS={low:{radius:3,detail:1,trees:1,builds:1},medium:{radius:4,detail:1,trees:1,builds:1},high:{radius:5,detail:2,trees:1,builds:2}};
 const tierName=t=>TIERS[t]?t:'low';
@@ -225,10 +241,8 @@ function makeChunk(profile,i,j,lod,groundMat,waterMat,{rect=null,visualOnly=fals
  const r=rect??tileRect(i,j),stride=(!visualOnly&&profile.mountainDetailTile?.(r)?MOUNTAIN_DETAIL_CELL:CELL)*lod,xs=visualOnly?axes(r.minX,r.maxX,stride):profile.continentAxes?.(r.minX,r.maxX,stride,'x')??axes(r.minX,r.maxX,stride),zs=visualOnly?axes(r.minZ,r.maxZ,stride):profile.continentAxes?.(r.minZ,r.maxZ,stride,'z')??axes(r.minZ,r.maxZ,stride),n=xs.length,ox=(r.minX+r.maxX)/2,oz=(r.minZ+r.maxZ)/2;
  const pos=[],colors=[],styles=[],ind=[],points=[],water=[],depth=[],root=new T.Group();root.name=visualOnly?`Continental aerial horizon strip ${i}`:`Continental physical tile ${i},${j} L${lod}`;
  for(const z of zs)for(const x of xs){const s=profile.continentSample(x,z),col=landColor(s,x,z);pos.push(x-ox,s.height,z-oz);colors.push(col.r,col.g,col.b);styles.push(s.coastStyle==='cliff'?1:0,s.coastStyle==='sand'?1:0,s.coastStyle==='canopy'?1:0);points.push({...s,x,z});}
- function emitWater(tri){const wet=clip(tri,p=>p.level-p.height);if(wet.length<3)return;// Existing city ocean covers the inner square at SEA. Preserve only
-  // genuinely elevated inland water there; all sea polygons are cut away.
-  const inner=clip(clip(clip(clip(wet,p=>p.x+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.x),p=>p.z+OLD_OCEAN_EDGE),p=>OLD_OCEAN_EDGE-p.z),raised=clip(inner,p=>p.level-(SEA+.02));
-  for(const poly of [...outsideOldOcean(wet),...(raised.length>=3?[raised]:[])])for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]]){water.push(p.x-ox,p.level+.004,p.z-oz);depth.push(coralCoastDepth(p.x,p.z,p.height,p.level));}
+ function emitWater(tri){
+  for(const poly of clipContinentalWaterTriangle(tri))for(let k=1;k<poly.length-1;k++)for(const p of [poly[0],poly[k],poly[k+1]]){water.push(p.x-ox,p.level+.004,p.z-oz);depth.push(coralCoastDepth(p.x,p.z,p.height,p.level));}
  }
  for(let jz=0;jz<zs.length-1;jz++)for(let ix=0;ix<xs.length-1;ix++){
   const a=jz*n+ix,b=a+n,c=a+1,d=b+1;
