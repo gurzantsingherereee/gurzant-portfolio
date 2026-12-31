@@ -974,3 +974,36 @@ cd0dd406d4af550b6ddc999f070a4eaa98ad1daf5d0078bbafbf5a422c7383b5  /atlas/index.h
 2a93d3e102436abd3259e35aaee8e0d0c691ccf9fae20af726bddd2b08d7ec15  /atlas/manifest.json
 bd5dcaadb9136c0948f6113400e6808706eda42bf39e7fbafd375c9201871b1e  /atlas/viewer-bd5dcaadb913.js
 ```
+
+
+## 2027-01-01 — Scoped high-aerial camera depth and contact-shadow correction (verified review)
+
+- Fixes a demonstrated depth-precision contributor to the mobile coastal graphics glitch. Only the stable exterior airborne drone follow profile above actual 90m clearance uses a 1m near plane, retaining it until 70m; original 0.075m is retained in low/close/first-person/ground/transition/interior modes and whenever the whole near-volume or own-drone boom cannot be safely cleared. Far plane 3,800m, FOV behavior, actual camera collision rules, terrain/water geometry, physics, map, existing port/descent and Astra Peak materials remain unchanged. Render-only external ground/shadow sampling now uses the actual existing retained/streamed floor; original road/deck priority and city behavior are preserved. No normal portfolio source changes. Independent environmental fog/horizon discontinuities remain pending.
+- **Actual public controller** on complete mobile-emulated portrait scene (not physical GPU FPS): high follow near=1, far=3800, whole actual drone box camera-forward minimum 6.265684m; actual close and first modes return .075. Actual surveyed 50m Downtown tower AABB, 1.05m facade offset, ultrawide direct near-volume guard returns .075 (isolated geometry evaluation, not flown collision trajectory). Normal held Q 27 simulation frames reaches y83.110847, target83.108886 in unobstructed sea with near1; actual held Lower touch descends to y55.939084, target55.938108, near .075, release clears input, accessible click moves target .8. Actual coastal shadow y1.4475170756 on actual mesh floor1.3625170756 (+.085); walk F and 4.25m real walk, feet follow actual floor+.025, Goldie y1.3354874673 equals actual floor (exact), camera above ground. Actual dry landing phase reached at y7.4682759284 vs mesh7.2233062396 (+.24497) with enabled Land / Take off Clear ground and Exit. No teleport/injected state; existing Rapier warning only.
+- **Native WebGL2** actual terrain triangle owner-order comparison on Chrome ANGLE SwiftShader, 393×722: high camera D16 near.075→.5→1 had 106743→11912→3767 order-dependent pixels, 96.47096% reduction; actual D24 8→1→1. Low view zero at every tested depth. Explicit depth formats verified, zero GL errors, four diagnostic PNGs retained; owner colors isolate geometry and depth order, not a full production shader/pixel or physical device FPS claim. Separate scoped production-material browser smoke did not reach a PASS/FAIL before CDP timeout, so no fresh material smoke result; previously verified unchanged Astra Peak material evidence remains valid. Independent fog/horizon work is not part of this correction.
+- Exact final clean test source `a7a5b2d4dbe182ede6e730de7bde45ba748032fa`, tree `807fd4622791cfcf4a97265f7bb75f93f40bbe9f` on final verified Peak parent `d952724e4775cd36a561784f624ddcee1546cbb3`. Actual controller and all ten original camera review blobs previously verified against identical local runtime; subsequent changes affect native test harness only, using CDP and defaulting to the verified owner-depth test. Complete public glob inventory 169 unique sorted files, SHA256 `afc471fb79a5f26278114498596602d9c5101b33605dadd14b844203e70829ee`, four modulo groups 174+180+149+145 = **648/648 pass**, zero failures/skips/cancellations/todo. Groups2–4 further split into three disjoint 14-file subgroups each after repeated executor resets, no completed group counted twice. Aggregate measured 370.416s. Focused actual near/projection tests4/4 included in648. Additional optional old city transition geometry audit was interrupted by executor disconnect after the full suite/build, so no new outcome for that optional audit.
+- Vite build18.49s exit0, existing large chunk warning/npm notice only, build log SHA256 `490d214284fa85b9401c388645e091df77cb25f3ba2121a069d6337d53b2b06f`; world-DuG0As0R.js 3,825,572B SHA256 `78b42f3ae15888ee79644de685b526b4294d400ade7e42b44e71101adadabcb5`; public/atlas and dist/atlas byte identical. All raw logs, exact disjoint file inventory, actual controller proof, owner diagnostic JSON/PNG, build log and manifest separately retained on evidence review `cc8838e45817dbe5672ada35c27e83a482a5f3f5`, tree `e74dc2441aa48c73fd36c7ab2721cc5b0733e4ed`, branch `air/high-aerial-peak-review-20261231`, including controller `cfbf8bbb`, native proof `bd72567f`, inventory `c0805318`, batch1 `f7b82a98`, subgroup checkpoints through `98a8c3ba`. Build manifest `tests/fixtures/high-aerial-peak-build-manifest.json` contains exact subgroup logs/hashes and served file hashes. No reviewer deployment; root release separately verified.
+
+### Expected served build SHA256
+
+```text
+5b23e08eea0b74681eabff0683bf6150bddd93aeba2a32c41205090dd05edcc6  /index.html
+2e2f118d770bcfad41c714edc55a344499aa2df56457e55637390c070846294b  /work/index.html
+65e74b5d59bf36cf9baa3486645d61b152591b0dc337f3383a5cfcb23a22d02f  /assets/home-B___Fc-N.js
+95aeefcc3cf89554382094b0e45653a58e60277db2a0be3f39abf1b3a22bd941  /assets/site-E8qC3wMo.js
+78b42f3ae15888ee79644de685b526b4294d400ade7e42b44e71101adadabcb5  /assets/world-DuG0As0R.js
+68132c7f0fddb0eb218ba379610105c0c8c48572c19982bc4f43434d0de6e329  /assets/world-DHQO2D-F.css
+0310f796590f4e4def5040385672bdaed4f828cc7b74b1f0e46fbc431a460c53  /assets/drone-engine-DIilPGxK.js
+8728bc1ca07c31db743e73d29dd4e95b64583c635a870d79e20d39c5f890cb8d  /assets/work-Bu-rkOSn.js
+94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6  /assets/atlas-capital-region-kstlgPjT.webp
+b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f  /assets/atlas-relief-0geZ1azh.webp
+525282fa1a81a39a452192c29acbcd825e36b6c24028e2aa6d23dd3100ad6932  /atlas/atlas-body-266ff529d033-00.bin
+422c6386f36dbbef975e54b8b57d0160e0096427b9aa982ccdae20db1e689aa1  /atlas/atlas-body-266ff529d033-01.bin
+2bd021632242615c4ae3c61f4c41558985575426a68f4e111f1b2316e30b77ea  /atlas/atlas-body-266ff529d033-02.bin
+660d2a10c95623ae355cec65a5f2c95c6e82f2ac64b7da878200f6fac809bad4  /atlas/atlas-body-266ff529d033-03.bin
+597187a40c16044bc3a949d21e704eee884c6f53e8167d32c45a24b5f4286f60  /atlas/atlas-body-266ff529d033-04.bin
+a7268af3cc9a7a375cd6e3714bdfa1a0c5a12d76dfccd8f8743546e8f93c6f49  /atlas/boot-a7268af3cc9a.js
+cd0dd406d4af550b6ddc999f070a4eaa98ad1daf5d0078bbafbf5a422c7383b5  /atlas/index.html
+2a93d3e102436abd3259e35aaee8e0d0c691ccf9fae20af726bddd2b08d7ec15  /atlas/manifest.json
+bd5dcaadb9136c0948f6113400e6808706eda42bf39e7fbafd375c9201871b1e  /atlas/viewer-bd5dcaadb913.js
+```
