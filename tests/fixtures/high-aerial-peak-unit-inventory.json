@@ -1,0 +1,684 @@
+{
+  "runtimeTree": "937c3d863ec971134ebfd51cc27c0c2d9b776a63",
+  "localTestedSourceTree": "8988117a3b3ade0b7eb2f0928113f9f19884f105",
+  "inventorySha256": "afc471fb79a5f26278114498596602d9c5101b33605dadd14b844203e70829ee",
+  "files": [
+    {
+      "path": "tests/air-event-bus.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/air-static-cache.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/ambient-dust.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/arcade-expressway.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/asset-transport.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/astra-peak.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/atmospheric-effects.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/authored-city-lookup.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/boat-model.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/boat-navigation.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/boat-water-life.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/boost-motion-blur.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/camera-boundary.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/camera-profiles.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/camera-transition.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/camera-visual-bounds.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/capital-expansion-layout.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/capital-network.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/capital-north-river-reach.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/capital-terrain-vertex-parity.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/capital-tributary-geometry.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/capital-upper-cascade.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/cedar-architecture-policy.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/cedar-junction-road.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/cedar-life.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/cedar-photo-pool.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/character-locomotion-sync.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/civil-charter.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/continent-map.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/continent-zoning-parity.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/continent-zoning.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/continental-highway.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/continental-life.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/continental-origin.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/continental-scalar-sample.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/continental-skirt-normals.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/continental-static-cache-proof.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/continental-terrain.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/continental-trunk-index.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/continental-water-clip-exact.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/country-airfields.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/country-corridor-road.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/country-route-index-parity.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/dance-session.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/day-cycle.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/desert-canyon.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-audio.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-avenue.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-campaign-balloon.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-campaign-media.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-career-story.test.js",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-city-lighting.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-cruise.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-flight.test.js",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-free-landing.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-goldie-real.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-graphics.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-infill.test.js",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-input-profile.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-junction-width.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-metro-detail.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-metro-network.test.js",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-metro-swept-envelope.test.js",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-mobile-perf.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-organic-network.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-pedestrian.test.js",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-poster-hunt.test.js",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-render-safety.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-road-materials.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-simulation-clock.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-street-connection.test.js",
+      "batch": 3
+    },
+    {
+      "path": "tests/drone-surface-v495.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/drone-transport.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/drone-venue-events.test.js",
+      "batch": 2
+    },
+    {
+      "path": "tests/drone-visual-v4.test.js",
+      "batch": 3
+    },
+    {
+      "path": "tests/east-reach-architecture-lifecycle.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/east-reach-corridor.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/estate-garage.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/far-capital-render.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/fictional-arcade-patrol.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/forest-selection-spatial.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/game-objective.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/game-start-ui.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/ground-photo.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/harvest-town-landscape.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/high-aerial-depth.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/hud-dom.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/infill-asset-pool.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/interaction-resolver.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/linktree-archive.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/local-life-economy.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/manual-physics-ground.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/manual-traffic.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/metro-gallery.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/metro-service.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/mission-foundation.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/mobile-cloud-sky.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/mountain-corridor-relief.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/mountain-dam-geometry.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/mountain-dam-visual-detail.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/mountain-rail-geometry.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/mountain-reservoir-deferred.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/npc-characters.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/organic-flatten-index.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/organic-frontage-plots.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/organic-junction-blockers.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/organic-landscape-index-parity.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/organic-landscape-layout.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/organic-lane-cache.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/organic-lane-network.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/organic-minimap.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/organic-plan-data.test.js",
+      "batch": 4
+    },
+    {
+      "path": "tests/organic-street-details.test.js",
+      "batch": 1
+    },
+    {
+      "path": "tests/organic-traffic-signals.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/organic-v3-traffic.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/organic-walk-floors.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/parked-ride.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/personal-roadster.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/phase4-resident-dialogue.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/phone-ui.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/physics-gameplay.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/planar-water-reflection.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/player-state-machine.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/portfolio-app-shell.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/portfolio-media.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/rail-passengers-cpu.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/rail-travel-recovery.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/rapier-collision.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/regional-drone-descent-target.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/regional-feature-stream.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/regional-grass.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/regional-metro-study.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/regional-residents.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/regional-traffic.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/regional-water-material.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/reservoir-visual-signed-row.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/resident-budget.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/retained-ground-zone.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/ride-recovery.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/ride-surface-motion.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/sandstone-frontage-finish.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/save-manager.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/scenic-transit.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/southeast-geography.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/sports-surface-batches.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/startup-yield.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/static-instance-stream.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/static-triangle-stream.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/street-lamp-asset.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/sunset-cargo-harbour.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/swim-navigation.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/swim-render-stream-restore.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/sylvan-signs.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/sylvan-station-visual.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/terrain-edge-travel.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/touch-sprint.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/train-ride-experience.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/transport-vegetation-clearance.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/upper-riparian.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/vehicle-controls.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/vehicle-lighting.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/vehicle-speed-offroad.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/villa-context.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/walk-jump-physics.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/west-harvest-corridor.test.mjs",
+      "batch": 1
+    },
+    {
+      "path": "tests/west-ridge-solid-index.test.mjs",
+      "batch": 2
+    },
+    {
+      "path": "tests/winter-surface.test.mjs",
+      "batch": 3
+    },
+    {
+      "path": "tests/woodland-architecture-materials.test.mjs",
+      "batch": 4
+    },
+    {
+      "path": "tests/work-curtain.test.mjs",
+      "batch": 1
+    }
+  ],
+  "method": "LC_ALL=C sorted globs index mod4; node --test --test-concurrency=2 NODE_OPTIONS=--max-old-space-size=2800"
+}
