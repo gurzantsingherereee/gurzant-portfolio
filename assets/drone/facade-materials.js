@@ -150,7 +150,7 @@ roughnessFactor=clamp(roughnessFactor+(.5-airWeather)*.07,.32,.98);`);
 }
 // Own resources per GLTF asset source, never per building instance. Keep displaced
 // authored textures until the GLTF source is disposed, preserving art/sign bindings.
-export function createFacadeMaterialKit({tier='high',detail=null}={}){
+export function createFacadeMaterialKit({tier='high',detail=null,ownsOriginalMaps=true}={}){
  const u=detail||{value:detailFor(tier)},sets=new Map(),originalMaps=new Set(),applied=new Set();let addedUV=0;
  function applyMesh(mesh){
   const m=mesh?.material;if(!mesh?.isMesh||!m?.isMeshStandardMaterial||applied.has(m))return false;
@@ -181,5 +181,5 @@ export function createFacadeMaterialKit({tier='high',detail=null}={}){
  // even if installing its material only once. UV generation does not alter vertices.
  function apply(root){root?.traverse(mesh=>{if(!mesh.isMesh)return;const m=mesh.material,k=facadeFamily(m?.name);if(k&&k!=='glass'&&k!=='metal'&&!mesh.geometry?.hasAttribute('uv')&&applied.has(m)){if(addFacadeUV(mesh.geometry))addedUV++;}applyMesh(mesh);});return stats()}
  function stats(){return{materials:applied.size,textureFamilies:sets.size,uvGeometries:addedUV,textureBytes:[...sets.values()].reduce((n,s)=>n+s.bytes,0),detail:u.value};}
- return{apply,applyMesh,stats,setTier(t){u.value=detailFor(t)},dispose(){for(const k of sets.keys())releaseSet(k);sets.clear();/* This is called only after the owning GLTF source is removed. */for(const t of originalMaps)t.dispose();originalMaps.clear();applied.clear();}};
+ return{apply,applyMesh,stats,setTier(t){u.value=detailFor(t)},dispose(){for(const k of sets.keys())releaseSet(k);sets.clear();/* This is called only after the owning GLTF source is removed. */if(ownsOriginalMaps)for(const t of originalMaps)t.dispose();originalMaps.clear();applied.clear();}};
 }
