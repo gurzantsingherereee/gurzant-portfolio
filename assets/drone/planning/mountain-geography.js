@@ -85,7 +85,7 @@ export function planMountainForest(profile,{limit=740}={}){
  // Surveyed, deterministic naturally clustered pines. No trees in the
  // carriageway, cabin, reservoir shoreline or existing city. Tree geometry
  // dimensions/LOD are owned by the independent forest renderer.
- const out=[],grid=new Map(),cellSize=6;let salt=0;
+ const out=[],grid=new Map(),cellSize=6;let salt=0;const waterAt=profile.forestWaterAt||profile.waterAt,heightAt=profile.forestHeightAt||profile.heightAt;
  for(let z=-570;z<-280&&out.length<limit;z+=7.4)for(let x=-224;x<115&&out.length<limit;x+=7.4){
   const n=++salt,xx=x+(hash(n*7)-.5)*5.4,zz=z+(hash(n*7+1)-.5)*5.4,cluster=.5+.5*Math.sin(xx*.042+zz*.027)*Math.cos(zz*.067-xx*.031);
   if(hash(n+311)<.17+cluster*.37)continue;
@@ -93,15 +93,15 @@ export function planMountainForest(profile,{limit=740}={}){
   // driver's west-bank bend, low south shore and cabin-side east inlet.
   if((xx>-202&&xx<-181&&zz>-444&&zz<-405)||(xx>-140&&xx<-93&&zz>-389&&zz<-365)||(xx>-28&&xx<18&&zz>-456&&zz<-434))continue;
   const scale=.65+hash(n*7+2)*.42,kind=hash(n*7+3)<.64?'pine':hash(n*7+4)<.75?'fir':'broadleaf',radius=kind==='broadleaf'?4.3*scale:3.2*scale;
-  if(xx<MOUNTAIN_PLAY_BOUNDS.minX+12||zz<MOUNTAIN_PLAY_BOUNDS.minZ+8||profile.waterAt(xx,zz,radius+1)||rectDistance(xx,zz,FOREST_CABIN_SITE)<radius+3)continue;
+  if(xx<MOUNTAIN_PLAY_BOUNDS.minX+12||zz<MOUNTAIN_PLAY_BOUNDS.minZ+8||waterAt(xx,zz,radius+1)||rectDistance(xx,zz,FOREST_CABIN_SITE)<radius+3)continue;
   const road=mountainRoadHit(xx,zz);if(road&&road.edge<radius+.95)continue;
-  const y=profile.heightAt(xx,zz);if(!Number.isFinite(y))continue;
-  const hs=[profile.heightAt(xx-1.2,zz),profile.heightAt(xx+1.2,zz),profile.heightAt(xx,zz-1.2),profile.heightAt(xx,zz+1.2)];
+  const y=heightAt(xx,zz);if(!Number.isFinite(y))continue;
+  const hs=[heightAt(xx-1.2,zz),heightAt(xx+1.2,zz),heightAt(xx,zz-1.2),heightAt(xx,zz+1.2)];
   if(Math.max(...hs)-Math.min(...hs)>1.65)continue;
   let close=false;const gx=Math.floor(xx/cellSize),gz=Math.floor(zz/cellSize);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if((grid.get((gx+i)+','+(gz+j))||[]).some(p=>Math.hypot(xx-p.x,zz-p.z)<(radius+p.radius)*.83))close=true;
   if(close)continue;
   const p={id:'mountain-tree-'+out.length,x:xx,y,z:zz,kind,scale,yaw:hash(n*7+5)*Math.PI*2,radius};out.push(p);const k=gx+','+gz,list=grid.get(k)||[];list.push(p);grid.set(k,list);
  }
- return out;
+ return out.filter(p=>!profile.damForestBlocked?.(p));
 }

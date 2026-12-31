@@ -58,6 +58,15 @@ void main(){
   vec3 gN=normalize(cross(dpdx,dpdy));if(gN.y<0.)gN=-gN;
   if(gN.y<.993&&gN.y>.25){slope+=-gN.xz/max(.25,gN.y);n=normalize(vec3(-slope.x,1.,-slope.y));rapid=smoothstep(.007,.09,1.-gN.y);}
  }
+ // Measured western spillway: same shader and no extra pass. The
+ // physical gorge descends toward the coast; the actual geometric normal
+ // drives reflection, and filtered foam travels along the outlet direction.
+ vec2 ds=p.xz-vec2(-176.72304,-391.38254);
+ float damS=dot(ds,vec2(-.72644531,.68722428)),damN=dot(ds,vec2(-.68722428,-.72644531)),damFlow=0.;
+ if(damS> -8.05&&damS<67.6&&abs(damN)<5.55&&p.y>-.36&&p.y<6.02){
+  vec3 gN=normalize(cross(dpdx,dpdy));if(gN.y<0.)gN=-gN;
+  if(gN.y<.9998&&gN.y>.25){slope+=-gN.xz/max(.25,gN.y);n=normalize(vec3(-slope.x,1.,-slope.y));damFlow=smoothstep(.0003,.008,1.-gN.y);}
+ }
  vec3 view=normalize(cameraPosition-p);
  // Schlick dielectric Fresnel: 2% reflectance face-on, approaching full sky
  // reflection at grazing angles. Transmitted water colour is a separate term.
@@ -123,6 +132,11 @@ void main(){
   float lace=waterNoise(vec2(p.z*2.9+streak*.7,drift*1.25));
   float foam=smoothstep(.37,.87,streak*.72+lace*.28);
   col=mix(col,vec3(.86,.94,.92),rapid*(.12+.47*foam)*(1.-night*.6)*(1.-.45*smoothstep(.5,1.8,pixel)));
+ }
+ if(damFlow>.01){
+  float stream=damS-time*2.8,streak=waterNoise(vec2(damN*1.8,stream*.52));
+  float foam=smoothstep(.40,.88,streak*.76+waterNoise(vec2(damN*3.8,stream*1.6))*.24);
+  col=mix(col,vec3(.88,.94,.92),damFlow*(.08+.38*foam)*(1.-night*.62)*(1.-.4*smoothstep(.5,1.8,pixel)));
  }
  float dist=length(cameraPosition-p);col=mix(col,haze,smoothstep(105.,800.-weather*370.,dist));
  gl_FragColor=vec4(col,1.);

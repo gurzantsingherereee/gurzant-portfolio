@@ -1,3 +1,6 @@
+// Actual western dam spillway in exact base tree 4335d230: independent prior comparison
+// preserves 82,565 Low / 161,147 High original vertices outside damScope(...,30),
+// all 16,244 dry/wet/height samples outside that scope and seven original water meshes.
 // Actual city terrain exact fingerprints after scoped tributary.
 // Previous upper pool tree 34db5bd88 was independently compared on all original
 // vertices outside tributaryScope(...,30): 81,574 Low / 159,521 High, zero
@@ -30,7 +33,7 @@ function fingerprint(terrain){
  });
  h.update(JSON.stringify(terrain.stats));return{digest:h.digest('hex'),meshes,verts,indices};
 }
-for(const [lite,expected] of [[true,{digest:'cab2cbeef763548c0be90e8863a8d2d39b9543eea86a8c29ad5d66dd13d3fb7c',meshes:17,verts:93332,indices:502026}],[false,{digest:'7a295c41ff46ac95d132832a2df7d62a4261c4f501fe3455ab282146e94867e5',meshes:17,verts:178501,indices:980982}]]){
+for(const [lite,expected] of [[true,{digest:'432480c7cc7562fdb798e0b3374e657b18fb92593d234fa6813f4586651e42e0',meshes:18,verts:95304,indices:505254}],[false,{digest:'52aee2a8e442821f9bebf12be4f2c331304b6048e1ee08f6ed00b6aa874cdf37',meshes:18,verts:182287,indices:988182}]]){
  test('capital terrain exact scoped river mesh and custom height override fallback '+(lite?'Low':'High'),()=>{
   const scene=new T.Scene(),profile=createOrganicTerrainProfile(plan,opts);
   assert.deepEqual(profile.diagnostics,{plotInletConflicts:[],leftmost:-265,forced:false,inlet:true,roadSegments:8956});
