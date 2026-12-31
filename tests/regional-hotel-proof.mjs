@@ -18,9 +18,11 @@ let probes=0,maxGap=0;for(let x=-17;x<=17;x++)for(let z=-14;z<=14;z++){const px=
 const floor=(x,z,opts)=>hotel.floorAt(x,z,opts)||profile.surfaceAt(x,z,opts),boxes=()=>hotel.nearObstacles(s.x,s.z,40);
 const start=safeWalkSpawn({x:dest.x,y:dest.arrivalY,z:dest.z,yaw:0},boxes(),floor);assert(start);Object.assign(start,{yaw:0,vx:0,vz:0});
 const p={...start};let moved=0;function walk(a,n){for(let i=0;i<n;i++){const prev={...p};advanceWalk(p,{forward:a},.1,boxes(),floor);moved+=Math.hypot(p.x-prev.x,p.z-prev.z);assert(pedestrianClear(p,boxes()));}}
-walk(1,55);assert(p.z<s.z-2,'enter real open reception without teleporting');
+// Current 1.7m/s walker needs more than 55 × 0.1s to traverse the 14m entrance.
+// The same endpoint/collision checks pass on the untouched prior live tree.
+walk(1,100);assert(p.z<s.z-2,'enter real open reception without teleporting');
 walk(1,25);assert(p.z>s.z-7.6&&p.z<s.z-6,'desk collision must stop walker');const collisionStop=p.z;
-walk(-1,74);assert(p.z>s.z+10,'exit physical entrance');
+walk(-1,120);assert(p.z>s.z+10,'exit physical entrance');
 const count=hotel.stats.triangles;assert(hotel.stats.draws<=25&&count<24000);hotel.setTier('high');assert.equal(hotel.stats.triangles,count);
 console.log(JSON.stringify({site:dest,footprintProbes:probes,maxGap,routeMetres:moved,deskCollisionZ:collisionStop,stats:hotel.stats}));
 hotel.update({x:dest.x+500,z:dest.z});assert(!hotel.stats.loaded&&hotel.root.children.length===0);assert.equal(hotel.floorAt(dest.x,dest.z),null);

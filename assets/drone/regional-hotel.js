@@ -3,6 +3,7 @@
 // are walkable; upper guest rooms are represented by the exterior envelope.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {createCoralCoastalAccess} from './coral-coastal-access.js';
 import {createVillaSurfaceTextures,villaMaterialMaps,metreTile,projectVillaUV,createVillaProxyPalm} from './coastal-villa-finish.js';
 export const CORAL_HOTEL=Object.freeze({id:'coral-haven-retreat',name:'Coral Haven Retreat',x:431110.54197708465,z:287923.7971784627,yaw:0});
 const X=CORAL_HOTEL.x,Z=CORAL_HOTEL.z;
@@ -19,7 +20,7 @@ export function surveyCoralHotel(profile){
 export function coralHotelDestination(profile){const s=surveyCoralHotel(profile);return s?{...s,x:s.arrivalX,z:s.arrivalZ}:null}
 export function createRegionalHotel(scene,{profile,tier='low',physicalTileAt=()=>null,nearObstacles=()=>[],enableGLB=true}={}){
  const root=new T.Group();root.name='Coral Haven Retreat · fictional luxury coastal hotel';scene.add(root);
- const site=surveyCoralHotel(profile);let quality=tier,active=null,disposed=false,serial=0;
+ const site=surveyCoralHotel(profile),access=site?createCoralCoastalAccess(scene,{profile,hotel:site,tier,physicalTileAt,nearObstacles}):null;let quality=tier,active=null,disposed=false,serial=0;
  const stats={loaded:false,draws:0,triangles:0,glass:true,glbPlants:false};
  function mount(){
   const generation=++serial,base=site.foundationY,house=new T.Group();house.position.set(X,base,Z);root.add(house);
@@ -144,11 +145,11 @@ export function createRegionalHotel(scene,{profile,tier='low',physicalTileAt=()=
   const a={house,obstacles,floorRects,mats,textures,geos,foliageFallback,assets:null,plantBatch:null,calculate};active=a;stats.loaded=true;calculate();
   if(enableGLB&&typeof window!=='undefined')import('./greenery.js').then(({createGreeneryAssets,createPlacementBatch})=>{if(active!==a||serial!==generation)return;const assets=createGreeneryAssets();a.assets=assets;return assets.ready.then(src=>{if(!src||active!==a||serial!==generation)return;const batch=createPlacementBatch(house,src,palmPositions,{prefix:'Hotel licensed tropical planters',tier:quality});if(!batch)return;a.plantBatch=batch;batch.setVisibleIds(new Set(palmPositions.map(p=>p.id)));foliageFallback.visible=false;stats.glbPlants=true;calculate();});}).catch(()=>{});
  }
- function unload(){serial++;if(!active)return;const a=active;active=null;a.plantBatch?.dispose?.();a.assets?.dispose();a.house.removeFromParent();a.geos.forEach(g=>g.dispose());a.mats.forEach(m=>m.dispose());a.textures.forEach(t=>t.dispose());Object.assign(stats,{loaded:false,draws:0,triangles:0,glbPlants:false});}
+ function unload(){access?.unload();serial++;if(!active)return;const a=active;active=null;a.plantBatch?.dispose?.();a.assets?.dispose();a.house.removeFromParent();a.geos.forEach(g=>g.dispose());a.mats.forEach(m=>m.dispose());a.textures.forEach(t=>t.dispose());Object.assign(stats,{loaded:false,draws:0,triangles:0,glbPlants:false});}
  function loaded(){return !!site&&samples((x,z)=>!!physicalTileAt(x,z));}
- function update(p){if(disposed||!site)return;const near=Math.hypot(p.x-X,p.z-Z)<(active?210:145);if(!near||!loaded()){unload();return;}if(!active){if(nearObstacles(X,Z,26).some(b=>b.minX<X+18&&b.maxX>X-18&&b.minZ<Z+15&&b.maxZ>Z-15))return;mount();}}
- function setTier(t){quality=t;if(active)active.house.traverse(o=>{if(o.isMesh){o.castShadow=t!=='low';o.receiveShadow=t!=='low'}});}
- function floorAt(x,z,opts={}){if(!active)return null;let y=-Infinity;for(const f of active.floorRects)if(inside(x-X,z-Z,f.x0,f.x1,f.z0,f.z1))y=Math.max(y,f.y);if(!Number.isFinite(y)||Number.isFinite(opts.priorY)&&Math.abs(y-opts.priorY+.025)>.5||Number.isFinite(opts.spawnFromY)&&y>opts.spawnFromY+.1)return null;return {y,kind:'hotel-courtyard',material:'paver'};}
- function near(x,z,r=12){return active?active.obstacles.filter(b=>x+r>b.minX&&x-r<b.maxX&&z+r>b.minZ&&z-r<b.maxZ):[];}
- return {root,site,stats,update,setTier,floorAt,nearObstacles:near,plotBounds:site?{minX:X-17.5,maxX:X+17.5,minZ:Z-14.5,maxZ:Z+14.5}:null,dispose(){disposed=true;unload();root.removeFromParent();}};
+ function update(p){if(disposed||!site)return;const near=Math.hypot(p.x-X,p.z-Z)<(active?210:145);if(!near||!loaded()){unload();return;}if(!active){if(nearObstacles(X,Z,26).some(b=>b.minX<X+18&&b.maxX>X-18&&b.minZ<Z+15&&b.maxZ>Z-15))return;mount();}if(active)access?.update(p);}
+ function setTier(t){access?.setTier(t);quality=t;if(active)active.house.traverse(o=>{if(o.isMesh){o.castShadow=t!=='low';o.receiveShadow=t!=='low'}});}
+ function floorAt(x,z,opts={}){if(!active)return access?.floorAt(x,z,opts)||null;let y=-Infinity;for(const f of active.floorRects)if(inside(x-X,z-Z,f.x0,f.x1,f.z0,f.z1))y=Math.max(y,f.y);if(!Number.isFinite(y)||Number.isFinite(opts.priorY)&&Math.abs(y-opts.priorY+.025)>.5||Number.isFinite(opts.spawnFromY)&&y>opts.spawnFromY+.1)return access?.floorAt(x,z,opts)||null;return {y,kind:'hotel-courtyard',material:'paver'};}
+ function near(x,z,r=12){return [...(active?active.obstacles.filter(b=>x+r>b.minX&&x-r<b.maxX&&z+r>b.minZ&&z-r<b.maxZ):[]),...(access?.nearObstacles(x,z,r)||[])];}
+ return {root,site,stats,access,update,setTier,floorAt,nearObstacles:near,plotBounds:site?{minX:X-17.5,maxX:X+17.5,minZ:Z-14.5,maxZ:Z+14.5}:null,dispose(){disposed=true;unload();access?.dispose();root.removeFromParent();}};
 }
