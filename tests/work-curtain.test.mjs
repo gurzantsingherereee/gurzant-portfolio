@@ -35,10 +35,12 @@ test('upper edge moves before lower edge; progress is native-scroll scrubbed, re
 });
 test('homepage only enhancement and existing campaign available',async()=>{
  const home=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
- assert.ok(home.includes('src="/assets/work-curtain.js"'));
- assert.ok(home.includes('href="/assets/work-curtain.css"'));
+ assert.ok(home.includes('src="/assets/entrance-cloth.js"'));
+ assert.ok(home.includes('href="/assets/entrance-cloth.css"'));
+ assert.ok(!home.includes('src="/assets/work-curtain.js"'));
+ assert.ok(!home.includes('href="/assets/work-curtain.css"'));
  assert.ok(home.includes('src="/assets/motion/wavex-campaign.webp"'));
  for(const p of ['../work/index.html','../about/index.html','../services/index.html']){
-  assert.ok(!(await fs.readFile(new URL(p,import.meta.url),'utf8')).includes('work-curtain'));
+  assert.ok(!(await fs.readFile(new URL(p,import.meta.url),'utf8')).includes('entrance-cloth'));
  }
 });
