@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "local": {
+    "w": 256,
+    "h": 192,
+    "red": 1864,
+    "green": 0
+  },
+  "remote": {
+    "w": 256,
+    "h": 192,
+    "red": 1864,
+    "green": 0
+  },
+  "changedWaterPixels": 23143,
+  "passes": 2,
+  "glError": 0,
+  "pageErrors": []
+}
