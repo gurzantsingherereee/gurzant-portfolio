@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
-import {CAPITAL_NORTH_RIVER_BANK as site} from '../assets/drone/capital-river-swim.js';
+import {CAPITAL_NORTH_RIVER_BANK,CAPITAL_UPPER_POOL_BANK} from '../assets/drone/capital-river-swim.js';
+import {upperPoint} from '../assets/drone/planning/organic-geography-v3.js';
+const upper=process.argv.includes('--upper'),site=upper?CAPITAL_UPPER_POOL_BANK:CAPITAL_NORTH_RIVER_BANK;
 import * as T from 'three';
 installGLTFTestTransport();
 const desktop=process.argv.includes('--desktop'),target=desktop?60:30;
@@ -67,9 +69,9 @@ try{
    step(Math.hypot(dx,dz)<1.4?65:130);const n=state();distance+=Math.hypot(n.x-s.x,n.z-s.z);
   }throw Error('actual swimmer could not reach '+JSON.stringify({target,state:state()}));
  }
- const waypoints=[{x:400,z:-394},{x:430,z:-420},{x:460,z:-441},{x:475,z:-452}];
+ const waypoints=upper?[36,25,50].map(s=>{const [x,z]=upperPoint(s);return {x,z}}):[{x:400,z:-394},{x:430,z:-420},{x:460,z:-441},{x:475,z:-452}];
  for(const target of waypoints)go(target);
- const far=state();assert(far.x>470&&far.z<-449);console.log('Actual swimmer crossed old cap into extension',far,{distance});
+ const far=state();if(upper){assert(far.y>4.8);assert(Math.hypot(far.x-waypoints.at(-1).x,far.z-waypoints.at(-1).z)<1);console.log('Actual swimmer traversed elevated pool',far,{distance});}else{assert(far.x>470&&far.z<-449);console.log('Actual swimmer crossed old cap into extension',far,{distance});}
  down('q');for(let i=0;i<12;i++)step(130);up('q');const deep=state();assert(far.y-deep.y>.4,'actual dive');down('e');for(let i=0;i<20;i++)step(130);up('e');for(const t of waypoints.slice(0,-1).reverse())go(t);go(before);
  down('f');up('f');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'walk',q('.photo-notice').textContent);console.log('Upper river real controller return and bank exit',state(),{distance,diveDepth:far.y-deep.y});
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');

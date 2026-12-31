@@ -1,4 +1,7 @@
-// Actual city terrain exact fingerprints after the scoped north reach addition.
+// Actual city terrain exact fingerprints after the scoped upper pool and cascade.
+// Previous 69306732 lower reach was independently compared on all original
+// vertices outside upperScope(...,30): 82,070 Low / 160,937 High, zero
+// missing and zero different position, normal, color or UV components.
 // Prior 0a47fa production was independently compared byte-for-byte outside
 // the new reach (78,552 Low / 154,595 High original vertices unchanged).
 // The new full digest deliberately includes only the approved added river and
@@ -24,7 +27,7 @@ function fingerprint(terrain){
  });
  h.update(JSON.stringify(terrain.stats));return{digest:h.digest('hex'),meshes,verts,indices};
 }
-for(const [lite,expected] of [[true,{digest:'dec1bec47117826719cb0cbaee701cd392dcdf23377501af4c07535bf2c64fd6',meshes:13,verts:88241,indices:496140}],[false,{digest:'f80025b09910732218d6cb760460deea3495dedcadbef506533425aaddac1c52',meshes:13,verts:169380,indices:969852}]]){
+for(const [lite,expected] of [[true,{digest:'9a904d27cd84444171e31bffd80f5c0261b9f17713045c5b667d9309fa9f46e2',meshes:15,verts:90234,indices:497478}],[false,{digest:'5b253808fbcc10700e8f2c2a798b1488d6e6ceac120cee8ed3578dde54a4ef04',meshes:15,verts:172186,indices:971892}]]){
  test('capital terrain exact scoped river mesh and custom height override fallback '+(lite?'Low':'High'),()=>{
   const scene=new T.Scene(),profile=createOrganicTerrainProfile(plan,opts);
   assert.deepEqual(profile.diagnostics,{plotInletConflicts:[],leftmost:-265,forced:false,inlet:true,roadSegments:8956});

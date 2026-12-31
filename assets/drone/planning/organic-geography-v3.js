@@ -32,9 +32,29 @@ const oldSamples=sampleChannel(OLD_NORTH_CHANNEL);
 const addedSamples=sampleChannel([OLD_NORTH_CHANNEL.at(-2),...NORTH_REACH]);
 const joint=addedSamples.findIndex(p=>p[0]===430&&p[1]===-420);
 if(joint<0)throw new Error('North river extension lost its surveyed joint');
-export const NORTH_SAMPLES=[...oldSamples,...addedSamples.slice(joint+1)],SOUTH_SAMPLES=sampleChannel(SOUTH_CHANNEL);
+
+export const NORTH_UPPER_ORIGIN=[550,-537];
+const UL=Math.hypot(10,8),UX=10/UL,UZ=-8/UL;
+export const upperAlong=(x,z)=>(x-550)*UX+(z+537)*UZ;
+export const upperAcross=(x,z)=>(x-550)*-UZ+(z+537)*UX;
+export const upperPoint=(s,w=0)=>[550+s*UX-w*UZ,-537+s*UZ+w*UX];
+export const UPPER_SECTIONS=[[0,6],[8,6],[14,7],[20,9],[28,17],[40,24],[52,21],[62,12],[70,1]];
+// A physical 5.34 m drop over 6 m horizontal distance, then the 5.3m pool.
+export const upperLevelAt=s=>-.04+5.34*Math.max(0,Math.min(1,(s-14)/6));
+export function northRiverLevel(x,z){return upperAlong(x,z)>0&&x>540&&z<-520?upperLevelAt(upperAlong(x,z)):riverLevel(z);}
+export const upperScope=(x,z,pad=0)=>{const s=upperAlong(x,z),w=Math.abs(upperAcross(x,z));return s>=-18-pad&&s<=84+pad&&w<=44+pad;};
+const upperSamples=[];
+for(let i=1;i<UPPER_SECTIONS.length;i++){
+ const [a,wa]=UPPER_SECTIONS[i-1],[b,wb]=UPPER_SECTIONS[i],n=Math.ceil((b-a)/2);
+ for(let j=1;j<=n;j++){const t=j/n,s=a+(b-a)*t,w=wa+(wb-wa)*t;upperSamples.push([...upperPoint(s),w]);}
+}
+const lowerSamples=[...oldSamples,...addedSamples.slice(joint+1)];
+const poolJoint=lowerSamples.findIndex(p=>p[0]===550&&p[1]===-537);
+if(poolJoint<0)throw new Error('North upper pool lost its surveyed joint');
+export const NORTH_SAMPLES=[...lowerSamples.slice(0,poolJoint+1),...upperSamples],SOUTH_SAMPLES=sampleChannel(SOUTH_CHANNEL);
+
 export const NORTH_SEAM_INDEX=146;
-export const NORTH_REACH_BOUNDS=Object.freeze({minX:345,maxX:591,minZ:-581,maxZ:-328});
+export const NORTH_REACH_BOUNDS=Object.freeze({minX:345,maxX:615,minZ:-609,maxZ:-328});
 const seam=NORTH_SAMPLES[NORTH_SEAM_INDEX],sa=NORTH_SAMPLES[NORTH_SEAM_INDEX-1],sb=NORTH_SAMPLES[NORTH_SEAM_INDEX+1];
 const sl=Math.hypot(sb[0]-sa[0],sb[1]-sa[1]),sx=(sb[0]-sa[0])/sl,sz=(sb[1]-sa[1])/sl;
 export const northReachSide=(x,z)=>(x-seam[0])*sx+(z-seam[1])*sz;
@@ -51,9 +71,9 @@ export function channelBanks(samples){
  if(Math.hypot(left[0][0]-left[1][0],left[0][1]-left[1][1])>Math.hypot(right[0][0]-left[1][0],right[0][1]-left[1][1])){[left[0],right[0]]=[right[0],left[0]];}
  return {left,right,polygon:[...left,...right.slice().reverse()]};
 }
-export const NORTH_BANK=channelBanks(NORTH_SAMPLES),SOUTH_BANK=channelBanks(SOUTH_SAMPLES);
+export const LOWER_NORTH_BANK=channelBanks(lowerSamples),NORTH_BANK=channelBanks(NORTH_SAMPLES),SOUTH_BANK=channelBanks(SOUTH_SAMPLES);
 export const riverLevel=z=>-.04-.31*clamp((z-98)/137,0,1);
 export const WEST_COAST_SAMPLES=Array.from({length:486},(_,i)=>{const z=-450+i*2;return [coastX(z),z];});
 export const SOUTH_COAST_SAMPLES=Array.from({length:486},(_,i)=>{const x=-450+i*2;return [x,coastZ(x)];});
 export const MARINA_DECKS=MARINA.piers.map(p=>({z:p[0].z,minX:coastX(p[0].z)-11,maxX:coastX(p[0].z)+2,width:2.1,y:.08}));
-export const geographySpec={version:3,westCoast:WEST_COAST,southCoast:SOUTH_COAST,westCoastSamples:WEST_COAST_SAMPLES,southCoastSamples:SOUTH_COAST_SAMPLES,marinaDecks:MARINA_DECKS,northChannel:NORTH_CHANNEL,southChannel:SOUTH_CHANNEL,northPolygon:NORTH_BANK.polygon,southPolygon:SOUTH_BANK.polygon,marina:MARINA,greenbelt:GREENBELT,seaLevel:-.35,riverLevelAtDowntown:-.04,notes:['Do not route ordinary road or parcel footprint into water; reserve actual bridge decks at every crossing.','Marina pier footprint reserved; no boat model unless licensed.','Existing authored Downtown rectangular river and Palm quay retain coordinates.']};
+export const geographySpec={version:3,westCoast:WEST_COAST,southCoast:SOUTH_COAST,westCoastSamples:WEST_COAST_SAMPLES,southCoastSamples:SOUTH_COAST_SAMPLES,marinaDecks:MARINA_DECKS,northChannel:[...NORTH_SAMPLES],southChannel:SOUTH_CHANNEL,northPolygon:NORTH_BANK.polygon,southPolygon:SOUTH_BANK.polygon,marina:MARINA,greenbelt:GREENBELT,seaLevel:-.35,riverLevelAtDowntown:-.04,notes:['Do not route ordinary road or parcel footprint into water; reserve actual bridge decks at every crossing.','Marina pier footprint reserved; no boat model unless licensed.','Existing authored Downtown rectangular river and Palm quay retain coordinates.']};

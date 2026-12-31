@@ -2,6 +2,7 @@
 // Extend only this actual river's swim domain, not unrelated regional water.
 import {NORTH_REACH_BOUNDS} from './planning/organic-geography-v3.js';
 export const CAPITAL_NORTH_RIVER_BANK=Object.freeze({id:'upper-capital-river-bank',name:'Upper Capital River · natural swim bank',x:427.35457682421196,z:-379.3064013770198,regional:true});
+export const CAPITAL_UPPER_POOL_BANK=Object.freeze({id:'capital-upper-mountain-pool',name:'Capital mountain pool · cascade overlook',x:561.74,z:-568.75,regional:true});
 export function capitalRiverSwimArea(x,z,terrain,limits){
  return Number.isFinite(x)&&Number.isFinite(z)&&x>limits.maxX&&x<=NORTH_REACH_BOUNDS.maxX&&z<=-273&&z>=NORTH_REACH_BOUNDS.minZ&&
   (terrain?.waterAt(x,z)?.kind==='river'||Number.isFinite(terrain?.riverSigned?.(x,z))&&terrain.riverSigned(x,z)<=6);
