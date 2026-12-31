@@ -42,13 +42,13 @@ export function planEastReachIndustry(village){
  return {profile,sample,roadNear,developmentNear,nearestRoad,solids,buildings,trucks,trees,silos,triangles,mapPaths,stats:{buildings:buildings.length,silos:silos.length,truckBays:trucks.length,roadMetres:mapPaths.reduce((s,[a,b])=>s+range(a,b),0),yardSqM:(160-2*H)*(40-H),probes,maxGrade}};
 }
 function surfaceGeometry(tris,A){const pos=[],uv=[];for(const t of tris)for(const q of t){pos.push(q.x-A.x,q.y,q.z-A.z);uv.push(q.x*.35,q.z*.35);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
-export function createEastReachIndustry(parent,plan,A,tier='low'){
- const root=new T.Group();root.name='East Reach physical grain processing and distribution compound';parent.add(root);const batches=new Map(),textures=[],materials=[];
+export function createEastReachIndustry(parent,plan,A,tier='low',{includeRoad=true,rootName='East Reach physical grain processing and distribution compound',originalYard=true}={}){
+ const root=new T.Group();root.name=rootName;parent.add(root);const batches=new Map(),textures=[],materials=[];
  const noise=(x,z)=>{let q=Math.sin(x*41.671+z*17.983)*43758.5453;return q-Math.floor(q)};
  function tex(corrugated=false){const n=128,data=new Uint8Array(n*n*4);for(let x=0;x<n;x++)for(let z=0;z<n;z++){const k=(z*n+x)*4,v=Math.min(255,Math.round((corrugated?175+54*Math.pow(Math.sin(x*Math.PI/8),2):167+57*noise(x,z))+12*noise(x>>2,z>>2)));data[k]=data[k+1]=data[k+2]=v;data[k+3]=255;}const t=new T.DataTexture(data,n,n);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;textures.push(t);return t;}
  function material(c,o={}){const m=new T.MeshStandardMaterial({color:c,roughness:.86,...o});materials.push(m);return m;}
  const asphalt=material(0x79746b,{map:tex()}),concrete=material(0xaca49a,{map:tex()}),brick=material(0xa07a60,{map:tex()}),steel=material(0x718a87,{map:tex(true),metalness:.36}),roof=material(0x485e65,{map:tex(true),metalness:.38}),glass=material(0x386073,{roughness:.22,metalness:.24}),dark=material(0x303835),white=material(0xe0d9c6),yellow=material(0xeecc69),red=material(0xae4f40),blue=material(0x547e8b),rubber=material(0x252725,{roughness:1}),metal=material(0x878e8b,{metalness:.55});
- const road=new T.Mesh(surfaceGeometry(plan.triangles,A),asphalt);road.name='East Reach industrial physical road and loading yard';road.userData.trafficRoadSurface=true;road.receiveShadow=true;root.add(road);
+ const road=includeRoad?new T.Mesh(surfaceGeometry(plan.triangles,A),asphalt):null;if(road){road.name='East Reach industrial physical road and loading yard';road.userData.trafficRoadSurface=true;road.receiveShadow=true;root.add(road);}
  function add(g,m,x,y,z,rx=0,ry=0,rz=0){if(g.index){const q=g.toNonIndexed();g.dispose();g=q;}g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x-A.x,y,z-A.z);if(!batches.has(m))batches.set(m,[]);batches.get(m).push(g);}
  function box(w,h,d,m,x,y,z,rx=0,ry=0,rz=0){add(new T.BoxGeometry(w,h,d),m,x,y,z,rx,ry,rz);}
  function pane(w,h,m,x,y,z,ry=0){box(w,h,.085,m,x,y,z,0,ry);}
@@ -83,7 +83,7 @@ export function createEastReachIndustry(parent,plan,A,tier='low'){
  for(const p of plan.silos){const {x,z,y,r,h}=p;add(new T.CylinderGeometry(r,r,h-1.7,24),metal,x,y+(h-1.7)/2,z);add(new T.ConeGeometry(r,1.7,24),roof,x,y+h-.85,z);for(let q=.6;q<h-1.8;q+=1.1)add(new T.TorusGeometry(r+.02,.032,4,24),white,x,y+q,z,Math.PI/2);for(const dx of [-.24,.24])box(.045,h-2.2,.045,dark,x+dx,y+(h-2.2)/2,z+r+.035);for(let q=.3;q<h-2.2;q+=.38)box(.5,.045,.055,white,x,y+q,z+r+.065);add(new T.CylinderGeometry(.28,.28,1.3,12),roof,x,y+h-.05,z);}
  // Mark the access loop and loading yard clearly, with sampled elevations.
  for(const [i,path] of plan.mapPaths.entries()){const [a,b]=path,dx=b.x-a.x,dz=b.z-a.z,l=range(a,b);for(let d=7;d<l-7;d+=5){const x=a.x+dx*d/l,z=a.z+dz*d/l,y=plan.sample(x,z)?.y;if(Number.isFinite(y))box(.12,.022,2.1,white,x,y+.02,z,0,Math.atan2(dx,dz));}}
- for(let x=76255;x<=76401;x+=1.5){const z=-23126,y=plan.sample(x,z)?.y;if(Number.isFinite(y))box(1.25,.018,.1,yellow,x,y+.021,z);}
+ if(originalYard)for(let x=76255;x<=76401;x+=1.5){const z=-23126,y=plan.sample(x,z)?.y;if(Number.isFinite(y))box(1.25,.018,.1,yellow,x,y+.021,z);}
  // Five eight-metre original rigid delivery trucks. Cab, bumper, glass, mirrors,
  // wheels, chassis, cargo doors and ribbing; parked with explicit collision boxes.
  for(const [i,p] of plan.trucks.entries()){const {x,y,z}=p,cab=i%2?blue:white;
