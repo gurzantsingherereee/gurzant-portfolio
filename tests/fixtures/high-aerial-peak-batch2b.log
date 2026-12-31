@@ -1,0 +1,69 @@
+✔ infill is dimension-constrained and faces actual road vector, with different district architectural palettes (6.912505ms)
+✔ eight stations on a continuous dual-track closed line; all route joins coincide (230.101176ms)
+✔ Each 3-car stopping zone aligns with its station platform rather than cutting through it (6.049303ms)
+✔ Track separation stays greater than the width of a carriage, including the tightest curves (1128.567149ms)
+✔ both directions run on their own track with stationary door dwell and real station-to-station ride (3510.885267ms)
+✔ all station stairs have walkable height progression and join the platform (4.827962ms)
+✔ Every station access links to the actual paved street and stairs stay outside variable-width lanes (945.031295ms)
+✔ walker stands on road, sidewalk and elevated highway without falling in water (61.680108ms)
+✔ walk movement, height and collision are independent from drone flight (11.258252ms)
+✔ context selection is proximity-based and hidden at height (1.947714ms)
+✔ traffic reserves walker footprint instead of advancing through person (20.321187ms)
+✔ Goldie must be genuinely nearby, ahead, on screen and unoccluded; cannot steal project or door interactions (2.413587ms)
+✔ Dog formation keeps real scale in the portrait and landscape follow frames; alternate side if blocked (6.364148ms)
+✔ Companion steps along a checked nearby surface, never jumps a wall into traffic or overtakes through the walker (0.672413ms)
+✔ fixed 60 Hz steps across 30, 60, 90, 120 and 144 Hz drawing (3.295966ms)
+✔ large stall is bounded, fractional carry and visibility reset (7.554963ms)
+✔ Original optional venue events have distinct explicit IDs and refuse mismatched door props (1.807032ms)
+✔ Seen and bookmarked remain separate; resume cannot invent visits, duplicate rewards, or unlock a required gate (3.603267ms)
+✔ Nearby guide wins an incidental exhibit but must be truly within sight and reachable (0.598691ms)
+✔ Real physical door at its threshold wins; named NPC wins incidental shops away from door (0.635457ms)
+✔ ten unique full size B1 spaces and physically continuous eased ramp (2.285283ms)
+✔ deck elevation separation prevents basement spawn through the closed roof (0.532693ms)
+✔ slab split retains precisely outside area of true aperture (0.250788ms)
+✔ triangle cut preserves original vertices and world-outside UV; no inside triangles (60.405089ms)
+✔ garage resources and original colliders mount and release cleanly (67.176489ms)
+✔ race objective follows the actual next ring; distance is 3D and score awarded once (12.09475ms)
+✔ delivery objective direction agrees with yaw convention and completion is one-time (2.188877ms)
+✔ poster guide uses a genuine mesh location, then selects a remaining poster and area-only fallback (4.366868ms)
+✔ score uses existing device save across reload/flight reset, no mutation or duplicate stamps (3.292289ms)
+✔ coincident or incomplete targets cannot generate misleading direction (1.627962ms)
+✔ stable high drone follow uses the measured 1m near depth and deterministic 90/70 hysteresis (1.821173ms)
+✔ all close, first-person, low, obstructed, invalid and transit cameras retain original .075 (0.953236ms)
+✔ near-plane clearance guard falls back at a close tower even with nominal high AGL and protects ultrawide corner coverage (0.342006ms)
+✔ projection change modifies only near-plane depth; far and field-of-view remain exact (0.792013ms)
+✔ all 27 current public Linktree destinations have exact one-to-one archive cards, and no added claims (186.270028ms)
+✔ Work categories visibly group every card and no filter leaves an empty section heading (956.849543ms)
+✔ deep-linked original archive projects use the regular case heading, focused gallery and preserved source (214.007962ms)
+✔ no Unicode action-sticker fallback: 43 cards and every normal built case/close action use aria-hidden stroke SVGs (959.239338ms)
+{ lite: true, triangles: 1156, draws: 36, collisionBoxes: 86 }
+{ lite: false, triangles: 3268, draws: 36, collisionBoxes: 86 }
+✔ covered gallery structure and trim have bounded cost and keep train/accessible pedestrian volume clear (51.960503ms)
+{
+  protectedSurfaceSamples: 14641,
+  wetUnchanged: 3977,
+  peakRelief: 99.91120386587984
+}
+{
+  laneProbes: 1803,
+  ridgeRaycasts: 99,
+  worstPhysicalMatch: 0.000003372866714812517,
+  terrainStats: { tiles: 97, triangles: 164348 }
+}
+✔ mountain corridor lifts real dry terrain only and conserves actual water and protected routes (486.880196ms)
+✔ actual connected physical road network remains exactly the same in all sampled lanes and terrain raycasts match the local 7m grid (12338.906031ms)
+{"maxUpdateMs":13.304053999999269,"tier":"low","stones":180,"plants":70,"draws":2,"triangles":5700,"textureBytes":305152,"wet":21644,"bank":3545,"maxDepth":7.340000033378601,"ready":true,"reveal":1,"prepareFrames":174,"maxSliceMs":12.0629940000008}
+✔ reservoir prep starts small, advances in accepted-frame slices and reveals without changing terrain (4762.240715ms)
+✔ junction broad phase returns exactly legacy strict vertical/planar tests, including cell boundaries and large bounds (201.373821ms)
+✔ left-hand lanes face opposite directions with 3.15m center separation (22.901924ms)
+✔ true same-grade crossing connects, elevated crossing cannot turn (63.988635ms)
+✔ actual approved prototype: connectivity, paved turns, no overlap and bounded bubble (5492.750232ms)
+✔ three actual paved bus laybys: full body validation, arrival/dwell and collision-free re-entry (6424.498081ms)
+ℹ tests 47
+ℹ suites 0
+ℹ pass 47
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25308.142749
