@@ -525,3 +525,7 @@
 .map-legend-key .map-key-future-rail{background:repeating-linear-gradient(90deg,#d1b3e8 0 6px,transparent 6px 9px)}
 .flight-map [data-map-legend] .map-future-key{display:none}
 .flight-map [data-map-legend]:has([data-map-future]:checked) .map-future-key{display:flex}
+
+.map-legend-key .map-key-highway{background:#f5bc74;height:4px}
+.map-legend-key .map-key-airport{width:8px;height:8px;border:1px dashed #ffa89a;border-radius:50%;background:none}
+.map-legend-key .map-key-runway{background:#f1f0de;height:4px;border:1px solid #42555d}

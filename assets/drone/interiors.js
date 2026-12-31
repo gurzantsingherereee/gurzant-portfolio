@@ -57,7 +57,7 @@ export function buildInterior(type,textures,logo,{interactionId=null,humanUpgrad
   return face;
  }
  function addRoomPerson(variant,x,z,dance=false,y=0){
-  const o=makePerson(variant);o.position.set(x,y,z);scene.add(o);
+  const o=makePerson(variant,null,'interior:'+variant+':'+x+':'+z);o.position.set(x,y,z);scene.add(o);
   // A room has its own material instance; its disposal cannot invalidate the
   // shared outdoor resident material. Existing articulated geometry, no fetch.
   const ch=o.userData.character;ch.mesh.geometry=ch.mesh.geometry.clone();ch.mesh.material=ch.mesh.material.clone();ch.mesh.castShadow=false;

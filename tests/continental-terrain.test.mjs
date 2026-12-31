@@ -16,7 +16,7 @@ const floorRay=(layer,scene,x,z,originX=0,originZ=0)=>{
 };
 
 test('extent matches atlas and preserves actual capital terrain',()=>{
- close(CONTINENT_BOUNDS.maxX-CONTINENT_BOUNDS.minX,2e6);close(CONTINENT_BOUNDS.maxZ-CONTINENT_BOUNDS.minZ,1125000);
+ close(CONTINENT_BOUNDS.maxX-CONTINENT_BOUNDS.minX,2720000);close(CONTINENT_BOUNDS.maxZ-CONTINENT_BOUNDS.minZ,2800000);
  for(const x of [-840,-248,-140,-4,137,200,840])for(const z of [-840,-445,-80,0,91,840]){
   assert.equal(p.heightAt(x,z),base.heightAt(x,z));assert.deepEqual(p.waterAt(x,z),base.waterAt(x,z));assert.deepEqual(p.roadAt(x,z,{}),base.roadAt(x,z,{}));
   assert.equal(p.groundMaterialAt(x,z),base.groundMaterialAt(x,z));

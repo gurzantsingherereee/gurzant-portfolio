@@ -68,7 +68,7 @@ try{
   const layer=createRegionalResidents(scene,{...settings,tier:'high',upgraderFactory:options=>createHumanUpgrader({...options,enabled:true,load:async file=>{loads.push(file);const b=await fs.readFile(new URL('../assets/drone/humans/'+file,import.meta.url));return loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')}})});
   layer.update(a,0,{heightAboveGround:0});assert(layer.stats.loading>0);assert.equal(layer.obstacles(a).length,0);assert.equal(layer.stats.residents,0);
   for(let i=0;i<100&&layer.stats.loading;i++){await new Promise(r=>setTimeout(r,15));layer.update(a,(i+1)*.03,{heightAboveGround:0})}
-  assert(layer.stats.residents>0);assert(layer.stats.residents<=3);assert.equal(layer.stats.loading,0);assert(loads.some(f=>f.endsWith('Male_Adult_08.glb')));assert(loads.some(f=>f==='rocketbox-anims-male.glb'));
+  assert(layer.stats.residents>0);assert(layer.stats.residents<=3);assert.equal(layer.stats.loading,0);assert(loads.some(f=>f.endsWith('Wood_Male_01.glb')));assert(loads.some(f=>f==='rocketbox-anims-male.glb'));
   let skinned=0;layer.root.traverse(o=>{if(o.isSkinnedMesh)skinned++});assert(skinned>0);
   const obj=layer.root.children[0],old=obj.position.clone();
   for(let k=0;k<40;k++)layer.update(a,3+k/24,{heightAboveGround:0});assert(obj.position.distanceTo(old)>.02);

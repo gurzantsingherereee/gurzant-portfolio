@@ -9,11 +9,13 @@ const CAPITAL_PIXEL = Object.freeze([966,455]);
 const toWorld = ([u,v]) => [(u-CAPITAL_PIXEL[0])*METRES_PER_PIXEL,
   (v-CAPITAL_PIXEL[1])*METRES_PER_PIXEL];
 const toPixel = (x,z) => [x/METRES_PER_PIXEL+CAPITAL_PIXEL[0],z/METRES_PER_PIXEL+CAPITAL_PIXEL[1]];
-export const CONTINENT_BOUNDS = Object.freeze({
+export const LEGACY_CONTINENT_BOUNDS = Object.freeze({
   minX: (100-966)*METRES_PER_PIXEL, maxX: (1400-966)*METRES_PER_PIXEL,
   minZ: (80-455)*METRES_PER_PIXEL, maxZ: (80-455)*METRES_PER_PIXEL+1125000,
   width: 2000000, depth: 1125000,
 });
+// Canonical playable planning envelope; original plate is the preserved baseline.
+export const CONTINENT_BOUNDS=Object.freeze({minX:-2200000,maxX:520000,minZ:-2240000,maxZ:560000,width:2720000,depth:2800000});
 export const CONTINENT_CENSUS = 44500000;
 export const continentBoundsContains = (x,z) =>
   Number.isFinite(x)&&Number.isFinite(z)&&x>=CONTINENT_BOUNDS.minX&&x<=CONTINENT_BOUNDS.maxX&&

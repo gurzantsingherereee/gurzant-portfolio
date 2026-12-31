@@ -19,7 +19,7 @@ const roles={
   elder:{roleKey:'elder',name:'Village elder',role:'Elder',variant:'post'},
   artisan:{roleKey:'desert-artisan',name:'Stone artisan',role:'Stone artisan',variant:'chai'},
   host:{roleKey:'desert-host',name:'Courtyard host',role:'Courtyard host',variant:'curator'},
-  ranger:{roleKey:'forest-guard',name:'Forest ranger',role:'Forest guard',variant:'photographer'}
+  ranger:{roleKey:'forest-guard',name:'Forest ranger',role:'Forest guard',variant:'ranger'}
 };
 const homeModel=q=>q.model==='House_Dhaba'||q.model==='DesertHouse'||q.model==='HarvestCottage';
 const hit=(x,z,b,r=HUMAN_RADIUS)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
@@ -85,7 +85,7 @@ export function createRegionalResidents(scene,{profile,tier='low',nearObstacles=
   return rows;
  }
  function clear(){upgrader.setActive([]);for(const a of active.values())a.obj.removeFromParent();active.clear();root.visible=false;Object.assign(stats,{residents:0,loading:0,walkers:0,tier:current});}
- function spawn(a){const obj=new T.Group(),mesh=new T.Group();mesh.visible=false;const ch={mesh,animate:()=>{},variant:a.variant};obj.userData.character=ch;obj.name=a.role+' · game fiction';obj.position.set(a.x-ox,a.y,a.z-oz);obj.rotation.y=a.yaw;root.add(obj);return {...a,obj};}
+ function spawn(a){const obj=new T.Group(),mesh=new T.Group();mesh.visible=false;const ch={mesh,animate:()=>{},variant:a.variant,roleKey:a.roleKey,appearanceKey:a.id};obj.userData.character=ch;obj.name=a.role+' · game fiction';obj.position.set(a.x-ox,a.y,a.z-oz);obj.rotation.y=a.yaw;root.add(obj);return {...a,obj};}
  function choose(p,t){
   ox=Math.floor(p.x/CELL)*CELL;oz=Math.floor(p.z/CELL)*CELL;root.position.set(ox,0,oz);
   for(const a of active.values())a.obj.position.set(a.x-ox,a.y,a.z-oz);

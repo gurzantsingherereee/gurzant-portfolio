@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "offlineSha256": "5bc187753602fd3601f31666c4bc8d1a651190c6c15c84c67e94bdaa34006746",
+  "bodySha256": "fc417d2adf011a078c765523a84373fd08ec847af8eac37977a614881fde93c8",
+  "bodyBytes": 4156757,
+  "viewerSha256": "b06ce85bc6d2772bb36b9add3a57cd83489f7480472a9043534f3b6dd6c941c9",
+  "viewerFile": "viewer-b06ce85bc6d2.js",
+  "compressedSha256": "e177b499484421fc87bdc113f9bb3116146e65dfa4628055005cc8f29b359365",
+  "compressedBytes": 1450716,
+  "chunks": [
+    {
+      "name": "atlas-body-fc417d2adf01-00.bin",
+      "bytes": 320000
+    },
+    {
+      "name": "atlas-body-fc417d2adf01-01.bin",
+      "bytes": 320000
+    },
+    {
+      "name": "atlas-body-fc417d2adf01-02.bin",
+      "bytes": 320000
+    },
+    {
+      "name": "atlas-body-fc417d2adf01-03.bin",
+      "bytes": 320000
+    },
+    {
+      "name": "atlas-body-fc417d2adf01-04.bin",
+      "bytes": 170716
+    }
+  ],
+  "bootFile": "boot-66c121a1d2d3.js"
+}

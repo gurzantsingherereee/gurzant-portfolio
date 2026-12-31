@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {clone as cloneRig} from 'three/addons/utils/SkeletonUtils.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {npcModelCandidates,chooseNPCModel,forestDutyKit} from './npc-appearance.js';
 import {fitHumanGait,soleOffset} from './human-gait.js';
 import shoeProfiles from './humans/sole-contacts.json' with {type:'json'};
 import manifest from './humans/manifest.json' with {type:'json'};
@@ -18,10 +19,19 @@ const modelUrls={
  './humans/Male_Adult_02.glb':new URL('./humans/Male_Adult_02.glb',import.meta.url).href,
  './humans/Male_Adult_08.glb':new URL('./humans/Male_Adult_08.glb',import.meta.url).href,
  './humans/Male_Adult_15.glb':new URL('./humans/Male_Adult_15.glb',import.meta.url).href,
+ './humans/Medical_Male_03.glb':new URL('./humans/Medical_Male_03.glb',import.meta.url).href,
+ './humans/Medical_Female_02.glb':new URL('./humans/Medical_Female_02.glb',import.meta.url).href,
+ './humans/Wood_Male_01.glb':new URL('./humans/Wood_Male_01.glb',import.meta.url).href,
  './humans/rocketbox-anims-female.glb':new URL('./humans/rocketbox-anims-female.glb',import.meta.url).href,
  './humans/rocketbox-anims-male.glb':new URL('./humans/rocketbox-anims-male.glb',import.meta.url).href,
 };
 const metadata=new Map(manifest.files.map(x=>[x.id,x]));
+// Managers for rural towns, nearby railway cars and the capital may overlap.
+// A scene-local weak registry also avoids duplicating a visible nearby face
+// when a second manager mounts, without ever swapping an already visible face.
+const sceneFaces=new WeakMap();
+function faceRegistry(group){let root=group;while(root.parent)root=root.parent;if(!sceneFaces.has(root))sceneFaces.set(root,new Map());return sceneFaces.get(root);}
+function nearbyFaces(group,registry){const p=group.getWorldPosition(new T.Vector3()),out=new Set(),q=new T.Vector3();for(const [g,id] of registry){if(g===group||id===HUMAN_ROLES.player||!g.parent)continue;g.getWorldPosition(q);if(Math.hypot(q.x-p.x,q.z-p.z)<65&&Math.abs(q.y-p.y)<8)out.add(id)}return out;}
 export const HUMAN_ROLES=Object.freeze(manifest.roles);
 const geometryOf=g=>g.index?g.toNonIndexed():g;
 function merged(parts,material,name){const all=parts.map(geometryOf),geo=mergeGeometries(all,false);for(const g of all)g.dispose();for(const g of parts)if(!all.includes(g))g.dispose();const o=new T.Mesh(geo,material);o.name=name;return o}
@@ -60,11 +70,11 @@ function disposeOwned(root){
 function releaseClone(rec){
  if(!rec)return;rec.mixer?.stopAllAction();rec.mixer?.uncacheRoot(rec.model);if(rec.accessories)disposeOwned(rec.accessories);
  const bones=new Set();rec.model?.traverse(o=>{if(o.isSkinnedMesh)bones.add(o.skeleton)});bones.forEach(s=>s.dispose());rec.model?.removeFromParent();
- const ch=rec.group.userData.character;if(ch){ch.mesh.visible=true;ch.animate=rec.fallback;delete ch.realMesh;delete ch.speak;delete ch.realPose;delete ch.riderContact}
+ const ch=rec.group.userData.character;if(ch){ch.mesh.visible=true;ch.animate=rec.fallback;delete ch.realMesh;delete ch.speak;delete ch.realPose;delete ch.realModelId;delete ch.riderContact}
 }
 function defaultLoad(file){const url=modelUrls['./humans/'+file];if(!url)return Promise.reject(Error('Missing human asset '+file));const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);return loader.loadAsync(url)}
 export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,load=defaultLoad,enabled=typeof globalThis.WebGL2RenderingContext==='function'||typeof window!=='undefined'&&typeof window.WebGL2RenderingContext==='function'}={}){
- const sources=new Map(),clips=new Map(),active=new Map();let stopped=false,serial=Promise.resolve(),generation=0;
+ const sources=new Map(),clips=new Map(),active=new Map(),remembered=new WeakMap();let stopped=false,serial=Promise.resolve(),generation=0;
  function trim(){
   // Every active clone shares geometry/materials with its original, so only
   // release an idle source. Keep at most one warm decoded extra model.
@@ -86,19 +96,23 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,l
   }return clips.get(gender)
  }
  function remove(group){
-  const rec=active.get(group);if(!rec)return;active.delete(group);rec.cancelled=true;releaseClone(rec);rec.source.refs=Math.max(0,rec.source.refs-1);
+  const rec=active.get(group);if(!rec)return;active.delete(group);rec.registry?.delete(group);rec.cancelled=true;releaseClone(rec);rec.source.refs=Math.max(0,rec.source.refs-1);
   if(!rec.source.refs&&!rec.source.scene&&sources.get(rec.id)===rec.source)sources.delete(rec.id);trim()
  }
  function mount(group){
   const ch=group?.userData?.character;if(!ch?.mesh||active.has(group))return;
-  const variant=ch.variant,id=HUMAN_ROLES[variant]||HUMAN_ROLES.ambient,row=metadata.get(id);if(!row)return;
-  const source=request(id),rec={group,id,source,fallback:ch.animate,model:null,cancelled:false,accessories:null,mixer:null};active.set(group,rec);
+  const variant=ch.variant,role=ch.roleKey||variant;
+  const identity=ch.appearanceKey||group.userData.residentId||group.name+'@'+group.position.x.toFixed(1)+','+group.position.z.toFixed(1);
+  const candidates=npcModelCandidates(variant,role,identity,HUMAN_ROLES[variant]||HUMAN_ROLES.ambient);
+  const registry=faceRegistry(group),id=variant==='player'?HUMAN_ROLES.player:chooseNPCModel(candidates,{used:new Set([...active.values()].map(r=>r.id)),nearby:nearbyFaces(group,registry),remembered:remembered.get(group)});
+  const row=metadata.get(id);if(!row)return;remembered.set(group,id);registry.set(group,id);
+  const source=request(id),rec={group,id,registry,source,fallback:ch.animate,model:null,cancelled:false,accessories:null,mixer:null};active.set(group,rec);
   Promise.all([source.ready,ch.seatPose?Promise.resolve([]):motion(row.gender)]).then(([src,anims])=>{
    if(!src||stopped||rec.cancelled||!active.has(group)||(!ch.seatPose&&!anims.some(a=>a.name==='idle')))return;
    const model=rec.model=cloneRig(src);model.name='AIR-real-human-'+variant;model.updateMatrixWorld(true);
-   rec.accessories=originalPagg(model,variant);model.rotation.y=Math.PI;model.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite;if(o.material?.transparent){o.material.alphaTest=Math.max(.02,o.material.alphaTest||0);o.renderOrder=2}}});
+   rec.accessories=variant==='player'?originalPagg(model,variant):role==='forest-guard'||variant==='ranger'?forestDutyKit(model):null;model.rotation.y=Math.PI;model.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite;if(o.material?.transparent){o.material.alphaTest=Math.max(.02,o.material.alphaTest||0);o.renderOrder=2}}});
    group.add(model);
-   if(ch.seatPose){const result=ch.seatPose(model);if(!result||result.errors.some(e=>e.handError>.04||e.footError>.04)){releaseClone(rec);rec.model=null;rec.accessories=null;return}ch.riderContact=result;ch.mesh.visible=false;ch.realMesh=model;ch.realPose='riding';ch.animate=()=>{};return}
+   if(ch.seatPose){const result=ch.seatPose(model);if(!result||result.errors.some(e=>e.handError>.04||e.footError>.04)){releaseClone(rec);rec.model=null;rec.accessories=null;return}ch.riderContact=result;ch.mesh.visible=false;ch.realMesh=model;ch.realModelId=id;ch.realPose='riding';ch.animate=()=>{};return}
    const mixer=rec.mixer=new T.AnimationMixer(model),actions=new Map(),rows=shoeProfiles[id],trackMap=new Map(anims.map(a=>[a.name,a]));
    source.fits??=new Map();function action(name){
     if(actions.has(name))return actions.get(name);if(!trackMap.has(name))return null;
@@ -107,7 +121,7 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,l
    }
    const baseY=model.position.y-(ch.floorClearance??floorClearance);let current=action('idle'),last=null,speakingFor=0;
    function ground(){let y=0,weight=0;for(const [name,a] of actions){const w=a.getEffectiveWeight();if(!w||!a.enabled)continue;y+=w*soleOffset(rows?.[name],a.time/a.getClip().duration);weight+=w}model.position.y=baseY+(weight?y/weight:0)}
-   current.play();mixer.update(0);ground();ch.mesh.visible=false;ch.realMesh=model;ch.realPose='idle';
+   current.play();mixer.update(0);ground();ch.mesh.visible=false;ch.realMesh=model;ch.realModelId=id;ch.realPose='idle';
    let blend=null;
    function moveTo(name){
     const next=action(name)||current;if(next===current)return;

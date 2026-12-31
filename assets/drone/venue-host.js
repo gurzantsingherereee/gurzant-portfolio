@@ -12,7 +12,7 @@ export function createVenueHost({room,interactionId,scene,camera,walkable,addBlo
  // floor, not an arbitrary portal or area-wide trigger.
  const loc=anchors.find(([x,z])=>fits(x,z)&&[[0,1.25],[-1.25,0],[1.25,0],[0,-1.25]].some(([dx,dz])=>fits(x+dx,z+dz)));
  if(!loc)return null;
- const [x,z]=loc,host=makePerson(event.variant,event.variant==='photographer'?'#607065':'#88725a'),ch=host.userData.character;
+ const [x,z]=loc,host=makePerson(event.variant,event.variant==='photographer'?'#607065':'#88725a','venue:'+event.variant+':'+x+':'+z),ch=host.userData.character;
  // The fallback rig shares its cached source in the outdoor city; this room
  // owns cloned resources and cannot invalidate the live city on exit.
  ch.mesh.geometry=ch.mesh.geometry.clone();ch.mesh.material=ch.mesh.material.clone();ch.mesh.castShadow=false;

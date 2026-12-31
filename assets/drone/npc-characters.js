@@ -2,6 +2,7 @@
 // No copied assets, logos, or claims that these characters are real colleagues.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {appearanceHash} from './npc-appearance.js';
 import {attachRealGoldie} from './real-goldie.js';
 export const RESIDENTS=Object.freeze([
  {id:'chai',name:'Harjit',role:'Chai seller',district:'food',project:'haldirams',variant:'chai',topic:'Food storytelling',line:'Sat Sri Akal, Gurzant! At the Haldiram’s gallery you can see how pack, food and headline work together. Which detail catches your eye first?'},
@@ -27,6 +28,8 @@ const palette={
  performer:['#9c6344','#b2475e','#30303c','#211a20','#eda651'],
  officer:['#b17b52','#c7af76','#a38d58','#272222','#4d4340'],
  player:['#aa7249','#df713d','#273744','#232326','#2a292e'],
+ doctor:['#ad7652','#e6e8e3','#445862','#342825','#295e68'],
+ ranger:['#9d6846','#647b52','#4b5340','#312720','#a59a64'],
  ambient:['#a86d4c','#477a77','#35424a','#292020','#cdab79']
 };
 const col=new T.Color();
@@ -59,9 +62,9 @@ function makeRig(name,cacheKey=null){
  }
  return {root,child,ball:existing?noop:ball,taper:existing?noop:taper,ring:existing?noop:ring,finish};
 }
-export function makePerson(variant='ambient',clothingOverride=null){
- const p=palette[variant]||palette.ambient,[skin,defaultShirt,pants,hair,accent]=p,shirt=clothingOverride||defaultShirt;
- const r=makeRig('air-original-person:'+variant,variant+'|'+shirt),{root,child,ball,taper,ring}=r;
+export function makePerson(variant='ambient',clothingOverride=null,identity=null){
+ const p=palette[variant]||palette.ambient,[baseSkin,defaultShirt,pants,baseHair,accent]=p,style=identity!=null&&variant!=='player'?appearanceHash(identity)%8:0,skin=style?['#ac795b','#926445','#c68d65','#9d6c50','#c99e79','#7c5139','#b9875d'][style-1]:baseSkin,hair=style===4?'#55483d':style===7?'#66594c':baseHair,shirt=variant==='doctor'||variant==='ranger'?defaultShirt:clothingOverride||defaultShirt;
+ const r=makeRig('air-original-person:'+variant,variant+'|'+shirt+'|'+style),{root,child,ball,taper,ring}=r;
  const spine=child('hips',root,0,.91,0),head=child('head',spine,0,.54,0);
  ball(pants,spine,0,-.01,0,.18,.14,.116);taper(shirt,spine,0,.205,0,.208,.156,.39,.62);
  ball(shirt,spine,0,.38,0,.225,.105,.126);taper(skin,spine,0,.476,0,.061,.067,.12);
@@ -75,8 +78,8 @@ export function makePerson(variant='ambient',clothingOverride=null){
   taper(variant==='post'||variant==='officer'?shirt:skin,elbow,0,-.108,0,.046,.036,.215);ball(skin,elbow,0,-.24,0,.042,.069,.033);
   arm.rotation.z=0;
  }
- ball(skin,head,0,.127,0,.108,.139,.099);ball(skin,head,0,.048,-.004,.081,.076,.078);
- ball(skin,head,0,.115,-.096,.025,.035,.031);
+ const faceWidth=1+(style%3-1)*.045*(style?1:0),faceHeight=1+((style+1)%3-1)*.045*(style?1:0);ball(skin,head,0,.127,0,.108*faceWidth,.139*faceHeight,.099);ball(skin,head,0,.048,-.004,.081*(1+(style%4)*.025),.076,.078);
+ ball(skin,head,0,.115,-.096,.025*(1+(style%4)*.07),.035,.031*(1+(style%3)*.05));
  for(const side of [-1,1]){
   ball(skin,head,side*.107,.115,.002,.021,.040,.026);
   ball('#ede3d6',head,side*.041,.15,-.088,.025,.015,.01);
@@ -94,11 +97,12 @@ export function makePerson(variant='ambient',clothingOverride=null){
  }else{
   ball(hair,head,0,.218,.012,.113,.069,.104);
   if(['curator','gallery','performer'].includes(variant)){ball(hair,head,0,.116,.075,.105,.166,.064);ball(hair,head,0,-.018,.078,.087,.09,.062);}
-  if(variant==='post'||variant==='officer'){ball(accent,head,0,.245,.007,.124,.045,.108);ball(accent,head,0,.217,-.09,.111,.012,.075)}
+  if(variant==='post'||variant==='officer'||variant==='ranger'){ball(accent,head,0,.245,.007,.124,.045,.108);ball(accent,head,0,.217,-.09,.111,.012,.075)}
  }
  if(variant==='photographer'){ball('#20272f',spine,0,.20,-.139,.087,.064,.054);ring('#a3a9ac',spine,0,.20,-.193,.04,.009);ball('#33383d',spine,0,.20,-.194,.035,.035,.014);}
- if(variant==='officer'||variant==='post'){ball(accent,spine,0,.055,-.114,.162,.026,.018);ball('#d8cfae',spine,.083,.32,-.132,.021,.034,.007);}
+ if(variant==='officer'||variant==='post'||variant==='ranger'){ball(accent,spine,0,.055,-.114,.162,.026,.018);ball('#d8cfae',spine,.083,.32,-.132,.021,.034,.007);}
  if(variant==='curator'||variant==='gallery'||variant==='performer'){ball(accent,spine,-.115,.236,-.104,.055,.167,.026,0,0,-.18);}
+ if(variant==='doctor'){ring('#31444a',spine,0,.33,-.137,.076,.006,0,0,0);ball('#879ca3',spine,.025,.233,-.145,.018,.018,.008);ball('#c0dbd6',spine,-.09,.36,-.135,.024,.034,.008);}if(style===3||style===6)ball(hair,head,0,.075,-.075,.065,.036,.024);
  const mesh=r.finish(),g=new T.Group();g.name='Resident '+variant;g.add(mesh);
  // Reset neutral limb stance, then animate only near the visitor.
  function animate(time,speed=0,phase=0){
@@ -106,7 +110,7 @@ export function makePerson(variant='ambient',clothingOverride=null){
    spine.position.y=.91+Math.abs(s)*w*(sprint?.035:.023)+breath*.003;head.rotation.y=Math.sin(time*.6+phase)*.09;
    legs.forEach((l,i)=>{const dir=i?1:-1;l.rotation.x=dir*s*w;knees[i].rotation.x=Math.max(0,-dir*s)*w*(sprint?1.08:.72);arms[i].rotation.x=-dir*s*w*.75+breath*.02;arms[i].rotation.z=dir*.10;elbows[i].rotation.x=sprint?-1.05-Math.max(0,dir*s)*.25:-.07-Math.max(0,dir*s)*w*.22;});
  }
- g.userData.character={mesh,animate,variant};animate(0);return g;
+ g.userData.character={mesh,animate,variant,appearanceKey:identity,faceStyle:style};animate(0);return g;
 }
 // Golden retriever silhouette with layered tapered fur tufts, feathered tail,
 // hanging ears, shaped muzzle and articulated legs. One skinned draw, no hair sim.
