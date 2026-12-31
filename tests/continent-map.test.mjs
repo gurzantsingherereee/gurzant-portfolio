@@ -49,3 +49,21 @@ test('future corridors are opt-in visible only at overview, while built paths an
  m.fit();assert.equal(layer.getAttribute('display'),'inline');m.update({x:0,z:0,yaw:0},null,false);assert.equal(layer.getAttribute('display'),'none');
  m.update({x:0,z:0,yaw:0},null,true);m.setFutureVisible(false);assert.equal(layer.getAttribute('display'),'none');m.dispose();
 });
+
+test('canonical satellite atlas uses two static geographically registered relief images, not per-entry biome sampling or SVG blur',()=>{
+ let sampled=0;const{m}=fixture({biomeAt:()=>{sampled++;return {biome:'forest'}}});
+ assert.equal(sampled,0);const raster=m.svg.querySelector('[data-atlas-relief-image]'),region=m.svg.querySelector('[data-atlas-regional-relief]');
+ assert(raster&&region);assert.equal(raster.getAttribute('x'),String(bounds.minX));assert.equal(raster.getAttribute('width'),String(bounds.maxX-bounds.minX));assert.equal(region.getAttribute('x'),'-120000');
+ assert.equal(m.svg.querySelector('#air-atlas-biome-soft'),null);
+ m.update({x:0,z:0,yaw:0},null,true);assert.equal(region.getAttribute('display'),'none');m.locate();assert.equal(region.getAttribute('display'),'inline');assert.equal(m.svg.querySelector('[data-atlas-relief-image]'),raster);
+ m.fit();assert.equal(region.getAttribute('display'),'none');assert.equal(m.svg.querySelector('[data-atlas-regional-relief]'),region);m.dispose();
+});
+test('physical local relief shades reuse exact signed-water height samples and hide at broad atlas zoom',()=>{
+ let reads=0;const sample=(x,z)=>{reads++;return {height:20+x*.02+z*.03,distance:x+z*.25-5}};
+ const {m}=fixture({capitalTerrainSample:sample}),local=m.svg.querySelector('[data-map-physical-capital-terrain]'),shade=local.querySelector('[data-map-physical-relief]');
+ assert.equal(reads,Number(local.dataset.samples));assert(shade.children.length>0);
+ const wet=local.querySelector('[data-map-sampled-water]'),d=wet.getAttribute('d');
+ m.update({x:0,z:0,yaw:0},null,true);assert.equal(local.getAttribute('display'),'none');
+ m.locate();assert.equal(local.getAttribute('display'),'inline');assert.equal(wet.getAttribute('d'),d);
+ assert.equal(reads,Number(local.dataset.samples));m.dispose();
+});
