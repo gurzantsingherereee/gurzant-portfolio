@@ -183,3 +183,13 @@
  .portfolio-home .focus-thumbs{margin-top:var(--s1)}
  .portfolio-home .focus-campaign{inset:0}
 }
+
+/* Native 1363px review: the previous display tracking touched the glyphs.
+   Keep Bricolage's distinct counters open, including very narrow screens. */
+.portfolio-home .focus-message h1{font-weight:680;letter-spacing:-.028em;line-height:1.01}
+.portfolio-editorial #main .section-title h2,.portfolio-home .closing h2{letter-spacing:-.028em;line-height:1.03}
+.portfolio-home .flight-invite h2{letter-spacing:-.025em;line-height:1.05}
+.portfolio-work .page-title{font-weight:680;letter-spacing:-.028em;line-height:.98}
+.portfolio-editorial #main .project-info h3,.portfolio-work .work-group-title,.portfolio-home .discipline-heading h2{letter-spacing:-.025em}
+@media(max-width:370px){.portfolio-home .focus-message h1{font-size:clamp(43px,11.9vw,48px)}}
+@media(min-width:781px) and (max-width:1000px){.portfolio-home .focus-message h1{font-size:clamp(50px,6vw,61px)}}
