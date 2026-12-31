@@ -1,0 +1,14 @@
+{
+  "batch": "4a",
+  "files": 14,
+  "exitCode": 0,
+  "tests": 48,
+  "pass": 48,
+  "fail": 0,
+  "skip": 0,
+  "cancelled": 0,
+  "todo": 0,
+  "durationMs": 37119.49121,
+  "logSha256": "9be560083f9639a1ae1f915d700af70a68ac01d8c2197fe608d9b5b508604956",
+  "logBytes": 8915
+}

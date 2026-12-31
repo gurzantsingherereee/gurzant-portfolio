@@ -1,0 +1,76 @@
+{"actualRoad":{"length":4000,"width":20,"maxGrade":0.11068305542652546,"runwayMaxGrade":0.09500000000000028,"triangles":1648,"draws":10,"roadside":{"railLength":2200,"posts":442,"reflectors":90,"rocks":112,"markers":10,"draws":7,"solids":562}},"checked":107,"minRenderedClearance":0.41528374464718,"maxSurfaceError":0.000007888840031000655,"joinStep":0.03320491662797842}
+{"actualTwoWayDrive":[{"mode":"car","dir":1,"distance":3840,"kmh":522,"seconds":37.6,"slowAtEndKmh":86.4},{"mode":"bike","dir":1,"distance":3840,"kmh":302.4,"seconds":53.5,"slowAtEndKmh":75.6},{"mode":"jeep","dir":1,"distance":3840,"kmh":266.4,"seconds":59,"slowAtEndKmh":75.6},{"mode":"dirtbike","dir":1,"distance":3840,"kmh":126,"seconds":113.8,"slowAtEndKmh":72},{"mode":"cycle","dir":1,"distance":3840,"kmh":30.6,"seconds":452.8,"slowAtEndKmh":30.6},{"mode":"car","dir":-1,"distance":3840,"kmh":522,"seconds":45.7,"slowAtEndKmh":79.22},{"mode":"bike","dir":-1,"distance":3840,"kmh":302.4,"seconds":62.3,"slowAtEndKmh":68.4},{"mode":"jeep","dir":-1,"distance":3840,"kmh":266.4,"seconds":68,"slowAtEndKmh":67.95},{"mode":"dirtbike","dir":-1,"distance":3840,"kmh":126,"seconds":123,"slowAtEndKmh":64.32},{"mode":"cycle","dir":-1,"distance":3840,"kmh":30.6,"seconds":469.5,"slowAtEndKmh":13.2}]}
+{"actualOldLoopToApexMetres":144.11266666666933,"seconds":22.033333333333335,"end":-1365.0744252585248}
+{"physicalThinBarrier":{"bodyRearGap":2.5986842105248797,"impactKmh":522,"after":0},"highSpeedExitRefused":true}
+✔ actual surveyed 4km road joins existing physical northern route and has measured dry terrain / rendering clearance (2901.718371ms)
+✔ actual controller drives all five rides, both directions on paved corridor and slows before terminal (2445.167038ms)
+✔ manual car drives from inherited scenic loop tangent into the widening new road, not from an isolated teleport (69.170763ms)
+✔ dedicated boost is clear-weather and opt-in, refuses wrong lane / turn, cannot tunnel through swept obstacles or leave road at high speed (7.298138ms)
+✔ roadside infrastructure leaves entire pavement clear and physical colliders match the rails (16.153771ms)
+{"updates":320,"refs":630,"legacyGlobalQueries":960,"ownedGlobalQueries":0,"legacyMs":15.348751000000334,"ownedMs":1.7651399999998603,"fixture":"synthetic scene lifecycle only"}
+✔ owned district lookups match legacy through actual owner mount, decode, nested host, detach, remount and replacement (46.791486ms)
+✔ 320 view updates pending stream and host decode preserve actual root identities with no global recursive owner lookup (51.519413ms)
+✔ strict boost, speed, quality, preference and context conditions (1.3537ms)
+✔ optional composer pass defaults skipped; active fades in and disables immediately on release (2.530532ms)
+✔ shader uses normalized symmetric taps and bounded strength (0.638021ms)
+✔ unregistered transformed opaque roof retained for camera only; road layer and foliage omitted (11.976936ms)
+✔ an opaque vertical sign plane has a camera envelope, horizontal road plane stays excluded (1.052606ms)
+✔ capital terrain exact scoped river mesh and custom height override fallback Low (9036.073226ms)
+✔ capital terrain exact scoped river mesh and custom height override fallback High (16006.294296ms)
+{"stats":{"paths":33,"connections":2,"intersections":20,"plots":91,"originalPlots":30,"southPlots":36,"rearPlots":25,"rearWalks":7,"roadLength":3106.2134570901835,"maxGrade":0.09500000000000065,"physicalTriangles":9712,"draws":5},"roadSamples":462,"minGroundClearance":0.11254089848624815,"meshSurfaceError":0.0000019714716259500165}
+{"actualDrive":{"distance":491.04899999999856,"seconds":64.76666666666428,"collisions":0,"x":827.6136897644191,"z":-1160.0000023170185}}
+{"southDrive":{"reverse":false,"distance":310.73422222221694,"seconds":33.46666666666605,"collisions":0}}
+{"southDrive":{"reverse":true,"distance":310.7342222222078,"seconds":33.46666666666605,"collisions":0}}
+{"walkedMetres":139.01710666180395,"seconds":81.88333333332997,"from":[646,-1235.4],"to":[785.017106661804,-1235.4]}
+✔ surveyed street graph, physical road mesh and terrain, clear plots and pedestrian surfaces (4804.291351ms)
+✔ actual controller drives East Gardens to Cedar through connected streets (142.219083ms)
+✔ south approach is physically driveable in both directions and the old curve is not a raised sidewalk across new lanes (133.810353ms)
+✔ actual walking controller follows Cedar sidewalk and crosses a street junction (18.758435ms)
+✔ continuous original civilian charter connects physical airport stands, speeds and runway paths; no remote board (361.496169ms)
+✔ single original civilian aircraft has bounded render assets and deterministic cleanup (76.567372ms)
+✔ verified passenger charter is exclusive with other world journeys and stale completion (7.446539ms)
+✔ only actual publicly tested airport charter directions are in the shared registry (0.62377ms)
+ROAD_STATS {"finish":{"trackTriangles":3248,"aggregateTriangles":1624,"posts":64,"rocks":8,"draws":6},"loop":{"length":531.0581209076012,"maxGrade":0.1050000000000002,"triangles":570,"draws":6,"connections":2,"junction":{"x":-112.68872504872266,"z":-1040.081743782776,"y":6.434322075722017}},"length":661.9448959696387,"vertices":2076,"triangles":692,"terrainChangedVertices":584,"maxGrade":0.10500000000000068,"end":{"x":-108.25470185158186,"z":-1210,"y":6.884481168807056},"junction":{"x":-100.25470185158186,"z":-550.3173582154833,"y":8.687962606793993,"oldRoad":"mountain-north-lakeshore","width":6},"worstTerrainProtrusion":-0.1309966438472756}
+✔ old ring and new continental north connector form a dry graded seam (267.132744ms)
+✔ actual road triangles, collision surface and ground mesh agree through route (6175.88523ms)
+✔ outside corridor remains original and dispose restores terrain exactly (83.049244ms)
+✔ capital road PBR controller resolves to visible THREE material; borrowed material is retained (152.132603ms)
+{ pairs: 788, maxDifference: 0, skirtIndexCount: 11040 }
+✔ skirt side normals never contaminate top or shared LOD rim normals (1279.008663ms)
+{ checked: 23469 }
+✔ exact retained water polygon order, vertices and metadata across all edges and raised levels (384.022308ms)
+✔ 31 original steps, one score per beat, bounded best, no early or repeated farming (2.944004ms)
+✔ good/wrong/missed steps and large frame gaps use deterministic timing without old cue bursts (1.553374ms)
+✔ context is confined to the rendered disco floor, not the room entrance or arbitrary outdoors (0.230457ms)
+✔ Palm Avenue is the shared tech→studio centreline, exact trimmed 44/42m (2.364822ms)
+✔ road, sidewalk, driveway, every residential gate and parking bay are aligned (8.729988ms)
+✔ only the affected rail alignment shifts away from villa footprints (0.316767ms)
+✔ building window emissions change with time without changing campaign or unlit materials (3.214131ms)
+✔ nearest street light pool stays bounded to authored lamp positions and switches gradually by time preset (0.560304ms)
+✔ bounded 3-D lamp selection matches a stable brute-force oracle; skips far blocks and other storeys (6.46689ms)
+✔ material registration spreads work across frames; late panes get the right exposure, restore on exit, and day never queries lamps (32.097354ms)
+✔ disposal and reused streamed materials restore baseline, including late material edits (1.071333ms)
+Goldie model unavailable: test model offline
+Actual gesture floor envelopes (m), bone rotation (rad): {
+  hop: [ -0.01297385833313447, 0.20656905903681233, 1.0802402741847204 ],
+  bow: [ -0.007836230730666083, 0.020159243686348916, 2.272295775835746 ],
+  bark: [ 0.001854333947914455, 0.00366239677682767, 1.0896428876589852 ],
+  sit: [ -0.002354326132056883, 0.021614305819388502, 0.9855960591292766 ]
+}
+✔ Actual downloaded CC0 GLB is optimized textured single-draw rig (3.631579ms)
+✔ Actual companion remains breed scale, uses real clips and bounded skeleton (49.677286ms)
+✔ Synchronous companion creates no GLB fetch before near/room animation, only one load and safe disposal (55.595488ms)
+✔ Actual posed paw contact stays on floor at idle/walk/sit, controlled run suspension (1865.56475ms)
+✔ A real Goldie spawn uses authored bounds, no full-skin walks or cloned 48k-triangle geometry (37.449815ms)
+✔ The full outdoor companion is adult breed scale, even under a moved/turned parent (305.824899ms)
+✔ Outdoor entry and house opening do not construct invisible placeholder geometry; a real failure creates it once (16.499148ms)
+✔ Requested friendly actions move the actual rig and preserve floor contact outside a bounded hop (4843.771807ms)
+✔ Friendly actions cancel when companion starts following, and home ignores locomotion (12.365268ms)
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37119.49121
