@@ -1,0 +1,82 @@
+✔ V3 exact directed graph and real wet-edge exclusion (501.328022ms)
+✔ actual mounted bay envelopes clear parcels, full swept validation, each direct service (22.645841ms)
+✔ 36-slot fleet bubble drives dry geometry without overlap; Reset releases all (6010.82695ms)
+✔ fictional adult role catalog uses three differentiated looks, five lines, two replies (3.571831ms)
+✔ named conversation visits, repeat memory + two real UI choices, project reference preserved (47.510137ms)
+✔ local memory remains separate from old resident counts, strict save extension and roundtrip (8.490752ms)
+✔ external actor occupancy accepts actual finite dimensions; grade and distance preserved (1.119327ms)
+✔ nearby woodland Ranger and Willow café host have bounded fictional dialogue memory (0.389136ms)
+✔ startup: validated initialization, optional intro, active phase pair and immutable preflight (2.483762ms)
+✔ ground vehicle modes, walking-return portfolio panel, real interior return (0.600014ms)
+✔ drone physical landing success, abort, takeoff and district interior (0.33868ms)
+✔ boat entry/exit guarded; no air race/metro/ride-switch on water (0.244448ms)
+✔ exclusive travel/metro/race: old route cannot skip a newly launched race (0.465521ms)
+✔ arrested is reserved-and-disabled; reset, failure, exit and fresh session are explicit (0.419542ms)
+✔ all accepted transitions have monotonic immutable snapshots; sync listener cannot re-enter commit (0.914828ms)
+✔ stale asynchronous phase completion cannot finish a replacement route (0.262706ms)
+✔ queued player event still blocks transition-handler reentry (0.362195ms)
+verified actual service timing variants 64
+✔ regional blocked exit retries use actual short/medium/long service cycles and train doors, never frozen/clamped pose (9.65159ms)
+✔ regional alternate disembark requires destination dwell/open door and actual local deck; no arbitrary street spawn (0.832795ms)
+✔ far continental guidance points to actual nearest access, not the city; separate line suggestions never include same line (0.782418ms)
+✔ deterministic real surface grass candidates avoid road, water, and solid bounds (11.418858ms)
+✔ one anchored instanced grass draw; Low, old capital, high flight unload and idle frames avoid uploads (8.857765ms)
+✔ integer harmonic wave phase remains continuous at signed distant tile joins (1.559459ms)
+✔ one stable shared PBR material tracks existing sky uniforms and tier detail without shader recompilation (3.260362ms)
+using deprecated parameters for the initialization function; pass a single object instead
+✔ real Rapier small local release for all three approved rides; no state or damage mutation (94.406609ms)
+✔ real front wall, rear wall or moving traffic never permits relocation through collision (6.835218ms)
+✔ water, missing surface, different vertical deck and failed adapter stay safely blocked (1.959933ms)
+✔ overturned stationary pose rights in place only with real full rotational clearance (2.162538ms)
+✔ parked exact pose, safe re-entry, no dismount across denied approach or while overturned (1.524076ms)
+{"probes":453834,"minClearance":0.23199997901912184,"maxForwardChangeRadians":0.7518909520973969}
+{"samples":17493,"maxTurn":0.06250414185399666,"maxStep":0.34559488408140304}
+✔ scenic camera follows actual leading train geometry, in both directions, without own-body near-plane clipping (605.734766ms)
+✔ actual 60Hz scheduled camera target remains smooth through both entire rail loops (106.141543ms)
+✔ each actual station cab and door open/closed state yields the same safe eye (1.801234ms)
+✔ pan has correct left/right orientation and smooth bounded transitions; regional camera accepts real body pose (17.713216ms)
+✔ visible exact matrices compact and full physical source restores; reuse and teleport (21.59891ms)
+✔ changed source transforms, geometry and count are never stale; Medium shadow casters preserve full set (2.410301ms)
+✔ scene hooks restore source even when camera differs for reflected pass or scene rebases (2.37667ms)
+✔ register streamed empty batches at capacity; preserve updated placement bytes after exact submission (1.522274ms)
+✔ shore entry, full dive, blocked underwater exit, surface, actual shore exit (13.940672ms)
+✔ swept motion cannot tunnel through submerged support or bound (4.57982ms)
+✔ bridge slab and shallow bed refuse impossible positions (0.504399ms)
+✔ swim lifecycle must enter/exit from validated local on-foot positions and reset safely (0.860196ms)
+✔ all five ground rides leave a half-metre road shoulder and return above actual visible floor (91.778748ms)
+✔ dry edge surfaces keep pedestrians on visible high side, never board overhead or cross water (4.479332ms)
+✔ no bigger natural cliff, wall or water crossing is enabled by terrain metadata (19.360804ms)
+{
+  tier: 'low',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.6645352591003757e-15,
+  forestTriangles: 2628,
+  active: 9
+}
+{
+  tier: 'high',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.7200464103316335e-15,
+  forestTriangles: 9894,
+  active: 22
+}
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal Low (4793.656225ms)
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal High (8261.430669ms)
+✔ mansion interaction only from same floor and at arm reach (1.770778ms)
+✔ rejects activation through a real wall segment (0.479402ms)
+✔ winter targets only original travel surface and grass semantics, chains actual mapped PBR, and restores exact source (7.050844ms)
+✔ small static-buffer snowfall is bounded by quality, render-origin safe and disposable (1.143764ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 20263.622459
