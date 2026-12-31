@@ -59,7 +59,7 @@ try{
   let distance=0,reachedCount=0;
   for(const target of pts){let reached=false;for(let n=0;n<150;n++){
    const model=avatar(),pos=model.position,dx=target.x-pos.x,dz=target.z-pos.z;if(Math.hypot(dx,dz)<.32){reached=true;break}
-   const aim=Math.atan2(-dx,-dz),angle=Math.atan2(Math.sin(aim-model.rotation.y),Math.cos(aim-model.rotation.y)),old=pos.clone();
+   const controlYaw=model.userData.controlYaw;assert(Number.isFinite(controlYaw),'actual player input heading');const aim=Math.atan2(-dx,-dz),angle=Math.atan2(Math.sin(aim-controlYaw),Math.cos(aim-controlYaw)),old=pos.clone();
    set('a',angle>.13);set('d',angle<-.13);set('w',Math.abs(angle)<.28);step(Math.abs(angle)<.12&&Math.hypot(dx,dz)>1.3?130:65);distance+=Math.hypot(avatar().position.x-old.x,avatar().position.z-old.z);
   }for(const k of ['a','d','w'])set(k,false);step(65);assert(reached,label+' blocked '+JSON.stringify({target,pose:avatar().position}));reachedCount++}
   console.log(label,JSON.stringify({position:avatar().position,waypoints:reachedCount,distance}));

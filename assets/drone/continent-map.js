@@ -151,7 +151,7 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
    mapMode=v.span<2500?'neighbourhood':v.span<150000?'region':'country';svg.dataset.mapScale=mapMode;svg.dataset.mapSpan=String(v.span);
    const u=niceMapScale(45/v.scale),width=u*v.scale;attrIfChanged(scaleBar,'d',`M${31-width/2} 177v4h${width}v-4`);scaleLabel.textContent=formatMapDistance(u);
    const candidates=[];for(let i=0;i<allSites.length;i++){const s=allSites[i],p=camera.project(s),active=insideView(p,3)&&(s.planned?v.span>80000:v.span<180000||s.id==='capital'||s===islandSite);const n=siteNodes[i];attrIfChanged(n,'display',active?'inline':'none');if(active){attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu)candidates.push({name:s.name,p,planned:s.planned});}}
-   for(let i=0;i<railStations.length;i++){const s=railStations[i],p=camera.project(s),n=stationNodes[i];attrIfChanged(n,'display',insideView(p,1)?'inline':'none');attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu&&v.span<35000&&insideView(p,4))candidates.unshift({name:s.name,p});}
+   for(let i=0;i<railStations.length;i++){const s=railStations[i],p=camera.project(s),n=stationNodes[i];const visible=insideView(p,1);attrIfChanged(n,'display',visible?'inline':'none');if(visible){attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu&&v.span<35000&&insideView(p,4))candidates.unshift({name:s.name,p});}}
    if(menu||labelLayer.children.length)labels(camera.project,candidates,v.span>180000);
   }
   syncCity();
