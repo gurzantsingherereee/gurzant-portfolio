@@ -4,6 +4,7 @@ import * as T from 'three';
 import {HARVEST_VILLAGE as H} from './harvest-village-site.js';
 import {SYLVAN_WESTBANK as S} from './sylvan-westbank-road.js';
 import {planCountryCorridor,createCountryCorridor} from './country-corridor.js';
+import {planHarvestHighwayFields,createHarvestHighwayFields} from './harvest-highway-fields.js';
 export const HARVEST_TRUNK_ID='sylvan-harvest-trunk';
 export const HARVEST_TRUNK_GATE=Object.freeze({id:'harvest-trunk-gateway',name:'Harvest Town · northern road entrance',x:H.x,z:H.z-284});
 const V=(x,z)=>new T.Vector2(x,z),smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
@@ -28,5 +29,6 @@ export function planHarvestTrunkRoad(base,sylvan,harvest,{railReserve=()=>false,
  return {...plan,mapPaths,stats:{...plan.stats,clearanceChecks}};
 }
 export function createHarvestTrunkRoad(scene,{base,sylvan,harvest,railReserve,oldSolids,material=null}={}){
- const plan=planHarvestTrunkRoad(base,sylvan,harvest,{railReserve,oldSolids});return plan?createCountryCorridor(scene,{plan,material,rootName:'Actual Sylvan–Harvest continental trunk',destination:HARVEST_TRUNK_GATE}):null;
+ const plan=planHarvestTrunkRoad(base,sylvan,harvest,{railReserve,oldSolids});if(!plan)return null;const road=createCountryCorridor(scene,{plan,material,rootName:'Actual Sylvan–Harvest continental trunk',destination:HARVEST_TRUNK_GATE});
+ const agriculture=planHarvestHighwayFields(road,{railReserve,oldSolids});if(!agriculture)return road;const fields=createHarvestHighwayFields(road.root,agriculture),update=road.update,dispose=road.dispose;road.profile=agriculture.profile;road.agriculture=agriculture;road.update=p=>{update(p);fields.update(p);};road.dispose=()=>{fields.dispose();dispose();};Object.defineProperty(road.stats,'agriculture',{get:()=>({...agriculture.stats,...fields.stats})});return road;
 }
