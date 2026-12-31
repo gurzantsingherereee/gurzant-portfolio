@@ -6,7 +6,7 @@ import sys,numpy as np
 from PIL import Image,ImageFilter
 from scipy.ndimage import gaussian_filter
 regional="--regional" in sys.argv
-W,H=(1024,768) if regional else (1536,864)
+W,H=(1024,768) if regional else (1024,1054)
 a=np.fromfile(sys.argv[1],dtype=np.float32).reshape(H,W,4)
 elev,dist,bio,level=a.transpose(2,0,1);bio=np.clip(bio.astype(int),0,9)
 rng=np.random.default_rng(45301)
@@ -25,7 +25,7 @@ land=np.stack([gaussian_filter(land[:,:,c],7.0) for c in range(3)],axis=2)
 height=gaussian_filter(elev,1.7)
 gy,gx=np.gradient(height)
 # NW illumination. Elevation relief and actual slopes make valleys/ridges legible.
-slope=.021*(1302.08/234.375 if regional else 1)
+slope=.011*(2656.25/234.375 if regional else 1)
 nx,ny=-gx*slope,-gy*slope
 norm=np.sqrt(nx*nx+ny*ny+1)
 dot=(nx*(-.55)+ny*(-.55)+.63)/norm

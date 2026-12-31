@@ -51,9 +51,9 @@ test('future corridors are opt-in visible only at overview, while built paths an
 });
 
 test('canonical satellite atlas uses two static geographically registered relief images, not per-entry biome sampling or SVG blur',()=>{
- let sampled=0;const{m}=fixture({biomeAt:()=>{sampled++;return {biome:'forest'}}});
+ const canonical={minX:-2200000,maxX:520000,minZ:-2240000,maxZ:560000};let sampled=0;const{m}=fixture({bounds:canonical,biomeAt:()=>{sampled++;return {biome:'forest'}}});
  assert.equal(sampled,0);const raster=m.svg.querySelector('[data-atlas-relief-image]'),region=m.svg.querySelector('[data-atlas-regional-relief]');
- assert(raster&&region);assert.equal(raster.getAttribute('x'),String(bounds.minX));assert.equal(raster.getAttribute('width'),String(bounds.maxX-bounds.minX));assert.equal(region.getAttribute('x'),'-120000');
+ assert(raster&&region);assert.equal(raster.getAttribute('x'),String(canonical.minX));assert.equal(raster.getAttribute('width'),String(canonical.maxX-canonical.minX));assert.equal(region.getAttribute('x'),'-120000');
  assert.equal(m.svg.querySelector('#air-atlas-biome-soft'),null);
  m.update({x:0,z:0,yaw:0},null,true);assert.equal(region.getAttribute('display'),'none');m.locate();assert.equal(region.getAttribute('display'),'inline');assert.equal(m.svg.querySelector('[data-atlas-relief-image]'),raster);
  m.fit();assert.equal(region.getAttribute('display'),'none');assert.equal(m.svg.querySelector('[data-atlas-regional-relief]'),region);m.dispose();
@@ -66,4 +66,13 @@ test('physical local relief shades reuse exact signed-water height samples and h
  m.update({x:0,z:0,yaw:0},null,true);assert.equal(local.getAttribute('display'),'none');
  m.locate();assert.equal(local.getAttribute('display'),'inline');assert.equal(wet.getAttribute('d'),d);
  assert.equal(reads,Number(local.dataset.samples));m.dispose();
+});
+test('island coast and real runways use one map; airport surveys remain planned and are hidden at national zoom',()=>{
+ const {m}=fixture({islands:[[[10000,10000],[15000,10000],[15000,15000]]],airportSurveys:[{id:'survey-only',name:'Survey only',x:5000,z:5000},{id:'survey-built',name:'Survey built',x:1000,z:1000}],localSites:[{id:'actual-airport',name:'Real airfield',x:1100,z:1000,builtAirport:true}],localRunways:[[{x:700,z:1000},{x:1500,z:1000}]]});
+ assert.equal(m.svg.querySelectorAll('[data-map-island-shoreline]').length,1);
+ assert.equal(m.svg.querySelectorAll('[data-map-physical-runway]').length,1);
+ assert.equal(m.svg.querySelectorAll('[data-map-airport-survey]').length,1);
+ assert(m.svg.querySelector('[data-map-built-airport]'));
+ m.update({x:0,z:0,yaw:0},null,true);m.setFutureVisible(true);assert.equal(m.svg.querySelector('[data-map-airport-survey]').getAttribute('display'),'none');
+ m.setSpan(20000);m.locate();m.setSpan(20000);assert.equal(m.svg.querySelector('[data-map-airport-survey]').getAttribute('display'),'inline');m.dispose();
 });

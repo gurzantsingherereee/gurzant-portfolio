@@ -5,6 +5,7 @@ import * as T from 'three';
 import {createContinentalTrunkIndex} from '../continental-trunk-index.js';
 import {createForestAtlas,createForestBark} from '../forest-foliage.js';
 import {createForestPrototypes,FOREST_PLANT_DIMENSIONS} from '../forest-vegetation.js';
+import {regionalTransportVegetationClear} from '../transport-vegetation-clearance.js';
 import {mountainForestWeight,woodlandForestWeight,mountainForestSlopeSafe,mountainForestClear,scenicCrownGeometry,createMountainForestAssets} from '../mountain-forest-detail.js';
 import {createGroundPBR} from '../ground-materials.js';
 import {createRegionalWaterMaterial,regionalWaterUV} from '../regional-water-material.js';
@@ -305,8 +306,9 @@ function treeSites(tile,profile){
    const t=profile.continentSample(x,z);if(t.distance<10||!['grassland','forest'].includes(t.biome)||!mountainForestSlopeSafe(profile,x,z))continue;
    out.push({id:`${i}:${j}:sylvan-grove`,x,z,y:profile.heightAt(x,z),kind,scale,angle,radius:.34*scale,height:FOREST_PLANT_DIMENSIONS[kind].height*scale});
   }
- }return out;
+ }return out.filter(site=>regionalTransportVegetationClear(profile,site));
 }
+export {treeSites as surveyContinentalTreeSites};
 function createRegionalForest(root,{photoFoliage=true}={}){
  const group=new T.Group();group.name='Continental botanical forest LOD';root.add(group);
  const atlas=createForestAtlas(),barkMap=createForestBark(),prototypes=createForestPrototypes({richCanopy:photoFoliage});

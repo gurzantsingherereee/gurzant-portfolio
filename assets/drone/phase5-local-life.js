@@ -20,7 +20,7 @@ export const LOCAL_LIFE_BUDGETS=Object.freeze({
 const busy=k=>/\broad\b|bridge|flyover|highway|junction|rail|metro platform/i.test(k||''),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=i=>{const n=Math.sin(i*78.233+13.123)*43758.5453;return n-Math.floor(n)};
 const bounds=(p,b,pad=0)=>p.x>=b.minX+pad&&p.x<=b.maxX-pad&&p.z>=b.minZ+pad&&p.z<=b.maxZ-pad;
-const guideData=Object.freeze({id:'wildlife-guide',name:'Woodland observer',role:'Wildlife journal guide',topic:'Respectful wildlife observation',variant:'photographer',project:null,caption:'GAME FICTION · Original AIR woodland'});
+const guideData=Object.freeze({id:'wildlife-guide',name:'Woodland observer',role:'Wildlife journal guide',topic:'Respectful wildlife observation',variant:'ranger',project:null,caption:'GAME FICTION · Original AIR woodland'});
 export const WILDLIFE_GUIDE=guideData;
 const MISSION_COUNT=3;
 const validDeerId=id=>typeof id==='string'&&/^deer-[0-5]-[0-3]$/.test(id);
@@ -118,7 +118,7 @@ export function createPhase5LocalLife(scene,{terrain,roadSurface=null,authoredSu
  const stats={people:0,deer:0,birds:0,activeTotal:0,roaming:0,fleeing:0,reactingBirds:0,personRigs:0,deerRigs:0};
  function releaseHuman(a){const obj=a.model;if(!obj||obj.userData.character?.realMesh)return false;obj.userData.character?.mesh?.skeleton.dispose();obj.removeFromParent();humanModels.delete(a.id);a.model=null;return true;}
  function trimHumans(cap){const idle=people.filter(a=>!a.active&&a.model&&!a.model.userData.character?.realMesh);for(const a of idle)if(humanModels.size>cap+1)releaseHuman(a);}
- function loadPerson(a){let o=humanModels.get(a.id);if(!o){o=personFactory(a.variant,a.clothing||null);humanModels.set(a.id,o);o.name='Phase 4 '+a.id;o.visible=false;root.add(o);o.userData.character.floorClearance=.025;}return o;}
+ function loadPerson(a){let o=humanModels.get(a.id);if(!o){o=personFactory(a.variant,a.clothing||null,a.id);humanModels.set(a.id,o);o.name='Phase 4 '+a.id;o.visible=false;root.add(o);o.userData.character.floorClearance=.025;o.userData.character.roleKey=a.roleKey;o.userData.character.appearanceKey=a.id;}return o;}
  const halt=a=>{a.speed=0;a.target=null;a.motion.duration=0;a.motion.nextPose=-Infinity;};
  function hide(a){if(!a.active)return;a.active=false;halt(a);if(a.kind==='deer'&&a.model){a.model.root.visible=false;deerPool[a.variant].push(a.model);a.model=null;}else if(a.model)a.model.visible=false;}
  function enable(a){if(a.active)return true;const f=a.kind==='bird'?null:probe.floor(a.x,a.z,a.y,a.kind==='deer',extra);if(a.kind!=='bird'&&!f)return false;

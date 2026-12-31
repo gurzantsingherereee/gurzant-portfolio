@@ -6,9 +6,9 @@ import {
  CONTINENT_BRIDGE_SITES as bridges, CONTINENT_PALETTE, CONTINENT_CENSUS,
  continentBoundsContains,continentGeography,continentWater,continentDestination
 } from '../assets/drone/continent-zoning.js';
-test('2,000 × 1,125km, capital origin, finite coordinates and census is net not sum',()=>{
- assert.ok(Math.abs(B.maxX-B.minX-2000000)<1e-6);
- assert.ok(Math.abs(B.maxZ-B.minZ-1125000)<1e-6);
+test('2,720 × 2,800km planning envelope, capital origin, finite coordinates and census is net not sum',()=>{
+ assert.ok(Math.abs(B.maxX-B.minX-2720000)<1e-6);
+ assert.ok(Math.abs(B.maxZ-B.minZ-2800000)<1e-6);
  assert.equal(sites.length,25);
  assert.equal(CONTINENT_CENSUS,44500000);
  assert.ok(sites.reduce((n,s)=>n+(s.population||0),0)>CONTINENT_CENSUS);

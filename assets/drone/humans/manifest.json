@@ -14,7 +14,9 @@
     "performer": "Female_Adult_08",
     "officer": "Business_Female_01",
     "gallery": "Female_Adult_14",
-    "ambient": "Male_Adult_08"
+    "ambient": "Male_Adult_08",
+    "doctor": "Medical_Male_03",
+    "ranger": "Wood_Male_01"
   },
   "files": [
     {
@@ -130,6 +132,39 @@
       "sha256": "6ac3e7d2f1e560412404750496a4137a923d8e309d4b353d95ea39b781f3aed3",
       "bytes": 453796,
       "gitSha": "593e4067867e056f82a9122dcc9f6af70c001b2f"
+    },
+    {
+      "id": "Medical_Female_02",
+      "file": "Medical_Female_02.glb",
+      "sourceFile": "Medical_Female_02.low.glb",
+      "sourceSHA256": "2e507afa6ccb9a3dc098aa9a9532fb70ae0e05539a28bc8930e0c8b9169ab633",
+      "sha256": "2e507afa6ccb9a3dc098aa9a9532fb70ae0e05539a28bc8930e0c8b9169ab633",
+      "bytes": 506848,
+      "triangles": 5754,
+      "bones": 80,
+      "gender": "female"
+    },
+    {
+      "id": "Medical_Male_03",
+      "file": "Medical_Male_03.glb",
+      "sourceFile": "Medical_Male_03.low.glb",
+      "sourceSHA256": "7b6d0a56984743fbb5d5a625ee60fc708e476bc3a967d44d470f9817814ae7a6",
+      "sha256": "7b6d0a56984743fbb5d5a625ee60fc708e476bc3a967d44d470f9817814ae7a6",
+      "bytes": 420368,
+      "triangles": 5091,
+      "bones": 80,
+      "gender": "male"
+    },
+    {
+      "id": "Wood_Male_01",
+      "file": "Wood_Male_01.glb",
+      "sourceFile": "Wood_Male_01.low.glb",
+      "sourceSHA256": "cd1bc9696844c3ef93c41bd494dc441f3846438df3584ce2f7a9d166e00693e9",
+      "sha256": "cd1bc9696844c3ef93c41bd494dc441f3846438df3584ce2f7a9d166e00693e9",
+      "bytes": 430432,
+      "triangles": 4160,
+      "bones": 80,
+      "gender": "male"
     }
   ]
 }
