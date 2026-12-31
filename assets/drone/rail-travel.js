@@ -18,14 +18,20 @@ export function retryRegionalArrival(ride,clock){
 }
 export function regionalDisembarkPoint(ride,journey,{floorAt,clear=()=>true}={}){
  if(journey?.stage!=='arrived'||!journey.train?.dwell||journey.train.station!==ride.to.index||journey.train.door<.2||typeof floorAt!=='function')return null;
- const s=ride.to,p=s.arrival;
+ const s=ride.to;let p=s.arrival;
  if(!finite(p))return null;
+ // A longer Cedar consist stops inward of the retained station centre.
+ // Its real middle-car doorway faces the island. Exit on that surveyed
+ // platform centreline, not the former short-train nose position.
+ const t=journey.train,coach=t.coaches?.[1],side=t.lane===0?-1:1;
+ if(coach&&[coach.x,coach.z,coach.dx,coach.dz,coach.trackOffset].every(Number.isFinite))p={...p,x:coach.x-coach.dz*side*coach.trackOffset,z:coach.z+coach.dx*side*coach.trackOffset};
  // Actual island platform centerline. Alternate exits are limited to a
  // narrow band on this same deck (never track, roof, street, or nearby stop).
  const dx=Number.isFinite(s.dx)?s.dx:1,dz=Number.isFinite(s.dz)?s.dz:0;
  for(const along of [0,.7,-.7,1.4,-1.4,2.1,-2.1])for(const side of [0,.45,-.45,.8,-.8]){
   const x=p.x+dx*along+dz*side,z=p.z+dz*along-dx*side,floor=floorAt(x,z,{priorY:p.y});
   if(floor?.kind!=='regional rail platform'||!Number.isFinite(floor.y)||Math.abs(floor.y+.025-p.y)>.08)continue;
+  if(coach&&Math.abs((x-s.arrival.x)*dx+(z-s.arrival.z)*dz)>6.8)continue;
   const q={...p,x,z,y:floor.y+.025};
   if(clear(q))return q;
  }

@@ -10,6 +10,7 @@ const smooth=t=>t*t*(3-2*t),HALF_LENGTH=5.05,HALF_WIDTH=1.17,HEIGHT=2.66;
 const DWELL=7,PERIOD=600,HEADWAY=300,NAME='AIR Cedar – East Country direct through service';
 const A=792,B=820,Z=-1280,RAIL_Y=20.65;
 const hasId=(l,id)=>l?.stations?.some(s=>s.id===id);
+const COACH_SPACING=10.65,COACH_OFFSETS=[-COACH_SPACING,0,COACH_SPACING];
 const near=(a,b,eps=.005)=>Math.abs(a-b)<eps;
 const hit=(b,x,z,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
 const overlap=(a,b)=>a.minX<b.maxX-1e-5&&a.maxX>b.minX+1e-5&&a.minY<b.maxY-1e-5&&a.maxY>b.minY+1e-5&&a.minZ<b.maxZ-1e-5&&a.maxZ>b.minZ+1e-5;
@@ -112,13 +113,96 @@ export function planCedarThroughRail(network,{profile,roadSample,solidBounds=[],
 }
 function sampleRows(rows,d){let lo=0,hi=rows.length-1;while(lo+1<hi){const m=(lo+hi)>>1;if(rows[m].d<=d)lo=m;else hi=m}const a=rows[lo],b=rows[hi],t=clamp((d-a.d)/(b.d-a.d||1),0,1),dx=mix(a.dx,b.dx,t),dz=mix(a.dz,b.dz,t),l=Math.hypot(dx,dz)||1;
  return{x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),y:mix(a.y,b.y,t),dx:dx/l,dz:dz/l,grade:(b.y-a.y)/(b.d-a.d||1),lane:mix(a.lane,b.lane,t),laneSlope:mix(a.laneSlope,b.laneSlope,t),d}}
-export function cedarThroughTrainState(plan,t,lane){
- const clock=mod(t+lane*plan.headway,plan.period),e=plan.events.find(e=>clock<e.arrive),a=e?.a??0,direction=e?.direction??1,dwell=!!e&&clock<e.depart,door=dwell?clamp(Math.min(clock-e.start,e.depart-clock)/.6,0,1):0;
- let d=plan.stations[a].d,velocity=0;
- if(e&&!dwell&&e.b!==undefined){const dt=e.arrive-e.depart,k=clamp((clock-e.depart)/dt,0,1),dist=plan.stations[e.b].d-d;d+=dist*smooth(k);velocity=Math.abs(6*k*(1-k)*dist/dt)}
+// Each coach follows the actual track curve, never the centre coach's
+// straight tangent. All distances are on the same immutable physical route.
+function coachPoseAt(plan,d,lane){
  const p=sampleRows(plan.allRows,d),sign=lane===0?1:-1,x=p.x-p.dz*sign*p.lane,z=p.z+p.dx*sign*p.lane;
  const vx=p.dx-p.dz*sign*p.laneSlope,vz=p.dz+p.dx*sign*p.laneSlope,l=Math.hypot(vx,vz)||1,dx=vx/l,dz=vz/l;
- return{...p,x,z,dx,dz,bodyLength:10,dwell,door,station:dwell?a:null,direction,lane,tangent:[dx*direction,p.grade*direction,dz*direction],yaw:Math.atan2(-dz,dx),velocity,clock:t,trainId:'cedar-through-'+lane};
+ return{...p,x,z,dx,dz,yaw:Math.atan2(-dz,dx)};
+}
+// A rigid railway coach bridges the curve on its two actual bogie
+// centres (+/-3.15m), not a pitch kink at an arbitrary centre sample.
+// Use the physical bogie chord for precise body yaw/grade/height.
+function longCoachPoseAt(plan,d,lane){
+ const p=coachPoseAt(plan,d,lane),a=coachPoseAt(plan,d-3.15,lane),b=coachPoseAt(plan,d+3.15,lane),l=Math.hypot(b.x-a.x,b.z-a.z)||1,dx=(b.x-a.x)/l,dz=(b.z-a.z)/l;
+ return{...p,x:(a.x+b.x)/2,y:(a.y+b.y)/2,z:(a.z+b.z)/2,dx,dz,grade:(b.y-a.y)/l,yaw:Math.atan2(-dz,dx)};
+}
+function stopDistance(plan,index){return plan.longConsist?.stopDistances?.[index]??plan.stations[index].d}
+// Exact horizontal rectangle-vs-axis-aligned obstacle SAT. Unlike a whole
+// rotated train AABB this does not falsely block the narrow curved island.
+function bodyOverlap(p,b,lo=-HALF_LENGTH,hi=HALF_LENGTH){
+ const h=(hi-lo)/2,a=(lo+hi)/2,x=p.x+p.dx*a,z=p.z+p.dz*a,y=p.y+p.grade*a,dy=Math.abs(p.grade)*h;
+ if(y+.42-dy>=b.maxY-.00001||y+HEIGHT+dy<=b.minY+.00001)return false;
+ const w=HALF_WIDTH,cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2,bx=(b.maxX-b.minX)/2,bz=(b.maxZ-b.minZ)/2,X=x-cx,Z=z-cz;
+ if(Math.abs(X)>bx+h*Math.abs(p.dx)+w*Math.abs(p.dz)||Math.abs(Z)>bz+h*Math.abs(p.dz)+w*Math.abs(p.dx))return false;
+ return Math.abs(X*p.dx+Z*p.dz)<h+bx*Math.abs(p.dx)+bz*Math.abs(p.dz)-.00001&&Math.abs(-X*p.dz+Z*p.dx)<w+bx*Math.abs(p.dz)+bz*Math.abs(p.dx)-.00001;
+}
+function surveyLongConsist(plan,geometry,opts={}){
+ // Keep the previous station/access coordinates. Only stop centre distances
+ // move inward to leave true clearance from the two retained terminal buffers.
+ const stopDistances=plan.stations.map((s,i)=>i===0?Math.max(s.d,17.25):i===3?Math.min(s.d,plan.length-18.3):s.d);
+ const first=stopDistances[0]-COACH_SPACING,last=stopDistances.at(-1)+COACH_SPACING,minimumEndGap=Math.min(first-HALF_LENGTH,plan.length-last-HALF_LENGTH);
+ const fail=(reason,data={})=>{opts.debug?.push({reason:'long consist '+reason,...data});return null};
+ if(minimumEndGap<1.1)return fail('retained buffer clearance',{minimumEndGap});
+ const retiring=new Set([...plan.west.approachObstacles(1),...plan.east.approachObstacles(0)]),cells=new Map(),cell=20,index=b=>{if(!b||!Number.isFinite(b.minX)||!Number.isFinite(b.maxX)||!Number.isFinite(b.minZ)||!Number.isFinite(b.maxZ)||b.maxX-b.minX>3000||b.maxZ-b.minZ>3000)return;for(let x=Math.floor(b.minX/cell);x<=Math.floor(b.maxX/cell);x++)for(let z=Math.floor(b.minZ/cell);z<=Math.floor(b.maxZ/cell);z++){const q=x+','+z,a=cells.get(q)||[];if(!cells.has(q))cells.set(q,a);a.push(b)}};
+ for(const b of [...(opts.solidBounds||[]),...geometry.solids])index(b);
+ function nearby(p){const out=new Set([...plan.west.nearObstacles(p.x,p.z,8),...plan.east.nearObstacles(p.x,p.z,8)]);for(let x=Math.floor((p.x-8)/cell);x<=Math.floor((p.x+8)/cell);x++)for(let z=Math.floor((p.z-8)/cell);z<=Math.floor((p.z+8)/cell);z++)for(const b of cells.get(x+','+z)||[])out.add(b);return [...out].filter(b=>!retiring.has(b)&&!buffer(b)&&!legacyTrain(b));}
+ // The old curved guideway collider intentionally spans several rows
+ // with an AABB, including taller uphill corners that aren't actual mesh.
+ // Survey the exact authored strip heights in its place; no other solid
+ // is excluded. Linear centre sections have the actual strip top at y<=0.
+ const ownBed=b=>['Mountain rail bed','Actual two-track elevated bed','Cedar rail connector deck'].includes(b.kind);
+ function bedAt(x,z,d){
+  const rows=plan.allRows;let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid].d<=d)lo=mid;else hi=mid}
+  let best=null,bd=Infinity;
+  for(let i=Math.max(0,lo-12);i<Math.min(rows.length-1,hi+12);i++){const a=rows[i],b=rows[i+1],vx=b.x-a.x,vz=b.z-a.z,l=vx*vx+vz*vz;if(!l)continue;const t=clamp(((x-a.x)*vx+(z-a.z)*vz)/l,0,1),q=Math.hypot(x-a.x-vx*t,z-a.z-vz*t);if(q<bd){bd=q;best={y:mix(a.y,b.y,t),distance:q}}}
+  return best;
+ }
+ let swept=0,obstacleTests=0,groundProbes=0,platformChecks=0,bedProbes=0,minBedGap=Infinity,minCouplingGap=Infinity,minRoof=Infinity;
+ for(let d=first;d<=last+.001;d=Math.min(last,d+.8)){for(let lane=0;lane<2;lane++){
+  const p=longCoachPoseAt(plan,d,lane),obstacles=nearby(p);
+  // A conservative piecewise body envelope across the grade, checked
+  // against actual static railway and every neighbouring indexed solid.
+  for(let i=0;i<10;i++){const lo=-HALF_LENGTH+i*HALF_LENGTH*.2,hi=lo+HALF_LENGTH*.2;
+   for(const b of obstacles){obstacleTests++;if(!ownBed(b)&&bodyOverlap(p,b,lo,hi))return fail('body obstacle',{d,lane,p,b,lo,hi});}
+  }
+  for(let u=-HALF_LENGTH;u<=HALF_LENGTH+.01;u+=HALF_LENGTH/5)for(const v of [-HALF_WIDTH,0,HALF_WIDTH]){
+   const x=p.x+p.dx*u-p.dz*v,z=p.z+p.dz*u+p.dx*v,b=bedAt(x,z,d+u),gap=p.y+p.grade*u+.38-(b?.y??Infinity);bedProbes++;minBedGap=Math.min(minBedGap,gap);
+   if(b?.distance>5.5||gap<.12)return fail('physical guideway bed/underbody',{d,lane,x,z,b,gap});
+  }
+  for(const u of [-HALF_LENGTH,0,HALF_LENGTH])for(const v of [-HALF_WIDTH,0,HALF_WIDTH]){
+   const x=p.x+p.dx*u-p.dz*v,z=p.z+p.dz*u+p.dx*v,y=p.y+p.grade*u,h=opts.profile.heightAt(x,z);groundProbes++;
+   if(!Number.isFinite(h)||h>y+.14)return fail('ground intersects body',{d,lane,x,z,y,h});
+   const over=geometry.floorAt(x,z);if(over){const gap=over.y-.25-(y+HEIGHT);if(gap>0)minRoof=Math.min(minRoof,gap);if(gap<.5&&over.y>y+.2)return fail('overbridge roof',{d,lane,x,z,y,over,gap});}
+  }
+  swept++;
+ }if(d===last)break;}
+ for(let d=stopDistances[0];d<=stopDistances.at(-1)+.001;d=Math.min(stopDistances.at(-1),d+1)){
+  for(let lane=0;lane<2;lane++){const ps=COACH_OFFSETS.map(o=>longCoachPoseAt(plan,d+o,lane));
+   for(let i=1;i<ps.length;i++){const a=ps[i-1],b=ps[i],ux=a.dx+b.dx,uz=a.dz+b.dz,l=Math.hypot(ux,uz),x=ux/l,z=uz/l;
+    const projection=p=>HALF_LENGTH*Math.abs(x*p.dx+z*p.dz)+HALF_WIDTH*Math.abs(-x*p.dz+z*p.dx);
+    const gap=(b.x-a.x)*x+(b.z-a.z)*z-projection(a)-projection(b);minCouplingGap=Math.min(minCouplingGap,gap);
+    if(gap<.08)return fail('adjacent coach envelopes meet',{d,lane,gap});
+   }
+  }if(d===stopDistances.at(-1))break;
+ }
+ // Open doors only for trains whose three doorways stand beside real
+ // island platform, on both lanes. A coach centre never changes stations.
+ for(let i=0;i<4;i++)for(let lane=0;lane<2;lane++)for(const off of COACH_OFFSETS){
+  const p=longCoachPoseAt(plan,stopDistances[i]+off,lane),sign=lane===0?-1:1,side=p.lane-1.2;
+  for(const along of [-.45,0,.45]){const x=p.x+p.dx*along-p.dz*sign*side,z=p.z+p.dz*along+p.dx*sign*side,y=p.y+.91;const f=plan.west.walkSurface(x,z,{priorY:y+.025})||plan.east.walkSurface(x,z,{priorY:y+.025});
+   platformChecks++;if(f?.kind!=='regional rail platform'||Math.abs(f.y-y)>.12)return fail('door is not beside island',{i,lane,off,p,x,z,y,f});
+  }
+ }
+ return{stopDistances,coachCount:3,consistLength:2*COACH_SPACING+2*HALF_LENGTH,minimumEndGap,minCouplingGap,minRoof,swept,obstacleTests,groundProbes,platformChecks,bedProbes,minBedGap};
+}
+export function cedarThroughTrainState(plan,t,lane){
+ const clock=mod(t+lane*plan.headway,plan.period),e=plan.events.find(e=>clock<e.arrive),a=e?.a??0,direction=e?.direction??1,dwell=!!e&&clock<e.depart,door=dwell?clamp(Math.min(clock-e.start,e.depart-clock)/.6,0,1):0;
+ let d=stopDistance(plan,a),velocity=0;
+ if(e&&!dwell&&e.b!==undefined){const dt=e.arrive-e.depart,k=clamp((clock-e.depart)/dt,0,1),dist=stopDistance(plan,e.b)-d;d+=dist*smooth(k);velocity=Math.abs(6*k*(1-k)*dist/dt)}
+ const p=(plan.longConsist?longCoachPoseAt:coachPoseAt)(plan,d,lane),{dx,dz}=p,meta={bodyLength:10,dwell,door,station:dwell?a:null,direction,lane,trackOffset:p.lane,velocity,clock:t,trainId:'cedar-through-'+lane};
+ const coaches=plan.longConsist?COACH_OFFSETS.map((o,coach)=>{const c=longCoachPoseAt(plan,d+o,lane);return{...c,...meta,coach,tangent:[c.dx*direction,c.grade*direction,c.dz*direction]}}):null;
+ return{...p,...meta,tangent:[dx*direction,p.grade*direction,dz*direction],...(coaches?{coaches,consistLength:plan.longConsist.consistLength}:{})};
 }
 export function planCedarThroughJourney(plan,spot,destination,t){
  const a=plan.stations.find(s=>s.id===spot?.station?.id),b=plan.stations.find(s=>s.id===destination);
@@ -133,7 +217,7 @@ export function planCedarThroughJourney(plan,spot,destination,t){
  return best;
 }
 export function cedarThroughJourneyPose(plan,ride,t){
- if(!ride||ride.serviceId!==plan.serviceId)return null;const train=cedarThroughTrainState(plan,t,ride.lane),stage=regionalJourneyStage(ride,train,t),sign=train.direction,position=[train.x+train.dx*sign*5.15,train.y+1.85+train.grade*sign*5,train.z+train.dz*sign*5.15],target=[position[0]+train.dx*sign*18,position[1]+train.grade*sign*12,position[2]+train.dz*sign*18];
+ if(!ride||ride.serviceId!==plan.serviceId)return null;const train=cedarThroughTrainState(plan,t,ride.lane),stage=regionalJourneyStage(ride,train,t),sign=train.direction,head=train.coaches?.[sign<0?0:2]||train,position=[head.x+head.dx*sign*5.15,head.y+1.85+head.grade*sign*5,head.z+head.dz*sign*5.15],target=[position[0]+head.dx*sign*18,position[1]+head.grade*sign*12,position[2]+head.dz*sign*18];
  return{stage,train,position,target,fov:60,station:stage==='arrived'?ride.to.name:train.dwell?plan.stations[train.station]?.name:null,underground:false,arrival:stage==='arrived'?ride.to.arrival:null};
 }
 function createConnectorGeometry(parent,plan){
@@ -193,12 +277,16 @@ export function activateCedarThroughRail(network,opts){
  const plan=planCedarThroughRail(network,opts);if(!plan)return network;
  const geometry=createConnectorGeometry(network.root,plan);
  if(!geometry.verified){opts?.debug?.push({reason:'geometry verification',probes:geometry.probes,maxError:geometry.maxError,walkError:geometry.walkError,walkProbes:geometry.walkProbes});geometry.dispose();return network}
+ // This is additive and fail-closed: retain the verified short service
+ // unless the entire surveyed longer body + all station door checks pass.
+ if(plan.east.setExternalConsist&&opts.longConsist!==false)plan.longConsist=surveyLongConsist(plan,geometry,opts);
  const stationById=new Map(plan.stations.map(s=>[s.id,s]));
  const west=plan.west,east=plan.east,bufferMeshes=[],oldTrains=[];
  for(const l of [west,east])l.root.traverse(o=>{if(o.name==='Terminal buffer stop'&&(l===west?Math.abs(o.position.x-A)<.5:Math.abs(o.position.x-B)<.5))bufferMeshes.push(o);if(l===west&&/^Actual regional passenger carriage [01]$/.test(o.name))oldTrains.push(o)});
  // Check actual timetable and gates before disabling the old end buffers.
  const proof=planCedarThroughJourney(plan,{station:plan.stations[0]},plan.stations[3].id,0),rev=planCedarThroughJourney(plan,{station:plan.stations[3]},plan.stations[0].id,0);
  if(bufferMeshes.length!==4||oldTrains.length!==2||!proof||!rev||cedarThroughJourneyPose(plan,proof,proof.arriveAt).stage!=='arrived'||cedarThroughJourneyPose(plan,rev,rev.arriveAt).stage!=='arrived'){geometry.dispose();return network}
+ if(plan.longConsist&&!east.setExternalConsist(true)){opts?.debug?.push({reason:'actual coupled render groups unavailable, retain short service'});plan.longConsist=null;}
  // Preserve exact old objects for cleanup/rollback; remove their physical
  // collider contributions only for these two joined ends and legacy trains.
  west.setApproachDisabled(1,true);east.setApproachDisabled(0,true);bufferMeshes.forEach(o=>{o.visible=false});oldTrains.forEach(o=>{o.visible=false});
@@ -218,10 +306,10 @@ export function activateCedarThroughRail(network,opts){
  network.update=(t,state)=>{clock=Number.isFinite(t)?t:clock;return base.update(t,state)};
  network.reserve=(x,z,r=0)=>base.reserve(x,z,r)||x>=A-r-7.4&&x<=B+r+7.4&&Math.abs(z-Z)<7.4+r||x>=776-r&&x<=831+r&&z>=Z-1.8-r&&z<=-1243+r&&plan.overpass.paths.some(path=>path.some(p=>Math.hypot(x-p.x,z-p.z)<=1.8+r));
  network.nearObstacles=(x,z,r=8)=>{const out=[...base.near(x,z,r),...(x>=776-r&&x<=831+r&&z>=Z-7-r&&z<=-1243+r?geometry.solids.filter(b=>hit(b,x,z,r)):[])];
-  for(let lane=0;lane<2;lane++){const p=cedarThroughTrainState(plan,clock,lane);if(Math.hypot(x-p.x,z-p.z)>r+12)continue;for(let i=0;i<10;i++){const along=(i+.5-5)*1.01,w=Math.abs(p.dx)*1.01+Math.abs(p.dz)*2.42,d=Math.abs(p.dz)*1.01+Math.abs(p.dx)*2.42,b=box(p.x+p.dx*along,p.y+p.grade*along+HEIGHT/2,p.z+p.dz*along,w,HEIGHT+Math.abs(p.grade)*1.01,d,'Cedar through passenger train');if(hit(b,x,z,r))out.push(b)}}
+  for(let lane=0;lane<2;lane++){const t=cedarThroughTrainState(plan,clock,lane);if(Math.hypot(x-t.x,z-t.z)>r+24)continue;for(const p of t.coaches||[t]){if(Math.hypot(x-p.x,z-p.z)>r+12)continue;for(let i=0;i<10;i++){const along=(i+.5-5)*1.01,w=Math.abs(p.dx)*1.01+Math.abs(p.dz)*2.42,d=Math.abs(p.dz)*1.01+Math.abs(p.dx)*2.42,b=box(p.x+p.dx*along,p.y+p.grade*along+HEIGHT/2,p.z+p.dz*along,w,HEIGHT+Math.abs(p.grade)*1.01,d,'Cedar through passenger train');if(hit(b,x,z,r))out.push(b)}}if(t.coaches)for(let i=1;i<t.coaches.length;i++){const a=t.coaches[i-1],b=t.coaches[i],ax=a.x+a.dx*5,az=a.z+a.dz*5,ay=a.y+.75+a.grade*5,bx=b.x-b.dx*5,bz=b.z-b.dz*5,by=b.y+.75-b.grade*5,link={minX:Math.min(ax,bx)-.1,maxX:Math.max(ax,bx)+.1,minZ:Math.min(az,bz)-.1,maxZ:Math.max(az,bz)+.1,minY:Math.min(ay,by)-.08,maxY:Math.max(ay,by)+.08,kind:'Cedar carriage coupler'};if(hit(link,x,z,r))out.push(link)}}
   return out};
- network.dispose=()=>{if(closed)return;closed=true;east.setExternalTrainSampler(null);west.setApproachDisabled(1,false);east.setApproachDisabled(0,false);west.nearObstacles=westNear;east.nearObstacles=eastNear;geometry.dispose();base.dispose()};
- network.cedarThrough={plan,geometry,stats:{length:plan.length,stations:4,trainCount:2,connectorMetres:B-A,probes:geometry.probes,maxRailError:geometry.maxError,walkError:geometry.walkError,walkProbes:geometry.walkProbes,headway:HEADWAY,departuresPerDayPerDirection:4,openLine:true}};
+ network.dispose=()=>{if(closed)return;closed=true;east.setExternalTrainSampler(null);east.setExternalConsist?.(false);west.setApproachDisabled(1,false);east.setApproachDisabled(0,false);west.nearObstacles=westNear;east.nearObstacles=eastNear;geometry.dispose();base.dispose()};
+ network.cedarThrough={plan,geometry,stats:{length:plan.length,stations:4,trainCount:2,connectorMetres:B-A,probes:geometry.probes,maxRailError:geometry.maxError,walkError:geometry.walkError,walkProbes:geometry.walkProbes,headway:HEADWAY,departuresPerDayPerDirection:4,openLine:true,coachCount:plan.longConsist?.coachCount??1,...(plan.longConsist?{longConsist:plan.longConsist}:{})}};
  if(network.stats){network.stats.length+=B-A;network.stats.trainCount-=2;network.stats.cedarThroughStations=4;}
  network.update(0);
  return network;

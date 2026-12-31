@@ -30,10 +30,12 @@ export function scenicMetroPose({track,train,view='forward',lookAngle}={}){
 }
 export function scenicRailPose({train,bodyLength=15,eyeHeight=1.77,view='forward',lookAngle}={}){
  if(!train||![train.x,train.y,train.z,bodyLength,eyeHeight].every(Number.isFinite)||bodyLength<=0||eyeHeight<=0)return null;
- const tangent=train.tangent,dx=Array.isArray(tangent)?tangent[0]:-Math.sin(train.yaw),dz=Array.isArray(tangent)?tangent[2]:-Math.cos(train.yaw),l=Math.hypot(dx,dz);
+ // The panoramic camera belongs on the genuine leading cab of this
+ // coupled train. The cabin camera separately remains in the middle coach.
+ const head=train.coaches?.[train.direction<0?0:2]||train,tangent=head.tangent,dx=Array.isArray(tangent)?tangent[0]:-Math.sin(head.yaw),dz=Array.isArray(tangent)?tangent[2]:-Math.cos(head.yaw),l=Math.hypot(dx,dz);
  if(!Number.isFinite(l)||l<1e-6)return null;
  const f=[dx/l,dz/l];
- return poseAtFront({head:train,forward:f,look:f,bodyLength,eyeHeight,view,lookAngle,station:train.open||train.stationary});
+ return poseAtFront({head,forward:f,look:f,bodyLength,eyeHeight,view,lookAngle,station:train.open||train.stationary});
 }
 // The actual symmetric mountain carriage basis is track-tangent based, not
 // reversed by travel direction. Position the seated camera in an unoccupied
