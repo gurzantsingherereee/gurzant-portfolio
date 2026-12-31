@@ -4,7 +4,7 @@ import {Window} from 'happy-dom';
 import {createContinentMap,createMapViewport,continentMapProjection,formatMapDistance,inCityMapBounds,physicalWaterPath,physicalRailRuns,physicalTerrainWetMap} from '../assets/drone/continent-map.js';
 const bounds={minX:-1332307.692,maxX:667692.308,minZ:-576923.077,maxZ:548076.923},cityBounds={minX:-265,maxX:310,minZ:-575,maxZ:262};
 function fixture(extra={}){
- const window=new Window(),d=window.document,plot=d.createElement('div'),city=d.createElementNS('http://www.w3.org/2000/svg','svg'),marker=d.createElement('span'),pad=d.createElement('button');pad.className='flight-map-pad';pad.dataset.pad='food';pad.style.display='grid';plot.append(city,marker,pad);d.body.append(plot);
+ const window=new Window(),d=window.document,plot=d.createElement('div'),city=d.createElementNS('http://www.w3.org/2000/svg','svg'),marker=d.createElement('span'),pad=d.createElement('button');pad.className='flight-map-pad';pad.dataset.pad='food';pad.style.display='grid';plot.append(city,marker,pad);const panel=d.createElement('div');panel.className='flight-map';panel.innerHTML='<div class="flight-map-head"><span>Country map</span></div><button data-map-cmd="fit">Country</button><button data-map-cmd="locate">Locate</button>';panel.append(plot);d.body.append(panel);
  const rail=d.createElementNS('http://www.w3.org/2000/svg','polyline');rail.setAttribute('data-map-city-rail','');rail.setAttribute('points','0,0 30,50 0,0');city.append(rail);const station=d.createElementNS('http://www.w3.org/2000/svg','circle');station.setAttribute('data-map-city-station','metro-one');station.setAttribute('cx','30');station.setAttribute('cy','50');city.append(station);
  const m=createContinentMap({plot,cityMap:city,marker,bounds,coast:[[bounds.minX,bounds.minZ],[bounds.maxX,bounds.minZ],[bounds.maxX,bounds.maxZ]],rivers:[[[0,0],[4000,5000]]],destinations:[{x:0,z:0,id:'capital',name:'Capital',state:'existing-capital'},{x:50000,z:50000,id:'planned',name:'Planned destination',state:'planned-geography'}],cityBounds,districtPads:[{id:'food',x:30,z:50}],...extra});return{window,d,plot,city,marker,pad,m};
 }
@@ -13,7 +13,7 @@ test('same persistent SVG from player follow to country, continuous zoom, pan an
  const{m,plot,pad,city,marker}=fixture();const svg=m.svg;let hits=0;pad.addEventListener('click',()=>hits++);
  m.update({x:0,z:0,yaw:Math.PI/2});assert.equal(m.svg,svg);assert.equal(city.style.display,'none');assert.equal(marker.style.display,'none');assert.equal(pad.style.display,'grid');assert.match(svg.querySelector('[data-regional-player]').getAttribute('transform'),/rotate\(-90.00\)/);pad.click();assert.equal(hits,1);
  m.update({x:0,z:0,yaw:0},null,true);assert.equal(m.viewport.span,m.maxSpan);assert.equal(pad.style.display,'none');const before=m.viewport.span;m.zoom(2);assert.equal(m.viewport.span,before/2);m.locate();assert.equal(m.viewport.span,1300);assert.equal(pad.style.display,'grid');const projected=m.viewport;assert.ok(Math.abs(parseFloat(pad.style.left)-(100+(30-projected.x)*projected.scale)/2)<1e-10);
- m.pan(20,-15);const panned=m.viewport;assert.notEqual(panned.x,projected.x);m.update({x:200,z:200,yaw:0},null,false);assert.equal(m.viewport.span,440);m.update({x:200,z:200,yaw:0},null,true);assert.deepEqual(m.viewport,panned);assert.equal(plot.querySelectorAll('[data-continent-map]').length,1);
+ m.pan(20,-15);const panned=m.viewport;assert.notEqual(panned.x,projected.x);m.update({x:200,z:200,yaw:0},null,true);assert.deepEqual(m.viewport,panned,'manual pan/zoom persists while menu remains open');m.update({x:200,z:200,yaw:0},null,false);assert.equal(m.viewport.span,440);assert.equal(svg.dataset.mapView,'follow');m.update({x:200,z:200,yaw:0},null,true);assert.equal(m.viewport.span,m.maxSpan);assert.equal(svg.dataset.mapView,'full-country');assert.equal(plot.querySelectorAll('[data-continent-map]').length,1);
  m.fit();assert.equal(m.viewport.span,m.maxSpan);m.dispose();assert.equal(city.style.display,'');assert.equal(marker.style.display,'');assert.equal(pad.style.display,'grid');assert.equal(plot.contains(svg),false);
 });
 test('anchor zoom mathematical invertibility and pan bounded over country',()=>{const v=createMapViewport(bounds);v.set(-25000,35000,200000);const before=v.unproject(122,83);v.zoom(2,122,83);const after=v.unproject(122,83);assert.ok(Math.hypot(before.x-after.x,before.z-after.z)<1e-8);v.pan(100000,100000);let s=v.snapshot();assert.ok(s.x>=bounds.minX&&s.z>=bounds.minZ);v.zoom(1e9);assert.equal(v.snapshot().span,v.minSpan);v.zoom(1e-9);assert.equal(v.snapshot().span,v.maxSpan);});
@@ -75,4 +75,17 @@ test('island coast and real runways use one map; airport surveys remain planned 
  assert(m.svg.querySelector('[data-map-built-airport]'));
  m.update({x:0,z:0,yaw:0},null,true);m.setFutureVisible(true);assert.equal(m.svg.querySelector('[data-map-airport-survey]').getAttribute('display'),'none');
  m.setSpan(20000);m.locate();m.setSpan(20000);assert.equal(m.svg.querySelector('[data-map-airport-survey]').getAttribute('display'),'inline');m.dispose();
+});
+
+test('remote Coastal terrain follow never recentres the full country or its Capital on menu reopen',()=>{
+ const canonical={minX:-2200000,maxX:520000,minZ:-2240000,maxZ:560000};
+ const {m,plot}=fixture({bounds:canonical}),actual=m.svg,remote={x:431110,z:287924,yaw:1};
+ m.update(remote,null,false);assert.equal(m.viewport.span,440);assert.equal(actual.dataset.mapView,'follow');const panel=plot.closest('.flight-map');assert.equal(panel.getAttribute('aria-label'),'Nearby navigation');assert.equal(panel.querySelector('[data-map-cmd=locate]').textContent,'You nearby');
+ assert.match(actual.querySelector('[data-regional-player]').getAttribute('transform'),/translate\(100.00 100.00\)/);
+ m.update(remote,null,true);assert.equal(actual.dataset.mapView,'full-country');assert.equal(m.viewport.span,m.maxSpan);assert.equal(panel.querySelector('.flight-map-head span').textContent,'Country overview');
+ const marker=actual.querySelector('[data-map-site="capital"]');assert.equal(Number(marker.getAttribute('cx')),151);assert.equal(Number(marker.getAttribute('cy')),151);
+ m.locate();assert.equal(actual.dataset.mapView,'nearby-detail');assert.equal(m.viewport.span,1300);assert.equal(panel.querySelector('.flight-map-head span').textContent,'Nearby detail');
+ m.update({...remote,x:431111},null,true);assert.equal(m.viewport.x,remote.x,'manual nearby view does not follow the player while open');
+ m.update(remote,null,false);m.update(remote,null,true);assert.equal(m.viewport.span,m.maxSpan);assert.equal(Number(marker.getAttribute('cx')),151);assert.equal(Number(marker.getAttribute('cy')),151);assert.equal(plot.querySelectorAll('[data-continent-map]').length,1);
+ m.dispose();
 });

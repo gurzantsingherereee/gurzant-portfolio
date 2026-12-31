@@ -1,4 +1,4 @@
-import {attrIfChanged,styleIfChanged} from './hud-dom.js';
+import {attrIfChanged,styleIfChanged,textIfChanged} from './hud-dom.js';
 // One HUD, shared world metres at capital, nearby, built-rail and country zooms.
 // The authored district controls remain available at capital zoom.
 // Geographic inputs use fictional world metres, not latitude/longitude.
@@ -121,6 +121,10 @@ const labelPriority=s=>s.id==='capital'?100:s.station?90:!s.planned?70:majorSite
 export function createContinentMap({plot,cityMap,marker,bounds,coast=[],islands=[],airportSurveys=[],rivers=[],lakes=[],destinations=[],biomeAt=null,cove=null,terrainSample=null,capitalTerrainSample=null,cityBounds,capital={x:0,z:0},districtPads=[],localRoads=[],localRails=[],localRailStations=[],localRunways=[],localWaterMeshes=[],localSites=[],localWalks=[],countryRoads=[],plannedRoads=[],plannedRails=[]}){
  if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
  const document=plot.ownerDocument,cityRail=cityRailData(cityMap),camera=createMapViewport(bounds),interactive=createMapViewport(bounds),padPositions=new Map(districtPads.map(p=>[p.id,p]));
+ const panel=plot.closest?.('.flight-map'),mapHeading=panel?.querySelector('.flight-map-head span'),countryButton=panel?.querySelector('[data-map-cmd="fit"]'),nearbyButton=panel?.querySelector('[data-map-cmd="locate"]');
+ if(countryButton){textIfChanged(countryButton,'Country');attrIfChanged(countryButton,'aria-label','Fit full country');}
+ if(nearbyButton){textIfChanged(nearbyButton,'You nearby');attrIfChanged(nearbyButton,'aria-label','Zoom to your current location');}
+
  const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
  const svg=make('svg',{viewBox:'0 0 200 200',role:'img','aria-label':'One continuous country map','data-continent-map':'',preserveAspectRatio:'xMidYMid meet'});
  Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',display:'block'});
@@ -181,6 +185,12 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],islands=
   const v=camera.snapshot(),key=[v.x.toFixed(2),v.z.toFixed(2),v.span.toFixed(2),menu,showFuture].join(':');const changed=key!==lastView;lastView=key;
   if(changed){attrIfChanged(world,'transform',`translate(100 100) scale(${v.scale}) translate(${-v.x} ${-v.z})`);attrIfChanged(futureLayer,'display',menu&&showFuture&&v.span>80000?'inline':'none');if(lastSpan!==v.span){lastSpan=v.span;for(const n of world.querySelectorAll('[data-map-stroke]'))attrIfChanged(n,'stroke-width',Number(n.dataset.mapStroke)/v.scale);for(const n of futureLayer.querySelectorAll('[data-map-planned-dash]'))attrIfChanged(n,'stroke-dasharray',n.dataset.mapPlannedDash.split(' ').map(x=>Number(x)/v.scale).join(' '));for(const n of world.querySelectorAll('[data-metro-dash="true"]'))attrIfChanged(n,'stroke-dasharray',2/v.scale+' '+1.4/v.scale);for(const n of atlas.querySelectorAll('[data-map-river-width]'))attrIfChanged(n,'stroke-width',Math.max(Number(n.dataset.mapRiverWidth),.8/v.scale));const biomes=atlas.querySelector('[data-atlas-biomes]');if(biomes)attrIfChanged(biomes,'display',biomes.hasAttribute('data-atlas-relief')||v.span>200000?'inline':'none');const regionalRelief=atlas.querySelector('[data-atlas-regional-relief]');if(regionalRelief)attrIfChanged(regionalRelief,'display',v.span<260000?'inline':'none');if(actualCapital.samples)attrIfChanged(physicalCapital,'display',v.span<16000?'inline':'none');}const cityVisible=v.span<18000&&Math.abs(v.x)<v.span/2+1200&&Math.abs(v.z)<v.span/2+1200;attrIfChanged(localCity,'display',cityVisible?'inline':'none');attrIfChanged(waterLayer,'display',cityVisible?'inline':'none');attrIfChanged(walkLayer,'display',v.span<12000?'inline':'none');
    mapMode=v.span<2500?'neighbourhood':v.span<150000?'region':'country';svg.dataset.mapScale=mapMode;svg.dataset.mapSpan=String(v.span);
+   // A local navigation crop must never masquerade as the country overview.
+   const viewMode=!menu?'follow':Math.abs(v.span-camera.maxSpan)<.01?'full-country':v.span<2500?'nearby-detail':'regional-detail',title=viewMode==='follow'?'Nearby navigation':viewMode==='full-country'?'Country overview':viewMode==='nearby-detail'?'Nearby detail':'Regional detail';
+   attrIfChanged(svg,'data-map-view',viewMode);attrIfChanged(svg,'aria-label',title);
+   if(panel){attrIfChanged(panel,'data-map-view',viewMode);attrIfChanged(panel,'aria-label',title);}
+   if(mapHeading)textIfChanged(mapHeading,title);
+
    const u=niceMapScale(45/v.scale),width=u*v.scale;attrIfChanged(scaleBar,'d',`M${31-width/2} 177v4h${width}v-4`);scaleLabel.textContent=formatMapDistance(u);
    const candidates=[],cluster=[];for(const {s,i} of siteOrder){const p=camera.project(s),active=insideView(p,3)&&(s.airportSurvey?menu&&showFuture&&v.span<340000:s.planned?v.span>80000:v.span<180000||s.id==='capital'||s===islandSite)&&(!(v.span>180000)||!cluster.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<4));const n=siteNodes[i];attrIfChanged(n,'display',active?'inline':'none');if(active){cluster.push(p);attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu)candidates.push({name:s.name,id:s.id,regionType:s.regionType,p,planned:s.planned});}}
    for(let i=0;i<railStations.length;i++){const s=railStations[i],p=camera.project(s),n=stationNodes[i];const visible=insideView(p,1);attrIfChanged(n,'display',visible&&v.span<180000?'inline':'none');if(visible){attrIfChanged(n,'cx',p.x);attrIfChanged(n,'cy',p.y);if(menu&&v.span<35000&&insideView(p,4))candidates.unshift({name:s.name,id:s.id,station:true,p});}}
@@ -191,7 +201,12 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],islands=
   const p=camera.project(state),d=camera.project(destination),seen=insideView(p,1);attrIfChanged(player,'display',seen?'inline':'none');if(p)attrIfChanged(player,'transform',`translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${(-((Number.isFinite(state.yaw)?state.yaw:0)*180/Math.PI)).toFixed(2)})`);
   if(seen&&d){const dx=d.x-p.x,dy=d.y-p.y,fit=Math.min(1,Math.abs(dx)>1e-8?(dx>0?SIZE-5-p.x:5-p.x)/dx:1,Math.abs(dy)>1e-8?(dy>0?SIZE-5-p.y:5-p.y)/dy:1);attrIfChanged(line,'display','inline');for(const [k,n]of Object.entries({x1:p.x,y1:p.y,x2:p.x+dx*Math.max(0,fit),y2:p.y+dy*Math.max(0,fit)}))attrIfChanged(line,k,n);attrIfChanged(target,'display',insideView(d,4)?'inline':'none');attrIfChanged(target,'cx',d.x);attrIfChanged(target,'cy',d.y);}else{attrIfChanged(line,'display','none');attrIfChanged(target,'display','none');}
  }
- function update(state,destination,menu=false){if(disposed||!validPoint(state))return false;lastState=state;lastDestination=destination;isMenu=menu===true||menu==='interactive';if(isMenu){const v=interactive.snapshot();camera.set(v.x,v.z,v.span);}else camera.set(state.x,state.z,LOCAL_VIEW_METRES);paint(state,destination,isMenu);return true;}
+ function update(state,destination,menu=false){if(disposed||!validPoint(state))return false;lastState=state;lastDestination=destination;const nextMenu=menu===true||menu==='interactive';
+  // Every new menu session opens the approved full-country geography. Manual
+  // pan/zoom still persists for the whole *open* session, while the small
+  // circular HUD follows the player's actual coordinates.
+  if(nextMenu&&!isMenu)interactive.fit();isMenu=nextMenu;
+  if(isMenu){const v=interactive.snapshot();camera.set(v.x,v.z,v.span);}else camera.set(state.x,state.z,LOCAL_VIEW_METRES);paint(state,destination,isMenu);return true;}
  function refresh(){if(!isMenu)return;const v=interactive.snapshot();camera.set(v.x,v.z,v.span);paint(lastState,lastDestination,true);}
  function zoom(f,x=100,y=100){if(!isMenu)return;interactive.zoom(f,x,y);refresh();}
  function setSpan(span){if(!isMenu||!Number.isFinite(span))return;const v=interactive.snapshot();interactive.set(v.x,v.z,span);refresh();}
