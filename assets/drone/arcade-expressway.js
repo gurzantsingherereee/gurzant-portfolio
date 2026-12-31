@@ -107,7 +107,7 @@ export function planArcadeExpressway(base,connector){
   // from the dedicated corridor but leave the old world entirely intact.
   capitalDevelopmentNear:(px,pz,r=0)=>roadNear(px,pz,r+16)||!!base.capitalDevelopmentNear?.(px,pz,r),
   groundMaterialAt:(px,pz)=>sample(px,pz)?'asphalt':base.groundMaterialAt?.(px,pz)??'grass',
-  placeFlight(p,minClearance=2.6){const v=base.placeFlight(p,minClearance),s=sample(p.x,p.z);if(!s)return v;const y=Math.max(v.y,s.y+minClearance);return {...v,y,height:Math.max(v.height??v.y,y)};}
+  placeFlight(p,minClearance=2.6){const v=base.placeFlight(p,minClearance),s=sample(p.x,p.z);if(!s)return v;const floor=s.y+minClearance;const y=Math.max(v.y,floor);return{...v,y,height:Math.max(v.height??v.y,floor)};}
  };
  const destination=d=>({id:d>length/2?'apex-expressway-north':'apex-expressway',name:d>length/2?'Apex Expressway · north return':'Apex Expressway · 4km speed run',x:x+(d>length/2?HALF/2:-HALF/2),z:z0-d,arrivalY:at(d).y+5,regional:true,yaw:d>length/2?Math.PI:0});
  return{profile,sections,endTrig,sample,nearestRoad,roadNear,combinedSample,terminal,mapPaths:[sections],destinations:[destination(125),destination(length-125)],length,z0,x,zEnd,maxGrade:Math.max(...sections.slice(1).map((p,i)=>Math.abs(p.y-sections[i].y)/(p.d-sections[i].d))),runwayMaxGrade:Math.max(...sections.slice(1).map((p,i)=>p.d>=110?Math.abs(p.y-sections[i].y)/(p.d-sections[i].d):0))};
