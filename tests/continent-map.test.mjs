@@ -26,3 +26,12 @@ test('near-capital regional navigation pans at true local scale; long-distance o
 });
 
 test('physical long-distance corridor keeps local road navigation outside city range and appears on overview',()=>{const {d,plot,city,marker,m:old}=fixture();old.dispose();const route=[{x:910,z:-1160},{x:10000,z:9000},{x:20000,z:19975}],m=createContinentMap({plot,cityMap:city,marker,bounds,cityBounds,localRoads:[route],countryRoads:[route],localCorridorNear:p=>Math.abs(p.x-10000)<30&&Math.abs(p.z-9000)<30});m.update({x:10000,z:9000,yaw:1});assert.equal(m.mapMode,'local');assert.equal(m.svg.querySelector('[data-local-physical-roads]').children.length,2);m.update({x:10000,z:9000,yaw:1},null,true);assert.equal(m.mapMode,'continent');assert(m.svg.querySelector('[data-overview-physical-road]'));m.update({x:12000,z:9100,yaw:0});assert.equal(m.mapMode,'continent');m.dispose();});
+
+test('local river cartography uses actual indexed and unindexed clipped water triangles; roads remain above water',async()=>{
+ const THREE=await import('three'),{physicalWaterPath}=await import('../assets/drone/continent-map.js');
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([550,0,-537,553,0,-540,557,5.3,-545,562,5.3,-548],3));geometry.setIndex([0,1,2,1,3,2]);const mesh=new THREE.Mesh(geometry);mesh.name='actual water';
+ const path=physicalWaterPath(mesh);assert.equal(path,'M550.00,-537.00L553.00,-540.00L557.00,-545.00ZM553.00,-540.00L562.00,-548.00L557.00,-545.00Z');
+ const {d,plot,city,marker,m:old}=fixture();old.dispose();
+ const n=createContinentMap({plot,cityMap:city,marker,bounds,cityBounds,localWaterMeshes:[mesh],localRoads:[[{x:550,z:-537},{x:562,z:-548}]]});
+ n.update({x:557,z:-545,yaw:0});assert.equal(n.mapMode,'local');const layer=n.svg.querySelector('[data-local-physical-water]');assert.equal(layer.children[0].getAttribute('d'),path);assert.equal(layer.nextElementSibling.getAttribute('data-local-physical-roads'),'');n.dispose();geometry.dispose();mesh.material.dispose();
+});

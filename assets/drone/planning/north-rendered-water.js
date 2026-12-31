@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {NORTH_REACH_BOUNDS,northReachSide,inNorthReach,riverLevel} from './organic-geography-v3.js';
+import {NORTH_REACH_BOUNDS,northReachSide,inNorthReach,riverLevel,upperAlong,upperAcross,UPPER_SECTIONS,upperLevelAt,northRiverLevel} from './organic-geography-v3.js';
 export const NORTH_WATER_Y=Math.fround(riverLevel(-420)-.012);
-const SIZE=12,EPS=1e-7;
+const SIZE=12,EPS=1e-7,CLIP_SECTIONS=[...UPPER_SECTIONS,[76,1]];
 const key=(u,v)=>u+':'+v;
 function clipped(poly,signed){
  const result=[];
@@ -23,14 +23,14 @@ function touches(t,x,z,radius){
  if((ab>=-EPS&&bc>=-EPS&&ca>=-EPS)||(ab<=EPS&&bc<=EPS&&ca<=EPS))return true;
  return radius>0&&Math.min(edgeDistance2(a,b,x,z),edgeDistance2(b,c,x,z),edgeDistance2(c,a,x,z))<=(radius+EPS)**2;
 }
-export function createNorthRenderedWater(ground){
- const a=ground.geometry.attributes.position.array,ii=ground.geometry.index.array,b=NORTH_REACH_BOUNDS,positions=[],normal=[],uv=[],buckets=new Map();
+export function createNorthRenderedWater(ground,{partition=false}={}){
+ const a=ground.geometry.attributes.position.array,ii=ground.geometry.index.array,b=NORTH_REACH_BOUNDS,positions=[],uv=[],buckets=new Map();
  const emit=(p,q,r)=>{
   // Actual float quantization matches GPU geometry and collision index.
-  const t=[p,q,r].map(v=>[Math.fround(v[0]),NORTH_WATER_Y,Math.fround(v[2])]);
+  const t=[p,q,r].map(v=>[Math.fround(v[0]),Math.fround(northRiverLevel(v[0],v[2])-.012),Math.fround(v[2])]);
   const [v,w,u]=t,n=side(v,w,u[0],u[2]);if(Math.abs(n)<1e-9)return;
   if(n>0)[t[1],t[2]]=[t[2],t[1]];
-  for(const v of t){positions.push(...v);normal.push(0,1,0);uv.push(v[0]*.12,v[2]*.12);}
+  for(const v of t){positions.push(...v);uv.push(v[0]*.12,v[2]*.12);}
   const xx=t.map(v=>v[0]),zz=t.map(v=>v[2]);
   for(let i=Math.floor(Math.min(...xx)/SIZE);i<=Math.floor(Math.max(...xx)/SIZE);i++)for(let j=Math.floor(Math.min(...zz)/SIZE);j<=Math.floor(Math.max(...zz)/SIZE);j++){
    const k=key(i,j),arr=buckets.get(k)||[];arr.push(t);buckets.set(k,arr);
@@ -38,16 +38,42 @@ export function createNorthRenderedWater(ground){
  };
  for(let i=0;i<ii.length;i+=3){
   const p=ii[i]*3,q=ii[i+1]*3,r=ii[i+2]*3;
-  if(Math.min(a[p],a[q],a[r])>b.maxX||Math.max(a[p],a[q],a[r])<b.minX||Math.min(a[p+2],a[q+2],a[r+2])>b.maxZ||Math.max(a[p+2],a[q+2],a[r+2])<b.minZ||Math.min(a[p+1],a[q+1],a[r+1])>NORTH_WATER_Y)continue;
+  if(Math.min(a[p],a[q],a[r])>b.maxX||Math.max(a[p],a[q],a[r])<b.minX||Math.min(a[p+2],a[q+2],a[r+2])>b.maxZ||Math.max(a[p+2],a[q+2],a[r+2])<b.minZ)continue;
   let poly=[p,q,r].map(k=>[a[k],a[k+1],a[k+2]]);
-  for(const f of [v=>v[0]-b.minX,v=>b.maxX-v[0],v=>v[2]-b.minZ,v=>b.maxZ-v[2],v=>northReachSide(v[0],v[2]),v=>NORTH_WATER_Y-v[1]]){poly=clipped(poly,f);if(poly.length<3)break;}
-  for(let k=1;k+1<poly.length;k++)emit(poly[0],poly[k],poly[k+1]);
+
+  for(const f of [v=>v[0]-b.minX,v=>b.maxX-v[0],v=>v[2]-b.minZ,v=>b.maxZ-v[2],v=>northReachSide(v[0],v[2])]){poly=clipped(poly,f);if(poly.length<3)break;}
+  if(poly.length<3)continue;
+  const S=v=>upperAlong(v[0],v[2]),W=v=>upperAcross(v[0],v[2]);
+  const lower=clipped(clipped(poly,v=>14-S(v)),v=>NORTH_WATER_Y-v[1]);
+  for(let k=1;k+1<lower.length;k++)emit(lower[0],lower[k],lower[k+1]);
+  for(let j=3;j<CLIP_SECTIONS.length;j++){
+   const [s0,w0]=CLIP_SECTIONS[j-1],[s1,w1]=CLIP_SECTIONS[j],width=v=>6+w0+(w1-w0)*(S(v)-s0)/(s1-s0);
+   let q=poly;
+   // Each trapezoid is convex; split also at both vertical grade break stations.
+   for(const f of [v=>S(v)-s0,v=>s1-S(v),v=>width(v)-W(v),v=>width(v)+W(v),v=>upperLevelAt(S(v))-.012-v[1]]){q=clipped(q,f);if(q.length<3)break;}
+   for(let k=1;k+1<q.length;k++)emit(q[0],q[k],q[k+1]);
+  }
+
  }
- const geometry=new T.BufferGeometry();
- geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
- geometry.setAttribute('normal',new T.Float32BufferAttribute(normal,3));
- geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- geometry.computeBoundingSphere();
+ // Keep the two flat surfaces individually eligible for the existing
+ // planar reflection system. The connected inclined surface never uses a
+ // false horizontal reflection plane. All partitions share exact vertices.
+ function makeGeometry(p,u){
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(u,2));
+  geo.computeVertexNormals();geo.computeBoundingSphere();return geo;
+ }
+ let geometry=null,surfaces=null;
+ if(partition){
+  const bins=Array.from({length:3},()=>({p:[],u:[]}));
+  for(let i=0;i<positions.length;i+=9){
+   const y=[positions[i+1],positions[i+4],positions[i+7]],flat=Math.max(...y)-Math.min(...y)<1e-5;
+   const k=flat?(Math.abs(y[0]-NORTH_WATER_Y)<1e-5?0:2):1;
+   bins[k].p.push(...positions.slice(i,i+9));bins[k].u.push(...uv.slice(i/3*2,i/3*2+6));
+  }
+  surfaces=bins.map(b=>makeGeometry(b.p,b.u));
+ }else geometry=makeGeometry(positions,uv);
  function wetAt(x,z,radius=0){
   if(!inNorthReach(x,z,radius))return false;
   for(let u=Math.floor((x-radius)/SIZE);u<=Math.floor((x+radius)/SIZE);u++)for(let v=Math.floor((z-radius)/SIZE);v<=Math.floor((z+radius)/SIZE);v++){
@@ -55,5 +81,5 @@ export function createNorthRenderedWater(ground){
   }
   return false;
  }
- return {geometry,wetAt,triangles:positions.length/9};
+ return {geometry,surfaces,wetAt,triangles:positions.length/9};
 }

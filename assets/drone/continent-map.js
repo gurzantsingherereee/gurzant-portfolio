@@ -23,10 +23,20 @@ export function inCityMapBounds(state,bounds){
   return validPoint(state)&&state.x>=bounds.minX&&state.x<=bounds.maxX&&
     state.z>=(bounds.minZ??bounds.far)&&state.z<=(bounds.maxZ??bounds.near);
 }
+// Map only rendered geometry, not an invented river line. The capital
+// water meshes store actual world-metre vertices; this compact single path
+// per mesh preserves the clipped shore and is generated once, not per frame.
+export function physicalWaterPath(mesh){
+ const g=mesh?.geometry,a=g?.attributes?.position;if(!a||a.itemSize!==3)return '';
+ const index=g.index,count=index?.count??a.count,parts=[];
+ const v=i=>{const j=index?index.getX(i):i,x=a.getX(j),z=a.getZ(j);return Number.isFinite(x)&&Number.isFinite(z)?x.toFixed(2)+','+z.toFixed(2):null;};
+ for(let i=0;i+2<count;i+=3){const p=v(i),q=v(i+1),r=v(i+2);if(p&&q&&r)parts.push('M'+p+'L'+q+'L'+r+'Z');}
+ return parts.join('');
+}
 // Existing district selections stay in the same HUD and remain functional when
 // city map returns; no world/page switch. Geography is injected by caller to
 // keep this module independent of procedural terrain and graph generation.
-export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localSites=[],localWalks=[],localRange=3000,countryRoads=[],localCorridorNear=()=>false}){
+export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[],destinations=[],cityBounds,capital={x:0,z:0},localRoads=[],localRails=[],localWaterMeshes=[],localSites=[],localWalks=[],localRange=3000,countryRoads=[],localCorridorNear=()=>false}){
   if(!plot||!cityBounds)throw new TypeError('A map plot and city bounds are required');
   const document=plot.ownerDocument,projection=continentMapProjection(bounds);
   const make=(tag,attrs={},text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
@@ -54,6 +64,9 @@ export function createContinentMap({plot,cityMap,marker,bounds,coast=[],rivers=[
   for(const child of Array.from(cityMap?.children||[]))if(child.localName!=='line')localCity.append(child.cloneNode(true));
   if(!localCity.children.length)localCity.append(make('rect',{x:cityBounds.minX,y:cityBounds.minZ??cityBounds.far,width:cityBounds.maxX-cityBounds.minX,height:(cityBounds.maxZ??cityBounds.near)-(cityBounds.minZ??cityBounds.far),fill:'#365d50',stroke:'#8eac99','stroke-width':3}));
   localWorld.append(localCity);
+  const waterLayer=make('g',{'data-local-physical-water':''});
+  for(const mesh of localWaterMeshes){const d=physicalWaterPath(mesh);if(d)waterLayer.append(make('path',{d,fill:'#65b3c1','data-physical-water':mesh.name||'river'}));}
+  localWorld.append(waterLayer);
   const roadsLayer=make('g',{'data-local-physical-roads':''});localWorld.append(roadsLayer);
   function setLocalRoads(roads=[]){
     roadsLayer.replaceChildren();

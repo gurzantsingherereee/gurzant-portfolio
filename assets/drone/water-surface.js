@@ -18,7 +18,7 @@ void wave(vec2 q,vec2 d,float k,float omega,float amplitude,float footprint,inou
  if(detail>.5)elevation+=amplitude*sin(phase)*band;
 }
 void main(){
- vec2 q=p.xz;float pixel=max(length(dFdx(q)),length(dFdy(q)));vec2 slope=vec2(0.);float elevation=0.;
+ vec2 q=p.xz;vec3 dpdx=dFdx(p),dpdy=dFdy(p);float pixel=max(length(dpdx.xz),length(dpdy.xz));vec2 slope=vec2(0.);float elevation=0.;
  // Directional wave train plus a crossing wind wave. Metric wavelengths are
  // deliberately irregular so the surface never reads as identical sine stripes.
  if(detail>.5){
@@ -39,7 +39,19 @@ void main(){
  // Inland basin is sheltered: calmer, lower-amplitude capillary ripples
  // than the open coast. Keep the exact inexpensive Low fallback unchanged.
  if(detail>.5&&p.y>.02){slope*=.39+rain*.25;elevation*=.48;}
- slope*=1.+rain*.36;vec3 n=normalize(vec3(-slope.x,1.,-slope.y));vec3 view=normalize(cameraPosition-p);
+ slope*=1.+rain*.36;vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+ // Genuine sloped water: only in the surveyed upper cascade. Recover the
+ // geometric normal from world position derivatives, then add wave slope.
+ // Flow is downstream (negative longitudinal coordinate). No extra draw.
+ vec2 cap=p.xz-vec2(550.,-537.);
+ float capS=dot(cap,vec2(.7808688,-.6246950)),capW=dot(cap,vec2(.6246950,.7808688));
+ float cascade=0.;
+ if(capS>13.95&&capS<20.05&&abs(capW)<16.&&p.y>-.08&&p.y<5.35){
+  vec3 gN=normalize(cross(dpdx,dpdy));
+  if(gN.y<0.)gN=-gN;
+  if(gN.y<.95&&gN.y>.25){slope+=-gN.xz/max(.25,gN.y);n=normalize(vec3(-slope.x,1.,-slope.y));cascade=1.;}
+ }
+ vec3 view=normalize(cameraPosition-p);
  // Schlick dielectric Fresnel: 2% reflectance face-on, approaching full sky
  // reflection at grazing angles. Transmitted water colour is a separate term.
  float NoV=max(.015,dot(n,view)),grazing=1.-NoV,g2=grazing*grazing,fresnel=.0204+.9796*g2*g2*grazing;
@@ -89,6 +101,15 @@ void main(){
  if(detail>1.5)spec+=pow(NoH,mix(170.,58.,smoothstep(.08,.65,pixel)))*.66;
  col+=mix(vec3(1.,.79,.54),vec3(1.,.98,.89),daylight)*spec*NoL*attenuation;
  col=mix(col,vec3(.91,.97,.93),surf*(.43+.31*daylight)*(1.-night*.84));
+ // Turbulent, softly filtered foam streaks on the actual chute only.
+ if(cascade>.5){
+  float advect=capS+time*2.3;
+  float streak=waterNoise(vec2(capW*1.9,advect*.48));
+  float lace=waterNoise(vec2(capW*3.1+streak*.7,advect*1.35));
+  float foam=smoothstep(.28,.86,streak*.73+lace*.27);
+  float toe=1.-smoothstep(14.05,16.0,capS);
+  col=mix(col,vec3(.86,.94,.92),(.40+.35*foam+.16*toe)*(1.-night*.65)*(1.-.35*smoothstep(.6,2.0,pixel)));
+ }
  float dist=length(cameraPosition-p);col=mix(col,haze,smoothstep(105.,800.-weather*370.,dist));
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>

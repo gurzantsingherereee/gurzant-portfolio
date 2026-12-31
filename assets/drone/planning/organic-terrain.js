@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {createColliderQuery} from '../spatial-colliders.js';
 import {createMountainReservoirFinish,createDeferredMountainReservoirFinish} from '../mountain-reservoir-visual.js';
 import {MOUNTAIN_PLAY_BOUNDS,MOUNTAIN_LAKE,LAKE_RESERVOIR_SHORE,FOREST_CABIN_SITE,MOUNTAIN_ROADS,reservoirSigned,mountainLandHeight,mountainRoadHit} from './mountain-geography.js';
-import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec,NORTH_SEAM_INDEX,northReachSide,inNorthReach} from './organic-geography-v3.js';
+import {coastX,coastZ,seaSigned,NORTH_BANK,SOUTH_BANK,riverLevel,MARINA,GREENBELT,geographySpec,NORTH_SEAM_INDEX,northReachSide,inNorthReach,northRiverLevel,upperAlong,upperScope,LOWER_NORTH_BANK} from './organic-geography-v3.js';
 import {grassMeshHeight} from '../grass-detail.js';
 import {createNorthRenderedWater} from './north-rendered-water.js';
 const northRenderedProfiles=new WeakMap();
@@ -56,7 +56,7 @@ function polySigned(x,z,polygon){
  return inside?-best:best;
 }
 const boundsFor=poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minZ:Math.min(...poly.map(p=>p[1])),maxZ:Math.max(...poly.map(p=>p[1]))});
-const northBounds=boundsFor(NORTH_BANK.polygon),southBounds=boundsFor(SOUTH_BANK.polygon);
+const northBounds=boundsFor(NORTH_BANK.polygon),southBounds=boundsFor(SOUTH_BANK.polygon),oldNorthBounds=boundsFor(LOWER_NORTH_BANK.polygon);const northDistance=(x,z)=>upperScope(x,z)?polySigned(x,z,NORTH_BANK.polygon):polyDistance(x,z,LOWER_NORTH_BANK.polygon,oldNorthBounds);
 function polyDistance(x,z,poly,bounds){const d=rectSigned(x,z,bounds);return d>2?d:polySigned(x,z,poly);}
 function rectSigned(x,z,r){
  const dx=Math.max(r.minX-x,x-r.maxX),dz=Math.max(r.minZ-z,z-r.maxZ);
@@ -190,7 +190,7 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
  const plotInletConflicts=plots.filter(l=>{const b=l.bounds||l;return Number.isFinite(b.minX)&&(polygonBoxConflict(NORTH_BANK.polygon,b,northBounds)||polygonBoxConflict(SOUTH_BANK.polygon,b,southBounds));}).map(l=>l.id||'unnamed plot');
  function riverSigned(x,z){
   let d=rectSigned(x,z,RIVER_RECT);
-  if(inlet)d=Math.min(d,polyDistance(x,z,NORTH_BANK.polygon,northBounds),polyDistance(x,z,SOUTH_BANK.polygon,southBounds));
+  if(inlet)d=Math.min(d,northDistance(x,z),polyDistance(x,z,SOUTH_BANK.polygon,southBounds));
   if(quay)d=Math.max(d,-rectSigned(x,z,PALM_QUAY));
   return d;
  }
@@ -199,14 +199,14 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   if(atSea(x,z,m)<radius)return{kind:'sea',level:WATER_LEVELS.sea};
   if(mountain&&z<-350&&atReservoir(x,z,m)<radius)return{kind:'lake',level:MOUNTAIN_LAKE.level,region:'mountain-reservoir'};
   if(atLake(x,z,m)<radius)return{kind:'lake',level:WATER_LEVELS.lake};
-  if(atRiver(x,z,m)<=radius+1e-8)return{kind:'river',level:riverLevel(z)};
+  if(atRiver(x,z,m)<=radius+1e-8)return{kind:'river',level:northRiverLevel(x,z)};
   return null;
  }
  function waterAt(x,z,radius=0){
   const w=waterAtSample(x,z,radius,null),r=northRenderedProfiles.get(profile);
   if(!r||!inlet||!inNorthReach(x,z,Math.max(0,radius)))return w;
   if(w&&w.kind!=='river')return w;
-  if(r.wetAt(x,z,Math.max(0,radius)))return {kind:'river',level:riverLevel(z)};
+  if(r.wetAt(x,z,Math.max(0,radius)))return {kind:'river',level:northRiverLevel(x,z)};
   if(northReachSide(x,z)<=Math.max(0,radius)+.0001&&w?.kind==='river')return w;
   return null;
  }
@@ -280,9 +280,9 @@ export function createOrganicTerrainProfile(plan,{plots=[],protectedBounds=[],qu
   // lower than its surface would reveal fake inland ponds. Keep dry terrain
   // above the actual sea plane, without changing the signed water mask.
   if(inlet&&inNorthReach(x,z,14)){
-   const rd=polyDistance(x,z,NORTH_BANK.polygon,northBounds);
+   const rd=northDistance(x,z);
    if(rd>=0&&rd<14){
-    const wetBank=riverLevel(z)+.12,along=smooth01((northReachSide(x,z)+14)/14);
+    const wetBank=northRiverLevel(x,z)+(upperAlong(x,z)>0?.55:.12),along=smooth01((northReachSide(x,z)+14)/14);
     h=lerp(h,lerp(wetBank,h,smooth01(rd/14)),along);
    }
   }
@@ -482,7 +482,7 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
     (z<-360&&Math.abs(reservoirSigned(x,z))<=r+2.2)||
     (mountainRoadHit(x,z)?.edge??Infinity)<=r+1.1||
     Math.max(0,rectSigned(x,z,FOREST_CABIN_SITE))<=r+1);
-  const northNear=profile.inlet&&inNorthReach(x,z,r+12)&&Math.abs(polyDistance(x,z,NORTH_BANK.polygon,northBounds))<=r+10;
+  const northNear=profile.inlet&&inNorthReach(x,z,r+12)&&Math.abs(northDistance(x,z))<=r+10;
   if(oldNear||ruralNear||northNear)refine.add(cell(ix,iz));
  }
  const midway=new Map(),edgeMid=(a,b)=>{
@@ -563,8 +563,8 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
  if(profile.inlet){
   const oldBank={left:NORTH_BANK.left.slice(0,NORTH_SEAM_INDEX+1),right:NORTH_BANK.right.slice(0,NORTH_SEAM_INDEX+1)};
   add(channelGeometry(oldBank),'North winding river extension');
-  const reach=createNorthRenderedWater(ground);
-  add(reach.geometry,'Upper Capital river continuous terrain-clipped reach');
+  const reach=createNorthRenderedWater(ground,{partition:true});
+  for(const [i,name] of ['Upper Capital river continuous terrain-clipped reach','Capital mountain cascade physical water','Capital upper mountain pool physical water'].entries())add(reach.surfaces[i],name);
   if(meshSample){
    northWaterLease={...reach,heightAt:(x,z)=>grassMeshHeight(ground,[nx,nz],x,z)};
    northRenderedProfiles.set(profile,northWaterLease);
@@ -585,5 +585,5 @@ export function createOrganicTerrain(scene,plan,{profile=createOrganicTerrainPro
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(land-sea,.28,2.1),pierMat);
   owned.add(mesh.geometry);mesh.position.set((land+sea)/2,WATER_LEVELS.sea+.29,z);mesh.name='Marina pontoon / connected shore pier';root.add(mesh);marinaPiers++;
  }
- return{root,ground,profile,reservoirFinish,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?3:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){if(northWaterLease&&northRenderedProfiles.get(profile)===northWaterLease)northRenderedProfiles.delete(profile);reservoirFinish?.dispose();root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
+ return{root,ground,profile,reservoirFinish,stats:{vertices:g.attributes.position.count,triangles:g.index.count/3,grid:[xs.length,zs.length],waterMeshes:waterMeshes+(includeRetainedRiverSurface?1:0)+(profile.inlet?5:0),localShoreCells:refine.size,localShorePatchCells:patchTriangles.size,lakeShoreReeds:reedSites.length,lakeShorePebbles:stoneSites.length,marinaPiers,lite},dispose(){if(northWaterLease&&northRenderedProfiles.get(profile)===northWaterLease)northRenderedProfiles.delete(profile);reservoirFinish?.dispose();root.removeFromParent();owned.forEach(o=>o.dispose());materials.forEach(m=>m.dispose());}};
 }
