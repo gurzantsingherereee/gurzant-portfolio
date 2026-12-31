@@ -3,21 +3,21 @@
 // only committed after the caller's already-surveyed physical/scene checks;
 // this controller does not teleport, spawn, board, parse assets or move cars.
 import {AIR_EVENT} from './air-event-bus.js';
-export const PLAYER_PHASES=Object.freeze(['loading','takingoff','sweeping','flying','landing','landed','autofly','metro','interior','arrested','error','exited']);
+export const PLAYER_PHASES=Object.freeze(['loading','takingoff','sweeping','flying','landing','landed','autofly','metro','air-charter','interior','arrested','error','exited']);
 export const PLAYER_RIDE_MODES=Object.freeze(['drone','walk','car','bike','cycle','jeep','dirtbike','boat','swim']);
-export const PLAYER_MODES=Object.freeze([...PLAYER_RIDE_MODES,'interior','metro','arrested']);
+export const PLAYER_MODES=Object.freeze([...PLAYER_RIDE_MODES,'interior','metro','air-charter','arrested']);
 export const PLAYER_ACTION=Object.freeze({
  START_TAKEOFF:'start-takeoff',FINISH_TAKEOFF:'finish-takeoff',FINISH_SWEEP:'finish-sweep',
  SWITCH_RIDE:'switch-ride',START_LANDING:'start-landing',FINISH_LANDING:'finish-landing',ABORT_LANDING:'abort-landing',
  TAKEOFF:'takeoff',WALK_PANEL:'walk-panel',DISMISS_PANEL:'dismiss-panel',
  START_TRAVEL:'start-travel',FINISH_TRAVEL:'finish-travel',CANCEL_TRAVEL:'cancel-travel',
- BOARD_METRO:'board-metro',FINISH_METRO:'finish-metro',ENTER_INTERIOR:'enter-interior',EXIT_INTERIOR:'exit-interior',
+ BOARD_METRO:'board-metro',FINISH_METRO:'finish-metro',BOARD_CHARTER:'board-charter',FINISH_CHARTER:'finish-charter',ENTER_INTERIOR:'enter-interior',EXIT_INTERIOR:'exit-interior',
  BOARD_BOAT:'board-boat',LEAVE_BOAT:'leave-boat',ENTER_SWIM:'enter-swim',LEAVE_SWIM:'leave-swim',START_RACE:'start-race',
  RESET:'reset',ERROR:'error',EXIT:'exit',ARREST:'arrest',RESPAWN:'respawn'
 });
 const A=PLAYER_ACTION,includes=(p,list)=>list.includes(p),active=['flying','landed','takingoff'];
 const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
-const modeFor=(phase,rideMode)=>['interior','metro','arrested'].includes(phase)?phase:rideMode;
+const modeFor=(phase,rideMode)=>['interior','metro','air-charter','arrested'].includes(phase)?phase:rideMode;
 const make=(phase,rideMode,revision,returnState=null)=>Object.freeze({phase,rideMode,mode:modeFor(phase,rideMode),revision,returnState:returnState?Object.freeze({...returnState}):null,
  activeOutdoor:phase==='flying',canMove:phase==='flying'||phase==='interior'});
 const failure=(code,message)=>({ok:false,code,message});
@@ -65,6 +65,8 @@ function resolve(s,action,payload){
    // must cancel/finish travel explicitly and clear its pending callbacks.
    return p==='flying'&&m==='walk'?needVerified(payload)||success('metro','walk'):invalid();
   case A.FINISH_METRO:return p==='metro'?needVerified(payload)||success('flying','walk'):invalid();
+  case A.BOARD_CHARTER:return p==='flying'&&m==='walk'?needVerified(payload)||success('air-charter','walk'):invalid();
+  case A.FINISH_CHARTER:return p==='air-charter'?needVerified(payload)||success('flying','walk'):invalid();
   case A.ENTER_INTERIOR:{
    if(!(p==='landed'&&['drone','walk'].includes(m)||p==='flying'&&m==='walk'))return invalid();
    if(typeof payload.fromWalk!=='boolean'||p==='flying'&&!payload.fromWalk||payload.fromWalk&&m!=='walk')return failure('invalid-interior-return','A street doorway requires a walking visitor; a panel interior returns to its panel.');
