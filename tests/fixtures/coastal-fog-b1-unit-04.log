@@ -1,0 +1,95 @@
+{"survey":{"length":28633.50873794389,"sections":3582,"chunks":60,"maxGrade":0.07620875742034251,"maxCut":0.7230347694046415,"dryChecks":17910,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0},"hamletPreserved":4,"terminal":{"x":20000,"z":19975,"d":28633.50873794389,"dx":0,"dz":1,"natural":73.12468039713364,"y":73.74468039713365,"left":{"x":20004,"z":19975,"y":73.74468039713365},"right":{"x":19996,"z":19975,"y":73.74468039713365}}}
+{"streamedRoad":{"checked":540,"minClearance":0.4939861177076992,"maxError":0.000003858219571384325,"maxActive":8,"maxTriangles":3368,"built":60,"removed":56}}
+{"actualDrive":{"reverse":false,"metres":28640.524373895587,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":20000.000012920955,"z":19971.2365323266}}}
+{"actualDrive":{"reverse":true,"metres":28640.524370375726,"seconds":1195.066666666237,"collisions":0,"maxActive":8,"end":{"x":903.7750588765575,"z":-1160.5361839567238}}}
+✔ deterministic full dry corridor joins actual existing town and preserves the hamlet (15.589001ms)
+✔ streamed actual road meshes stay aligned with physical terrain across all 60 chunks (6172.19296ms)
+✔ entire 28.6km route actually traversed by existing manual car controller in both directions (2149.15691ms)
+{"exactProbePoints":59561,"exactComparisons":476488,"sections":12392}
+{"nonMonotoneProbePoints":3683,"exactComparisons":29464}
+✔ compact immutable index matches old spatial lookup exactly on 99km of actual physical route geometry (3280.324038ms)
+✔ future non-monotone loop preserves disjoint bucket runs and exact old tie order (173.885834ms)
+✔ 31 original steps, one score per beat, bounded best, no early or repeated farming (2.291862ms)
+✔ good/wrong/missed steps and large frame gaps use deterministic timing without old cue bursts (1.406179ms)
+✔ context is confined to the rendered disco floor, not the room entrance or arbitrary outdoors (0.27223ms)
+✔ 20 minute cycle starts golden sunset, transitions smoothly, wraps (1.836607ms)
+✔ manual presets are exact; paused and invalid time cannot advance cycle (0.45846ms)
+desert samples 29241 mesa peak 84.9959763576393 corridor relief 1.330306489064455
+canyon floor probes 756 worst render/physics error 0.000006582456535397796
+✔ local desert relief protects all courtyard and both approach axes; actual real profile has high varied mesas (68.217486ms)
+✔ real terrain mesh and collision floor agree at canyon walls and hamlet entry (330.192623ms)
+✔ local stone maps deterministic, nonconstant and quality-bounded; metre UVs valid (213.708455ms)
+✔ ground cover is instanced, low bounded, outside protected centre axes and real terrain (71.125487ms)
+✔ import creates no audio; blocked resume remains quiet, trusted later gesture invokes a fresh resume and unlocks (5.219724ms)
+✔ distance ambience, separate rain and speed-driven drone/car/bike/boat pitch; walk and cycle have no engine (1.577036ms)
+✔ mute, zero volume, hidden tab and radio switch cancel queued tones; resumed audio no catch-up voices (4.791739ms)
+✔ bounded procedural one-shots and footstep/impact cooldown, all nodes disconnect on Exit (2.63488ms)
+✔ hidden initial mount and unsupported environments stay silent and recover only after explicit visibility/gesture (0.869921ms)
+✔ permanently pending browser resume cannot accumulate unbounded requests on game input (0.578291ms)
+✔ three separate signal paths, category zero cancels only its own voices and global mute preserves the mix (4.410153ms)
+✔ one music timer schedules original patterns without frame updates, skips stalled beats and stops on channel zero, hidden or Exit (1.073377ms)
+✔ original horn uses effects only, mode-specific stable concurrent tones, cooldown and complete cleanup (3.189515ms)
+✔ optional dance clock pauses existing music without changing selection, uses original effect click, mute respected, no timer leak (0.854117ms)
+✔ Palm Avenue is the shared tech→studio centreline, exact trimmed 44/42m (2.168417ms)
+✔ road, sidewalk, driveway, every residential gate and parking bay are aligned (12.644591ms)
+✔ only the affected rail alignment shifts away from villa footprints (0.521646ms)
+✔ one authored flyby reuses the actual campaign stream, never starts a decoder or draws pending artwork (20.43066ms)
+✔ separate front and back faces show the campaign right way round and the balloon volume stays above the playable area (12.884421ms)
+✔ correct source aspect and contain fitting (2.267896ms)
+✔ nearby motion is just a button: no decoder until a new explicit Play, one at a time (7.429102ms)
+✔ blocked mobile playback preserves original still and allows explicit retry (3.027631ms)
+✔ landing player loads only on user click and releases on close (29.181394ms)
+✔ candidate discovery writes once; mobile playing event can update a rotated screen without loadeddata (2.788732ms)
+✔ poster tap, play-stop-play race, native finish and late data leave the correct live request in control (18.149664ms)
+✔ trusted-gesture-shaped DOM click attaches native video before source and play; release removes it (13.274129ms)
+✔ career route has five ordered, distinct public facts and valid zones (2.26326ms)
+✔ story requires visiting each room in sequence, persists and can replay (2.651024ms)
+✔ malformed or skipped save cannot unlock later chapters (0.243376ms)
+✔ building window emissions change with time without changing campaign or unlit materials (7.479379ms)
+✔ nearest street light pool stays bounded to authored lamp positions and switches gradually by time preset (0.701717ms)
+✔ bounded 3-D lamp selection matches a stable brute-force oracle; skips far blocks and other storeys (6.465241ms)
+✔ material registration spreads work across frames; late panes get the right exposure, restore on exit, and day never queries lamps (62.71833ms)
+✔ disposal and reused streamed materials restore baseline, including late material edits (1.761964ms)
+{
+  peakKmh: 693.4641725778865,
+  simulationSeconds: 58.55,
+  minimumClearance: 3.505389528938492,
+  arrivalDistance: 1.2134727189875987
+}
+✔ real-time simulated cruise climbs first, reaches 500+ km/h, follows terrain and brakes without teleport (19.911008ms)
+✔ bounded options reject out-of-world points and low altitude command never exceeds safe speed (0.392732ms)
+✔ ordinary launch speed remains identical, high speed attitude only clamps the visual bank (0.81668ms)
+✔ flight remains inside the map and height range (30.462525ms)
+✔ landing requires proximity to the Food pad (0.429627ms)
+✔ velocity eases toward input and settles after input stops (0.273272ms)
+✔ all six creative destinations are distinct, reachable and inside the bounds (5.55567ms)
+✔ camera cycles and sweep resolves finite poses (0.706134ms)
+✔ boost increases travel while boundaries remain safe (16.263272ms)
+✔ metro ride interpolates station to station and exposes seven distinct NPC roles (1.409363ms)
+✔ progress persists, stamps are unique and rewards unlock at thresholds (3.5379ms)
+✔ ring race times gates in order and saves a new best (1.291176ms)
+✔ photos, delivery, dance and secrets perform deterministic updates (1.218015ms)
+✔ mission scoring uses reviewed unique real project IDs; no invented correctness (0.633865ms)
+✔ ride is only allowed on district land or connected road; zone cinematic finite (21.853113ms)
+✔ unrestricted heading rotation completes full circles both ways (5.813078ms)
+✔ heading-relative forward and reverse return to the starting point (2.289229ms)
+✔ camera remains behind yaw, orbit can see rear, and obstacle collision clips camera and motion (0.719674ms)
+✔ adjacent ring districts approximately 8-10 seconds at normal speed; cross-town compact (0.369757ms)
+✔ automatic travel arrives within five seconds and clears elevated obstacles (0.325069ms)
+✔ traffic follows actual lane paths, elevated downtown and braking rules (1822.26068ms)
+✔ train centre, gauge elevation and full carriage clearance follow their actual track (9.668896ms)
+✔ reserved traffic footprints never interpenetrate at shared junctions (65.963662ms)
+✔ Free dry ground landing uses exact local position, physical skid contact and safe vertical takeoff (1.442263ms)
+✔ Water, slopes, tight walls and moving vehicles reject free landing (0.540184ms)
+✔ Original project pad retains exact center and panel destination only when path clear (0.197218ms)
+✔ Grade-confirmed bridge over water supports local landing, rejects missing actual rendered triangles (0.641526ms)
+✔ Rooftop must be actual flat rendered geometry, with 9 sampled support points and unobstructed rotor corridor (7.280568ms)
+✔ Moving hazard during descent causes cancellation rather than penetration (0.200632ms)
+ℹ tests 73
+ℹ suites 0
+ℹ pass 73
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12380.716716

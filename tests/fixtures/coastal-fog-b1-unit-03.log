@@ -1,0 +1,101 @@
+✔ installed Three standard fog uses output-space fog after tone mapping and colorspace; custom horizon and water match that ordering (1.436774ms)
+✔ actual mood colors reproduce measured old direct-sRGB mismatch and exact corrected far haze at every exposure (6.049414ms)
+✔ near water and above-horizon sky preserve exact direct output; intermediate blend is bounded and monotonic (29.342033ms)
+✔ linear non-XR composer/reflection pass keeps the original linear blend exactly, including day cycle (1.482674ms)
+✔ asymmetric world has same scale in both axes and full-country camera equals prior projection (1.462954ms)
+✔ same persistent SVG from player follow to country, continuous zoom, pan and locate; restored district button remains clickable (73.632845ms)
+✔ anchor zoom mathematical invertibility and pan bounded over country (0.409647ms)
+✔ distance labels and bounds preserve existing semantics (0.170476ms)
+✔ physical roads/rails and stations share actual coordinates; do not join invalid gaps or draw planned roads (14.279612ms)
+✔ keyboard controls pan and zoom accessible map, no separate map node (17.961368ms)
+✔ actual indexed clipped water triangles retained, roads layer above water (81.854241ms)
+✔ coast detail uses surveyed dry physical samples only; no fictional island or routes (23.5184ms)
+✔ wheel and two-finger pinch drive same geographic viewport, drag pans and ends cleanly (16.685987ms)
+✔ physical capital shore water comes from sampled world terrain, not separate coarse atlas; one shape persists across zoom (78.023619ms)
+✔ future corridors are opt-in visible only at overview, while built paths and markers remain physically sourced (13.419967ms)
+✔ canonical satellite atlas uses two static geographically registered relief images, not per-entry biome sampling or SVG blur (11.719325ms)
+✔ physical local relief shades reuse exact signed-water height samples and hide at broad atlas zoom (68.475786ms)
+✔ island coast and real runways use one map; airport surveys remain planned and are hidden at national zoom (12.795376ms)
+✔ remote Coastal terrain follow never recentres the full country or its Capital on menu reopen (7.002489ms)
+✔ major physically built local port is labelled nationally but planned coastal site remains separate (7.950917ms)
+✔ bounded water-distance acceleration exactly matches exhaustive original calculations across macro and capital grids, shorelines and sites (739.606099ms)
+✔ 2,720 × 2,800km planning envelope, capital origin, finite coordinates and census is net not sum (8.592243ms)
+✔ all 25 unique destinations have valid dry arrival locations and matching region ids (19.375068ms)
+✔ macro water uses consistent signed shore distance and tapered river widths (6.237516ms)
+✔ roads form connected loops across all 25 places, every endpoint snaps exactly (4.158715ms)
+✔ road/rail paths stay on land or cross rivers, no ocean/lake segment at 1km station spacing (57.531856ms)
+✔ deterministic classification and palette across representative map sample (91.050804ms)
+ROAD_STATS {"finish":{"trackTriangles":3248,"aggregateTriangles":1624,"posts":64,"rocks":8,"draws":6},"loop":{"length":531.0581209076012,"maxGrade":0.1050000000000002,"triangles":570,"draws":6,"connections":2,"junction":{"x":-112.68872504872266,"z":-1040.081743782776,"y":6.434322075722017}},"length":661.9448959696387,"vertices":2076,"triangles":692,"terrainChangedVertices":584,"maxGrade":0.10500000000000068,"end":{"x":-108.25470185158186,"z":-1210,"y":6.884481168807056},"junction":{"x":-100.25470185158186,"z":-550.3173582154833,"y":8.687962606793993,"oldRoad":"mountain-north-lakeshore","width":6},"worstTerrainProtrusion":-0.1309966438472756}
+✔ old ring and new continental north connector form a dry graded seam (147.643418ms)
+✔ actual road triangles, collision surface and ground mesh agree through route (5747.708931ms)
+✔ outside corridor remains original and dispose restores terrain exactly (101.933501ms)
+✔ capital road PBR controller resolves to visible THREE material; borrowed material is retained (161.431719ms)
+✔ fixed-cell candidates repeat, stay inside radius, exclude existing capital and unnatural biomes (19.299213ms)
+✔ real Three.js rigs stream only nearby, update ground positions in a local frame, cap and dispose (209.396229ms)
+✔ deer placement avoids real nearby trunk colliders (2.773368ms)
+✔ regional woodland animals never spawn directly on existing road corridors (0.702338ms)
+✔ absolute continental origin snaps symmetrically and city is a no-op (1.688493ms)
+✔ real THREE projection and raycast preserved at continental coordinates (8.365062ms)
+✔ render exception restores matrices before subsequent renders (1.707252ms)
+✔ scene-attached camera is shifted only once; nested pass not shifted again (0.747506ms)
+✔ city renders without full-tree update; unsupported camera hierarchy unchanged (0.301514ms)
+✔ native direct render opt-in avoids one redundant full scene update, preserves every matrix and exception restoration (2.65494ms)
+{
+  scalarParitySamples: 3081,
+  exactComparisons: 30810,
+  fieldsAndWaterRadii: true
+}
+{
+  exactRouteSections: 12392,
+  exactTerrainMeshes: 1,
+  exactTreeBounds: 65
+}
+✔ scalar-only height, water and material queries match full metadata on real terrain, seams and mountain detail (3792.361224ms)
+✔ 99km of physical road planning and streamed first regional terrain tile are bit-identical (2366.563091ms)
+{ pairs: 788, maxDifference: 0, skirtIndexCount: 11040 }
+✔ skirt side normals never contaminate top or shared LOD rim normals (452.928135ms)
+{ terrainChangedVertices: 584, changedBounds: 12, frustaAffected: 0 }
+✔ Actual render-only origin scope keeps cached static triangle selections exact, indexed=true (56.381494ms)
+✔ Actual render-only origin scope keeps cached static triangle selections exact, indexed=false (42.122621ms)
+✔ Actual authored highway pruning precedes stream partition; compact draw never resurrects removed source triangles (7.951118ms)
+✔ Actual northern highway regrades a previously partitioned city terrain; cached AABBs follow its vertex version and restore (5442.551815ms)
+✔ A same-camera vertex Y change actually crosses frustum and invalidates cached selection (1.554532ms)
+✔ extent matches atlas and preserves actual capital terrain (48.687686ms)
+✔ capital-to-country perimeter is continuous, without altitude jumps (8.851437ms)
+✔ real atlas sites have finite deterministic terrain and dry anchors (10.043412ms)
+✔ central city allocates no chunks; roaming loads a bounded neighborhood and releases on return (2602.001469ms)
+✔ rendered near-floor triangles equal physical height including origin rebasing (1059.752151ms)
+✔ old ocean plane is not redrawn by new sea surface; inland water has actual geometry (505.419988ms)
+✔ actual retained city mesh joins new physical landscape at arbitrary coast and ridge points (4849.547662ms)
+✔ woodland reserve uses dense botanical LOD and textured terrain, never toy cone trees (679.039788ms)
+✔ regional procedural PBR textures have correct UVs, color spaces, channels, tiers and release (128.368985ms)
+✔ continental ground and botanical soft-shadow flags are tier-bounded (544.275273ms)
+✔ accepted RAF token shares one regular chunk budget and manual walking crosses a chunk seam (892.358778ms)
+✔ split preparation/RAF updates keep synchronous current tile but spend at most one Low regular load (1485.473307ms)
+✔ high-altitude coarse horizon covers 4.2km without adding physical tiles or frame budget (311.221077ms)
+{
+  candidateChecksBaseline: 4800000,
+  candidateChecksIndexed: 1332071,
+  reduction: 0.7224852083333333
+}
+{
+  trees: 2583,
+  realQueriesPerSample: 24000,
+  linearMedianMs: 726.5091790000006,
+  indexedMedianMs: 270.2079330000015,
+  speedRatio: 2.6887041062558166,
+  hits: 441464
+}
+✔ ordered candidate index exactly preserves radius contacts, boundaries and large-query fallback (310.062072ms)
+✔ actual North Connector and mountain forest collision/placement queries remain byte-identical across active LOD, movement and unload (10129.255861ms)
+{ checked: 23469 }
+✔ exact retained water polygon order, vertices and metadata across all edges and raised levels (264.445385ms)
+✔ airport geometry classifies only pavement/sidewalk as physical surfaces, not building roofs (196.451377ms)
+ℹ tests 66
+ℹ suites 0
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 27276.187065

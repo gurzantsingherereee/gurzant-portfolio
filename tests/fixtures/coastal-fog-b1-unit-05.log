@@ -1,0 +1,87 @@
+Goldie model unavailable: test model offline
+Actual gesture floor envelopes (m), bone rotation (rad): {
+  hop: [ -0.01297385833313447, 0.20656905903681233, 1.0802402741847204 ],
+  bow: [ -0.007836230730666083, 0.020159243686348916, 2.272295775835746 ],
+  bark: [ 0.001854333947914455, 0.00366239677682767, 1.0896428876589852 ],
+  sit: [ -0.002354326132056883, 0.021614305819388502, 0.9855960591292766 ]
+}
+✔ Actual downloaded CC0 GLB is optimized textured single-draw rig (2.103879ms)
+✔ Actual companion remains breed scale, uses real clips and bounded skeleton (32.012149ms)
+✔ Synchronous companion creates no GLB fetch before near/room animation, only one load and safe disposal (26.588273ms)
+✔ Actual posed paw contact stays on floor at idle/walk/sit, controlled run suspension (1421.043227ms)
+✔ A real Goldie spawn uses authored bounds, no full-skin walks or cloned 48k-triangle geometry (13.278325ms)
+✔ The full outdoor companion is adult breed scale, even under a moved/turned parent (248.264459ms)
+✔ Outdoor entry and house opening do not construct invisible placeholder geometry; a real failure creates it once (13.408461ms)
+✔ Requested friendly actions move the actual rig and preserve floor contact outside a bounded hop (4587.214408ms)
+✔ Friendly actions cancel when companion starts following, and home ignores locomotion (7.783166ms)
+✔ auto quality only lowers after sustained poor measured active FPS (1.445998ms)
+✔ manual modes are preserved and hidden/transition frames do not count (0.302606ms)
+✔ visible severe desktop stalls retreat promptly, but isolated and hidden stalls do not (0.167332ms)
+✔ infill is dimension-constrained and faces actual road vector, with different district architectural palettes (1.556926ms)
+✔ narrow PC and touchscreen laptop still use keyboard; primary coarse phone uses touch (0.690089ms)
+✔ Shift or held sprint input actually increases player movement speed on a clear surface (0.795879ms)
+✔ Full cross-section of actual Downtown/Bazaar and Palm road pavement clears every original building envelope (778.882721ms)
+✔ Variable six-metre western choke has exact rendered width, gradual widening, and no painted curb through junction (29.54338ms)
+Exact Downtown metro instance culling { total: 12120, visible: 3545, draws: 14 }
+✔ Modular infrastructure has exact rail/platform heights, real tread count, repeated rail hardware and clear passenger walkway (247.730174ms)
+✔ Detailed body and sliding leaves fit actual car pitch, track separation and station platform edge (148.246773ms)
+✔ Hardware tiles preserve every sleeper/clip matrix, and independently cull offscreen instances (361.820327ms)
+✔ eight stations on a continuous dual-track closed line; all route joins coincide (87.380978ms)
+✔ Each 3-car stopping zone aligns with its station platform rather than cutting through it (2.112813ms)
+✔ Track separation stays greater than the width of a carriage, including the tightest curves (702.618772ms)
+✔ both directions run on their own track with stationary door dwell and real station-to-station ride (2543.106621ms)
+✔ all station stairs have walkable height progression and join the platform (1.229933ms)
+✔ Every station access links to the actual paved street and stairs stay outside variable-width lanes (507.331453ms)
+Conservative 4.05×2.50m carriage SAT separation: 0.421
+✔ 8 unique stations; closed route joins and actual platform are straight (8.861136ms)
+✔ no opposing train swept carriage collision; full actual box plus margin (79.058844ms)
+✔ all station stairs transition from street to accessible platform and actual footpath (1.134298ms)
+✔ 84 audited supports, maximum span 27 metres; continuous ride and dwell (4.915145ms)
+✔ iPhone landscape/portrait toolbar geometry, notebook DPR and exact page unlock (23.081214ms)
+✔ sustained mobile lag still lowers physical pixel budget in Low tier, recovers slowly (0.539473ms)
+✔ camera never remains inside drone after wall forces close follow, first-person hides self (1.628674ms)
+✔ steep ground, roof and sudden view change do not cut into collision or ground (0.48431ms)
+✔ deadline carry yields exactly 30/60 scheduled renders on ideal 60/90/120/144/165Hz callbacks without false Auto downgrade (18.220671ms)
+✔ missed slots and multi-second suspension never create a draw backlog (0.334644ms)
+✔ target changes rebase from last draw; graphics tier changes keep the same cadence (0.19918ms)
+✔ spatial broad phase preserves order, streamed appends, in-place edits, multilevel/oversized bounds and projected footprints (1.995336ms)
+✔ mobile Auto trials Medium only after sustained full-scale active cadence across refresh rates (18.290746ms)
+✔ mobile trial requires full scale and consecutive active windows; paused and low-resolution time cannot qualify (2.248798ms)
+✔ bad Medium probe retreats quickly and cannot oscillate during active retry cooldown or suspension (2.982704ms)
+✔ marginal trial cannot stay unvalidated indefinitely; stable Medium later degrades, manual choices never auto-change (2.054906ms)
+✔ ground camera follows an elevated surface without being lifted from an underpass (0.575457ms)
+✔ short follow camera rejects stale smoothed aim facing very near blocker (0.317608ms)
+✔ drone camera is raised only above a road deck below the actual craft, never through an overhead bridge (1.215281ms)
+✔ emergency follow camera remains finite and level while first-person upward look stays explicit (0.495807ms)
+✔ mobile smooth-first Auto stays in Low; explicit Medium and High are available (2.679737ms)
+Active lane snap probes 4812 worst metres 2.842170943040401e-14 traffic poses 10263 peak 36
+Active walk probes 23104 raised water crossings 404 worst metres 0.0484544511570274
+✔ organic roads preserve exact authored entrances; selected curves have smooth grades and modest length (3.578481ms)
+✔ continuous ribbons use path points, true world height, normals and path-following markings (26.5164ms)
+✔ Active NPC lanes and player snaps use the same directed, level-aware roads including the rural gateway (1853.877831ms)
+✔ Active 292 roads and dual-track metro retain continuous physical pedestrian grade without walking into water (1259.7095ms)
+✔ walker stands on road, sidewalk and elevated highway without falling in water (22.105014ms)
+✔ walk movement, height and collision are independent from drone flight (8.943254ms)
+✔ context selection is proximity-based and hidden at height (0.621837ms)
+✔ traffic reserves walker footprint instead of advancing through person (12.368805ms)
+✔ Goldie must be genuinely nearby, ahead, on screen and unoccluded; cannot steal project or door interactions (0.55752ms)
+✔ Dog formation keeps real scale in the portrait and landscape follow frames; alternate side if blocked (2.825467ms)
+✔ Companion steps along a checked nearby surface, never jumps a wall into traffic or overtakes through the walker (0.456989ms)
+✔ credits only actual loaded, visible original artwork in the shutter view (6.099509ms)
+✔ opaque mesh between lens and artwork blocks a photo; wall behind it does not (3.58385ms)
+✔ centred unsaved target wins; entering a coordinate or saving twice cannot earn extra posters (1.950228ms)
+✔ target list is unique, capped at ten real images and has no fictional hit-box coordinates (0.53812ms)
+✔ large city batches use the registered local walls and terrain, without treating a rotated lot AABB as solid (1.392818ms)
+✔ an offscreen failed pass cannot leave subsequent direct renders in disposed target (2.259765ms)
+✔ a failed AO pass is removed before disposal even after partial insertion (0.346362ms)
+✔ World projection gives each road and junction identical tiled UV at the same actual coordinate (2.041546ms)
+✔ Actual mapped asphalt material clones texture transforms without stretching or changing original Palm Avenue (1.456475ms)
+✔ asphalt async load preserves active rain roughness and a shared packed ARM costs one lookup (1.078054ms)
+ℹ tests 68
+ℹ suites 0
+ℹ pass 68
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10298.870137
