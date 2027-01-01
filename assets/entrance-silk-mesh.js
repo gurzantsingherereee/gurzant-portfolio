@@ -119,47 +119,54 @@ function mountCanvasSilk(fabric,win,root){
   const lc=logo.getContext('2d');lc.scale(2,2);
   lc.fillStyle='#151515';lc.fill(new win.Path2D('M 59 12 H 132 L 170 50 H 133 L 121 38 H 70 L 38 70 V 113 L 70 145 H 116 L 90 172 H 59 L 12 125 V 58 Z'));
   lc.fillStyle='#FF5B26';lc.fill(new win.Path2D('M 102 73 H 181 V 130 L 139 172 H 102 L 154 120 V 100 H 102 Z'));
-  const nx=48,ny=24;let progress=0;
+  const nx=56,ny=30,ink=lc.getImageData(0,0,logo.width,logo.height).data;let progress=0,frame=null;
   function render(p){
    if(!alive)return false;progress=p;
-   const w=Math.max(1,win.innerWidth),h=Math.max(1,win.innerHeight),ar=w/h,dpr=Math.min(1.3,win.devicePixelRatio||1,1500/Math.max(w,h));
+   const w=Math.max(1,win.innerWidth),h=Math.max(1,win.innerHeight),ar=w/h,dpr=Math.min(1.05,win.devicePixelRatio||1,980/Math.max(w,h));
    const cw=Math.max(1,Math.round(w*dpr)),ch=Math.max(1,Math.round(h*dpr));
-   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
-   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.setTransform(dpr,0,0,dpr,0,0);
+   if(canvas.width!==cw||canvas.height!==ch||!frame){canvas.width=cw;canvas.height=ch;frame=ctx.createImageData(cw,ch)}
+   const data=frame.data;data.fill(0);
    const points=[];
-   for(let iy=0;iy<=ny;iy++){const row=[];for(let ix=0;ix<=nx;ix++){const u=ix/nx,v=iy/ny,a=silkPoint(u,v,p,ar),b=silkPoint(u+.001,v,p,ar),c=silkPoint(u,v+.001,p,ar);
+   for(let iy=0;iy<=ny;iy++){const row=[];for(let ix=0;ix<=nx;ix++){
+    const u=ix/nx,v=iy/ny,a=silkPoint(u,v,p,ar),b=silkPoint(u+.001,v,p,ar),c=silkPoint(u,v+.001,p,ar);
     const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2];
     const n=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx],len=Math.hypot(...n)||1;
     const [x,y,z]=n.map(k=>k/len),diff=Math.max(0,-.47*x-.41*y+.78*z),spec=Math.pow(Math.max(0,-.245*x-.214*y+.945*z),23);
-    const gloss=.65+.4*diff+.25*spec+.07*(1-Math.abs(z));
-    row.push({x:a[0]*h,y:a[1]*h,u,v,gloss});
+    const gloss=.66+.4*diff+.20*spec+.065*(1-Math.abs(z));
+    row.push({x:a[0]/ar*cw,y:a[1]*ch,u,v,gloss});
    }points.push(row)}
-   const shade=g=>`rgb(${Math.min(255,Math.round(225*g))},${Math.min(255,Math.round(208*g))},${Math.min(255,Math.round(181*g))})`;
-   function poly(a,b,c,d){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()}
-   // Continuous strips shaded across their actual surface normals.
-   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-    const a=points[y][x],b=points[y][x+1],c=points[y+1][x+1],d=points[y+1][x],l=(a.gloss+d.gloss)/2,r=(b.gloss+c.gloss)/2;
-    const grad=ctx.createLinearGradient((a.x+d.x)/2,(a.y+d.y)/2,(b.x+c.x)/2+.001,(b.y+c.y)/2);
-    grad.addColorStop(0,shade(l));grad.addColorStop(1,shade(r));poly(a,b,c,d);ctx.fillStyle=grad;ctx.fill();
-    // Same-colored subpixel seams prevent hairline cracks across tessellation.
-    ctx.strokeStyle=grad;ctx.lineWidth=.65;ctx.stroke();
-   }
    const mark=w<=780?clamp(w*.24,88,116):clamp(w*.12,88,152),mh=mark*184/193,lu=.5-mark/(2*w),lv=.5-mh/(2*h),ru=1-lu,rv=1-lv;
-   function triangle(a,b,c){
-    const src=t=>[(t.u-lu)/(ru-lu)*logo.width,(t.v-lv)/(rv-lv)*logo.height];
-    const [x0,y0]=src(a),[x1,y1]=src(b),[x2,y2]=src(c),det=x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1);
-    if(Math.abs(det)<1e-6)return;
-    const solve=(d0,d1,d2)=>[(d0*(y1-y2)+d1*(y2-y0)+d2*(y0-y1))/det,(d0*(x2-x1)+d1*(x0-x2)+d2*(x1-x0))/det,(d0*(x1*y2-x2*y1)+d1*(x2*y0-x0*y2)+d2*(x0*y1-x1*y0))/det];
-    const [aa,cc,ee]=solve(a.x,b.x,c.x),[bb,dd,ff]=solve(a.y,b.y,c.y);
-    ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();
-    ctx.transform(aa,bb,cc,dd,ee,ff);ctx.globalAlpha=.97;ctx.drawImage(logo,0,0);ctx.restore();
+   const iw=logo.width,ih=logo.height;
+   // Rasterize interpolated vertex shading and UVs. No polygon strokes or
+   // per-cell gradients, so the surface and printed logo stay seamless.
+   function tri(a,b,c){
+    const minx=Math.max(0,Math.ceil(Math.min(a.x,b.x,c.x)-.5)),maxx=Math.min(cw-1,Math.floor(Math.max(a.x,b.x,c.x)-.5));
+    const miny=Math.max(0,Math.ceil(Math.min(a.y,b.y,c.y)-.5)),maxy=Math.min(ch-1,Math.floor(Math.max(a.y,b.y,c.y)-.5));
+    if(maxx<minx||maxy<miny)return;
+    const den=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);if(Math.abs(den)<1e-8)return;
+    const da=(b.y-c.y)/den,db=(c.y-a.y)/den,ay=(c.x-b.x)/den,by=(a.x-c.x)/den;
+    const hasInk=Math.max(a.u,b.u,c.u)>=lu&&Math.min(a.u,b.u,c.u)<=ru&&Math.max(a.v,b.v,c.v)>=lv&&Math.min(a.v,b.v,c.v)<=rv;
+    const dgA=a.gloss-c.gloss,dgB=b.gloss-c.gloss,duA=a.u-c.u,duB=b.u-c.u,dvA=a.v-c.v,dvB=b.v-c.v;
+    for(let y=miny;y<=maxy;y++){
+     let A=da*(minx+.5-c.x)+ay*(y+.5-c.y),B=db*(minx+.5-c.x)+by*(y+.5-c.y);
+     let off=(y*cw+minx)*4;
+     for(let x=minx;x<=maxx;x++,A+=da,B+=db,off+=4){
+      if(A<-.00001||B<-.00001||A+B>1.00001)continue;
+      const g=c.gloss+A*dgA+B*dgB;let rr=225*g,gg=208*g,bb=181*g;
+      if(hasInk){
+       const u=c.u+A*duA+B*duB,v=c.v+A*dvA+B*dvB;
+       if(u>=lu&&u<ru&&v>=lv&&v<rv){
+        const ix=Math.min(iw-1,Math.floor((u-lu)/(ru-lu)*iw)),iy=Math.min(ih-1,Math.floor((v-lv)/(rv-lv)*ih)),io=(iy*iw+ix)*4;
+        const alpha=ink[io+3]/255,shade=.76+.24*g;
+        rr=rr*(1-alpha)+ink[io]*shade*alpha;gg=gg*(1-alpha)+ink[io+1]*shade*alpha;bb=bb*(1-alpha)+ink[io+2]*shade*alpha;
+       }
+      }
+      data[off]=rr;data[off+1]=gg;data[off+2]=bb;data[off+3]=255;
+     }
+    }
    }
-   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-    const a=points[y][x],b=points[y][x+1],c=points[y+1][x+1],d=points[y+1][x];
-    if(b.u<lu||a.u>ru||d.v<lv||a.v>rv)continue;
-    triangle(a,b,d);triangle(b,c,d);
-   }
-   return true;
+   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const a=points[y][x],b=points[y][x+1],c=points[y+1][x+1],d=points[y+1][x];tri(a,b,d);tri(b,c,d)}
+   ctx.putImageData(frame,0,0);return true;
   }
   fabric.appendChild(canvas);fabric.classList.add('is-silk-mesh');const resize=()=>render(progress);win.addEventListener('resize',resize,{passive:true});render(0);
   return {render,dispose(){alive=false;win.removeEventListener('resize',resize);canvas.remove();fabric.classList.remove('is-silk-mesh')}};
