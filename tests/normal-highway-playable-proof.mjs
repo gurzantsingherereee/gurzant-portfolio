@@ -62,7 +62,7 @@ try{
  const accelerated=state();assert(peak>=299&&peak<=301&&highwayFrames>0,JSON.stringify({peak,accelerated,core:q('[data-core-status]').textContent}));assert(before.z-accelerated.z>900);
  assert(!q('[data-core-status]').textContent.includes('arcade boost'));
  if(desktop){up('w');down('s');}else pointer('pointermove',1);
- let brakeUntil=0;while(speed()>1&&brakeUntil++<70)step(130);
+ let brakeUntil=0;while(speed()>3&&brakeUntil++<70)step(130);
  if(desktop)up('s');else pointer('pointerup',0);for(let i=0;i<10;i++)step(130);
  const braked=speed();assert(braked<=1,JSON.stringify({braked,state:state()}));
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');

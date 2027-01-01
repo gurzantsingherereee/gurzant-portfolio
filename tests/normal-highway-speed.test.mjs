@@ -9,8 +9,9 @@ const base={heightAt:()=>0,waterAt:()=>null};
 const connector={last:{x:0,z:30},loop:{sections:[{x:0,z:0,d:40},{x:1,z:0,dx:1,d:41}]},sample:()=>({y:0})};
 const apex=planArcadeExpressway(base,connector);
 const corridor=planCountryCorridor(base,{sample:()=>({y:0})});
+const highwayNearest=p=>corridor.nearestRoad(p,{highwayAssist:true});
 assert(apex&&corridor);
-const opts=(route,mode,over={})=>({mode,surfaceAt:route.sample,nearestRoad:route.nearestRoad,freeRoamHighSpeed:true,weather:'clear',...over});
+const opts=(route,mode,over={})=>({mode,surfaceAt:route.sample,nearestRoad:p=>route.nearestRoad(p,{highwayAssist:true}),freeRoamHighSpeed:true,weather:'clear',...over});
 function start(route,mode,p){const s=safeGroundSpawn({...p,y:route.sample(p.x,p.z).y,exact:true},mode,{surfaceAt:route.sample});assert(s);return s;}
 const arcPoint=(d,dir)=>({x:apex.x-dir*5,z:apex.z0-d,yaw:dir===1?0:Math.PI});
 const controls=(s,mode,route,throttle=1,turn=0,dt=1/60,over={})=>advanceGroundRide(s,{forward:throttle,turn,boost:false},dt,opts(route,mode,over));
@@ -45,11 +46,11 @@ test('corridor actual route survey identifies interior straight only; reaches 23
  for(const dir of [1,-1]){
   const p={x:mid.x+mid.dz*2*dir,z:mid.z-mid.dx*2*dir,yaw:Math.atan2(-mid.dx,-mid.dz)+(dir===1?0:Math.PI)};
   const s=start(corridor,'car',p);let peak=0,total=0;
-  const nearest=corridor.nearestRoad(s);assert(nearest.normalHighway?.runway);
+  const nearest=highwayNearest(s);assert(nearest.normalHighway?.runway);assert(!Object.hasOwn(corridor.nearestRoad(s),'normalHighway'),'old exact road contract must stay unchanged');
   for(let i=0;i<60*32;i++){const old={x:s.x,z:s.z};controls(s,'car',corridor);peak=Math.max(peak,s.groundSpeed);total+=Math.hypot(old.x-s.x,old.z-s.z);assert(corridor.sample(s.x,s.z));assert(!s.rideCollision);}
   assert(Math.abs(peak-230/3.6)<1e-6,peak);assert(total>1400);results.push({dir,kmh:peak*3.6,distance:total});
  }
- for(const p of [corridor.sections[0],corridor.sections.at(-1),corridor.sections.find(p=>p.d>150)])assert(!corridor.nearestRoad({...p,yaw:0}).normalHighway?.runway);
+ for(const p of [corridor.sections[0],corridor.sections.at(-1),corridor.sections.find(p=>p.d>150)])assert(!highwayNearest({...p,yaw:0}).normalHighway?.runway);
  console.log(JSON.stringify({corridorNoBoost:results}));
 });
 test('same lane and full wheel support required; weather, wrong-way, near-terminal and ordinary streets refuse extra envelope',()=>{
@@ -99,12 +100,12 @@ test('neutral wheel lets a small lane/yaw error settle on the narrow surveyed st
  const mid=corridor.sections.find(p=>p.d>7000),yaw=Math.atan2(-mid.dx,-mid.dz),s=start(corridor,'car',{x:mid.x+mid.dz*2.35,z:mid.z-mid.dx*2.35,yaw:yaw+.008});
  let peak=0;for(let i=0;i<60*45;i++){
   const old={x:s.x,z:s.z};
-  controls(s,'car',corridor);const road=corridor.nearestRoad(s);
+  controls(s,'car',corridor);const road=highwayNearest(s);
   assert(road.normalHighway?.runway,'guide left the physical lane');
   assert(Math.hypot(old.x-s.x,old.z-s.z)<=s.groundSpeed/60+1e-6);
   peak=Math.max(peak,s.groundSpeed);
  }
- const aligned=corridor.nearestRoad(s);
+ const aligned=highwayNearest(s);
  assert(peak>=229.9/3.6&&aligned.distance<.075,JSON.stringify({peak,distance:aligned.distance,headingError:aligned.normalHighway.headingError}));
  const oldYaw=s.yaw;controls(s,'car',corridor,1,.35);assert(s.yaw>oldYaw,'deliberate steering wins');
  console.log(JSON.stringify({neutralGuide:{kmh:peak*3.6,remainingOffset:aligned.distance,headingError:aligned.normalHighway.headingError}}));
@@ -112,7 +113,7 @@ test('neutral wheel lets a small lane/yaw error settle on the narrow surveyed st
 test('corridor fast lane brakes before both curved approaches while preserving explicit wet-road handling',()=>{
  const ranges=corridor.sections.filter(p=>{
   const yaw=Math.atan2(-p.dx,-p.dz);
-  return corridor.nearestRoad({x:p.x+p.dz*2,z:p.z-p.dx*2,yaw}).normalHighway?.runway;
+  return highwayNearest({x:p.x+p.dz*2,z:p.z-p.dx*2,yaw}).normalHighway?.runway;
  });
  assert(ranges.length>1000);
  for(const dir of [1,-1]){
@@ -120,7 +121,7 @@ test('corridor fast lane brakes before both curved approaches while preserving e
   const s=start(corridor,'car',{x:entry.x+entry.dz*2*dir,z:entry.z-entry.dx*2*dir,yaw:Math.atan2(-entry.dx,-entry.dz)+(dir===1?0:Math.PI)});
   s.groundSpeed=230/3.6;s.normalHighwaySpeed=true;
   let n=0,prev=s.groundSpeed,rules=[];
-  while(dir*(corridor.nearestRoad(s).d-end.d)<0&&n++<3500){
+  while(dir*(highwayNearest(s).d-end.d)<0&&n++<3500){
    controls(s,'car',corridor,1,0,1/60,{onRule:r=>rules.push(r)});
    assert(s.groundSpeed>0&&Math.abs(s.groundSpeed-prev)<.3);prev=s.groundSpeed;
   }

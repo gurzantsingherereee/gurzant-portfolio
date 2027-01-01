@@ -95,7 +95,7 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
   const lateralRoom=Math.max(0,velocityLateral>0?max-lateral:lateral-min);
   return{runway:lateral>=min&&lateral<=max,remaining:side===1?run.end-q.d:q.d-run.start,headingError,edgeDistance:Math.abs(velocityLateral)>1e-5?lateralRoom/Math.abs(velocityLateral):Infinity};
  }
- function nearestRoad(p){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*HALF*.5*side,z=q.z-q.dx*HALF*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:routeId,lane:{road:{kind:'expressway'}},...(routeId===COUNTRY_CORRIDOR_ID?{normalHighway:normalHighway(p,q,side,Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI))}:{})};}
+ function nearestRoad(p,{highwayAssist=false}={}){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*HALF*.5*side,z=q.z-q.dx*HALF*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:routeId,lane:{road:{kind:'expressway'}},...(highwayAssist&&routeId===COUNTRY_CORRIDOR_ID?{normalHighway:normalHighway(p,q,side,Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI))}:{})};}
  const mapPaths=[sections];
  return {profile,sections,chunks,terminalChunk,endTris,terminal,sample,roadNear,nearestRoad,nearest,mapPaths,length,stats:{length,sections:sections.length,chunks:chunks.size,maxGrade,maxCut,dryChecks,waterCrossings:wetChecks?1:0,...(bridgeSection?{wetChecks,bridgeRows,maxBridgeLift}:{})}};
 }
