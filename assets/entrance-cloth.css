@@ -31,3 +31,6 @@ html.entrance-locked,html.entrance-locked body{overflow:hidden!important;overscr
 @media(forced-colors:active){.entrance-fabric{background:Canvas}.entrance-weave,.entrance-fabric::after{display:none}.entrance-skip{background:Canvas;color:CanvasText;border:1px solid CanvasText}.entrance-mark{filter:none}}
 
 .entrance-skip:focus-visible{opacity:1}
+
+/* Keep precisely one visible brand mark until the existing preloader has fully faded. */
+.gs-intro .entrance-mark,.gs-intro .entrance-skip{visibility:hidden}

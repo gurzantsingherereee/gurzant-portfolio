@@ -64,5 +64,6 @@ test('skip, reduced motion, deep links, same-origin navigation and preloader han
  assert.equal(eligibleEntrance({scroll:10}),false);
  const f=fixture({reduced:true});f.win.emit('wheel',{deltaY:10,deltaMode:0});assert.equal(f.api.progress,1);f.advance(250);assert(!f.api.active);
  const p=fixture();p.classes.add('gs-intro');p.win.emit('wheel',{deltaY:100,deltaMode:0});p.advance(200);assert.equal(p.api.progress,0);
- p.classes.add('gs-intro-done');p.skip.emit('click');p.advance(800);assert(!p.api.active);assert.equal(p.focus,'main');
+ p.classes.add('gs-intro-done');p.skip.emit('click');p.advance(400);assert(p.api.active&&p.api.progress===0,'existing fade still owns the screen');
+ p.classes.delete('gs-intro');p.classes.delete('gs-intro-done');p.skip.emit('click');p.advance(800);assert(!p.api.active);assert.equal(p.focus,'main');
 });

@@ -86,7 +86,7 @@ export function mountEntrance(root=document,win=window){
   focusAfter=focusAfter||keyboard;
   lastInput=win.performance.now();seek(1);
  }
- const preloading=()=>html.classList.contains('gs-intro')&&!html.classList.contains('gs-intro-done');
+ const preloading=()=>html.classList.contains('gs-intro');
  function brake(event){if(event.cancelable)event.preventDefault();event.stopImmediatePropagation()}
  function wheel(event){
   if(!active)return;
