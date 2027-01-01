@@ -193,3 +193,6 @@
 .portfolio-editorial #main .project-info h3,.portfolio-work .work-group-title,.portfolio-home .discipline-heading h2{letter-spacing:-.025em}
 @media(max-width:370px){.portfolio-home .focus-message h1{font-size:clamp(43px,11.9vw,48px)}}
 @media(min-width:781px) and (max-width:1000px){.portfolio-home .focus-message h1{font-size:clamp(50px,6vw,61px)}}
+
+/* Give the small identity tile an immediate branded fallback on narrow screens. */
+.portfolio-home .focus-thumb[data-focus-index="5"] .focus-thumb-image{background:#211f20 url('./newatoms-orbit.webp') center/contain no-repeat;border-radius:2px}
