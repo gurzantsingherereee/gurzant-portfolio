@@ -1,0 +1,174 @@
+{
+  protectedSurfaceSamples: 14641,
+  wetUnchanged: 3977,
+  peakRelief: 99.91120386587984
+}
+{
+  laneProbes: 1803,
+  ridgeRaycasts: 99,
+  worstPhysicalMatch: 0.000003372866714812517,
+  terrainStats: { tiles: 97, triangles: 164348 }
+}
+✔ mountain corridor lifts real dry terrain only and conserves actual water and protected routes (250.557464ms)
+✔ actual connected physical road network remains exactly the same in all sampled lanes and terrain raycasts match the local 7m grid (11339.032479ms)
+{
+  lite: true,
+  wet: 1826,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.000001420200836266261,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.10009945199253012,
+  first: '[]',
+  maxMismatch: {
+    s: 63.51000000000011,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 0.20859999999998524,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 478,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+{
+  lite: false,
+  wet: 1864,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  maxError: 0.0000011900383785068414,
+  duplicate: 0,
+  centers: 397,
+  minDepth: 0.09562739752997818,
+  first: '[]',
+  maxMismatch: {
+    s: 56.580000000000084,
+    n: 2.5099999999999985,
+    w: {
+      kind: 'river',
+      level: 1.1787999999999843,
+      region: 'mountain-dam-outlet'
+    },
+    ray: [ [Array] ]
+  },
+  roads: 0,
+  roadTerrain: 0,
+  crest: {
+    road: 'mountain-south-lakeshore',
+    water: 'river',
+    minClearance: 2.266573454254705,
+    samples: 126
+  },
+  geometryTriangles: 862,
+  clipEdge: 0,
+  structSolids: 132,
+  structDraws: 4
+}
+{
+  gateBlockedAt: [ -4.080000000000124, -7.194245199571014e-14 ],
+  swimmerInspect: true
+}
+✔ actual reservoir, crest spillway, open gorge and sea mouth Low (13038.334622ms)
+✔ actual reservoir, crest spillway, open gorge and sea mouth High (16285.128205ms)
+{
+  lite: true,
+  tier: 'low',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: true,
+  tier: 'medium',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5110
+}
+{
+  lite: true,
+  tier: 'high',
+  planned: { under: 24, stones: 32, tufts: 93 },
+  draws: 2,
+  triangles: 5350
+}
+{
+  lite: false,
+  tier: 'low',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 2970
+}
+{
+  lite: false,
+  tier: 'medium',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5030
+}
+{
+  lite: false,
+  tier: 'high',
+  planned: { under: 25, stones: 31, tufts: 95 },
+  draws: 2,
+  triangles: 5330
+}
+✔ original cast concrete maps deterministic and correctly encoded (259.343027ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail Low (4428.767228ms)
+✔ actual dam geometry, all physical solids and safe surveyed detail High (5878.858146ms)
+✔ streamed and resident rail geometry keeps exact original Float32 bytes and station meshes (194.918485ms)
+✔ direct scalar bounds retain every original railway bed box value (37.71149ms)
+{"maxUpdateMs":179.29040300000042,"tier":"low","stones":180,"plants":70,"draws":2,"triangles":5700,"textureBytes":305152,"wet":21644,"bank":3545,"maxDepth":7.340000033378601,"ready":true,"reveal":1,"prepareFrames":167,"maxSliceMs":179.09219499999972}
+✔ reservoir prep starts small, advances in accepted-frame slices and reveals without changing terrain (3540.049623ms)
+Goldie model unavailable: fetch failed
+✔ Each named resident uses articulated, coloured one-draw clothing and anatomy (180.338142ms)
+✔ Goldie has golden-retriever sized articulated silhouette and one draw (22.861069ms)
+✔ NPC visit memory persists independently and fictional dialogues identify themselves (1.99765ms)
+✔ Same resident attire shares immutable fallback geometry but not bone pose or visit identity (28.563971ms)
+{
+  pads: 829,
+  points: 99708,
+  exact: true,
+  exhaustiveMs: 9292.888422,
+  indexedMs: 1970.4061230000007
+}
+✔ complete actual flatten survey exact source-order height, including overlapping plot edges and 5m cutoff (11699.192781ms)
+✔ deterministic road-facing parcels use actual building bounds and clear every road, rail and occupied lot (46.690948ms)
+✔ junction broad phase returns exactly legacy strict vertical/planar tests, including cell boundaries and large bounds (161.867405ms)
+{"exactComparisons":35577,"blockers":1506}
+{"exactPlacements":1250,"forced":2}
+✔ conservative spatial blocker lookup exactly preserves strict boundary, corners, large and invalid fallbacks (4028.553738ms)
+✔ deterministic placement output, order and forced audit match original independently copied planner (365.639657ms)
+✔ deterministic dense trees remain off road, water, buildings and track; actual ground heights match (7.506814ms)
+✔ locked cache equals complete validated build exactly, including paths, cumulative distances, topology, and deterministic fleet (15480.420692ms)
+✔ cache invalidates exact graph, bus/terrain config or width/water behavior changes and falls back on damaged payload (48.839536ms)
+✔ level-aware closest route includes legal turn connectors, not a different road deck (472.710704ms)
+✔ left-hand lanes face opposite directions with 3.15m center separation (17.561449ms)
+✔ true same-grade crossing connects, elevated crossing cannot turn (45.532062ms)
+✔ actual approved prototype: connectivity, paved turns, no overlap and bounded bubble (5252.851893ms)
+✔ three actual paved bus laybys: full body validation, arrival/dwell and collision-free re-entry (6505.525332ms)
+✔ circular minimap fits every actual graph route, flight-bound corner and district marker with truthful positions (36.073935ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52533.75147
