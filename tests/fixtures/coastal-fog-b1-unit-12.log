@@ -1,0 +1,106 @@
+✔ 12 original bilingual fictional signs, bounded one atlas and correct Punjabi text coverage (5.053321ms)
+✔ UV rectangles do not bleed, exact measured face aspect ratio (0.673ms)
+✔ actual sign mesh is one batch; uses the original front facing planes and disposes (10.347174ms)
+station visual +triangles 3008 draws 3 bounds Box3 {
+  isBox3: true,
+  min: Vector3 { x: -12, y: 5.9604643443123e-10, z: -1.774999976158142 },
+  max: Vector3 { x: 12, y: 3.237490177154541, z: 1.774999976158142 }
+}
+physical mesh parity {
+  digest: '68113239174f871e7898462a73a579250c563fd38a09c7e5755b04f554bfd9d9',
+  meshes: 70
+} floor/collider checks 486 486 same timetable/actual alight cases 54
+✔ Sylvan heritage detailing stays inside existing shelter envelope with same merged draw count (81.408895ms)
+✔ only actual three-stop Sylvan route gets heritage styling (0.631427ms)
+✔ original PBR tiles deterministic, compact and masonry remap leaves physical buffers exact (64.369891ms)
+✔ visual refinement changes no surveyed rail/platform/approach geometry, colliders or journeys (296.159475ms)
+✔ all five ground rides leave a half-metre road shoulder and return above actual visible floor (71.149507ms)
+✔ dry edge surfaces keep pedestrians on visible high side, never board overhead or cross water (3.484808ms)
+✔ no bigger natural cliff, wall or water crossing is enabled by terrain metadata (8.346131ms)
+✔ one-thumb joystick run activates at edge with hysteresis and resets at release (2.428423ms)
+✔ actual walking controller sprint increases displacement without violating flat floor (8.41161ms)
+Exterior train camera sampled 585 actual metro states.
+Metro exit probes allowed 39 / blocked 725
+✔ outside camera watches real trains and eye clears roof and terrain; reversible controls (41.817247ms)
+✔ regional requested exit only next real same-service door and safe platform, never moving, wrong service or blocked deck (1.869815ms)
+✔ metro voluntary exit respects actual direction-side platform, open doors and collision (16.580755ms)
+✔ artwork streaming bounded to authored nearby mounted work, no imaginary artwork or new loader (1.895494ms)
+✔ all deterministic slot types respect scaled crowns, trunks and actual road/rail reservation (4.046311ms)
+✔ legacy exact-point road samplers cannot hide a trunk-edge overlap (0.472239ms)
+{
+  tier: 'low',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.6645352591003757e-15,
+  forestTriangles: 2628,
+  active: 9
+}
+{
+  tier: 'high',
+  trees: 26,
+  under: 42,
+  rocks: 54,
+  checks: 122,
+  maxError: 2.7200464103316335e-15,
+  forestTriangles: 9894,
+  active: 22
+}
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal Low (5865.341536ms)
+✔ actual rendered cascade bank foliage dry anchors, clear player entry, bounded LOD and disposal High (9026.914621ms)
+✔ non-conflicting key edges and touch use identical active ride actions (3.823696ms)
+✔ inactive/modal/native input and unsupported modes are not intercepted (0.522604ms)
+✔ turn signals and hazards blink at one bounded shared phase, cancel/change and clear on exit (0.707341ms)
+✔ global horn spam lock independent of mode, reset or inactive UI; matches audio safety (1.38024ms)
+✔ all original fleet LODs recognize real front and rear lens vertices without new geometry (101.041949ms)
+✔ real optical state distinguishes brake, coasting, parking, signals and hazard; slow 1Hz (1.280872ms)
+✔ lighting uniforms are actor-specific, geometry shared, safely released and re-bound on LOD changes (10.459763ms)
+✔ bounded single instanced headlight pass rejects actual walls and wrong road grade (17.584461ms)
+{"fasterRides":{"car":{"oneSecond":6.2000000000000055,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":24,"stopDistance":31.104666666666787},"bike":{"oneSecond":5.5000000000000036,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":21,"stopDistance":27.387777777777785},"cycle":{"oneSecond":3.6000000000000028,"local":7.2,"localBoost":8.5,"arterial":8.5,"expressway":8.5,"expresswayBoost":8.5,"stopDistance":6.157666666666671},"jeep":{"oneSecond":5.200000000000008,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":21,"stopDistance":25.766388888888827},"dirtbike":{"oneSecond":5.8,"local":7.2,"localBoost":8.5,"arterial":13,"expressway":19,"expresswayBoost":20,"stopDistance":24.8333333333334}}}
+{"groundGrip":{"car":{"grass":3.9359999999999995,"wetGrass":2.88,"snowRoad":8.58,"clearRoad":13},"bike":{"grass":3.9359999999999995,"wetGrass":2.88,"snowRoad":8.58,"clearRoad":13},"cycle":{"grass":4.6739999999999995,"wetGrass":3.42,"snowRoad":5.61,"clearRoad":8.5},"jeep":{"grass":9.025,"wetGrass":7.6000000000000005,"snowRoad":9.88,"clearRoad":13},"dirtbike":{"grass":10.45,"wetGrass":8.8,"snowRoad":9.88,"clearRoad":13}},"fromRestCases":105}
+✔ faster acceleration and explicit road-class boost for all five rides, narrow and sidewalk caps retained (657.739522ms)
+✔ actual terrain wheel contacts distinguish dirt, wet grass, snow and ice; no low-grip deadlock (448.78757ms)
+✔ jeep and dirtbike climb actual surveyed natural slope where city rides safely refuse, stop at water and sheer step (56.602344ms)
+✔ maximum boosted speed cannot tunnel through a thin body or leap unsupported water at maximum accepted frame step (17.250059ms)
+✔ mansion interaction only from same floor and at arm reach (2.363549ms)
+✔ rejects activation through a real wall segment (0.482918ms)
+✔ actual moving jump integrates feet height and lands; repeat cannot restart midair (4.542706ms)
+✔ road shoulder step and low dry edge drop work without falling through surface (1.856455ms)
+✔ real jump cannot tunnel through walls, ceiling or unsupported wet terrain (1.899971ms)
+✔ clear jump on ride/reset or mode exit never leaves stale vertical state (1.502454ms)
+{"survey":{"length":20712.46093762375,"sections":2592,"chunks":44,"maxGrade":0.09500042674725927,"maxCut":9.997468796252946,"dryChecks":12960,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0},"tie":{"x":0,"z":-1272,"d":0,"dx":0,"dz":-1,"natural":17.917762703732766,"y":18.527762703732762,"left":{"x":-4,"z":-1272,"y":18.527762703732762},"right":{"x":4,"z":-1272,"y":18.527762703732762}},"terminal":{"x":-18500,"z":-8000,"d":20712.46093762375,"dx":-0.9683699933420263,"dz":-0.24951864859116976,"natural":108.83721053320107,"y":109.45721053320108,"left":{"x":-18500.998074594365,"z":-7996.126520026632,"y":109.45721053320108},"right":{"x":-18499.001925405635,"z":-8003.873479973368,"y":109.45721053320108}},"terminalPad":[[[-18500,-8030,108.99709124951931],[-18500,-8000,108.95721053320108],[-18500,-7970,108.86825456353789]],[[-18525,-8030,109.08138304969204],[-18525,-8000,108.95721053320108],[-18525,-7970,108.63468984510612]],[[-18550,-8030,108.97606416556039],[-18550,-8000,108.8209641998339],[-18550,-7970,108.65746362919775]],[[-18575,-8030,108.89059373185265],[-18575,-8000,108.83816540394419],[-18575,-7970,108.77995884798659]],[[-18600,-8030,108.93156181526014],[-18600,-8000,108.91960473650197],[-18600,-7970,108.90441171447866]]]}
+{"stream":{"checked":666,"minClearance":0.42847626611574086,"maxError":0.000003849454927262741,"maxActive":7,"maxTriangles":2946,"built":44,"removed":40}}
+{"actualDrive":{"reverse":false,"distance":20709.324460796,"seconds":864.599999999871,"collisions":0,"maxActive":8,"end":{"x":-18496.675938198285,"z":-7999.143493278095}}}
+{"actualDrive":{"reverse":true,"distance":20709.3244607209,"seconds":864.599999999871,"collisions":0,"maxActive":8,"end":{"x":7.973876498808685e-12,"z":-1275.433393987458}}}
+{"junctionDrive":{"distance":81.33844444444613,"seconds":18.633333333333418,"collisions":0,"maxActive":4,"end":{"x":-6.055219870826717e-8,"z":-1326.2087521425221}}}
+✔ westward milestone is dry and closes real mountain approach without claiming Harvest (14.934322ms)
+✔ actual road mesh and terrain clearance every chunk and detailed mountain saddle (10798.958632ms)
+✔ actual complete westbound and eastbound road drive (1621.186148ms)
+✔ actual turning at existing scenic loop junction (43.543122ms)
+{ occupancyComparisons: 16621, dynamicCalls: 6998 }
+✔ immutable West Ridge solids preserve inclusive boundaries, malformed/large fallback and dynamic callback semantics (131.237593ms)
+{
+  solidBounds: 8742,
+  marketBounds: 58,
+  routeRows: 7257,
+  probes: 36285,
+  pierCount: 2576,
+  approachPoints: [ 64, 149 ],
+  distance: 19317.228056629534,
+  firstBlock: {
+    reason: 'solid',
+    x: -11142.587859787955,
+    z: -5969.978884238459,
+    d: 11571.00278598111
+  }
+}
+✔ actual West Ridge rail planner returns identical 19km survey, pierDs, stations and both physical approaches (49441.84576ms)
+ℹ tests 44
+ℹ suites 0
+ℹ pass 44
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67977.296207

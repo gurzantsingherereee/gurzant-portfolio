@@ -1,0 +1,16 @@
+✔ winter targets only original travel surface and grass semantics, chains actual mapped PBR, and restores exact source (7.891278ms)
+✔ small static-buffer snowfall is bounded by quality, render-origin safe and disposable (0.997028ms)
+✔ distinct deterministic original timber, slate and stone PBR maps are correctly encoded (618.685541ms)
+✔ material UVs use actual metre units rather than stretching over facade boxes (8.327025ms)
+✔ unpulled artwork is a flat continuous print and the last pulled edge clears the panel (5.237995ms)
+✔ all desktop and mobile mesh triangles stay attached, finite and positively oriented through the complete pull (62.950482ms)
+✔ upper edge moves before lower edge; progress is native-scroll scrubbed, reversible and clipped (0.733252ms)
+✔ homepage only enhancement and existing campaign available (16.644215ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 838.300402
