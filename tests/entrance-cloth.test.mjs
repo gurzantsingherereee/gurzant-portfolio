@@ -67,3 +67,13 @@ test('skip, reduced motion, deep links, same-origin navigation and preloader han
  p.classes.add('gs-intro-done');p.skip.emit('click');p.advance(400);assert(p.api.active&&p.api.progress===0,'existing fade still owns the screen');
  p.classes.delete('gs-intro');p.classes.delete('gs-intro-done');p.skip.emit('click');p.advance(800);assert(!p.api.active);assert.equal(p.focus,'main');
 });
+
+import {silkPoint} from '../assets/entrance-silk-mesh.js';
+test('silk mesh covers initial viewport, opens diagonally, clears screen, and stays finite',()=>{
+ for(const ar of [.462,1.6,2.08]){
+  for(const v of [0,.25,.5,.75,1]){assert.equal(silkPoint(0,v,0,ar)[0],0);assert(silkPoint(1,v,0,ar)[0]>=ar);assert(silkPoint(0,v,1,ar)[0]>ar)}
+  assert(silkPoint(0,0,.5,ar)[0]>silkPoint(0,1,.5,ar)[0]+ar*.25);
+  assert(silkPoint(0,1,.5,ar)[1]<.8);
+  for(let p=0;p<=1;p+=.05)for(let v=0;v<=1;v+=.1)for(let u=0;u<=1;u+=.1)assert(silkPoint(u,v,p,ar).every(Number.isFinite));
+ }
+});

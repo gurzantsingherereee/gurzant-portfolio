@@ -34,3 +34,10 @@ html.entrance-locked,html.entrance-locked body{overflow:hidden!important;overscr
 
 /* Keep precisely one visible brand mark until the existing preloader has fully faded. */
 .gs-intro .entrance-mark,.gs-intro .entrance-skip{visibility:hidden}
+
+/* Original, independently shaded cloth geometry. The fallback retains accessibility. */
+.entrance-fabric.is-silk-mesh{background:none;clip-path:none!important;will-change:auto}
+.entrance-fabric.is-silk-mesh::after,.entrance-fabric.is-silk-mesh>.entrance-weave,.entrance-fabric.is-silk-mesh>.entrance-mark{display:none}
+.entrance-silk-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.gs-intro .entrance-fabric.is-silk-mesh{background:#e9e1d0}
+.gs-intro .entrance-silk-canvas{visibility:hidden}

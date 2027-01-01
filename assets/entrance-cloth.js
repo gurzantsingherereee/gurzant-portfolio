@@ -1,4 +1,5 @@
 // Progressive first-visit cloth; independent of normal gallery, preloader and AIR.
+import {mountSilkMesh} from './entrance-silk-mesh.js';
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export function clothEdge(progress,segments=24){
  const p=clamp(progress);
@@ -34,12 +35,14 @@ export function mountEntrance(root=document,win=window){
  overlay.focus({preventScroll:true});
  let active=true,progress=0,target=0,raf=0,timer=0,touch=null,keyHeld=false,focusAfter=false,finishIntent=false,lastInput=-Infinity;
  const listeners=[];
+ const mesh=mountSilkMesh(fabric,win,root);
  function on(target,type,fn,options){
   if(target.addEventListener){target.addEventListener(type,fn,options);listeners.push(()=>target.removeEventListener(type,fn,options))}
   else if(type==='change'&&target.addListener){target.addListener(fn);listeners.push(()=>target.removeListener(fn))}
  }
  function draw(p){
   fabric.style.clipPath=clothEdge(p);
+  if(mesh)mesh.render(p);
   fabric.style.setProperty('--fabric-sheen',(50+p*42)+'%');
   fabric.style.setProperty('--mark-x',(p*64)+'vw');
   fabric.style.setProperty('--mark-y',(-Math.sin(p*Math.PI)*9)+'vh');
@@ -52,6 +55,7 @@ export function mountEntrance(root=document,win=window){
   if(raf)win.cancelAnimationFrame(raf);
   if(timer)win.clearTimeout(timer);
   listeners.splice(0).forEach(off=>off());
+  mesh?.dispose();
   html.classList.remove('entrance-locked');
   overlay.hidden=true;
   covered.forEach(({node,inert})=>{node.inert=inert});
