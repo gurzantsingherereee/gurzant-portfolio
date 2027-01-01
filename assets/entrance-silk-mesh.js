@@ -18,8 +18,8 @@ export function silkPoint(u,v,p,aspect=1){
  const x=left+(right-left)*u+pull*.016*(right-left)*Math.sin(phase+.2)*(.35+.65*t);
  // Lower edge is carried upward, with a curved trailing hem and smaller
  // ripples instead of a straight vertical wipe.
- const y=v*(1-.28*gather-.17*pull*bunch)-p*.31*bunch
-   -pull*.26*t*t*(.15+.85*v)
+ const y=v-pull*.34*t*t*(.12+.88*v)
+   -.30*p*p*p*bunch*v-.10*gather*(.3+.7*t)*v
    +pull*.036*Math.sin(phase+.55)*Math.sin(pi*v)*(.3+.7*t);
  const z=(.015+.032*pull)*pleat+(.0025+.008*pull)*Math.sin(crease+.6)
    +(.018+.057*pull)*Math.sin(pi*u*.9)*Math.sin(pi*v*.83)
