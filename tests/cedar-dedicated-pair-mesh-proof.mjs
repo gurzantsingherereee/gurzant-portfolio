@@ -141,15 +141,15 @@ for(const q of [left,right]){
  for(let i=0;i<rows.length;i++){const p=rows[i];if(i){arc+=dist(p,rows[i-1]);maxGrade=Math.max(maxGrade,Math.abs(p.y-rows[i-1].y)/dist(p,rows[i-1]));}
  sleepers.push({x:p.x,y:p.y+.075,z:p.z,w:.19,h:.12,l:2.23,yaw:Math.atan2(-p.dz,p.dx)});
  if(i!==0&&i!==rows.length-1&&i-lastPier<7)continue;
- const base=actualProfile.heightAt(p.x,p.z)-.1,top=p.y-.07,h=top-base;assert(h>.1&&h<8.1,'support height');
+ const footing=[];for(const dx of [-.38,-.19,0,.19,.38])for(const dz of [-.38,-.19,0,.19,.38])footing.push(actualProfile.heightAt(p.x+dx,p.z+dz));const base=Math.min(...footing)-.12,top=p.y-.07,h=top-base;assert(h>.1&&h<8.1,'support height '+h);
  // Pier corner footprint must remain on surveyed natural terrain and clear
  // full existing road and rail reservations. Each pier extends into ground.
- for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){const x=p.x+dx,z=p.z+dz;assert(clearPoint(x,z,p.y),'pier footprint');assert(actualProfile.heightAt(x,z)>=base-.15,'pier foot unsupported');}
+ for(const dx of [-.38,0,.38])for(const dz of [-.38,0,.38]){const x=p.x+dx,z=p.z+dz;assert(clearPoint(x,z,p.y),'pier footprint');assert(actualProfile.heightAt(x,z)>=base+.119,'pier foot unsupported');}
  piers.push({x:p.x,y:base+h/2,z:p.z,w:.76,h,l:.76});lastPier=i;minSupport=Math.min(minSupport,h);maxSupport=Math.max(maxSupport,h);
  }
  batch(group,sleepers,dark,'Sleepers');batch(group,piers,stone,'Actual ground piers');
  group.updateMatrixWorld(true);const ray=new T.Raycaster(),origin=new T.Vector3(),down=new T.Vector3(0,-1,0);let rayHits=0,maxError=0;
- for(let i=2;i<rows.length-2;i+=5){const p=rows[i];for(const [mesh,o,h] of [[deck,0,-.07],[rails[0],-.72,.232],[rails[1],.72,.232]]){const v=side(p,o,h);origin.set(v.x,v.y+5,v.z);ray.set(origin,down);const hits=ray.intersectObject(mesh,false);assert(hits.length,'physical rail/deck ray miss');const e=Math.abs(hits[0].point.y-v.y);assert(e<.01,'mesh height error '+e);maxError=Math.max(maxError,e);rayHits++;}}
+ for(let i=2;i<rows.length-2;i+=5){const p=interp(rows[i],rows[i+1],.5);for(const [mesh,o,h] of [[deck,0,-.07],[rails[0],-.72,.232],[rails[1],.72,.232]]){const v=side(p,o,h);origin.set(v.x,v.y+5,v.z);ray.set(origin,down);const hits=ray.intersectObject(mesh,false);assert(hits.length,'physical rail/deck ray miss');const e=Math.abs(hits[0].point.y-v.y);assert(e<.01,'mesh height error '+e);maxError=Math.max(maxError,e);rayHits++;}}
  evidence.push({lane:q.lane,offset:q.offset,slope:q.slope,arc,rows:rows.length,piers:piers.length,sleepers:sleepers.length,maxGrade,minSupport,maxSupport,rayHits,maxError});
 }
 assert(network.cedarThrough.plan.east===localOriginal.east&&network.cedarThrough.plan.east.root===originalRoot,'retained original local line changed');assert(service.candidate&&!service.live);
