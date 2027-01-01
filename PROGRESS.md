@@ -1124,3 +1124,9 @@ d05e265072c7ca43ffa61f3b27e405eedebfba118b26bd210089132767ae4a3a  /atlas/manifes
 94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6  /assets/atlas-capital-region-kstlgPjT.webp
 b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f  /assets/atlas-relief-0geZ1azh.webp
 ```
+
+## January 2 rail capacity engineering (review only, not a release)
+
+- Existing live game unchanged at 4ada9b2563. Full continuous 98.91 km same-train journey proved on inactive review branch; four departures per day remain unproved; simple train duplication conflicts with physical tracks.
+- Dedicated Cedar directional pilot proof (984ca8fb60): 1,581 m common route interval d415–1996, independently graded +12 m/+8 m paths; actual arc 1,571.142 m and 1,587.702 m, each 227 foundation piers and 1,582 sleepers, native Three rail/deck 948 ray checks per lane, maximum error 0.000128 m. Quarter-metre longitudinal and half-metre transverse clearance checks passed. Existing local route and schedule unchanged.
+- Pending: resolve end crossings, actual station and terminal approaches, line integration, fleet/berth capacity, and full real entry/control regression. This isolated engineering mesh is not a playable railway and must not be published.
