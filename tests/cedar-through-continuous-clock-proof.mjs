@@ -60,7 +60,7 @@ const service=createInactiveThroughPassengerService({timed,network,proposal,orig
 // terrain, rails, platforms, source schedules and independent train meshes.
 const visual=network.sandstoneEastThrough.createIndependentThroughConsists(scene);
 assert(visual?.root&&visual.groups.every(x=>x.length===3));
-const check=(condition,label,detail)=>{if(!condition)throw Error(label+' '+JSON.stringify(detail));};
+const verifyRailFrame=(condition,label,detail)=>{if(!condition)throw Error(label+' '+JSON.stringify(detail));};
 const local=network.cedarThrough.plan,eastern=network.sandstoneEastThrough.plan;
 const dt=.13, origin=service.platforms[0][0], target=service.platforms[0][7];
 const spot=service.stationNear(origin.arrival);
@@ -80,13 +80,13 @@ for(let frame=0;frame<=Math.ceil((ticket.arriveAt+2)/dt);frame++){
  const t=frame*dt,pose=service.journeyPose(ticket,t);frames++;
  if(pose.stage==='waiting'){waiting++;assert(!aboard);continue;}
  const train=pose.train;aboard++;
- check(train.trainId===ticket.trainId&&train.coaches.length===3,'same physical consist',{t,trainId:train.trainId});
- if(aboard===1)check(train.dwell&&train.station===0&&train.door>=.2,'board at actual open departure platform',{t,train});
+ verifyRailFrame(train.trainId===ticket.trainId&&train.coaches.length===3,'same physical consist',{t,trainId:train.trainId});
+ if(aboard===1)verifyRailFrame(train.dwell&&train.station===0&&train.door>=.2,'board at actual open departure platform',{t,train});
  const c=train.coaches[1];
- if(previous){const step=Math.hypot(c.x-previous.x,c.z-previous.z);check(step<25,'actual continuous train movement',{t,step});travelled+=step;maxStep=Math.max(maxStep,step);}
+ if(previous){const step=Math.hypot(c.x-previous.x,c.z-previous.z);verifyRailFrame(step<25,'actual continuous train movement',{t,step});travelled+=step;maxStep=Math.max(maxStep,step);}
  previous=c;
  if(train.dwell&&train.station!==null){if(dwellOrder.at(-1)!==train.station)dwellOrder.push(train.station);dwellFrames[train.station]=(dwellFrames[train.station]||0)+1;if(train.door>=.2)openFrames[train.station]=(openFrames[train.station]||0)+1;}
- if(!train.dwell){check(service.disembark(ticket,pose,{requested:true,clear})===null,'moving exit rejected',{t});blockedExits++;}
+ if(!train.dwell){verifyRailFrame(service.disembark(ticket,pose,{requested:true,clear})===null,'moving exit rejected',{t});blockedExits++;}
  // Compare all actual sampled adjacent stock, including original and revised
  // Cedar local rolling stock. No extra overlapping trains are inserted.
  const current=timed.state(0,t).coaches,other=timed.state(1,t).coaches;
@@ -99,9 +99,9 @@ for(let frame=0;frame<=Math.ceil((ticket.arriveAt+2)/dt);frame++){
  // This drives the actual independent Three.js groups each ordinary step;
  // public world renderer, NPCs, terrain streaming and DOM are deliberately absent.
  visual.update(t,train,service.trainState);
- for(let i=0;i<3;i++){const g=visual.groups[0][i].group,p=train.coaches[i];check(g.visible&&g.userData.cedarTrainId===train.trainId&&Math.hypot(g.position.x-p.x,g.position.y-p.y,g.position.z-p.z)<1e-7,'physical coach matrix',{t,i});}
+ for(let i=0;i<3;i++){const g=visual.groups[0][i].group,p=train.coaches[i];verifyRailFrame(g.visible&&g.userData.cedarTrainId===train.trainId&&Math.hypot(g.position.x-p.x,g.position.y-p.y,g.position.z-p.z)<1e-7,'physical coach matrix',{t,i});}
  if(aboard%1000===0)console.log('Actual continuous rail-only clock checkpoint',JSON.stringify({t,frames,waiting,aboard,trainId:train.trainId,travelled,maxStep,minGap,dwellOrder,openFrames}));
- if(pose.stage==='arrived'){network.update(t,train);point=service.disembark(ticket,pose,{clear});check(point&&service.stationNear(point)?.station.id===target.id,'actual clear terminal exit',{t,point,train});arrivedAt=t;break;}
+ if(pose.stage==='arrived'){network.update(t,train);point=service.disembark(ticket,pose,{clear});verifyRailFrame(point&&service.stationNear(point)?.station.id===target.id,'actual clear terminal exit',{t,point,train});arrivedAt=t;break;}
 }
 assert(point&&arrivedAt!==null,'continuous ride never reached terminal');
 assert.deepEqual(dwellOrder,[0,1,2,3,4,5,6,7]);
