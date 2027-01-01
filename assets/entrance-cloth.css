@@ -1,0 +1,36 @@
+/* First-visit textile reveal, behind the existing identity preloader (z=1000).
+   Nothing is added to the normal scroll height. Textures are procedural gradients
+   and a tiny inline warp/weft pattern; there is no network texture or WebGL. */
+html.entrance-locked,html.entrance-locked body{overflow:hidden!important;overscroll-behavior:none!important;scroll-behavior:auto!important}
+.entrance-cloth{position:fixed;inset:0;z-index:960;overflow:hidden;pointer-events:auto;touch-action:none;overscroll-behavior:none;isolation:isolate;outline:none}
+.entrance-cloth[hidden]{display:none!important}
+.entrance-fabric{
+ position:absolute;inset:0;display:grid;place-items:center;
+ background-color:#e9e1d0;
+ background-image:
+  radial-gradient(ellipse at 28% 6%,#fffaf2a6 0%,#fffaf200 52%),
+  radial-gradient(ellipse at 83% 90%,#a28e691b 0%,#b09a7700 49%),
+  linear-gradient(98deg,#bca98f 0%,#e8dfcf 4%,#fff9ec 8%,#dacbb6 12%,#b7a68f 15%,#f5ebdc 20%,#fffaf0 25%,#dbcfbe 31%,#c3b39b 34%,#f6eddd 40%,#fff9eb 46%,#e3d5c3 51%,#bba78c 57%,#f2e7d5 62%,#fff9e8 69%,#ded0b8 74%,#c7b498 79%,#fbf1e0 85%,#fffaed 89%,#d5c3a8 95%,#bba68b 100%);
+ background-size:100% 100%,100% 100%,125% 100%;
+ background-position:center,center,var(--fabric-sheen,50%) center;
+ clip-path:polygon(0 0,100% 0,100% 100%,0 100%);
+ will-change:clip-path;
+}
+.entrance-fabric::after{content:"";position:absolute;inset:0;pointer-events:none;background:
+ linear-gradient(178deg,#3027191a 0%,#fff9ed29 12%,transparent 31%,transparent 69%,#75654e20 100%),
+ repeating-linear-gradient(103deg,#fffefa11 0px,#fffefa11 1px,#6b5e4210 2px,transparent 4px,transparent 13px);
+ mix-blend-mode:multiply;opacity:.58}
+.entrance-weave{position:absolute;inset:0;width:100%;height:100%;opacity:.63;pointer-events:none}
+.entrance-mark{position:relative;z-index:1;width:clamp(88px,12vw,152px);height:auto;transform:translate3d(var(--mark-x,0),var(--mark-y,0),0) rotate(var(--mark-angle,0deg));filter:drop-shadow(0 2px 1px #251c1613)}
+.entrance-skip{position:absolute;z-index:2;bottom:max(24px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);min-height:44px;padding:8px 16px;display:flex;align-items:center;gap:8px;background:#f8f7f299;border:1px solid #19191726;border-radius:4px;font:650 12px/1.4 DM,Arial,sans-serif;letter-spacing:.02em;color:#36312b;opacity:var(--entrance-control-opacity,1);white-space:nowrap}
+.entrance-skip:hover{background:#f8f7f2;color:#191917}
+.entrance-skip:focus-visible{outline:3px solid #c83d0e;outline-offset:4px}
+.entrance-sr{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+@media(max-width:780px){.entrance-mark{width:clamp(88px,24vw,116px)}}
+@media(prefers-reduced-motion:reduce){.entrance-fabric{will-change:auto}.entrance-mark{transform:none}}
+@media(forced-colors:active){.entrance-fabric{background:Canvas}.entrance-weave,.entrance-fabric::after{display:none}.entrance-skip{background:Canvas;color:CanvasText;border:1px solid CanvasText}.entrance-mark{filter:none}}
+
+.entrance-skip:focus-visible{opacity:1}
+
+/* Keep precisely one visible brand mark until the existing preloader has fully faded. */
+.gs-intro .entrance-mark,.gs-intro .entrance-skip{visibility:hidden}
