@@ -71,7 +71,31 @@ export function planCountryCorridor(base,cedar,{points=countryRoutePoints(),rout
   const fade=(1-smooth((q.distance-25)/20))*(cutFade?cutFade(x,z,q,length):smooth((x-935)/16)*endFade);
   const target=q.y-.5;return mix(original,target,fade);}
  const profile={...base,heightAt,roadAt(x,z,opts){const q=sample(x,z),a=base.roadAt?.(x,z,opts);return q&&(!a||q.y>=a.y)?q:a||null;},surfaceAt(x,z,opts={}){const q=sample(x,z),a=base.surfaceAt?.(x,z,opts);if(q&&(!a||q.y>=a.y)&&(!Number.isFinite(opts.priorY)||Math.abs(q.y-opts.priorY)<.75))return q;if(a&&a.kind!=='ground')return a;return a?{...a,y:heightAt(x,z)}:null;},continentSample(x,z){const q=base.continentSample(x,z);return{...q,height:heightAt(x,z)};},continentalRoadNear:(x,z,r=0)=>roadNear(x,z,r)||!!base.continentalRoadNear?.(x,z,r),capitalDevelopmentNear:(x,z,r=0)=>roadNear(x,z,r+9*smooth((Math.hypot(x-terminal.x,z-terminal.z)-16)/25))||!!base.capitalDevelopmentNear?.(x,z,r),groundMaterialAt(x,z){return sample(x,z)?'asphalt':base.groundMaterialAt?.(x,z)||'grass'},placeFlight(p,clearance=2.6){const q=base.placeFlight(p,clearance),floor=Math.max(heightAt(p.x,p.z)+clearance,(sample(p.x,p.z)?.y??-Infinity)+clearance);const h=Math.max(q.y,floor);return{...q,y:h,height:Math.max(q.height??q.y,floor)}}};
- function nearestRoad(p){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*HALF*.5*side,z=q.z-q.dx*HALF*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:routeId,lane:{road:{kind:'expressway'}}};}
+ // Only the measured long straight on the original Cedar/Sandstone
+ // road can receive the ordinary highway envelope. Other uses of this
+ // generic planner, curves, approaches and bridges stay at the old cap.
+ const fastRuns=[];
+ if(routeId===COUNTRY_CORRIDOR_ID){
+  const dir=V(19600-1800,19150+300).normalize(),aligned=(a,b)=>{
+   const h=Math.hypot(b.x-a.x,b.z-a.z);
+   return h>.001&&!a.bridge&&!b.bridge&&Math.abs((b.y-a.y)/h)<=MAX_GRADE+.000001&&((b.x-a.x)*dir.x+(b.z-a.z)*dir.y)/h>1-1e-10;
+  };
+  let run=null;
+  for(let i=1;i<sections.length;i++){
+   const a=sections[i-1],b=sections[i];
+   if(aligned(a,b)){if(run)run.end=b.d;else run={start:a.d,end:b.d};}
+   else if(run){if(run.end-run.start>=1500)fastRuns.push(run);run=null;}
+  }
+  if(run&&run.end-run.start>=1500)fastRuns.push(run);
+ }
+ function normalHighway(p,q,side,yaw){
+  const run=fastRuns.find(r=>q.d>=r.start+110&&q.d<=r.end-110);if(!run)return null;
+  const lateral=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx,heading=(p.yaw||0),headingError=Math.abs(Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw)));
+  const min=side===1?1.35:-HALF+1.35,max=side===1?HALF-1.35:-1.35,velocityLateral=-Math.sin(heading)*q.dz+Math.cos(heading)*q.dx;
+  const lateralRoom=Math.max(0,velocityLateral>0?max-lateral:lateral-min);
+  return{runway:lateral>=min&&lateral<=max,remaining:side===1?run.end-q.d:q.d-run.start,headingError,edgeDistance:Math.abs(velocityLateral)>1e-5?lateralRoom/Math.abs(velocityLateral):Infinity};
+ }
+ function nearestRoad(p,{highwayAssist=false}={}){const q=nearest(p.x,p.z,12);if(!q)return null;const side=(p.x-q.x)*q.dz-(p.z-q.z)*q.dx>=0?1:-1,x=q.x+q.dz*HALF*.5*side,z=q.z-q.dx*HALF*.5*side;return {...q,x,z,yaw:Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI),distance:Math.hypot(p.x-x,p.z-z),road:routeId,lane:{road:{kind:'expressway'}},...(highwayAssist&&routeId===COUNTRY_CORRIDOR_ID?{normalHighway:normalHighway(p,q,side,Math.atan2(-q.dx,-q.dz)+(side===1?0:Math.PI))}:{})};}
  const mapPaths=[sections];
  return {profile,sections,chunks,terminalChunk,endTris,terminal,sample,roadNear,nearestRoad,nearest,mapPaths,length,stats:{length,sections:sections.length,chunks:chunks.size,maxGrade,maxCut,dryChecks,waterCrossings:wetChecks?1:0,...(bridgeSection?{wetChecks,bridgeRows,maxBridgeLift}:{})}};
 }

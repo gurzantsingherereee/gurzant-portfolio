@@ -30,6 +30,10 @@ export function cameraFov(mode,index,{portrait=false,speed=0}={}){
 }
 // Rate-independent exponential smoothing. 5.55/s reaches 93.8% within
 // the 0.5s local transition. Keep the ordinary follow lag unchanged.
-export function cameraSmoothing(dt,{transitioning=false,firstFrame=false}={}){
- return firstFrame?1:1-Math.exp(-(transitioning?5.55:5.5)*clamp(dt,0,.13));
+export function cameraSmoothing(dt,{transitioning=false,firstFrame=false,highwaySpeed=0}={}){
+ const speed=Math.abs(Number.isFinite(highwaySpeed)?highwaySpeed:0);
+ // Avoid a long world-position camera lag behind the faster free-roam ride.
+ // Keep normal-speed and transition interpolation exactly as before.
+ const rate=transitioning?5.55:speed>24?Math.max(5.5,Math.min(30,speed/3.5)):5.5;
+ return firstFrame?1:1-Math.exp(-rate*clamp(dt,0,.13));
 }

@@ -28,6 +28,26 @@ export function arcadeTravelLimit(mode,road,kind,material,weather,damage,input){
  const remaining=Math.max(0,Math.min(a.remaining-110,a.edgeDistance-7));
  return Math.min(cap,Math.sqrt(2*ARCADE_BRAKE*.65*remaining))*(1-.30*Math.min(1,damage?.total||0));
 }
+// Ordinary free-roam fast-road envelope, distinct from the fictional Shift
+// boost. Every value is world metres/second; only surveyed physical dry
+// straights qualify. City, special challenges, off-road and bikes on paths
+// retain the established limits and wheel/OBB verification.
+const COUNTRY_FAST_ROUTE='cedar-sandstone-highway';
+export const NORMAL_HIGHWAY_CAPS=Object.freeze({
+ apex:Object.freeze({car:300/3.6,bike:200/3.6,jeep:180/3.6,dirtbike:150/3.6}),
+ corridor:Object.freeze({car:230/3.6,bike:180/3.6,jeep:150/3.6,dirtbike:130/3.6})
+});
+const HIGHWAY_ACCEL=Object.freeze({car:9,bike:7.5,jeep:6.5,dirtbike:7});
+const HIGHWAY_BRAKE=Object.freeze({car:14,bike:12,jeep:12,dirtbike:11});
+const fastRoadType=road=>road?.road===ARCADE_ROUTE?'apex':road?.road===COUNTRY_FAST_ROUTE?'corridor':null;
+export function normalHighwayTravelLimit(mode,road,kind,material,weather,damage,input={}){
+ const type=fastRoadType(road),cap=NORMAL_HIGHWAY_CAPS[type]?.[mode],a=type==='apex'?road.arcade:road?.normalHighway;
+ if(!cap||!a?.runway||kind!=='road'||material!=='asphalt'||weather!=='clear'||!(input.forward>0)||!Number.isFinite(a.remaining)||!(a.edgeDistance>=0)||!Number.isFinite(a.headingError)||a.headingError>.08)return 0;
+ // Reserve full manoeuvring distance at a terminal or a projected lane edge.
+ // The grip figure is fictional game tuning, not real-world tyre performance.
+ const remaining=Math.max(0,Math.min(a.remaining-110,a.edgeDistance-7));
+ return Math.min(cap,Math.sqrt(2*HIGHWAY_BRAKE[mode]*.65*remaining))*(1-.30*Math.min(1,damage?.total||0));
+}
 export const isOffroadRide=mode=>mode==='jeep'||mode==='dirtbike';
 export const isFourWheelRide=mode=>mode==='car'||mode==='jeep';
 export const isTwoWheelRide=mode=>mode==='bike'||mode==='dirtbike'||mode==='cycle';
@@ -155,7 +175,7 @@ function physicalSurface(p,shape,query,previous,speed,mode){
  if(Math.abs(ground-(previous.y-.1))>(edge?.38:ruggedGround?.24:.19))return{blocked:'step'};
  // Use the least-grippy actual contact (not the centre label) at an edge.
  let groundMaterial=materialFor(center);for(const p of points)if((materialRank[p.material]??2)>(materialRank[groundMaterial]??2))groundMaterial=p.material;
- return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb,edgeTransition:edge&&hasGround&&hasPaved,speedwaySupport:center.route===ARCADE_ROUTE&&points.every(p=>p.route===ARCADE_ROUTE)};
+ return{y:ground+.1,pitch,roll,groundMaterial,groundKind:sidewalk?'sidewalk':offroad?'ground':'road',groundHeight:ground,slowKerb,edgeTransition:edge&&hasGround&&hasPaved,speedwaySupport:center.route===ARCADE_ROUTE&&points.every(p=>p.route===ARCADE_ROUTE),highwaySupport:[ARCADE_ROUTE,COUNTRY_FAST_ROUTE].includes(center.route)&&contacts.every(q=>q.route===center.route&&q.kind==='road'&&materialFor(q)==='asphalt')?center.route:null};
 }
 // Faster on surveyed broad lanes; blind/narrow streets and pedestrians
 // retain a deliberately conservative cap. Shift is a real boost
@@ -191,10 +211,10 @@ export function rideTraction(kind,weather='clear',material=null,mode='car'){
  if(kind==='sidewalk')return WET_SIDE;
  return WET_ROAD;
 }
-export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear',physics=null}={}){
+export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,staticBoxes=[],traffic=[],onImpact=()=>{},onRule=()=>{},signalAllows=()=>true,now=0,weather='clear',physics=null,freeRoamHighSpeed=false}={}){
  const shape=groundShape(mode),hasPhysics=typeof physics?.sweep==='function';dt=clamp(dt,0,.13);if(!dt||typeof surfaceAt!=='function')return s;
  let speed=Number.isFinite(s.groundSpeed)?s.groundSpeed:dot({x:s.vx||0,z:s.vz||0},forward(s.yaw||0));
- const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather,s.groundMaterial,mode),normalLimit=speedLimit(mode,road,s.groundKind,s.rideDamage,!!input.boost)*traction.speed,arcadeLimit=arcadeTravelLimit(mode,road,s.groundKind,s.groundMaterial,weather,s.rideDamage,input),limit=Math.max(normalLimit,arcadeLimit),throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
+ const road=nearestRoad?.(s),traction=rideTraction(s.groundKind,weather,s.groundMaterial,mode),normalLimit=speedLimit(mode,road,s.groundKind,s.rideDamage,!!input.boost)*traction.speed,arcadeLimit=arcadeTravelLimit(mode,road,s.groundKind,s.groundMaterial,weather,s.rideDamage,input),highwayLimit=freeRoamHighSpeed&&s.highwaySupport===road?.road?normalHighwayTravelLimit(mode,road,s.groundKind,s.groundMaterial,weather,s.rideDamage,input):0,limit=Math.max(normalLimit,arcadeLimit,highwayLimit),throttle=clamp(input.forward||0,-1,1),steer=clamp((input.turn||0)+(input.strafe||0),-1,1);
  if(input.boost&&limit<shape.max-.1)onRule('speed-limit');
  const wrongWay=road&&road.distance<1.6&&Math.cos((s.yaw||0)-road.yaw)<-.55&&Math.abs(speed)>1.5;
  if(wrongWay)onRule('keep-left');
@@ -204,15 +224,32 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  const turnLimit=Math.abs(steer)>.65&&wanted>0?Math.max(5.5,limit*.72):limit;
  const effective=wanted>0?Math.min(wanted,turnLimit):wanted;
  const slowing=(Math.abs(speed)>1e-8&&Math.sign(effective)!==Math.sign(speed))||Math.abs(effective)<Math.abs(speed);
- const inArcade=arcadeLimit>normalLimit&&effective>shape.max,fast=Math.abs(speed)>shape.max+.001;
- const rate=slowing?(fast?ARCADE_BRAKE:shape.brake)*traction.brake:(inArcade?ARCADE_ACCEL*traction.accel:shape.accel*traction.accel*(input.boost&&s.groundKind==='road'&&['expressway','arterial','collector','local'].includes(road?.lane?.road?.kind)?1.12:1));
+ const inArcade=arcadeLimit>Math.max(normalLimit,highwayLimit)&&effective>shape.max,fast=Math.abs(speed)>shape.max+.001;
+ const wasNormalHighway=!!(freeRoamHighSpeed&&s.normalHighwaySpeed&&fast),inHighway=highwayLimit>Math.max(normalLimit,arcadeLimit)&&effective>shape.max;
+ const highwayCap=NORMAL_HIGHWAY_CAPS[fastRoadType(road)]?.[mode]||NORMAL_HIGHWAY_CAPS.apex[mode]||shape.max;
+ const highwayAccel=(HIGHWAY_ACCEL[mode]||shape.accel)*(1-.50*clamp(Math.abs(speed)/highwayCap,0,1));
+ // Let go: coast gently only when still safely inside the route envelope.
+ // The reserve and explicit reverse/brake input always take precedence.
+ const coasting=throttle===0&&wasNormalHighway&&normalHighwayTravelLimit(mode,road,s.groundKind,s.groundMaterial,weather,s.rideDamage,{...input,forward:1})>=Math.abs(speed);
+ const rate=slowing?(wasNormalHighway?(coasting?4.5:HIGHWAY_BRAKE[mode]||shape.brake):fast?ARCADE_BRAKE:shape.brake)*traction.brake:(inArcade?ARCADE_ACCEL*traction.accel:inHighway?highwayAccel*traction.accel:shape.accel*traction.accel*(input.boost&&s.groundKind==='road'&&['expressway','arterial','collector','local'].includes(road?.lane?.road?.kind)?1.12:1));
  speed+=clamp(effective-speed,-rate*dt,rate*dt);if(Math.abs(speed)<.03&&Math.abs(effective)<.03)speed=0;
  const pieces=Math.max(1,Math.ceil(Math.max(Math.abs(speed)*dt/.25,Math.abs(steer)*dt/.08))),step=dt/pieces;
  const origin={x:s.x,z:s.z};let hit=false;
+ // Neutral-input lane support, not an autopilot or a position snap. Only a
+ // physically supported dry surveyed lane with small heading error can use
+ // the centreline guide. Deliberate keyboard/touch/swipe steering wins.
+ const type=fastRoadType(road),lane=type==='apex'?road?.arcade:road?.normalHighway;
+ const laneAssist=!!(freeRoamHighSpeed&&HIGHWAY_ACCEL[mode]&&weather==='clear'&&s.groundKind==='road'&&s.groundMaterial==='asphalt'&&s.highwaySupport===road?.road&&lane?.runway&&lane.headingError<=.08&&throttle>0&&!input.boost&&Math.abs(steer)<.025&&Math.abs(input.swipeYaw||0)<.001&&speed>=8&&Number.isFinite(road.x)&&Number.isFinite(road.z)&&Number.isFinite(road.yaw));
  for(let i=0;i<pieces;i++){
   const prev={...s},steering=steer+(i===0?clamp(input.swipeYaw||0,-.16,.16)/Math.max(step,.015):0);
-  const turnRate=(isFourWheelRide(mode)?(mode==='jeep'?.98:1.05):1.55)*rideTraction(s.groundKind,weather,s.groundMaterial,mode).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.min(1,8/Math.max(8,Math.abs(speed)))*Math.sign(speed||1);
-  const yaw=(s.yaw||0)+clamp(steering,-1,1)*turnRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
+  let turnRate=(isFourWheelRide(mode)?(mode==='jeep'?.98:1.05):1.55)*rideTraction(s.groundKind,weather,s.groundMaterial,mode).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.min(1,8/Math.max(8,Math.abs(speed)))*Math.sign(speed||1);
+  // At ordinary high speed steer with bounded lateral acceleration. Slow
+  // manoeuvring and the established explicitly boosted handling stay intact.
+  if((inHighway||wasNormalHighway)&&Math.abs(speed)>shape.max)turnRate=Math.sign(turnRate)*Math.min(Math.abs(turnRate),4.5/Math.abs(speed));
+  const guide=laneAssist?(-Math.atan2(dot({x:road.x-s.x,z:road.z-s.z},right(road.yaw)),Math.max(12,speed*.6))):0;
+  const laneError=laneAssist?Math.atan2(Math.sin(road.yaw+guide-(s.yaw||0)),Math.cos(road.yaw+guide-(s.yaw||0))):0;
+  const yawRate=laneAssist?clamp(laneError*1.8,-Math.min(.18,4.5/speed),Math.min(.18,4.5/speed)):clamp(steering,-1,1)*turnRate;
+  const yaw=(s.yaw||0)+yawRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
   if(!signalAllows(candidate,prev))onRule('yield'); // courtesy warning, not an invisible wall
   const ground=physicalSurface(candidate,shape,surfaceAt,prev,speed,mode);
   if(ground.blocked){speed=0;onRule(ground.blocked==='step'?'step':'surface');
@@ -221,7 +258,10 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
   // The special engine envelope never carries into off-road or onto the
   // old shared network. Stop at last verified road body if steering, a
   // changed surface/weather or an end transition defeats the braking guard.
-  if(Math.abs(speed)>shape.max+.1&&!ground.speedwaySupport){speed=0;onRule('speedway-end');break;}
+  if(Math.abs(speed)>shape.max+.1&&!ground.speedwaySupport&&
+     !((inHighway||wasNormalHighway)&&ground.highwaySupport&&ground.highwaySupport===s.highwaySupport)){
+   speed=0;onRule('speedway-end');break;
+  }
   Object.assign(candidate,ground);if(ground.slowKerb){speed=clamp(speed,-2,2.8);onRule('slow-kerb');}
   const body={...candidate,y:candidate.y-.1};
   const swept=groundSweep(physics,prev,body,shape,staticBoxes,traffic);
@@ -267,7 +307,7 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  s.rideSteer=(s.rideSteer||0)+(visualSteer-(s.rideSteer||0))*visualRate;
  const lean=isTwoWheelRide(mode)?clamp(visualSteer*moving*Math.sign(speed||1)*Math.PI/22.5,-Math.PI/22.5,Math.PI/22.5):0;
  s.rideLean=(s.rideLean||0)+(lean-(s.rideLean||0))*visualRate;
- s.groundSpeed=speed;s.vx=(s.x-origin.x)/dt;s.vz=(s.z-origin.z)/dt;s.height=4.4;s.rideMode=mode;s.walking=false;s.rideSpeedLimit=limit;s.arcadeTravelActive=arcadeLimit>normalLimit;s.rideCollision=hit;return s;
+ s.groundSpeed=speed;s.vx=(s.x-origin.x)/dt;s.vz=(s.z-origin.z)/dt;s.height=4.4;s.rideMode=mode;s.walking=false;s.rideSpeedLimit=limit;s.arcadeTravelActive=arcadeLimit>Math.max(normalLimit,highwayLimit);s.normalHighwaySpeed=!!(freeRoamHighSpeed&&!inArcade&&(inHighway||wasNormalHighway)&&Math.abs(speed)>shape.max);s.rideCollision=hit;return s;
 }
 export function safeGroundSpawn(road,mode,{surfaceAt,staticBoxes=[],traffic=[]}={}){
  if(!road||typeof surfaceAt!=='function')return null;const shape=groundShape(mode),f=forward(road.yaw||0);
