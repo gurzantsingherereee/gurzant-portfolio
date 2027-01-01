@@ -1,0 +1,82 @@
+✔ regional photo opt-in binds only after all three textures; tier, fallback and coast hooks coexist (81.330052ms)
+✔ photographic sampler keeps derivatives and three physical material channels (0.347974ms)
+{
+  trees: 63,
+  hedges: 48,
+  exactClearanceProbes: 185592,
+  allSixFields: 6
+}
+✔ actual Harvest terrain trees and hedges preserve all plots, access and road swept margins (209.981073ms)
+✔ stable high drone follow uses the measured 1m near depth and deterministic 90/70 hysteresis (2.300776ms)
+✔ all close, first-person, low, obstructed, invalid and transit cameras retain original .075 (0.359401ms)
+✔ near-plane clearance guard falls back at a close tower even with nominal high AGL and protects ultrawide corner coverage (0.847296ms)
+✔ projection change modifies only near-plane depth; far and field-of-view remain exact (0.793345ms)
+✔ HUD updates only changed values and never caches stale external DOM changes (22.665523ms)
+✔ unchanged real regional and city map guide produces zero repeated SVG attribute writes (239.735754ms)
+✔ original infill leases isolate mutable node, material and texture wrappers; raw geometry and immutable image source live until final release (18.504244ms)
+✔ pending original lease may be released early; a new consumer joins the one pending load; all abandoned resources retire (4.000777ms)
+✔ failed shared original infill fetch does not poison a new lease or leak pending refs (3.155383ms)
+✔ existing nearContext rank and stable exact tie order: doorway > transit > district > named person > inspection > eligible Goldie (5.487376ms)
+✔ explicit parked ownership beats dock and every other candidate; a moving vehicle can never be entered (0.355575ms)
+✔ real registered approach obeys front side and measured radius, no room invented for unregistered storefront (0.228525ms)
+✔ current source real station, district, bazaar thresholds preserve legacy result (1.586179ms)
+✔ drone E is held height-up, space exact landing; landing display does not run exact probe (0.291269ms)
+✔ walking Space is jump even next to a context; E and native inputs remain independent (0.495346ms)
+✔ vehicle and boat E owner matches desktop/mobile, boat exit request still validated off dock (0.359591ms)
+✔ room venue exact E and tap owner, no outdoor candidate leak, no venue is quiet (0.237558ms)
+✔ landed Space returns via actual takeoff owner (including walking-return panel), free landing only has floating tap (0.271469ms)
+✔ modal/hidden/native, transition and repeated input cannot trigger duplicate actions (0.366743ms)
+✔ fresh activation and optional prompt token: stale touch never opens a different target, blocked owner never falls through (1.034699ms)
+✔ native input: textareas, video, links and focused buttons own native keyboard behaviour (0.282025ms)
+✔ exact Sylvan shop threshold stays accessible beside a local pedestrian, otherwise talk remains available (0.274033ms)
+✔ all 27 current public Linktree destinations have exact one-to-one archive cards, and no added claims (302.796031ms)
+✔ Work categories visibly group every card and no filter leaves an empty section heading (967.640173ms)
+✔ deep-linked original archive projects use the regular case heading, focused gallery and preserved source (204.017249ms)
+✔ no Unicode action-sticker fallback: 43 cards and every normal built case/close action use aria-hidden stroke SVGs (1111.62752ms)
+✔ default-off, explicit consent, actual verified mission earnings, no pre-enable income, no duplicate token or collection debit (14.527914ms)
+✔ save extension migrates additively; reload defaults OFF and retains actual collection and token balance; failed save is session only (16.283819ms)
+✔ strict state validation, impossible spend does not mint tokens or overwrite collection, confirmed full reset clears extension (7.845308ms)
+✔ stamina stays optional; no walking restriction, bounded active time, safe-house context and reset lifecycle (4.656334ms)
+✔ feed strictly local enumerated game events, bounded at 12, duplicate suppression and no arbitrary messages (4.057972ms)
+✔ actual phone callbacks retain existing apps, optional game panel consent, collection persistence denial and house rest (109.181768ms)
+✔ new challenge receipts are bound to live start/finish, one reward, monotonic IDs, explicit cancellation and reload (6.265919ms)
+✔ challenge receipt storage caps, aborted and disabled missions cannot award (2.345673ms)
+✔ optional exact shape and foot reference; supporting deck and mountable kerb rejected, overhead and oriented rail retained (5.33762ms)
+✔ earliest wall contact, bounded forward rebound and callback geometry; cooldown suppresses duplicate damage and rebound (1.377926ms)
+✔ backing into an obstacle rebounds in the forward direction (0.676199ms)
+✔ traffic object identity and actual both-car damage callback survive a substep cast (0.595066ms)
+✔ person tagged contact comes to a stop without body damage, impact callback, rebound or graphic response (0.673304ms)
+✔ null cast retains exact legacy wall/no-overlap safety; grade and water remain physical wheel constraints (0.44489ms)
+✔ vertical contact retains its normal and stops without invented horizontal rebound (0.467203ms)
+✔ ground throttle smooth acceleration/brake, capped speeds, reverse, no teleport steering (31.481559ms)
+✔ same-level actual kerb road/sidewalk sampler, slow crawl, no water or decks, no high step (56.17303ms)
+✔ swept car-car collision is non-overlapping and damages both, level-separated car ignored (44.805631ms)
+✔ static index avoids full city scan; safe spawn rejects occupied road and car body, damage geometry isolated (25.273645ms)
+✔ same-place offroad spawn, physical curb and bridge deck, signal courtesy; preserve water/overhead/rail barriers (21.355603ms)
+✔ rain changes vehicle grip, braking and steering without changing collision or dry tuning (23.974541ms)
+{ lite: true, triangles: 1156, draws: 36, collisionBoxes: 86 }
+{ lite: false, triangles: 3268, draws: 36, collisionBoxes: 86 }
+✔ covered gallery structure and trim have bounded cost and keep train/accessible pedestrian volume clear (29.472438ms)
+{"pairs":56,"journeys":448,"physicalStops":448,"maxWait":143.8538581054654,"maxRide":133.98075858834318}
+physical walk steps 3704
+✔ station entrance and platform only; reject remote/drone/car and floor mismatch (1.660637ms)
+✔ all 56 ordered ticket pairs bind actual timetable door-open stops and accessible platforms across clock wraps (366.268093ms)
+✔ all eight arrivals physically walk from the surveyed platform to the stair foot (355.729801ms)
+✔ default clean schema, fictional wallet/wanted OFF, old AIR score authoritative & unmodified (4.787759ms)
+✔ actual eight-ring completion, legacy score preserved once and no stale/fake replay reward (2.031585ms)
+✔ actual legacy delivery increment required; no duplicate or wrong object completion (0.961396ms)
+✔ actual makePosters and photograph unique collection; real career sequence and known case review (0.967254ms)
+✔ explicit future fictional wallet opt-in rewards only proven mission attempts, separate balance and no replay cash import (0.955938ms)
+✔ wanted level bounded and default disabled; only phase authorization + explicit fictional consent, not ordinary activity (0.319641ms)
+✔ fail/restart/reset/reload is safe; fresh evidence and explicit destructive confirmation (0.95749ms)
+✔ strict validation denies malformed/future/forged-inconsistent data; snapshot isolation and old storage unchanged (1.485654ms)
+✔ bounded rolling history and capped ledger remain strict, small and idempotent across repeated real deliveries (69.912356ms)
+✔ Low cloudy sky uses compact original panorama and no HDR or mip chain (2.102521ms)
+ℹ tests 64
+ℹ suites 0
+ℹ pass 64
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6433.278766

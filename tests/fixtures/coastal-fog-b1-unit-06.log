@@ -1,0 +1,65 @@
+✔ fixed 60 Hz steps across 30, 60, 90, 120 and 144 Hz drawing (5.745207ms)
+✔ large stall is bounded, fractional carry and visibility reset (0.270227ms)
+Active graded render probes 13917 walk and drive probes 13356 wet deck probes 804
+✔ Every interdistrict road, new street, river crossing and flyover is attached to one routable geometric component (18.627895ms)
+✔ Rerouted and connector street centers avoid original building colliders; Palm Avenue remains exact (25.081974ms)
+✔ Active bridges, redesigned downtown ramps and ring decks have actual merged pavement, walkable grade and level-aware lane snap (23389.435397ms)
+✔ matching original paving color and tangent normals describe the same staggered geometry (24.700669ms)
+✔ wet road, concrete and soil retain live quality and clock, do not touch campaign art (1.265216ms)
+✔ shared water uses real sky uniforms and bounded analytic reflection, no reflection render target (3.29873ms)
+Active transport volume checks 22587 train poses 95129 physical overhead rays 7287 support boxes 96 metro triangles 130766
+✔ four directional lanes, median and long graded ramps leave actual bus-height ground clearance (7.390104ms)
+✔ Active road vehicle volumes clear the actual constructed metro supports, deck and swept passenger carriages (6888.539312ms)
+✔ inside and outside traffic paths run fully through each ramp and merge in the correct left-hand direction (8.332568ms)
+✔ Original optional venue events have distinct explicit IDs and refuse mismatched door props (1.974894ms)
+✔ Seen and bookmarked remain separate; resume cannot invent visits, duplicate rewards, or unlock a required gate (7.222647ms)
+✔ Nearby guide wins an incidental exhibit but must be truly within sight and reachable (0.741306ms)
+✔ Real physical door at its threshold wins; named NPC wins incidental shops away from door (1.293608ms)
+✔ GPU costs bounded; every night/weather preset keeps readable ambient and no low HDR (4.299394ms)
+✔ no-env metallic fallback is reversible and never touches campaign texture/Basic materials or roughness (3.324026ms)
+✔ material switches quality through live uniform without creating new shader program (1.364534ms)
+✔ visual streaming cadence reacts immediately to steep turns or teleports (0.864893ms)
+✔ two cheap nearest night lamps Low, five High; fixed pool no shadows or dynamic count per radius (5.056785ms)
+✔ instanced contact shadows bounded and only rendered at compatible actual road height (5.269776ms)
+✔ night headlight pools use one bounded emissive draw, reject wrong grade, vanish in day (12.719635ms)
+✔ rain keeps the exact authored trajectories without per-frame CPU buffers in any tier (7.314786ms)
+✔ the exact original detailed fallback remains visible before and after a photo source failure (228.057626ms)
+{"survey":{"length":70461.61761525444,"sections":8810,"chunks":147,"maxGrade":0.023505762863088187,"maxCut":0.6599999999999966,"dryChecks":44050,"waterCrossings":0,"activeChunks":0,"built":0,"removed":0,"activeTriangles":0,"service":{"dryChecks":1200,"maxCut":0.747541257858515,"loopLength":317.2884034272248,"spine":120,"parkingBays":8},"roadsideMarkers":7,"activeMarkers":0,"serviceLoaded":false},"service":{"dryChecks":1200,"maxCut":0.747541257858515,"loopLength":317.2884034272248,"spine":120,"parkingBays":8},"tie":{"x":20000,"z":19639.893617021276,"d":0,"dx":0.9999719364809844,"dz":-0.007491745488862676,"natural":71.72700112562967,"y":72.38700112562967,"left":{"x":19999.970033018046,"z":19635.89372927535,"y":72.38700112562967},"right":{"x":20000.029966981954,"z":19643.893504767202,"y":72.38700112562967}},"terminal":{"x":76005,"z":-23000,"d":70461.61761525444,"dx":0.9999811030108997,"dz":-0.00614765167397687,"natural":116.86659377658873,"y":117.48659377658873,"left":{"x":76004.9754093933,"z":-23003.999924412044,"y":117.48659377658873},"right":{"x":76005.0245906067,"z":-22996.000075587956,"y":117.48659377658873}}}
+{"stream":{"checked":441,"minClearance":0.4793274279197277,"maxError":0.000007284746885716231,"maxActive":7,"maxTriangles":2948,"built":147,"removed":143}}
+{"actualDrive":{"reverse":false,"distance":70458.24981629563,"seconds":2937.499999997986,"collisions":0,"maxActive":8,"end":{"x":76001.44884048778,"z":-23000.212509022564}}}
+{"actualDrive":{"reverse":true,"distance":70458.45047404272,"seconds":2937.633333331319,"collisions":0,"maxActive":8,"end":{"x":20003.35227335609,"z":19640.149334308506}}}
+{"actualJunction":{"distance":77.05977777779091,"seconds":17.666666666666703,"collisions":0,"maxActive":4,"end":{"x":20054.278910629422,"z":19637.19763649535}}}
+{"loopDrive":{"distance":315.7053333335871,"seconds":71.33333333333185,"collisions":0,"maxActive":4,"end":{"x":76005.03310743853,"z":-22998.35400112541}},"walkToRest":{"metres":13.01877332726508,"seconds":7.766666666666644,"arrived":true,"stamina":100,"restRestored":true},"serviceSolids":17}
+✔ actual dry road continuation and service footprint preserve the original Sandstone village (111.741147ms)
+✔ route streaming bounds and actual road mesh/terrain clearance across every physical chunk (8640.3457ms)
+✔ actual driver travels complete 70km physical route in both directions (4026.348597ms)
+✔ actual car turns from existing Sandstone road into new highway without teleport (7.892692ms)
+✔ actual driver circulates full service loop and pedestrian reaches the rest pavilion (363.312996ms)
+✔ ten unique full size B1 spaces and physically continuous eased ramp (12.739373ms)
+✔ deck elevation separation prevents basement spawn through the closed roof (2.676472ms)
+✔ slab split retains precisely outside area of true aperture (0.329095ms)
+✔ triangle cut preserves original vertices and world-outside UV; no inside triangles (89.998051ms)
+✔ garage resources and original colliders mount and release cleanly (121.711014ms)
+✔ Far capital state hysteresis never changes inside playable city and avoids boundary flapping (2.139905ms)
+✔ Actual original capital roads remain physical across visual proxy switches; scenic road included (3089.161847ms)
+✔ inactive by default, only explicit fictional venue and difficulty; fail-closed host checks (3.451581ms)
+✔ all three wanted levels are bounded; pause/reset clear patrols and safe checkpoint (26.107043ms)
+✔ safe fictional tag, timeout escape and reset are separate outcomes (31.892057ms)
+✔ safe road-only motion cannot teleport, enter red junctions or overlap player/objects (47.989826ms)
+✔ conservative forest spatial candidates preserve exact ordered distance/frustum/mandatory boundary LODs (233.434655ms)
+✔ live spatial forest compaction is byte-identical to exhaustive source-order writes across motion, quality, regrade and disposal (447.027254ms)
+✔ small groups preserve old optional-camera pathway and exact source transforms (179.889349ms)
+✔ race objective follows the actual next ring; distance is 3D and score awarded once (8.661999ms)
+✔ delivery objective direction agrees with yaw convention and completion is one-time (1.384596ms)
+✔ poster guide uses a genuine mesh location, then selects a remaining poster and area-only fallback (4.402481ms)
+✔ score uses existing device save across reload/flight reset, no mutation or duplicate stamps (5.053974ms)
+✔ coincident or incomplete targets cannot generate misleading direction (2.123479ms)
+✔ AIR optional start cards call existing game actions, device tutorial, sound toggle and free exploration (22.269156ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29208.536998
