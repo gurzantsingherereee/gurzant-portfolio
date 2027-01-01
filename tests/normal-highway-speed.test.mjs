@@ -94,3 +94,39 @@ test('high-speed steering and braking bounded, no tunneling through static thin 
  assert.equal(cameraSmoothing(1/60,{highwaySpeed:fast,transitioning:true}),cameraSmoothing(1/60,{transitioning:true}));
  console.log(JSON.stringify({brakingMetres:Math.abs(brake.z-z0),seconds:n/60,steeringRadians:steer.yaw,oldCameraFactor:old,newCameraFactor:newRate}));
 });
+
+test('neutral wheel lets a small lane/yaw error settle on the narrow surveyed straight without snapping or suppressing deliberate control',()=>{
+ const mid=corridor.sections.find(p=>p.d>7000),yaw=Math.atan2(-mid.dx,-mid.dz),s=start(corridor,'car',{x:mid.x+mid.dz*2.35,z:mid.z-mid.dx*2.35,yaw:yaw+.008});
+ let peak=0;for(let i=0;i<60*45;i++){
+  const old={x:s.x,z:s.z};
+  controls(s,'car',corridor);const road=corridor.nearestRoad(s);
+  assert(road.normalHighway?.runway,'guide left the physical lane');
+  assert(Math.hypot(old.x-s.x,old.z-s.z)<=s.groundSpeed/60+1e-6);
+  peak=Math.max(peak,s.groundSpeed);
+ }
+ const aligned=corridor.nearestRoad(s);
+ assert(peak>=229.9/3.6&&aligned.distance<.075,JSON.stringify({peak,distance:aligned.distance,headingError:aligned.normalHighway.headingError}));
+ const oldYaw=s.yaw;controls(s,'car',corridor,1,.35);assert(s.yaw>oldYaw,'deliberate steering wins');
+ console.log(JSON.stringify({neutralGuide:{kmh:peak*3.6,remainingOffset:aligned.distance,headingError:aligned.normalHighway.headingError}}));
+});
+test('corridor fast lane brakes before both curved approaches while preserving explicit wet-road handling',()=>{
+ const ranges=corridor.sections.filter(p=>{
+  const yaw=Math.atan2(-p.dx,-p.dz);
+  return corridor.nearestRoad({x:p.x+p.dz*2,z:p.z-p.dx*2,yaw}).normalHighway?.runway;
+ });
+ assert(ranges.length>1000);
+ for(const dir of [1,-1]){
+  const end=dir===1?ranges.at(-1):ranges[0],entry=corridor.sections.find(p=>p.d>end.d-dir*900);
+  const s=start(corridor,'car',{x:entry.x+entry.dz*2*dir,z:entry.z-entry.dx*2*dir,yaw:Math.atan2(-entry.dx,-entry.dz)+(dir===1?0:Math.PI)});
+  s.groundSpeed=230/3.6;s.normalHighwaySpeed=true;
+  let n=0,prev=s.groundSpeed,rules=[];
+  while(dir*(corridor.nearestRoad(s).d-end.d)<0&&n++<3500){
+   controls(s,'car',corridor,1,0,1/60,{onRule:r=>rules.push(r)});
+   assert(s.groundSpeed>0&&Math.abs(s.groundSpeed-prev)<.3);prev=s.groundSpeed;
+  }
+  assert(n<3500&&!rules.includes('speedway-end')&&s.groundSpeed<=groundShape('car').max+.01);
+ }
+ const p=arcPoint(1000,1),dry=start(apex,'car',{...p,yaw:.03});dry.groundSpeed=19;const wet={...dry};
+ for(let i=0;i<8;i++){controls(dry,'car',apex);controls(wet,'car',apex,1,0,1/60,{weather:'rain'});}
+ assert(dry.yaw<.03, 'dry neutral guide should correct');assert.equal(wet.yaw,.03,'wet game handling must not steer itself');
+});

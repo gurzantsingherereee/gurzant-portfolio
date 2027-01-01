@@ -235,13 +235,21 @@ export function advanceGroundRide(s,input,dt,{mode='car',surfaceAt,nearestRoad,s
  speed+=clamp(effective-speed,-rate*dt,rate*dt);if(Math.abs(speed)<.03&&Math.abs(effective)<.03)speed=0;
  const pieces=Math.max(1,Math.ceil(Math.max(Math.abs(speed)*dt/.25,Math.abs(steer)*dt/.08))),step=dt/pieces;
  const origin={x:s.x,z:s.z};let hit=false;
+ // Neutral-input lane support, not an autopilot or a position snap. Only a
+ // physically supported dry surveyed lane with small heading error can use
+ // the centreline guide. Deliberate keyboard/touch/swipe steering wins.
+ const type=fastRoadType(road),lane=type==='apex'?road?.arcade:road?.normalHighway;
+ const laneAssist=!!(freeRoamHighSpeed&&HIGHWAY_ACCEL[mode]&&weather==='clear'&&s.groundKind==='road'&&s.groundMaterial==='asphalt'&&s.highwaySupport===road?.road&&lane?.runway&&lane.headingError<=.08&&throttle>0&&!input.boost&&Math.abs(steer)<.025&&Math.abs(input.swipeYaw||0)<.001&&speed>=8&&Number.isFinite(road.x)&&Number.isFinite(road.z)&&Number.isFinite(road.yaw));
  for(let i=0;i<pieces;i++){
   const prev={...s},steering=steer+(i===0?clamp(input.swipeYaw||0,-.16,.16)/Math.max(step,.015):0);
   let turnRate=(isFourWheelRide(mode)?(mode==='jeep'?.98:1.05):1.55)*rideTraction(s.groundKind,weather,s.groundMaterial,mode).turn*Math.max(.25,Math.min(1,Math.abs(speed)/2.5))*Math.min(1,8/Math.max(8,Math.abs(speed)))*Math.sign(speed||1);
   // At ordinary high speed steer with bounded lateral acceleration. Slow
   // manoeuvring and the established explicitly boosted handling stay intact.
   if((inHighway||wasNormalHighway)&&Math.abs(speed)>shape.max)turnRate=Math.sign(turnRate)*Math.min(Math.abs(turnRate),4.5/Math.abs(speed));
-  const yaw=(s.yaw||0)+clamp(steering,-1,1)*turnRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
+  const guide=laneAssist?(-Math.atan2(dot({x:road.x-s.x,z:road.z-s.z},right(road.yaw)),Math.max(12,speed*.6))):0;
+  const laneError=laneAssist?Math.atan2(Math.sin(road.yaw+guide-(s.yaw||0)),Math.cos(road.yaw+guide-(s.yaw||0))):0;
+  const yawRate=laneAssist?clamp(laneError*1.8,-Math.min(.18,4.5/speed),Math.min(.18,4.5/speed)):clamp(steering,-1,1)*turnRate;
+  const yaw=(s.yaw||0)+yawRate*step,f=forward(yaw),candidate={x:s.x+f.x*speed*step,z:s.z+f.z*speed*step,y:s.y,yaw};
   if(!signalAllows(candidate,prev))onRule('yield'); // courtesy warning, not an invisible wall
   const ground=physicalSurface(candidate,shape,surfaceAt,prev,speed,mode);
   if(ground.blocked){speed=0;onRule(ground.blocked==='step'?'step':'surface');
