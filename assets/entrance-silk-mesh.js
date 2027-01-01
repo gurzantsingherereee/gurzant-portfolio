@@ -1,19 +1,29 @@
 // Self-contained, textured cloth mesh. The printed mark shares the same UVs
 // as the fabric; it bends with the sheet instead of sliding over a clip-path.
 const pi=Math.PI,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+// A single lightweight parametric sheet: its fibers gather towards the
+// upper-right pull point. Broad uneven folds become tighter only as tension
+// increases. The original printed mark uses exactly the same UV coordinates.
 export function silkPoint(u,v,p,aspect=1){
  p=clamp(p);
- const pull=Math.sin(pi*p), t=1-u;
- const diagonal=.42*(.5-v)+.09*Math.sin(pi*v*1.35)-.025;
- const left=p*1.24+pull*diagonal;
- const right=1.005+p*.38;
- const phase=2*pi*(u*5.5+v*.64+pull*(.7*v+.4*t));
- const fine=2*pi*(u*9.5+v*1.65);
- const x=left+(right-left)*u+pull*.019*Math.sin(phase)*(.5+.5*t);
- const y=v-pull*.32*t*t*(.12+.88*v)+pull*.028*Math.sin(phase+.6)*Math.sin(pi*v)*t;
- // Smooth cloth ridges bunch near the drifting edge and blend into a broad drape.
- const z=(.010+.038*pull)*Math.sin(phase)+(.005+.011*pull)*Math.sin(fine+.8)
-   +pull*.075*Math.sin(pi*u)*Math.sin(pi*v*.9);
+ const t=1-u, pull=Math.sin(pi*p), gather=p*p*(3-2*p);
+ const drift=.54*(.55-v)+.055*Math.sin(pi*v*1.4);
+ const left=1.24*p+pull*drift;
+ const right=1.008+.46*p;
+ const warp=u*3.1+v*.82+.20*Math.sin(pi*v*1.65+.7)+.11*Math.sin(pi*u*3.2-v*1.9);
+ const phase=2*pi*(warp+pull*(1.0*u+.42*v));
+ const crease=2*pi*(u*7.2+v*1.35+.18*Math.sin(pi*u*2.7+v*2.2));
+ const pleat=(Math.sin(phase)+.25*Math.sin(phase*2+.8))*(.55+.45*Math.sin(pi*(v*.68+.12)));
+ const bunch=Math.pow(Math.max(0,u),1.65);
+ const x=left+(right-left)*u+pull*.016*(right-left)*Math.sin(phase+.2)*(.35+.65*t);
+ // Lower edge is carried upward, with a curved trailing hem and smaller
+ // ripples instead of a straight vertical wipe.
+ const y=v*(1-.28*gather-.17*pull*bunch)-p*.31*bunch
+   -pull*.26*t*t*(.15+.85*v)
+   +pull*.036*Math.sin(phase+.55)*Math.sin(pi*v)*(.3+.7*t);
+ const z=(.015+.032*pull)*pleat+(.0025+.008*pull)*Math.sin(crease+.6)
+   +(.018+.057*pull)*Math.sin(pi*u*.9)*Math.sin(pi*v*.83)
+   +pull*.025*Math.cos(pi*(v-.33))*t;
  return [x*aspect,y,z];
 }
 
@@ -44,12 +54,13 @@ function mountWebGLSilk(fabric,win,root){
     vec3 N=normalize(normal);vec3 L=normalize(vec3(-.47,-.41,.78));
     vec3 H=normalize(L+vec3(0.,0.,1.));
     float diffuse=max(0.,dot(N,L));
-    float glint=pow(max(0.,dot(N,H)),26.0);
-    float sheen=pow(max(0.,1.0-abs(N.z)),2.0)*.13;
-    float weave=.012*sin(uv.x*920.)*sin(uv.y*710.);
-    float gloss=.68+.37*diffuse+.24*glint+sheen+weave;
-    vec3 textile=vec3(.87,.805,.697)*gloss;
-    textile+=vec3(.031,.023,.014)*glint;
+    float glint=pow(max(0.,dot(N,H)),15.0);
+    float satin=pow(max(0.,dot(N,H)),43.0);
+    float sheen=pow(max(0.,1.0-abs(N.z)),1.7)*.10;
+    float weave=.006*sin(uv.x*920.)*sin(uv.y*710.);
+    float gloss=.59+.40*diffuse+.20*glint+.13*satin+sheen+weave;
+    vec3 textile=vec3(.94,.893,.805)*gloss;
+    textile+=vec3(.035,.030,.025)*satin;
     vec2 q=(uv-.5)*logoScale+.5;
     vec4 ink=vec4(0.);
     if(q.x>=0.&&q.x<=1.&&q.y>=0.&&q.y<=1.) ink=texture2D(logo,q);
@@ -131,8 +142,8 @@ function mountCanvasSilk(fabric,win,root){
     const u=ix/nx,v=iy/ny,a=silkPoint(u,v,p,ar),b=silkPoint(u+.001,v,p,ar),c=silkPoint(u,v+.001,p,ar);
     const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2];
     const n=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx],len=Math.hypot(...n)||1;
-    const [x,y,z]=n.map(k=>k/len),diff=Math.max(0,-.47*x-.41*y+.78*z),spec=Math.pow(Math.max(0,-.245*x-.214*y+.945*z),23);
-    const gloss=.66+.4*diff+.20*spec+.065*(1-Math.abs(z));
+    const [x,y,z]=n.map(k=>k/len),diff=Math.max(0,-.47*x-.41*y+.78*z),half=Math.max(0,-.245*x-.214*y+.945*z),spec=Math.pow(half,15),satin=Math.pow(half,43);
+    const gloss=.59+.40*diff+.20*spec+.13*satin+.10*Math.pow(1-Math.abs(z),1.7);
     row.push({x:a[0]/ar*cw,y:a[1]*ch,u,v,gloss});
    }points.push(row)}
    const mark=w<=780?clamp(w*.24,88,116):clamp(w*.12,88,152),mh=mark*184/193,lu=.5-mark/(2*w),lv=.5-mh/(2*h),ru=1-lu,rv=1-lv;
@@ -152,7 +163,8 @@ function mountCanvasSilk(fabric,win,root){
      let off=(y*cw+minx)*4;
      for(let x=minx;x<=maxx;x++,A+=da,B+=db,off+=4){
       if(A<-.00001||B<-.00001||A+B>1.00001)continue;
-      const g=c.gloss+A*dgA+B*dgB;let rr=225*g,gg=208*g,bb=181*g;
+      const grain=(((x*17+y*31)^(x*7+y*11))&7)*.0015-.005;
+      const g=c.gloss+A*dgA+B*dgB+grain;let rr=240*g,gg=228*g,bb=205*g;
       if(hasInk){
        const u=c.u+A*duA+B*duB,v=c.v+A*dvA+B*dvB;
        if(u>=lu&&u<ru&&v>=lv&&v<rv){

@@ -73,7 +73,7 @@ export function mountEntrance(root=document,win=window){
  }
  function frame(){
   raf=0;if(!active)return;
-  progress=reduced.matches?target:progress+(target-progress)*.32;
+  progress=reduced.matches?target:progress+(target-progress)*.22;
   if(Math.abs(progress-target)<.001)progress=target;
   draw(progress);
   if(progress!==target)raf=win.requestAnimationFrame(frame);

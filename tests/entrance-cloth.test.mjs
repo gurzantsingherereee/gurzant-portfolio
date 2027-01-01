@@ -77,3 +77,10 @@ test('silk mesh covers initial viewport, opens diagonally, clears screen, and st
   for(let p=0;p<=1;p+=.05)for(let v=0;v<=1;v+=.1)for(let u=0;u<=1;u+=.1)assert(silkPoint(u,v,p,ar).every(Number.isFinite));
  }
 });
+
+test('satin gathers upward and keeps a continuous finite sheet without horizontal folds in its projection',()=>{
+ for(const ar of [.38,.462,1.6,2.08])for(let p=0;p<=1;p+=.05){
+  for(let v=0;v<=1;v+=.1){let prev=-Infinity;for(let u=0;u<=1.001;u+=.02){const q=silkPoint(u,v,p,ar);assert(q[0]>prev);prev=q[0];}}
+  if(p>0&&p<1)assert(silkPoint(1,1,p,ar)[1]<1);
+ }
+});

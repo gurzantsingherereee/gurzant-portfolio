@@ -41,3 +41,7 @@ html.entrance-locked,html.entrance-locked body{overflow:hidden!important;overscr
 .entrance-silk-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .gs-intro .entrance-fabric.is-silk-mesh{background:#e9e1d0}
 .gs-intro .entrance-silk-canvas{visibility:hidden}
+
+/* Feathered silhouette shadow, following the fabric instead of a flat wipe. */
+.entrance-silk-canvas{filter:drop-shadow(-10px 15px 19px rgb(22 16 11 / .22))}
+@media(max-width:780px){.entrance-silk-canvas{filter:drop-shadow(-5px 9px 12px rgb(22 16 11 / .2))}}
