@@ -131,3 +131,31 @@ test('corridor fast lane brakes before both curved approaches while preserving e
  for(let i=0;i<8;i++){controls(dry,'car',apex);controls(wet,'car',apex,1,0,1/60,{weather:'rain'});}
  assert(dry.yaw<.03, 'dry neutral guide should correct');assert.equal(wet.yaw,.03,'wet game handling must not steer itself');
 });
+
+test('surveyed at-grade crossing reserves a speed envelope break in both directions, without changing highest physical road ownership',()=>{
+ const road=planArcadeExpressway(base,connector),z=road.z0-1500;
+ const crossing={
+  sections:[{left:{x:-55,z:z-4},right:{x:-55,z:z+4}},{left:{x:55,z:z-4},right:{x:55,z:z+4}}],
+  sample:(x,pz)=>Math.abs(x)<=55&&Math.abs(pz-z)<=4?{y:road.sample(0,pz).y+.06,kind:'road',material:'asphalt',route:'surveyed-test-crossing'}:null
+ };
+ const spans=road.setCrossingRoads([crossing]);assert.equal(spans.length,1);
+ assert(spans[0].start<1496&&spans[0].end>1504&&spans[0].overlapSamples>0&&spans[0].maxDelta<.07);
+ for(const dir of [1,-1])for(const boost of [false,true]){
+  const surfaceAt=(x,pz)=>crossing.sample(x,pz)||road.sample(x,pz),startD=dir===1?125:3875;
+  const s=safeGroundSpawn({x:road.x-dir*5,z:road.z0-startD,y:surfaceAt(road.x-dir*5,road.z0-startD).y,yaw:dir===1?0:Math.PI,exact:true},'car',{surfaceAt});assert(s);
+  let firstPeak=0,afterPeak=0,junctionPeak=0,n=0,previous=0;const rules=[];
+  while(dir*(road.z0-s.z-(dir===1?3875:125))<0&&n++<12000){
+   advanceGroundRide(s,{forward:1,boost},1/60,{mode:'car',surfaceAt,nearestRoad:road.nearestRoad,freeRoamHighSpeed:true,onRule:r=>rules.push(r)});
+   const d=road.z0-s.z;
+   if(dir*(d-1500)<-100)firstPeak=Math.max(firstPeak,s.groundSpeed);
+   if(dir*(d-1500)>100)afterPeak=Math.max(afterPeak,s.groundSpeed);
+   if(d>=spans[0].start&&d<=spans[0].end)junctionPeak=Math.max(junctionPeak,s.groundSpeed);
+   assert(surfaceAt(s.x,s.z)&&!s.rideCollision);
+   assert(!(previous>5&&s.groundSpeed===0),'at-grade span caused hard stop');previous=s.groundSpeed;
+  }
+  assert(n<12000&&!rules.includes('speedway-end'),JSON.stringify({dir,boost,n,rules}));
+  assert(firstPeak>=(boost?140:83)&&afterPeak>=(boost?140:83),JSON.stringify({dir,boost,firstPeak,afterPeak}));
+  assert(junctionPeak>0&&junctionPeak<=groundShape('car').max+.01,JSON.stringify({dir,boost,junctionPeak}));
+ }
+ console.log(JSON.stringify({surveyedJunction:spans,bothDirectionsAndBoost:'PASS'}));
+});

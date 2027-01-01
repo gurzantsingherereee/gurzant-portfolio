@@ -88,14 +88,52 @@ export function planArcadeExpressway(base,connector){
   if(!old||old.kind!=='ground')return old??null;
   return {...old,y:heightAt(px,pz)};
  }
+ // Detect genuinely at-grade physical road intersections using the
+ // already surveyed carriageway edges and samples. No road geometry,
+ // material, owner or collision is modified. The result only limits speed
+ // before the overlapping road and releases the limit after its far margin.
+ let crossingSpans=[];
+ function setCrossingRoads(roads=[]){
+  const hits=new Map();
+  for(const road of roads){
+   if(!road?.sample||!Array.isArray(road.sections))continue;
+   const checked=new Set();
+   for(let i=1;i<road.sections.length;i++){
+    const a=road.sections[i-1],b=road.sections[i],p=[a.left,a.right,b.left,b.right].filter(Boolean);
+    if(p.length!==4||Math.max(...p.map(q=>q.x))<x-HALF||Math.min(...p.map(q=>q.x))>x+HALF)continue;
+    const lo=Math.max(0,Math.floor(z0-Math.max(...p.map(q=>q.z)))-1),hi=Math.min(length,Math.ceil(z0-Math.min(...p.map(q=>q.z)))+1);
+    for(let d=lo;d<=hi;d++){
+     if(checked.has(d))continue;checked.add(d);
+     const z=z0-d,w=at(d).w;
+     for(let j=0;j<=10;j++){
+      const px=x-w+2*w*j/10,q=sample(px,z),other=road.sample(px,z);
+      if(!q||other?.kind!=='road'||other.material!=='asphalt'||!Number.isFinite(other.y)||Math.abs(other.y-q.y)>.25)continue;
+      const h=hits.get(d)||{delta:0,count:0};h.delta=Math.max(h.delta,Math.abs(other.y-q.y));h.count++;hits.set(d,h);
+     }
+    }
+   }
+  }
+  // Conservative 12m margin for wheel/body footprint and a full approach
+  // sampling row. Existing 110m brake reserve in both envelopes now applies
+  // to the approaching junction as well as either end of the route.
+  const result=[];
+  for(const [d,h] of [...hits].sort((a,b)=>a[0]-b[0])){
+   const lo=Math.max(0,d-12),hi=Math.min(length,d+12),last=result.at(-1);
+   if(last&&lo<=last.end+1){last.end=Math.max(last.end,hi);last.overlapSamples+=h.count;last.maxDelta=Math.max(last.maxDelta,h.delta);}
+   else result.push({start:lo,end:hi,overlapSamples:h.count,maxDelta:h.delta});
+  }
+  crossingSpans=result.map(Object.freeze);
+  return crossingSpans.slice();
+ }
  function nearestRoad(p){
   const d=z0-p.z,q=at(d);
   if(d<0||d>length||Math.abs(p.x-x)>q.w+1)return null;
   const north=p.x<x,laneX=x+(north?-1:1)*q.w/2,yaw=north?0:Math.PI,error=Math.atan2(Math.sin((p.yaw||0)-yaw),Math.cos((p.yaw||0)-yaw));
-  const direction=north?1:-1,remaining=north?length-d:d;
+  const direction=north?1:-1;let remaining=north?length-d:d,junction=false;
+  for(const span of crossingSpans){if(d>=span.start&&d<=span.end){junction=true;remaining=0;break};if(north&&d<span.start)remaining=Math.min(remaining,span.start-d);else if(!north&&d>span.end)remaining=Math.min(remaining,d-span.end);}
   // A long clear straight lane only. Shared junction and terminal apron
   // retain normal local handling; braking begins well before either end.
-  const runway=d>=110&&d<=length-110&&Math.abs(p.x-laneX)<q.w/2-1.45;
+  const runway=!junction&&d>=110&&d<=length-110&&Math.abs(p.x-laneX)<q.w/2-1.45;
   const forwardX=-Math.sin(p.yaw||0),minX=north?x-q.w+1.35:x+1.35,maxX=north?x-1.35:x+q.w-1.35;
   const lateralRoom=Math.max(0,forwardX>0?maxX-p.x:p.x-minX);
   const edgeDistance=Math.abs(forwardX)>.00001?lateralRoom/Math.abs(forwardX):Infinity;
@@ -110,7 +148,7 @@ export function planArcadeExpressway(base,connector){
   placeFlight(p,minClearance=2.6){const v=base.placeFlight(p,minClearance),s=sample(p.x,p.z);if(!s)return v;const floor=s.y+minClearance;const y=Math.max(v.y,floor);return{...v,y,height:Math.max(v.height??v.y,floor)};}
  };
  const destination=d=>({id:d>length/2?'apex-expressway-north':'apex-expressway',name:d>length/2?'Apex Expressway · north return':'Apex Expressway · 4km speed run',x:x+(d>length/2?HALF/2:-HALF/2),z:z0-d,arrivalY:at(d).y+5,regional:true,yaw:d>length/2?Math.PI:0});
- return{profile,sections,endTrig,sample,nearestRoad,roadNear,combinedSample,terminal,mapPaths:[sections],destinations:[destination(125),destination(length-125)],length,z0,x,zEnd,maxGrade:Math.max(...sections.slice(1).map((p,i)=>Math.abs(p.y-sections[i].y)/(p.d-sections[i].d))),runwayMaxGrade:Math.max(...sections.slice(1).map((p,i)=>p.d>=110?Math.abs(p.y-sections[i].y)/(p.d-sections[i].d):0))};
+ return{profile,sections,endTrig,sample,nearestRoad,setCrossingRoads,roadNear,combinedSample,terminal,mapPaths:[sections],destinations:[destination(125),destination(length-125)],length,z0,x,zEnd,maxGrade:Math.max(...sections.slice(1).map((p,i)=>Math.abs(p.y-sections[i].y)/(p.d-sections[i].d))),runwayMaxGrade:Math.max(...sections.slice(1).map((p,i)=>p.d>=110?Math.abs(p.y-sections[i].y)/(p.d-sections[i].d):0))};
 }
 function geometry(tris){const positions=[],uv=[];for(const [a,b,c] of tris){const winding=(b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z)>=0?[a,b,c]:[a,c,b];for(const p of winding){positions.push(p.x,p.y,p.z);uv.push(p.x/4,p.z/4);}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();return g;}
 export function createArcadeExpressway(scene,{base,connector,material=null}={}){

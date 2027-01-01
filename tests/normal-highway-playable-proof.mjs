@@ -57,9 +57,9 @@ try{
  joy.setPointerCapture=()=>{};joy.releasePointerCapture=()=>{};joy.hasPointerCapture=()=>true;
  const pointer=(type,v)=>joy.dispatchEvent(new win.PointerEvent(type,{pointerId:1,pointerType:'touch',isPrimary:true,button:0,buttons:type==='pointerup'?0:1,clientX:110,clientY:305+v*37,bubbles:true,cancelable:true}));
  assert(!desktop?!joy.hidden:true);
- let peak=0,highwayFrames=0;if(desktop)down('w');else pointer('pointerdown',-1);
- for(let i=0;i<140;i++){step(130);peak=Math.max(peak,speed());if(q('[data-core-status]').textContent.includes('highway speed'))highwayFrames++;if(i%30===29)console.log('actual normal throttle',i+1,peak,speed(),JSON.stringify(state()));}
- const accelerated=state();assert(peak>=299&&peak<=301&&highwayFrames>0,JSON.stringify({peak,accelerated,core:q('[data-core-status]').textContent}));assert(before.z-accelerated.z>850);assert(speed()>=295,'must be moving at full speed when brake starts: '+q('[data-core-status]').textContent);
+ let peak=0,highwayFrames=0,fullSpeedFrames=0;if(desktop)down('w');else pointer('pointerdown',-1);
+ for(let i=0;i<180;i++){step(130);peak=Math.max(peak,speed());if(q('[data-core-status]').textContent.includes('highway speed'))highwayFrames++;if(i%30===29)console.log('actual normal throttle',i+1,peak,speed(),JSON.stringify(state()));fullSpeedFrames=speed()>=299?fullSpeedFrames+1:0;if(fullSpeedFrames>=3)break;}
+ const accelerated=state();assert(peak>=299&&peak<=301&&highwayFrames>0,JSON.stringify({peak,accelerated,core:q('[data-core-status]').textContent}));assert(before.z-accelerated.z>500&&fullSpeedFrames>=3);assert(speed()>=295,'must be moving at full speed when brake starts: '+q('[data-core-status]').textContent);
  assert(!q('[data-core-status]').textContent.includes('arcade boost'));
  if(desktop){up('w');down('s');}else pointer('pointermove',1);
  let brakeUntil=0;while(speed()>3&&brakeUntil++<70)step(130);
@@ -71,15 +71,15 @@ try{
  let continuation=null;
  if(process.argv.includes('--continued')){
   const from=state(),effectsBefore=effects.length;if(desktop)down('w');else pointer('pointerdown',-1);
-  let frames=0,lastSpeed=0,drop=null;for(;frames<100&&state().z>-2820;frames++){
+  let frames=0,lastSpeed=0,drop=null;const junctionKmh=[];for(;frames<340&&(state().z>-2850||lastSpeed<200);frames++){
    step(130);const kmh=speed();
    if(lastSpeed>40&&kmh<10){drop={frame:frames,priorKmh:lastSpeed,kmh,at:state(),notice:q('.photo-notice').textContent,impacts:effects.slice(effectsBefore)};break;}
-   lastSpeed=kmh;
+   lastSpeed=kmh;const z=state().z;if(z<=-2730&&z>=-2800)junctionKmh.push(kmh);
    if(frames%15===14)console.log('actual continuation',frames+1,kmh,JSON.stringify(state()),q('.photo-notice').textContent);
   }
   if(desktop)up('w');else pointer('pointerup',0);
-  continuation={from,to:state(),frames,lastSpeed,drop,impactEvents:effects.slice(effectsBefore)};
-  console.log('continuation evidence',JSON.stringify(continuation));
+  continuation={from,to:state(),frames,lastSpeed,drop,junctionKmh,impactEvents:effects.slice(effectsBefore)};
+  console.log('continuation evidence',JSON.stringify(continuation));assert(!drop&&junctionKmh.length>0&&Math.max(...junctionKmh)<=90&&state().z<=-2850&&lastSpeed>=200&&effects.length===effectsBefore,'junction approach and continuation failed '+JSON.stringify(continuation));
  }
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');
  click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));

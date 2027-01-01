@@ -10,6 +10,7 @@ import {createCapitalNetwork} from '../assets/drone/capital-network.js';
 import {createCedarJunction} from '../assets/drone/cedar-junction.js';
 import {createArcadeExpressway} from '../assets/drone/arcade-expressway.js';
 import {createCountryCorridor} from '../assets/drone/country-corridor.js';
+import {createWestHarvestCorridor} from '../assets/drone/west-harvest-corridor.js';
 import {advanceGroundRide,groundShape,safeGroundSpawn,NORMAL_HIGHWAY_CAPS} from '../assets/drone/manual-traffic.js';
 import {createRoadSurfaceSampler} from '../assets/drone/vehicle-grounding.js';
 const scene=new T.Scene(),profile=createOrganicTerrainProfile(ORGANIC_CITY),terrain=createOrganicTerrain(scene,ORGANIC_CITY,{profile,lite:true});
@@ -48,3 +49,34 @@ for(const dir of [1,-1]){
  run({route:corridor,mode:'car',start,expected:230/3.6,dir});
 }
 console.log(JSON.stringify({actualTerrainNoBoost:results}));
+
+// Same true surveyed westward at-grade crossing that switched the real
+// player's highest road owner. Confirm its physical pavement and the
+// speed envelope before, through, and after the junction in both directions.
+const west=createWestHarvestCorridor(scene,{base:corridor.profile,highway});assert(west);
+const junctions=apex.setCrossingRoads([west]);assert(junctions.length===1,JSON.stringify(junctions));
+const junction=junctions[0];assert(junction.overlapSamples>0&&junction.maxDelta<.25);
+const highest=(x,z)=>{const a=apex.sample(x,z),b=west.sample(x,z);return !a?b:!b?a:b.y>a.y?b:a;};
+const crossingResults=[];
+for(const dir of [1,-1]){
+ const d0=dir===1?junction.start-800:junction.end+800,goal=dir===1?junction.end+800:junction.start-800,x=apex.x-dir*5,z=apex.z0-d0;
+ const s=safeGroundSpawn({x,z,y:highest(x,z).y,yaw:dir===1?0:Math.PI,exact:true},'car',{surfaceAt:highest});assert(s);
+ let frames=0,peak=0,peakAfter=0,crossPeak=0,ownerChanges=0,prev=0,meshChecks=0;const rules=[];
+ while(dir*(apex.z0-s.z-goal)<0&&frames++<10000){
+  advanceGroundRide(s,{forward:1,boost:false},1/60,{mode:'car',surfaceAt:highest,nearestRoad:p=>west.nearestRoad(p)||apex.nearestRoad(p),freeRoamHighSpeed:true,onRule:r=>rules.push(r)});
+  const d=apex.z0-s.z;
+  if(dir*(d-(junction.start+junction.end)/2)<0)peak=Math.max(peak,s.groundSpeed);else peakAfter=Math.max(peakAfter,s.groundSpeed);
+  if(d>=junction.start&&d<=junction.end)crossPeak=Math.max(crossPeak,s.groundSpeed);
+  const physical=highest(s.x,s.z);assert(physical&&!s.rideCollision);if(physical.route==='north-west-harvest-approach')ownerChanges++;
+  assert(!(prev>5&&s.groundSpeed===0));prev=s.groundSpeed;
+  if(d>=junction.start&&d<=junction.end&&frames%6===0){
+   west.update(s);scene.updateMatrixWorld(true);
+   const q=createRoadSurfaceSampler(scene).sampleLayers(s.x,s.z).filter(q=>Math.abs(q.y-physical.y)<.01)[0];
+   assert(q,'actual highest owner road has no rendered pavement');meshChecks++;
+  }
+ }
+ assert(frames<10000&&ownerChanges>0&&meshChecks>0&&!rules.includes('speedway-end'),JSON.stringify({dir,frames,ownerChanges,meshChecks,rules}));
+ assert(peak>55&&peakAfter>55&&crossPeak<=groundShape('car').max+.01);
+ crossingResults.push({dir,peakKmh:peak*3.6,peakAfterKmh:peakAfter*3.6,junctionKmh:crossPeak*3.6,ownerChanges,meshChecks});
+}
+console.log(JSON.stringify({actualApexWestJunction:junction,crossingResults}));
