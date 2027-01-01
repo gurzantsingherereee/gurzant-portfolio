@@ -17,7 +17,7 @@ export function silkPoint(u,v,p,aspect=1){
  return [x*aspect,y,z];
 }
 
-export function mountSilkMesh(fabric,win,root){
+function mountWebGLSilk(fabric,win,root){
  if(!root.createElement||!fabric.appendChild||win.matchMedia('(forced-colors: active)').matches||
     win.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
  let canvas,gl,program,vertexBuffer,indexBuffer,logoTexture,alive=true,progress=0;
@@ -105,3 +105,64 @@ export function mountSilkMesh(fabric,win,root){
   return {render,dispose(){win.removeEventListener('resize',resize);restore()}};
  }catch{restore();return null}
 }
+
+/* Canvas2D geometry fallback for browsers without usable WebGL (including mobile).
+   Draw the same actual deformed surface, and map the logo's UV triangles onto it. */
+function mountCanvasSilk(fabric,win,root){
+ if(!root.createElement||!fabric.appendChild||win.matchMedia('(forced-colors: active)').matches||
+    win.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+ let canvas,alive=true;
+ try{
+  canvas=root.createElement('canvas');canvas.className='entrance-silk-canvas';canvas.setAttribute('aria-hidden','true');
+  const ctx=canvas.getContext('2d');if(!ctx)return null;
+  const logo=root.createElement('canvas');logo.width=386;logo.height=368;
+  const lc=logo.getContext('2d');lc.scale(2,2);
+  lc.fillStyle='#151515';lc.fill(new win.Path2D('M 59 12 H 132 L 170 50 H 133 L 121 38 H 70 L 38 70 V 113 L 70 145 H 116 L 90 172 H 59 L 12 125 V 58 Z'));
+  lc.fillStyle='#FF5B26';lc.fill(new win.Path2D('M 102 73 H 181 V 130 L 139 172 H 102 L 154 120 V 100 H 102 Z'));
+  const nx=48,ny=24;let progress=0;
+  function render(p){
+   if(!alive)return false;progress=p;
+   const w=Math.max(1,win.innerWidth),h=Math.max(1,win.innerHeight),ar=w/h,dpr=Math.min(1.3,win.devicePixelRatio||1,1500/Math.max(w,h));
+   const cw=Math.max(1,Math.round(w*dpr)),ch=Math.max(1,Math.round(h*dpr));
+   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cw,ch);ctx.setTransform(dpr,0,0,dpr,0,0);
+   const points=[];
+   for(let iy=0;iy<=ny;iy++){const row=[];for(let ix=0;ix<=nx;ix++){const u=ix/nx,v=iy/ny,a=silkPoint(u,v,p,ar),b=silkPoint(u+.001,v,p,ar),c=silkPoint(u,v+.001,p,ar);
+    const ax=b[0]-a[0],ay=b[1]-a[1],az=b[2]-a[2],bx=c[0]-a[0],by=c[1]-a[1],bz=c[2]-a[2];
+    const n=[ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx],len=Math.hypot(...n)||1;
+    const [x,y,z]=n.map(k=>k/len),diff=Math.max(0,-.47*x-.41*y+.78*z),spec=Math.pow(Math.max(0,-.245*x-.214*y+.945*z),23);
+    const gloss=.65+.4*diff+.25*spec+.07*(1-Math.abs(z));
+    row.push({x:a[0]*h,y:a[1]*h,u,v,gloss});
+   }points.push(row)}
+   const shade=g=>`rgb(${Math.min(255,Math.round(225*g))},${Math.min(255,Math.round(208*g))},${Math.min(255,Math.round(181*g))})`;
+   function poly(a,b,c,d){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath()}
+   // Continuous strips shaded across their actual surface normals.
+   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+    const a=points[y][x],b=points[y][x+1],c=points[y+1][x+1],d=points[y+1][x],l=(a.gloss+d.gloss)/2,r=(b.gloss+c.gloss)/2;
+    const grad=ctx.createLinearGradient((a.x+d.x)/2,(a.y+d.y)/2,(b.x+c.x)/2+.001,(b.y+c.y)/2);
+    grad.addColorStop(0,shade(l));grad.addColorStop(1,shade(r));poly(a,b,c,d);ctx.fillStyle=grad;ctx.fill();
+    // Same-colored subpixel seams prevent hairline cracks across tessellation.
+    ctx.strokeStyle=grad;ctx.lineWidth=.65;ctx.stroke();
+   }
+   const mark=w<=780?clamp(w*.24,88,116):clamp(w*.12,88,152),mh=mark*184/193,lu=.5-mark/(2*w),lv=.5-mh/(2*h),ru=1-lu,rv=1-lv;
+   function triangle(a,b,c){
+    const src=t=>[(t.u-lu)/(ru-lu)*logo.width,(t.v-lv)/(rv-lv)*logo.height];
+    const [x0,y0]=src(a),[x1,y1]=src(b),[x2,y2]=src(c),det=x0*(y1-y2)+x1*(y2-y0)+x2*(y0-y1);
+    if(Math.abs(det)<1e-6)return;
+    const solve=(d0,d1,d2)=>[(d0*(y1-y2)+d1*(y2-y0)+d2*(y0-y1))/det,(d0*(x2-x1)+d1*(x0-x2)+d2*(x1-x0))/det,(d0*(x1*y2-x2*y1)+d1*(x2*y0-x0*y2)+d2*(x0*y1-x1*y0))/det];
+    const [aa,cc,ee]=solve(a.x,b.x,c.x),[bb,dd,ff]=solve(a.y,b.y,c.y);
+    ctx.save();ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();ctx.clip();
+    ctx.transform(aa,bb,cc,dd,ee,ff);ctx.globalAlpha=.97;ctx.drawImage(logo,0,0);ctx.restore();
+   }
+   for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+    const a=points[y][x],b=points[y][x+1],c=points[y+1][x+1],d=points[y+1][x];
+    if(b.u<lu||a.u>ru||d.v<lv||a.v>rv)continue;
+    triangle(a,b,d);triangle(b,c,d);
+   }
+   return true;
+  }
+  fabric.appendChild(canvas);fabric.classList.add('is-silk-mesh');const resize=()=>render(progress);win.addEventListener('resize',resize,{passive:true});render(0);
+  return {render,dispose(){alive=false;win.removeEventListener('resize',resize);canvas.remove();fabric.classList.remove('is-silk-mesh')}};
+ }catch{canvas?.remove();fabric.classList.remove('is-silk-mesh');return null}
+}
+export function mountSilkMesh(fabric,win,root){return mountWebGLSilk(fabric,win,root)||mountCanvasSilk(fabric,win,root)}
