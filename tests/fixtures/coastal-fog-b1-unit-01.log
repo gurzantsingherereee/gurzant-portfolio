@@ -1,0 +1,74 @@
+✔ typed events reject unknown/invalid payload before subscribers run (1.894413ms)
+✔ registered extensions are validated; duplicate types do not redefine the contract (0.912865ms)
+✔ nested delivery is FIFO, subscriber errors isolated and once listener disposes before callback (0.435856ms)
+✔ scope removes only its own listeners across room exit; full exit releases all (0.84303ms)
+✔ subscription removed mid-delivery does not receive stale callback (0.295505ms)
+✔ recursive event cascade is bounded with explicit diagnostic (3.898913ms)
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=true (95.531092ms)
+✔ Static stream matches fresh bounds across motion, tier and origin changes, indexed=false (51.79128ms)
+✔ dry near-ground drone/vehicle only; low off; bounded gpu data (40.905253ms)
+✔ same seed and input are deterministic; coordinates stay local at continental distances (14.942867ms)
+✔ surface-aware footsteps and subtle sand breeze share bounded pool (19.984771ms)
+{"actualRoad":{"length":4000,"width":20,"maxGrade":0.11068305542652546,"runwayMaxGrade":0.09500000000000028,"triangles":1648,"draws":10,"roadside":{"railLength":2200,"posts":442,"reflectors":90,"rocks":112,"markers":10,"draws":7,"solids":562}},"checked":107,"minRenderedClearance":0.41528374464718,"maxSurfaceError":0.000007888840031000655,"joinStep":0.03320491662797842}
+{"actualTwoWayDrive":[{"mode":"car","dir":1,"distance":3840,"kmh":522,"seconds":37.6,"slowAtEndKmh":86.4},{"mode":"bike","dir":1,"distance":3840,"kmh":302.4,"seconds":53.5,"slowAtEndKmh":75.6},{"mode":"jeep","dir":1,"distance":3840,"kmh":266.4,"seconds":59,"slowAtEndKmh":75.6},{"mode":"dirtbike","dir":1,"distance":3840,"kmh":126,"seconds":113.8,"slowAtEndKmh":72},{"mode":"cycle","dir":1,"distance":3840,"kmh":30.6,"seconds":452.8,"slowAtEndKmh":30.6},{"mode":"car","dir":-1,"distance":3840,"kmh":522,"seconds":45.7,"slowAtEndKmh":79.22},{"mode":"bike","dir":-1,"distance":3840,"kmh":302.4,"seconds":62.3,"slowAtEndKmh":68.4},{"mode":"jeep","dir":-1,"distance":3840,"kmh":266.4,"seconds":68,"slowAtEndKmh":67.95},{"mode":"dirtbike","dir":-1,"distance":3840,"kmh":126,"seconds":123,"slowAtEndKmh":64.32},{"mode":"cycle","dir":-1,"distance":3840,"kmh":30.6,"seconds":469.5,"slowAtEndKmh":13.2}]}
+{"actualOldLoopToApexMetres":144.11266666666933,"seconds":22.033333333333335,"end":-1365.0744252585248}
+{"physicalThinBarrier":{"bodyRearGap":2.5986842105248797,"impactKmh":522,"after":0},"highSpeedExitRefused":true}
+✔ actual surveyed 4km road joins existing physical northern route and has measured dry terrain / rendering clearance (2068.992591ms)
+✔ actual controller drives all five rides, both directions on paved corridor and slows before terminal (1444.210345ms)
+✔ manual car drives from inherited scenic loop tangent into the widening new road, not from an isolated teleport (43.410943ms)
+✔ dedicated boost is clear-weather and opt-in, refuses wrong lane / turn, cannot tunnel through swept obstacles or leave road at high speed (6.258576ms)
+✔ roadside infrastructure leaves entire pavement clear and physical colliders match the rails (8.015422ms)
+✔ actual gzip, already HTTP-decoded GLB, native and bundled JS paths are byte exact (1093.12853ms)
+{"infillRaw":3436312,"infillGzip":812454,"savingBytes":2623858,"ratio":0.23643196543270809}
+✔ bounded isolated decoder rejects truncated/unsupported/bad checksum and header (136.298999ms)
+✔ network or invalid compressed body retries one exact raw asset; successful response fetches once; abort does not retry (19.325149ms)
+✔ new infill candidate lossless static compression shrinks stored bytes significantly (213.801861ms)
+physical trail grade {"length":9421.405299150076,"up":0.2310662911273882,"down":-0.010489146134926037,"cross":0.01723628636460243,"summit":1450}
+ramp exact shared raycast {"n":108,"maxError":1.663296700371575e-8,"grade":0.11111111111111427,"triangles":36}
+Sunset Port exact coexistence samples 1554
+alpine exact mixed LOD edges & horizon disjoint {"mixed":32,"pairs":3024,"intersections":0,"tiles":121,"horizon":8,"triangles":115606}
+exact non-alpine geometry meshes/indices {"meshes":10,"indices":24240}
+✔ highest actual 14m terrain vertex, dry measured trail and bounded unchanged terrain (75.570497ms)
+✔ pedestrian ramp bridges original 0.5m road shoulder with exact shared raycast triangles (11.182684ms)
+✔ map contour and walk line share actual sampled coordinates (87.269218ms)
+✔ streamed low tier physical terrain matches highest peak and slope at shared grid (64.168158ms)
+✔ summit snow GPU draw only near high ground and respects manual snow mode (1.435952ms)
+✔ material decoration composes with the existing map and normal chunks (0.214082ms)
+✔ live Sunset Port earthworks, water and native map terrain coexist unchanged (71.598239ms)
+✔ mixed alpine visual edges share exact 14m vertices and horizon rectangles never overlap (1608.428224ms)
+✔ non-alpine streamed near and distant terrain index/vertex/normal/color geometry remains exact (229.958747ms)
+✔ only High contributes; daylight/weather fade without full-screen passes (1.685919ms)
+✔ single depth-tested solar quad follows actual camera and sun; behind/off-screen hides (3.488315ms)
+✔ material callback chains and inserts transmission after existing directional-shadow attenuation (0.781928ms)
+✔ multiple explicit leaf materials are bound once and restore safely on dispose (0.851062ms)
+{"updates":320,"refs":630,"legacyGlobalQueries":960,"ownedGlobalQueries":0,"legacyMs":21.330184999999858,"ownedMs":0.8450269999992202,"fixture":"synthetic scene lifecycle only"}
+✔ owned district lookups match legacy through actual owner mount, decode, nested host, detach, remount and replacement (62.682644ms)
+✔ 320 view updates pending stream and host decode preserve actual root identities with no global recursive owner lookup (38.126402ms)
+{"near":{"bytes":535624,"triangles":11127,"draws":18,"size":[1.6260000467300415,1.3006992936134338,4.173684358596802],"keel":-0.3130001425743103,"top":0.9876991510391235},"far":{"bytes":62196,"triangles":1158,"draws":9,"size":[1.6199860572814941,1.2400000095367432,4.141491174697876],"keel":-0.3100000023841858,"top":0.9300000071525574},"realModelData":true,"physicalDeviceFPS":false}
+✔ actual original motor launch preserves waterline, matching near and far dimensions, and strict web budgets (7.6884ms)
+✔ decoded articulated propeller and steering mesh remain inside the declared virtual hull while turning (23.680978ms)
+✔ full virtual hull rejects land, thin shoals, boundaries and body/turn overlap (1.507441ms)
+✔ real clearance distinguishes high bridge, low underside, underwater support and mid-sweep collider (2.851806ms)
+✔ dock has real collision slab; water changes are physical and must not snap onto a road (0.798582ms)
+✔ boat throttle, reverse, touch steering and collision preserve the verified waterline (21.316446ms)
+✔ original directional water phases vary with river/sea class and remain finite normalized normals (1.969697ms)
+✔ fixed Three fish and wake batches remain inside water, tier budgets and lifecycle (53.175946ms)
+✔ tiny original flow texture and real shader hook are bounded, directional and safely reversible (7.058912ms)
+✔ current PBR water normal hook preserves existing optional mirror shader and reverses independently (21.94978ms)
+✔ strict boost, speed, quality, preference and context conditions (2.004018ms)
+✔ optional composer pass defaults skipped; active fades in and disables immediately on release (1.765129ms)
+✔ shader uses normalized symmetric taps and bounded strength (0.512001ms)
+✔ padded face contact permits outward and tangential camera rays; blocks entry (1.507982ms)
+✔ fallback camera chooses a genuine view when looking at a padded wall (3.306761ms)
+✔ mode-specific profile data and actual neutral camera poses agree through complete rotations (58.42042ms)
+✔ FOV is bounded and class-specific; speed responds without excessive portrait distortion (0.935489ms)
+✔ switch both directions through each view, including boosted ground rides, at 30Hz and 60Hz (33.791855ms)
+✔ neutral ride close camera no longer misclassifies profile height as intentional pitch (1.245275ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 54
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8723.212098
