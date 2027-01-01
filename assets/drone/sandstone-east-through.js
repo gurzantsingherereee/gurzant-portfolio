@@ -16,8 +16,8 @@ function walkPoints(controls){const points=[];let d=0;
 }
 function rounded(controls){const out=[controls[0]];for(let i=1;i<controls.length-1;i++){const a=controls[i-1],c=controls[i],b=controls[i+1],r=Math.min(3,dist(a,c)*.30,dist(c,b)*.30);if(r<.1){out.push(c);continue}const v=r/dist(a,c),w=r/dist(c,b),p={x:mix(c.x,a.x,v),y:mix(c.y,a.y,v),z:mix(c.z,a.z,v)},q={x:mix(c.x,b.x,w),y:mix(c.y,b.y,w),z:mix(c.z,b.z,w)};for(let j=0;j<=8;j++){const t=j/8,u=1-t;out.push({x:u*u*p.x+2*u*t*c.x+t*t*q.x,y:u*u*p.y+2*u*t*c.y+t*t*q.y,z:u*u*p.z+2*u*t*c.z+t*t*q.z})}}out.push(controls.at(-1));return out;}
 function localNearest(rows,p,d0){let best=null;for(let d=d0-90;d<=d0+90;d+=.6){const a=at(rows,d),l=dist(a,p);if(!best||l<best.l)best={a,l}}return best.a}
-function raisedApproach(rows,s,origin,controls,context,label,dir){
- const {profile,roadSample,solidBounds,other,nearObstacles,fail}=context,crossD=s.d+dir*41,cross=at(rows,crossD),top=cross.y+4.12,sign=-1;
+export function raisedApproach(rows,s,origin,controls,context,label,dir,span=41){
+ const {profile,roadSample,solidBounds,other,nearObstacles,fail}=context,crossD=s.d+dir*span,cross=at(rows,crossD),top=cross.y+4.12,sign=-1;
  const edge={...side(cross,sign*6.3),y:top},center={...cross,y:top};
  const prep=[origin,...controls,edge];let total=0;for(let i=1;i<prep.length;i++)total+=dist(prep[i-1],prep[i]);
  let acc=0;for(let i=1;i<prep.length;i++){acc+=dist(prep[i-1],prep[i]);prep[i]={...prep[i],y:mix(origin.y,top,acc/total)}}

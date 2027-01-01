@@ -1,0 +1,17 @@
+// Recreate only the existing Cedar eastern local line from exact unchanged
+// geometry plus the previously surveyed last 445m regrade. The inactive
+// candidate never removes/changes the live local line or old East approach.
+import {createMountainRail} from './mountain-rail.js';
+import {cedarThroughTrainState} from './cedar-through-rail.js';
+import {sampleCountryRailRows as at} from './east-rail-corridor.js';
+export function createInactiveRevisedCedarGeometry(scene,network,proposal,{profile,roadSample,solidBounds=[]}={}){
+ const old=network.cedarThrough?.plan,source=old?.east?.plan;if(!source||!proposal?.candidate||proposal.live||old.longConsist?.coachCount!==3||old.period!==600||old.headway!==300||source.stations.length!==2)return{candidate:true,live:false,reason:'exact local three-coach source missing'};
+ const length=source.length,rows=proposal.rows.filter(p=>p.d<length-1e-6).concat(at(proposal.rows,length)),stations=[{...source.stations[0]},{...proposal.stations[1],index:1}],approaches=[source.approaches[0],proposal.approaches[1]],platformRanges=[source.platformRanges?.[0]??[0,source.rows.filter(p=>p.d<=28).at(-1).d],proposal.platformRanges[1]];if(rows.length!==source.rows.length||stations[1].id!==source.stations[1].id)return{candidate:true,live:false,reason:'revised local source station/sample identity changed',rows:rows.length,sourceRows:source.rows.length};let changed=0,maxRise=0,minD=Infinity;for(let i=0;i<rows.length;i++){const a=rows[i],b=source.rows[i];if(Math.hypot(a.x-b.x,a.z-b.z)>1e-5||Math.abs(a.d-b.d)>1e-5)return{candidate:true,live:false,reason:'horizontal local guideway changed',i,a,b};const rise=a.y-b.y;if(Math.abs(rise)>1e-6){changed++;maxRise=Math.max(maxRise,rise);minD=Math.min(minD,a.d);}}if(changed!==proposal.physical.changed||length-minD>475||maxRise-proposal.physical.maxRaise>1e-5)return{candidate:true,live:false,reason:'unexpected local reconstruction scope',changed,maxRise,minD};
+ const plan={...source,rootName:'INACTIVE revised actual Cedar eastern local guideway',rows,stations,approaches,platformRanges,maxGrade:proposal.physical.maxGrade,maxSupport:proposal.physical.maxSupport};const line=createMountainRail(scene,{plan,profile,roadSample,solidBounds});if(!line?.root||!line.setExternalConsist(true)){line?.dispose();return{candidate:true,live:false,reason:'independent local three-coach renderer unavailable'};}
+ // Buffer removal and the already-joined west pedestrian approach apply
+ // ONLY to the isolated new root. The existing live local root is untouched.
+ if(!line.setTerminalBufferDisabled(0,true)||!line.setTerminalBufferDisabled(1,true)||!line.setApproachDisabled(0,true)){line.dispose();return{candidate:true,live:false,reason:'exact local junction buffer ownership missing'};}
+ function pose(q){if(q.d<old.offset+3.15)return q;const d=q.d-old.offset,a=at(rows,d-3.15),b=at(rows,d+3.15),L=Math.hypot(b.x-a.x,b.z-a.z),grade=(b.y-a.y)/L,y=(a.y+b.y)/2,sign=q.direction;return{...q,y,grade,tangent:[q.dx*sign,grade*sign,q.dz*sign]};}
+ function localSampler(clock,lane){const q=cedarThroughTrainState(old,clock,lane),coaches=q.coaches.map(pose);return{...pose(q),coaches};}line.setExternalTrainSampler(localSampler);
+ return{candidate:true,live:false,root:line.root,line,plan,localSampler,changed,maxRise,firstLift:minD,sourceLine:old.east,oldStation:source.stations[1],newStation:{...stations[1],index:3,d:stations[1].d+old.offset},physicalReplacementRequired:true,dispose:()=>line.dispose()};
+}
