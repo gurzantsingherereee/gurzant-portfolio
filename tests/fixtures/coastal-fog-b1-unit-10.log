@@ -1,0 +1,98 @@
+[{"min":[1.838808439589096,0.9794496978998097,-0.805047318020204],"max":[2.4611916131024945,2.4196111194626013,-0.04241471803655106],"triangles":4392},{"min":[3.2702818438882373,0.9819727916560623,0.07115145958355207],"max":[3.829712734328327,2.3025560852780416,0.8299560677370983],"triangles":4931}]
+✔ two licensed seated passenger skins, car-local clearance, nearest-only budget and disposal (192.577858ms)
+✔ cabin pose follows the exact physical angled train basis even when direction changes, legacy camera remains unchanged (19.461511ms)
+verified actual service timing variants 64
+✔ regional blocked exit retries use actual short/medium/long service cycles and train doors, never frozen/clamped pose (10.113148ms)
+✔ regional alternate disembark requires destination dwell/open door and actual local deck; no arbitrary street spawn (0.948352ms)
+✔ far continental guidance points to actual nearest access, not the city; separate line suggestions never include same line (0.777114ms)
+using deprecated parameters for the initialization function; pass a single object instead
+✔ actual Rapier WASM detects a swept sphere crossing a thin wall with normalized outward contact (49.233227ms)
+✔ touching wall blocks inward movement but never impedes tangent motion or backing away (1.997117ms)
+✔ two measured OBB cars moving toward each other collide in continuous relative-motion query (0.603793ms)
+✔ real person capsule stops a fast measured car, not a mere endpoint overlap (0.407095ms)
+✔ safe pedestrian/vehicle underpass, drone descent onto the real deck thickness, and floor support (0.505233ms)
+✔ surveyed 4-corner oriented rectangle preserves open corner outside its broad AABB; convex footprints respected (3.396962ms)
+✔ pure angular motion uses substep and endpoint contact instead of fictitious linear translation (1.470561ms)
+✔ local broad phase skips far boxes; disposal and independent re-entry remain safe (3.589943ms)
+✔ cedar-junction preserves target unless actual surface clearance demands a higher floor (2.371352ms)
+✔ country-corridor preserves target unless actual surface clearance demands a higher floor (1.100643ms)
+✔ east-reach-corridor preserves target unless actual surface clearance demands a higher floor (0.996526ms)
+✔ east-reach-village-layout preserves target unless actual surface clearance demands a higher floor (0.371441ms)
+✔ country-airfields preserves target unless actual surface clearance demands a higher floor (0.505012ms)
+✔ east-reach-farms preserves target unless actual surface clearance demands a higher floor (0.577212ms)
+✔ east-reach-industry preserves target unless actual surface clearance demands a higher floor (0.591123ms)
+✔ orchard-lane preserves target unless actual surface clearance demands a higher floor (0.982144ms)
+✔ orchard-ridge-village preserves target unless actual surface clearance demands a higher floor (0.597763ms)
+✔ sandstone-districts preserves target unless actual surface clearance demands a higher floor (0.81441ms)
+✔ woodland-hamlets preserves target unless actual surface clearance demands a higher floor (1.404933ms)
+✔ arcade-expressway preserves target unless actual surface clearance demands a higher floor (0.599175ms)
+✔ world-inline preserves target unless actual surface clearance demands a higher floor (1.686348ms)
+✔ actual flight advance accumulates uninterrupted held descents and ascents through layered placements (24.629372ms)
+✔ actual vertical collision can still reset requested altitude; empty occupancy cannot (0.682661ms)
+✔ deterministic dry layout, physical road reservation and tier budgets (789.193075ms)
+✔ grassland roadside additions require current tile/tree clearance; no blind placement (1.303099ms)
+Actual GLB + crop low-budget submitted: {"tier":"low","fields":2,"settlements":1,"solid":3,"draws":25,"triangles":6756,"built":1,"village":null,"crops":null,"basin":null,"sandstone":null}
+✔ real original GLB modules load before enabling solids, crop ground samples and cleanup (607.268111ms)
+✔ asset-load failure never creates invisible solid collisions (4.855165ms)
+✔ deterministic real surface grass candidates avoid road, water, and solid bounds (15.935849ms)
+✔ one anchored instanced grass draw; Low, old capital, high flight unload and idle frames avoid uploads (11.001069ms)
+{"existingLoop":1514.359792753126,"existingTracks":[1524.9157980530902,1503.8037944677503],"existingStations":8,"usableStraight":51.72069672480859,"oppositeTrackCrossing":{"branchLane":1,"existingLane":0,"segment":978,"along":15.097215371248026,"x":15.337859544886713,"z":-212.68,"maximumRise":0.6038886148499211,"clearanceDeficit":3.186111385150079},"minimumRamp":94.75,"connectedForService":false}
+✔ North metro spur is NOT serviceable with original closed-loop traffic: measured opposite track crossing requires reconstruction (34.428752ms)
+WebSocket server error: Port is already in use
+✔ fixed regional guard survey deterministic and excludes unloaded terrain, water, roads, structures and player (4.546548ms)
+Real regional terrain/settlement candidate count: 10
+✔ actual country terrain and real planned agricultural house footprints select farmers only once GLBs have a physical footprint (1528.762496ms)
+Actual original farm house solids: 137 actual loaded country villagers: 3 licensed GLB requests: [
+  'rocketbox-anims-male.glb',
+  'rocketbox-anims-female.glb',
+  'Male_Adult_15.glb',
+  'Male_Adult_02.glb',
+  'Female_Adult_14.glb'
+]
+✔ actual agricultural GLB feature stream activates village humans only after solid home mesh loads (2403.074046ms)
+Real licensed avatar assets requested: [
+  'rocketbox-anims-male.glb',
+  'rocketbox-anims-female.glb',
+  'Wood_Male_01.glb',
+  'Female_Adult_08.glb',
+  'Female_Adult_14.glb'
+] skinned mesh count: 8
+✔ actual licensed GLB loads, no placeholder or collider while pending, streamed walk/talk and bounded cleanup (152.056742ms)
+✔ bounded resident memory can save regional visits but retains original city residents (3.962125ms)
+{"routes":12,"totalDirectionalMetres":5950.99513086935,"routeProbes":25557,"actualCentreMeshSamples":13306,"maxYDelta":0.0000308929719139428}
+{"movingSamples":18564,"pairChecks":64876,"peak":8,"servicedRoutes":["northern-through-lanes","scenic-connector-circuit","north-quarter-cross-circuit","north-quarter-circuit","east-gardens-circuit","east-gardens-cross-circuit"]}
+✔ real network directional lanes survey three visible fleet sizes and close loops, including both east junctions (59.512971ms)
+✔ runtime cooperative survey, actual moving poses across three playable areas, never overlap traffic, budgets and exit (2893.471016ms)
+{"actualManualImpact":4.546666666666666,"playerDamage":0.22854349951124142,"otherDamage":0.22854349951124142}
+{"stopped":true,"actualMeshes":42,"loadRequests":1}
+✔ real original GLB rendered mesh requests, player stops traffic, physical box fits near model, reset clears (1720.128747ms)
+✔ integer harmonic wave phase remains continuous at signed distant tile joins (1.242225ms)
+✔ one stable shared PBR material tracks existing sky uniforms and tier detail without shader recompilation (2.651992ms)
+{"samples":120025,"sum":133.353789089688,"baselineMs":[969.6814479999999,1407.4454879999998,1312.9237940000003],"optimizedMs":[210.198897,196.81414300000006,163.20630600000004],"baselineMedian":1312.9237940000003,"optimizedMedian":196.81414300000006}
+{"tier":"LOW","bytes":157696,"hash":"62b3efb9bb79a4dfc7dc566d28fd0e7d5847e1e84aec3d361c2ad36dacf16895","stats":{"wet":21644,"bank":3545,"maxDepth":7.340000033378601},"baselineMs":[812.8719620000002,1034.5750499999995,974.7889969999997],"optimizedMs":[298.37352700000065,248.42372500000056,235.37228099999993],"baselineMedian":974.7889969999997,"optimizedMedian":248.42372500000056}
+{"tier":"HIGH","bytes":157696,"hash":"568fc8b8f8f3c5287e048e9c77e61c80ab8c4b65f27504eb949693680c8c9afa","stats":{"wet":21635,"bank":3549,"maxDepth":7.340000033378601},"baselineMs":[885.7215140000008,743.099110000001,765.991353999998],"optimizedMs":[283.7405690000014,340.4639389999993,227.5896329999996],"baselineMedian":765.991353999998,"optimizedMedian":283.7405690000014}
+✔ visual row sampler exactly matches shared physical signed distance for every depth texel, shoreline and far sample (4397.139308ms)
+✔ actual Low/High rendered reservoir texture bytes and physical surfaces stay identical to reference visual calculation (12899.728871ms)
+✔ Near characters prioritized with explicit low/high caps and distance (1.552233ms)
+✔ Above-ground height turns off ground actors while camera frustum excludes distant behind-player actors (1.126751ms)
+✔ AI can check a route at 6 Hz while close poses update 18/24 Hz, far stays at 6 Hz (0.784134ms)
+✔ Visual position stays on its short accepted segment and headings cross ±π by the shortest route (0.946388ms)
+✔ Walking keeps nearby residents warm when turning the camera, still within the existing hard cap (0.289998ms)
+Old max analytical error: 5.3407664019015035
+✔ retained regional outskirts use actual visible triangles, not absent continental chunks or theoretical elevations (3146.716991ms)
+✔ fallback names actual water first, never conceptual capital downtown outside developed nodes (0.257712ms)
+✔ Goldie keeps original side formation, falls back to a collision-checked narrow shelf and rejects wet or steep alternatives (2.401903ms)
+using deprecated parameters for the initialization function; pass a single object instead
+✔ real Rapier small local release for all three approved rides; no state or damage mutation (129.025969ms)
+✔ real front wall, rear wall or moving traffic never permits relocation through collision (8.068616ms)
+✔ water, missing surface, different vertical deck and failed adapter stay safely blocked (3.260344ms)
+✔ overturned stationary pose rights in place only with real full rotational clearance (2.751388ms)
+✔ parked exact pose, safe re-entry, no dismount across denied approach or while overturned (1.368208ms)
+ℹ tests 60
+ℹ suites 0
+ℹ pass 60
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25188.501643

@@ -1,0 +1,111 @@
+✔ V3 graph has 292 connected roads, 8 real districts, nonnegative valid widths and no orphan endpoints (22.349951ms)
+✔ Prior Y selects lower Palm roadway versus higher flyover, and central plaza vehicle clear while walk approach remains (44.074469ms)
+V3 placement counts {
+  WaterManhole: 126,
+  UtilityCabinet: 15,
+  MetalWasteBin: 0,
+  StreetBench: 0,
+  MarketCrate: 0,
+  TrafficSignal: 16,
+  TrafficSignalArm: 0,
+  WayfindingPole: 0,
+  ReflectiveBollard: 8,
+  Guardrail4m: 0,
+  StormDrain: 99,
+  BusShelter: 0,
+  SlowSign: 0
+} {
+  'sidewalk-clearance': 890,
+  rail: 32,
+  'road-or-lane': 71,
+  'fixed-or-plot': 16,
+  junction: 2,
+  node: 1
+}
+✔ indexed street placement preserves full ordered plan and reasons against exhaustive corridors (555.287774ms)
+✔ actual V3 graph furnishing placement deterministic and collision-checked (76.814212ms)
+✔ reserved physical V3 bus shelters only mounted from swept-safe actual lay-bys (2.305249ms)
+✔ protected mask rejects full site (64.492175ms)
+✔ actual standard GLB mounts and updates instanced High/Low detail then disposes (142.766285ms)
+✔ complete physical approaches synchronize; incomplete heads remain dark, clearance interlocked (5.676128ms)
+✔ moving fleet enters controlled true junction only on matching green, no OBB overlaps (2795.622556ms)
+✔ V3 exact directed graph and real wet-edge exclusion (459.858515ms)
+✔ actual mounted bay envelopes clear parcels, full swept validation, each direct service (24.625361ms)
+✔ 36-slot fleet bubble drives dry geometry without overlap; Reset releases all (6190.697209ms)
+✔ actual bus bay and relocated sidewalk have matching pedestrian floors (3.456375ms)
+✔ all eight actual metro approach paths have matching pedestrian floor (0.686258ms)
+✔ car parks exact pose and allows safe adjacent exit/re-entry (2.385157ms)
+✔ bike parks exact pose and allows safe adjacent exit/re-entry (0.386013ms)
+✔ cycle parks exact pose and allows safe adjacent exit/re-entry (0.296829ms)
+✔ jeep parks exact pose and allows safe adjacent exit/re-entry (0.210509ms)
+✔ dirtbike parks exact pose and allows safe adjacent exit/re-entry (0.144228ms)
+{
+  lite: true,
+  triangles: 22484,
+  draw: 35,
+  length: 2.030981719493866,
+  width: 0.8081978559494019,
+  height: 1.1698944568634033,
+  contactErrors: [
+    1.1102230246251565e-16,
+    2.220446049250313e-16,
+    1.1102230246251565e-16,
+    2.220446049250313e-16
+  ]
+}
+{
+  lite: false,
+  triangles: 37776,
+  draw: 35,
+  length: 2.0316889882087708,
+  width: 0.8081978559494019,
+  height: 1.1698944568634033,
+  contactErrors: [
+    1.1102230246251565e-16,
+    2.220446049250313e-16,
+    1.1102230246251565e-16,
+    2.220446049250313e-16
+  ]
+}
+✔ original detailed roadster exact engineering-scale rolling gear Low (149.565325ms)
+✔ original detailed roadster exact engineering-scale rolling gear High (93.922099ms)
+✔ fictional adult role catalog uses three differentiated looks, five lines, two replies (1.62028ms)
+✔ named conversation visits, repeat memory + two real UI choices, project reference preserved (20.25928ms)
+✔ local memory remains separate from old resident counts, strict save extension and roundtrip (3.918454ms)
+✔ external actor occupancy accepts actual finite dimensions; grade and distance preserved (0.642021ms)
+✔ nearby woodland Ranger and Willow café host have bounded fictional dialogue memory (0.272131ms)
+✔ AIR phone uses real callbacks, accessible navigation, original radio and fictional wallet (90.563908ms)
+✔ Absent or invalid integrations are honestly disabled; no invented currency or contact (13.864161ms)
+✔ high-speed drone contact clamps movement before wall and rebounds away while retaining tangential velocity (1.300907ms)
+✔ drone exit contact remains unblocked and capsule ignores support floors (1.841454ms)
+✔ vehicle follow, close and first person have distinct actual eye distances without jumping grade (4.274272ms)
+✔ mirror camera reflects eye and clips geometry below horizontal surface (4.289936ms)
+✔ only High renders real mirrored target, throttled and state restored; no geometry overlay (5.900221ms)
+✔ failed mirror restores visibility, XR, shadow flags, previous target and render stream; fallback stays active (1.527189ms)
+✔ dry land and graded water do not allocate rectangular reflections; absolute water queries remain correct with floating origin (4.143705ms)
+✔ swimming suspends the old High mirror and immediate dry-camera return recaptures (1.316059ms)
+✔ startup: validated initialization, optional intro, active phase pair and immutable preflight (2.732441ms)
+✔ ground vehicle modes, walking-return portfolio panel, real interior return (0.617654ms)
+✔ drone physical landing success, abort, takeoff and district interior (0.270439ms)
+✔ boat entry/exit guarded; no air race/metro/ride-switch on water (0.239101ms)
+✔ exclusive travel/metro/race: old route cannot skip a newly launched race (0.52227ms)
+✔ arrested is reserved-and-disabled; reset, failure, exit and fresh session are explicit (0.211129ms)
+✔ all accepted transitions have monotonic immutable snapshots; sync listener cannot re-enter commit (0.851498ms)
+✔ stale asynchronous phase completion cannot finish a replacement route (0.20496ms)
+✔ queued player event still blocks transition-handler reentry (0.332814ms)
+✔ all actual website entries have same-origin install metadata and intact brand intro CSP (13.706022ms)
+✔ standalone app intro is independent of load, ends at 880ms, and never repeats in same session (7.452337ms)
+✔ normal browser intro still waits for existing load/minimum and uses original session key (2.223832ms)
+Work QA: 43 unique destinations, 230 local media files, 12 video+poster pairs.
+✔ 43 published items have 43 real local destinations, anchors, image and video URLs; truthful families/source types (562.831573ms)
+✔ actual Work controls restore and clear legacy links, combine search and brand, and leave no fabricated result (377.831541ms)
+✔ all three soundtrack shelves keep four accessible Spotify links and working shuffle; no recordings or embeds (194.388606ms)
+✔ case page IntersectionObserver never starts video; native/toggle Play works explicitly and hides pause (59.519539ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 22295.1278

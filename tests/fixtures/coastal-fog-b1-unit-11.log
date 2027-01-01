@@ -1,0 +1,67 @@
+✔ terrain classifier agrees with geography and existing rendered verge rules; real road wins (222.448242ms)
+✔ real wheel contact material changes limits/braking, distinct ground rides keep collision shape and lean (17.090435ms)
+✔ actual named sports pivots steer only front; roll not changing centres; reverse unwinds; park neutral (2.4495ms)
+✔ all five original desert architectural styles fit their real surveyed lot envelope (382.048186ms)
+✔ legacy flat saves migrate without writing on read and preserve each existing field and exact raw backup (5.166049ms)
+✔ sanitize malicious/invalid fields, bound typed collections and respect actual catalogs (1.028777ms)
+✔ corrupt and future records are never overwritten; recover last-good or archived legacy for session-only play (2.716238ms)
+✔ versioned repair preserves exact source rather than silently losing unknown removed IDs (0.555299ms)
+✔ storage unavailable/read-only/no-op/quota and concurrent save all stay honest and non-destructive (1.138471ms)
+✔ extension fields validated strictly; an older reader cannot erase a newer extension or future nested version (2.288439ms)
+✔ reset requires explicit confirmation, retains in-memory identity, and legacy API remains readable (0.76283ms)
+✔ explicit corrupt reset archives original and keeps recoverable previous progress; no automatic erase (0.877731ms)
+✔ audio mix clamps finite individual levels and persists without mutating legacy defaults (0.755809ms)
+✔ new optional extension defaults are additive even after an earlier repair archive (1.101106ms)
+✔ confirmed reset retains exact pre-reset progress separately and applies monotonic extension override in a single write (0.925673ms)
+✔ recheck after archive write rejects a tab change interleaved before save/reset primary commit (1.230608ms)
+{"probes":453834,"minClearance":0.23199997901912184,"maxForwardChangeRadians":0.7518909520973969}
+{"samples":17493,"maxTurn":0.06250414185399666,"maxStep":0.34559488408140304}
+✔ scenic camera follows actual leading train geometry, in both directions, without own-body near-plane clipping (507.061262ms)
+✔ actual 60Hz scheduled camera target remains smooth through both entire rail loops (98.137518ms)
+✔ each actual station cab and door open/closed state yields the same safe eye (2.433459ms)
+✔ pan has correct left/right orientation and smooth bounded transitions; regional camera accepts real body pose (17.936485ms)
+✔ actual country bounds, southeast Capital and real offshore geographic union (7.241671ms)
+✔ protected Capital, actual regional terrain and three airport envelopes reuse exact original geography (142.175021ms)
+✔ new north-west land, curved rivers and ocean genuinely sample through the physical terrain profile (5.490627ms)
+✔ licensed McLaren uses exact PBR solid batching in Medium, original High and bounded Low LOD; 13→3 cockpit draw merge (2180.658491ms)
+{ originals: 49075, lowVertices: 36603, reduced: 16 }
+✔ Low licensed car reduces rendered triangles, compacts original vertices, retains full bounds, textures, exact normals and pivot transforms (306.103787ms)
+✔ Low licence indices unavailable: exact batching fallback, no game failure (52.577214ms)
+✔ responsive startup yields until paint completes and clears fallback (1.249625ms)
+✔ stalled compositor gets a bounded fallback instead of a hanging startup frame (0.199306ms)
+✔ exit cancels pending paint and timeout, including a queued paint completion (0.230944ms)
+✔ already aborted startup never schedules new work (0.204764ms)
+✔ visible exact matrices compact and full physical source restores; reuse and teleport (14.319529ms)
+✔ changed source transforms, geometry and count are never stale; Medium shadow casters preserve full set (1.59271ms)
+✔ scene hooks restore source even when camera differs for reflected pass or scene rebases (1.506758ms)
+✔ register streamed empty batches at capacity; preserve updated placement bytes after exact submission (0.766985ms)
+✔ exact visible cells and physics source restore false (8.718738ms)
+✔ exact visible cells and physics source restore true (2.086387ms)
+✔ Medium selects actual shadow-eye cells independently and restores source across main/shadow/high (1.697551ms)
+✔ full lamp source fetched once; exact geometry/texture shared, independent material/node leases (5.970738ms)
+✔ early exit never mounts late clone; re-entry while pending can reuse decode, then final release frees source (0.942504ms)
+✔ all leases closed before decode frees uncached resources and future entry reloads (1.076199ms)
+✔ failed shared load releases cache, subsequent entry retries without invalidating replacement (2.299473ms)
+✔ bounded harbour earthworks preserve outside object identity and existing shoreline kind (108.028276ms)
+✔ physical dry interconnected road network and surveyed quay entrance (11.427859ms)
+✔ actual two berths share continuous supported pedestrian floor, vessel draft clear (2.782233ms)
+✔ real mesh road ray hits match physical sample; distant mount unloads (239.74905ms)
+✔ native local vehicle and pedestrian controllers traverse real port approaches (315.309977ms)
+✔ one bounded nearby crane visibly transfers a container from ship to fenced quay and back (137.845869ms)
+{"roadChecks":5905,"walkChecks":12327,"dryChecks":43472,"meshChecks":24444,"maxGrade":0.03700000000146749,"minClearance":0.07499999999591189,"publicRoadMetres":2160,"tieCount":3,"privateRoadMetres":198,"buildings":46,"modelFamilies":10,"workshops":2,"truckBays":8,"trees":41,"footways":70,"physicalRoadPaths":13,"solids":1149}
+{"vehicleMetres":1875.5836664104893,"frames":15362,"roadFrames":15362,"collisions":0,"walkMetres":76.292117773895,"walkFrames":563,"allThreeTies":true,"actualCanteenArrival":true}
+✔ actual Phase A terrace, three exact road ties, original varied footprints, no national route claim (127.848436ms)
+✔ actual vehicle and walking controllers reach the new connected street loop and canteen from Phase A (1379.799609ms)
+✔ shore entry, full dive, blocked underwater exit, surface, actual shore exit (10.1953ms)
+✔ swept motion cannot tunnel through submerged support or bound (5.047843ms)
+✔ bridge slab and shallow bed refuse impossible positions (0.608002ms)
+✔ swim lifecycle must enter/exit from validated local on-foot positions and reset safely (0.996727ms)
+✔ underwater render, throw, and shore return preserve sky, fog, water, floating origin and exact physical sources (22.980695ms)
+ℹ tests 54
+ℹ suites 0
+ℹ pass 54
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6622.327574
