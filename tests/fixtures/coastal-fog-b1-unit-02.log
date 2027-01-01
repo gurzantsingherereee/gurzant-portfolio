@@ -1,0 +1,153 @@
+✔ safe local First Person to Follow transition eases out without reach-snap at 30/60 Hz (20.677594ms)
+✔ transitioning never bypasses actual wall or near-plane safety (3.61167ms)
+✔ unregistered transformed opaque roof retained for camera only; road layer and foliage omitted (7.733088ms)
+✔ an opaque vertical sign plane has a camera envelope, horizontal road plane stays excluded (1.251235ms)
+{"northQuarter":{"connections":4,"oldConnections":2,"plots":27,"roadLength":600.5228327423793,"maxGrade":0.10500000000000043,"physicalTriangles":1812,"draws":6,"checks":980,"minClearance":0.35727403793003987,"loopDrive":{"seconds":67.44999999999746,"waypoints":271,"distance":527.7755555555494,"collisions":0},"crossDrive":{"seconds":27.483333333333054,"waypoints":77,"distance":144.33966666666683,"collisions":0}}}
+✔ North Quarter preserves old city, mounts two connected roads, reserves dry disjoint frontage (8088.118428ms)
+{"network":{"connections":8,"oldConnections":2,"plots":55,"roadLength":1122.7577425977213,"maxGrade":0.10500000000000043,"physicalTriangles":3320,"draws":12},"additional":{"connections":4,"oldConnections":2,"plots":28,"roadLength":522.234909855342,"maxGrade":0.10500000000000043,"physicalTriangles":1572,"draws":6},"checked":1895,"junctionChecks":2930,"minClearance":0.27163731573527805,"maxMismatch":0.000003961431026766604,"loopDrive":{"seconds":54.01666666666488,"waypoints":255,"distance":468.4955000000208,"collisions":0},"crossDrive":{"seconds":21.70000000000005,"waypoints":53,"distance":94.33333333333441,"collisions":0}}
+✔ East Gardens road network connects existing North Quarter with real graded physical paths (10443.774135ms)
+{
+  lite: true,
+  centers: 384,
+  minDepth: 1.439643223244612,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 2099
+}
+{
+  lite: false,
+  centers: 384,
+  minDepth: 1.6057907790167723,
+  comparisons: 26954,
+  actualRays: 152,
+  waterTriangles: 3013
+}
+✔ continuous physical upstream channel rendered water and exact dry bank Low (6170.02039ms)
+✔ continuous physical upstream channel rendered water and exact dry bank High (9132.968927ms)
+✔ render-only ridge never obscures the playable northern river corridor (43.495081ms)
+✔ capital terrain exact scoped river mesh and custom height override fallback Low (8404.538158ms)
+✔ capital terrain exact scoped river mesh and custom height override fallback High (11812.788526ms)
+{
+  lite: true,
+  centers: 331,
+  columns: 2364,
+  minDepth: 0.21389198303224077,
+  maxError: 0.0000034775582946622308,
+  overlaps: 0,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  clipEdges: 0,
+  area: 332.28211157908663,
+  triangles: 2813,
+  components: 1,
+  dryMismatches: []
+}
+{
+  lite: true,
+  swimDistance: 46.992000000002605,
+  diveDepth: 1.1399999999999864,
+  returned: [ 280.0018906220247, -458.4720842708615 ]
+}
+{
+  lite: false,
+  centers: 331,
+  columns: 2339,
+  minDepth: 0.2548450469970689,
+  maxError: 0.0000035005532623699764,
+  overlaps: 0,
+  wetMismatch: 0,
+  groundMismatch: 0,
+  clipEdges: 0,
+  area: 333.31800892809406,
+  triangles: 4519,
+  components: 1,
+  dryMismatches: []
+}
+{
+  lite: false,
+  swimDistance: 47.915999999997474,
+  diveDepth: 1.1399999999999864,
+  returned: [ 279.3733396041419, -458.9687191965688 ]
+}
+✔ actual source spring, descending tributary and equal-level main river merge Low (11250.010462ms)
+✔ actual source spring, descending tributary and equal-level main river merge High (13893.806187ms)
+{
+  lite: true,
+  wet: 165,
+  minDepth: 0.7690327096950149,
+  error: 0.000006915003535112874,
+  cols: 1986,
+  triangles: 2099,
+  area: 1660.5212912410498
+}
+{
+  lite: false,
+  wet: 165,
+  minDepth: 0.5665924420433228,
+  error: 0.000009891863151700875,
+  cols: 1964,
+  triangles: 3013,
+  area: 1643.3146192096174
+}
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions Low (3464.877118ms)
+✔ real connected upper pool and inclined cascade with exact physical bank and planar reflection partitions High (5758.51477ms)
+✔ Cedar architecture only enriches valid approved parcels: explicit roles, original IDs, uniform scale and one landmark (443.539826ms)
+{"stats":{"paths":33,"connections":2,"intersections":20,"plots":91,"originalPlots":30,"southPlots":36,"rearPlots":25,"rearWalks":7,"roadLength":3106.2134570901835,"maxGrade":0.09500000000000065,"physicalTriangles":9712,"draws":5},"roadSamples":462,"minGroundClearance":0.11254089848624815,"meshSurfaceError":0.0000019714716259500165}
+{"actualDrive":{"distance":491.04899999999856,"seconds":64.76666666666428,"collisions":0,"x":827.6136897644191,"z":-1160.0000023170185}}
+{"southDrive":{"reverse":false,"distance":310.73422222221694,"seconds":33.46666666666605,"collisions":0}}
+{"southDrive":{"reverse":true,"distance":310.7342222222078,"seconds":33.46666666666605,"collisions":0}}
+{"walkedMetres":139.01710666180395,"seconds":81.88333333332997,"from":[646,-1235.4],"to":[785.017106661804,-1235.4]}
+✔ surveyed street graph, physical road mesh and terrain, clear plots and pedestrian surfaces (3724.908149ms)
+✔ actual controller drives East Gardens to Cedar through connected streets (146.255691ms)
+✔ south approach is physically driveable in both directions and the old curve is not a raised sidewalk across new lanes (105.280628ms)
+✔ actual walking controller follows Cedar sidewalk and crosses a street junction (20.126928ms)
+{
+  cedarDirections: 14,
+  actualLaneMetres: 7023.979157484781,
+  wheelBodyProbes: 28079,
+  centreRoadMeshSamples: 15748,
+  maxDelta: 0.000002624776820780994
+}
+✔ actual Cedar directions accepted only after original full visible fleet wheel/body survey, roads match rendered asphalt (2563.6152ms)
+{
+  actualMovingVehicleSamples: 199,
+  vehiclePoseSamples: 208,
+  pairChecks: 700,
+  peak: 8,
+  stopped: true,
+  originalFleetLoad: 1
+}
+{
+  physicalSidewalkSamples: 883,
+  paths: [
+    [ 'cedar-resident:market', 60 ],
+    [ 'cedar-resident:station', 80 ],
+    [ 'cedar-resident:park', 80 ]
+  ]
+}
+✔ real single-pool Cedar AI vehicles move, avoid each other and the walking player, use native original GLB and release on exit (1315.864151ms)
+✔ Cedar schedule paths stay on actual sidewalk, move and reverse, stop for physical obstruction (227.799375ms)
+{
+  loadedLicensedHumanFiles: [ 'rocketbox-anims-female.glb', 'Female_Adult_05.glb' ],
+  actualWalkerFootSamples: 90,
+  role: 'cedar-market'
+}
+✔ actual licensed Cedar resident mounts, walks, pauses for conversation, persists response, and releases (1428.177006ms)
+✔ Cedar shared photo wrappers retain independent Low/Medium/High bindings; last lease closes each raw bitmap once (96.807745ms)
+✔ regional East Reach holders independently own finish clones; pending abandonment, reentry, and final retirement (91.853202ms)
+✔ shared photo failure leaves each exact older facade fallback intact and finish-write errors restore original binding (68.712405ms)
+✔ actual accepted ordinary walking remains below real run gait threshold; Shift reaches 4.5m/s (4.40099ms)
+✔ rendered own-body faces actual backwards or strafe movement; stop holds heading; idle control turn works (1.265626ms)
+✔ NPC pose follows measured movement rather than clamped navigation time; identical timestamp never retoggles idle (0.43175ms)
+✔ continuous original civilian charter connects physical airport stands, speeds and runway paths; no remote board (236.482744ms)
+✔ single original civilian aircraft has bounded render assets and deterministic cleanup (45.840051ms)
+✔ verified passenger charter is exclusive with other world journeys and stale completion (4.054327ms)
+✔ only actual publicly tested airport charter directions are in the shared registry (1.077082ms)
+ℹ tests 34
+ℹ suites 0
+ℹ pass 34
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 56260.317486
