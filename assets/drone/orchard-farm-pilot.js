@@ -45,24 +45,46 @@ export function createOrchardFarmPilot(scene,plan,tier='low'){
 }
 
 export const ORCHARD_HIGHWAY_FARM=Object.freeze({id:'orchard-highway-farm',name:'Orchard Highway Fields',x:-21015,z:-8123,regionType:'village'});
-// Lazy physical crops keep distant terrain and startup rendering unchanged.
+// One shared material/mesh batch for all surveyed parcels, rather than
+// seven independent crop renderers and texture sets. Physical lanes remain
+// exact; only nearby crop blades are instanced by the existing renderer.
+export const ORCHARD_FARM_CENTRES=Object.freeze([-21015,-21185,-21355,-21525,-21695,-21865,-22035]);
+export function planOrchardFarmBelt(base,road,options){
+ const survey=surveyOrchardFarms(base,road,{...options,centres:ORCHARD_FARM_CENTRES});
+ const plans=survey.sites.map(site=>planOrchardFarmPilot(base,road,site,options));
+ if(!plans[0])return null;
+ const accepted=plans.filter(Boolean),destinations=accepted.map((p,i)=>p.origin.x===ORCHARD_HIGHWAY_FARM.x?ORCHARD_HIGHWAY_FARM:Object.freeze({
+  id:'orchard-highway-farm-'+Math.abs(p.origin.x),name:'Orchard Fields '+(ORCHARD_FARM_CENTRES.indexOf(p.origin.x)+1),x:p.origin.x,z:-8123,regionType:'village'
+ }));
+ const nearby=(x,z,r=0)=>accepted.filter(p=>x>=p.bounds.minX-r-4&&x<=p.bounds.maxX+r+4&&z>=p.bounds.minZ-r-4&&z<=-8019+r);
+ const sample=(x,z)=>{for(const p of nearby(x,z)){const q=p.sample(x,z);if(q)return q;}return null;};
+ const roadNear=(x,z,r=0)=>nearby(x,z,r).some(p=>p.roadNear(x,z,r));
+ const developmentNear=(x,z,r=0)=>nearby(x,z,r).some(p=>p.developmentNear(x,z,r));
+ const nearestRoad=p=>{let best=null;for(const plan of nearby(p.x,p.z,12)){const q=plan.nearestRoad(p);if(q&&(!best||q.distance<best.distance))best=q;}return best;};
+ const profile={...base,roadAt(x,z,o){return sample(x,z)||base.roadAt?.(x,z,o)},surfaceAt(x,z,o={}){const q=sample(x,z);return q&&(!Number.isFinite(o.priorY)||Math.abs(q.y-o.priorY)<.75)?q:base.surfaceAt(x,z,o)},capitalDevelopmentNear:(x,z,r=0)=>developmentNear(x,z,r)||!!base.capitalDevelopmentNear?.(x,z,r),continentalRoadNear:(x,z,r=0)=>roadNear(x,z,r)||!!base.continentalRoadNear?.(x,z,r),groundMaterialAt:(x,z)=>sample(x,z)?.material||base.groundMaterialAt(x,z),placeFlight(p,c=2.6){const q=base.placeFlight(p,c),y=Math.max(q.y,(sample(p.x,p.z)?.y??-Infinity)+c);return{...q,y,height:Math.max(q.height??q.y,y)}}};
+ const sum=key=>accepted.reduce((s,p)=>s+p.stats[key],0);
+ return {plans:accepted,destination:ORCHARD_HIGHWAY_FARM,destinations,origin:plans[0].origin,profile,sample,roadNear,developmentNear,nearestRoad,
+  triangles:accepted.flatMap(p=>p.triangles),fields:accepted.flatMap(p=>p.fields),barns:[],silos:[],trees:[],solids:[],
+  mapPaths:accepted.flatMap(p=>p.mapPaths),stats:{checks:sum('checks'),fields:sum('fields'),hectares:sum('hectares'),roadMetres:sum('roadMetres')},
+  distance(p){return Math.min(...accepted.map(a=>Math.hypot(p.x-a.origin.x,p.z-a.origin.z)));},
+  zoneAt(x,z){const i=accepted.findIndex(p=>p.developmentNear(x,z));return i<0?null:destinations[i];}
+ };
+}
 export function attachOrchardHighwayFarm(scene,{town,road,tier='low',railReserve,airfieldReserve,oldSolids,otherDevelopment}){
- const base=town.profile,options={railReserve,airfieldReserve,oldSolids,otherDevelopment};
- const site=surveyOrchardFarms(base,road,{...options,centres:[ORCHARD_HIGHWAY_FARM.x]}).sites[0];
- const plan=planOrchardFarmPilot(base,road,site,options);if(!plan)return null;
+ const plan=planOrchardFarmBelt(town.profile,road,{railReserve,airfieldReserve,oldSolids,otherDevelopment});if(!plan)return null;
  let visual=null;
- function update(p,...args){town.update(p,...args);const distance=Math.hypot(p.x-plan.origin.x,p.z-plan.origin.z);
+ function update(p,...args){town.update(p,...args);const distance=plan.distance(p);
   if(!visual&&distance<780)visual=createOrchardFarmPilot(scene,plan,tier);
   if(visual&&distance>1040){visual.dispose();visual=null;}
   if(visual)visual.update(p,tier);
  }
- const farm={...plan,destination:ORCHARD_HIGHWAY_FARM,get loaded(){return !!visual}};
+ const farm={...plan,get loaded(){return !!visual}};
  return {...town,orchardHighwayFarm:farm,profile:plan.profile,mapPaths:[...town.mapPaths,...plan.mapPaths],
  sample:(x,z)=>town.sample(x,z)||plan.sample(x,z),
  nearestRoad:p=>{const a=town.nearestRoad(p),b=plan.nearestRoad(p);return a&&b?(a.distance<b.distance?a:b):a||b;},
  developmentNear:(x,z,r=0)=>town.developmentNear(x,z,r)||plan.developmentNear(x,z,r),
  localRoadNear:(x,z,r=0)=>town.localRoadNear(x,z,r)||plan.roadNear(x,z,r),
- zoneAt:(x,z)=>town.zoneAt(x,z)||(plan.developmentNear(x,z)?ORCHARD_HIGHWAY_FARM:null),
+ zoneAt:(x,z)=>town.zoneAt(x,z)||plan.zoneAt(x,z),
  update,prepare:update,setTier(q){tier=q;town.setTier(q);visual?.setTier(q)},
  dispose(){visual?.dispose();visual=null;town.dispose()}
  };

@@ -6,7 +6,7 @@ import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
 installGLTFTestTransport();
-const desktop=process.argv.includes('--desktop'),target=desktop?60:30;
+const desktop=process.argv.includes('--desktop'),target=desktop?60:30,west=process.argv.includes('--west'),centre=west?-22035:-21015,id=west?'orchard-highway-farm-22035':'orchard-highway-farm';
 const win=new Window({url:'https://air.test/?debug=1'}),doc=win.document;
 for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:!desktop&&q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
 Object.defineProperty(doc,'hidden',{value:false,writable:true,configurable:true});
@@ -49,8 +49,8 @@ try{
  // public market pathway; no other travel transition or private state mutation.
  const state=()=>{const txt=q('[data-air-debug]').textContent,m=txt.match(/XYZ ([-\d.]+) \/ ([-\d.]+) \/ ([-\d.]+)/);return {x:Number(m?.[1]),y:Number(m?.[2]),z:Number(m?.[3]),rideMode:q('.drone-interface').dataset.playerMode};};
  click('[data-menu]');click('[data-places]');click('[data-place=sylvan-riverbank-town]');if(!q('[data-travel-skip]').hidden)click('[data-travel-skip]');for(let i=0;i<20;i++)step(130);const arrived=state();assert(Math.abs(arrived.x+23100)<2&&Math.abs(arrived.z+8090)<2,JSON.stringify(arrived));
- const marker=q('[data-map-site="orchard-highway-farm"]');assert(marker&&marker.getAttribute('data-planned')==='false');assert.equal(doc.querySelectorAll('[data-map-site="orchard-highway-farm"]').length,1);
- const mapped=[...doc.querySelectorAll('[data-map-physical-road]')].filter(n=>{const p=n.getAttribute('points').split(' ').map(s=>s.split(',').map(Number));return p.every(([x,z])=>x>=-21080.05&&x<=-20949.95&&z>=-8190.05&&z<=-8019.95)&&p.some(([x,z])=>z<-8040);});assert.equal(mapped.length,13,'all thirteen actual farm lane runs appear on map');assert(!q('[data-place="orchard-highway-farm"]'),'no new teleport destination');
+ const marker=q('[data-map-site="'+id+'"]');assert(marker&&marker.getAttribute('data-planned')==='false');assert.equal(doc.querySelectorAll('[data-map-site="'+id+'"]').length,1);
+ const mapped=[...doc.querySelectorAll('[data-map-physical-road]')].filter(n=>{const p=n.getAttribute('points').split(' ').map(s=>s.split(',').map(Number));return p.every(([x,z])=>x>=centre-65.05&&x<=centre+65.05&&z>=-8190.05&&z<=-8019.95)&&p.some(([x,z])=>z<-8040);});assert.equal(mapped.length,13,'all thirteen actual farm lane runs appear on map');assert(!q('[data-place="'+id+'"]'),'no new teleport destination');
  const down=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keydown',{key:k,bubbles:true})),up=k=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent('keyup',{key:k,bubbles:true}));
  const heading=()=>Number(q('[data-regional-player]').getAttribute('transform').match(/rotate\(([-\d.]+)\)/)?.[1]),diff=(target,h)=>((target-h+540)%360)-180;
  // Input is sampled on accepted render/simulation ticks. A 17ms press
@@ -72,7 +72,7 @@ try{
  // Use only the public drone controls to fly 2.5km from the existing
  // Sylvan village. No private coordinate writes or new Places teleport.
  down('e');for(let i=0;i<550&&state().y<320;i++)step(130);up('e');for(let i=0;i<10;i++)step(130);assert(state().y>250,JSON.stringify(state()));
- const dest={x:-21015,z:-8056},desired=()=>Math.atan2(dest.x-state().x,-(dest.z-state().z))*180/Math.PI;
+ const dest={x:centre,z:-8056},desired=()=>Math.atan2(dest.x-state().x,-(dest.z-state().z))*180/Math.PI;
  turn(desired());down('w');down('shift');for(let i=0;i<1500&&state().x<dest.x-180;i++){let e=diff(desired(),heading());if(Math.abs(e)>2.5){const k=e>0?'d':'a';down(k);step(1000/target+.5);up(k);}else step(130);}up('shift');
  for(let i=0;i<600&&Math.hypot(state().x-dest.x,state().z-dest.z)>14;i++){let e=diff(desired(),heading());if(Math.abs(e)>3){const k=e>0?'d':'a';down(k);step(1000/target+.5);up(k);}else step(130);if(state().x>dest.x+6)break;}up('w');for(let i=0;i<18;i++)step(130);const fly=state();console.log('same-world flight to actual Orchard Lane',JSON.stringify({arrived,fly}));assert(Math.hypot(fly.x-dest.x,fly.z-dest.z)<48,JSON.stringify(fly));
  const village=rendererStats.scene.getObjectByName('Orchard farm pilot actual site');assert(village,'actual streamed farm scene');assert(village.getObjectByName('Orchard farm physical gravel lanes'));let fields=0;village.traverse(o=>{if(o.name.startsWith('Cultivated field'))fields++});assert.equal(fields,3);
@@ -81,7 +81,7 @@ try{
  down('q');for(let i=0;i<500&&state().y>120;i++)step(130);up('q');for(let i=0;i<10;i++)step(130);
  click('[data-menu]');click('[data-walk]');for(let i=0;i<10;i++)step(130);assert.equal(state().rideMode,'walk');const land=state();assert(Math.hypot(land.x-dest.x,land.z-dest.z)<55,JSON.stringify(land));
  function travelWalk(x,z,h){turn(h);let i=0;const initial=state();down('w');while(i++<900&&Math.hypot(state().x-x,state().z-z)>2){const p=state(),desired=Math.atan2(x-p.x,-(z-p.z))*180/Math.PI,error=diff(desired,heading());if(Math.abs(error)>3){const k=error>0?'d':'a';down(k);step(1000/target+.5);up(k);}else step(130);}up('w');for(let j=0;j<6;j++)step(130);const end=state();assert(Math.hypot(end.x-x,end.z-z)<5,JSON.stringify({initial,end,x,z,heading:heading()}));return end;}
- const junction=travelWalk(-21015,-8056,0),second=travelWalk(-21015,-8123,0),farmEnd=travelWalk(-21080,-8123,-90);assert(village.children.length>0);
+ const junction=travelWalk(centre,-8056,0),second=travelWalk(centre,-8123,0),farmEnd=travelWalk(centre-65,-8123,-90);assert(village.children.length>0);
  console.log('actual public Orchard Farm walk',JSON.stringify({land,junction,second,farmEnd}));
  click('[data-menu]');click('[data-reset]');for(let i=0;i<8;i++)step(130);assert.equal(state().rideMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
  console.log(JSON.stringify({status:'actual public same-world Orchard Farm flight/walk PASS',test:'CPU renderer double only, no physical hardware FPS claim',arrived,fly,land,junction,second,farmEnd,mapRoads:mapped.length,reset:true,exit:true}));
