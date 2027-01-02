@@ -60,8 +60,13 @@ export function buildInactiveDedicatedFootbridges(pilot,platforms,survey){
   // A slightly inset 1.68 m landing precisely meets the lower entrance.
   const landing=mesh(root,[offset(start,site.side,-.84),offset(inward,site.side,-.84),offset(start,site.side,.84),offset(start,site.side,.84),offset(inward,site.side,-.84),offset(inward,site.side,.84)],deckMat,'Supported lower platform landing');
   for(const w of [-.84,.84]){
-   const a=offset(start,site.side,w),b=offset(inward,site.side,w);line({...a,y:a.y+1.1},{...b,y:b.y+1.1},.08,steel,'Landing handrail');
-   line({...a,y:a.y+.5},{...b,y:b.y+.5},.07,steel,'Landing mid rail');
+   const a=offset(start,site.side,w),b=offset(inward,site.side,w);
+   // The fifth lift has a low, ground-side lateral walkway arriving at its toe.
+   // Keep the elevated gates and upper landing guarded, but leave the first
+   // 1.05 m of the low ground entry open to the actual surveyed roadside strip.
+   const guardStart=upperSide===1?mix(a,b,Math.min(.9,1.05/Math.hypot(b.x-a.x,b.z-a.z))):a;
+   line({...guardStart,y:guardStart.y+1.1},{...b,y:b.y+1.1},.08,steel,'Landing handrail');
+   line({...guardStart,y:guardStart.y+.5},{...b,y:b.y+.5},.07,steel,'Landing mid rail');
    line({...a,y:a.y-.12},{...b,y:b.y-.12},.15,steel,'Landing support beam');
   }
   const topFace=offset({...site.anchor,y:upper},site.out,upperSide*1.5);
