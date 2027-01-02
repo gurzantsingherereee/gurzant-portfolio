@@ -122,8 +122,8 @@
 .gallery-steps {gap:8px}
 .gallery-steps button,.cut-head button {display:grid;place-items:center;width:44px;height:44px;border:1px solid #1c1c1938;border-radius:50%;transition:background-color .2s,color .2s}
 .gallery-steps button:hover {background:var(--ink);color:white}
-.portfolio-home .flight-invite {margin-top:0}
-.portfolio-home .flight-invite-actions {flex-wrap:wrap}
+.portfolio-home #fly-mode {margin-top:0}
+.portfolio-home #drone-entry-status:not(:empty) {margin-top:14px}
 .portfolio-home .flight-kicker,.portfolio-home .editorial-chapter {text-transform:none;letter-spacing:0;font-size:14px}
 @media (min-width:781px) and (prefers-reduced-motion:no-preference) {
   @keyframes press-on {from {transform:scaleX(0)} to {transform:scaleX(1)}}
@@ -144,7 +144,7 @@
 }
 @media(max-width:1000px) {
  .portfolio-home .focus-actions {gap:16px}
- .portfolio-home #main .focus-cta {padding:0 16px;gap:12px}
+ .portfolio-home #main .focus-actions .focus-cta {padding:0 16px;gap:12px}
  .portfolio-home .focus-caption {gap:12px}
 }
 @media(max-width:780px) {
@@ -158,7 +158,7 @@
  .portfolio-home .focus-message h1 {font-size:clamp(38px,11.4vw,75px);line-height:1;margin:18px 0 0 -.025em;max-width:10em;letter-spacing:-.022em}
  .portfolio-home .focus-story {font-size:15px;line-height:1.4;max-width:44ch;min-height:4.2em;margin-top:20px}
  .portfolio-home .focus-actions {margin-top:12px;gap:21px}
- .portfolio-home #main .focus-cta {height:44px;font-size:14px}
+ .portfolio-home #main .focus-actions .focus-cta {height:44px;font-size:14px}
  .reel-launch {font-size:14px;gap:8px}
  .reel-launch svg {width:30px;height:30px}
  .portfolio-home .focus-visual {grid-column:1;grid-row:2;min-height:0}
@@ -168,15 +168,16 @@
  .portfolio-home .focus-caption strong {font-size:17px}
  .portfolio-home .focus-thumbs {grid-row:3;margin-top:-16px;gap:6px;width:100%;max-width:none;justify-content:center}
  .portfolio-home .focus-thumb {width:calc((100% - 36px) / 7);max-width:64px;height:52px}
- .portfolio-home .flight-invite {margin-top:24px}
+ .portfolio-home #fly-mode {margin-top:24px}
 }
 @media(max-width:360px) {
  .portfolio-home .focus-actions {gap:13px}
  .portfolio-home .focus-caption {gap:8px}
  .portfolio-home .focus-caption a {gap:5px}
+ .portfolio-home .focus-caption strong {font-size:15px}
  .portfolio-home .gallery-steps {gap:4px}
  .portfolio-home .focus-caption [data-editorial-count] {font-size:11px}
- .portfolio-home #main .focus-cta {padding-inline:12px;gap:8px}
+ .portfolio-home #main .focus-actions .focus-cta {padding-inline:12px;gap:8px}
 }
 html:has(.cut-player[open]) {overflow:hidden}
 .cut-player {

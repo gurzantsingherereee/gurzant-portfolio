@@ -1,16 +1,16 @@
 /* Keep the first projects close to the discipline selector. */
-.portfolio-work .index-wrap {padding-top:clamp(24px,4vw,56px)}
-.portfolio-work .index-title {margin-bottom:28px;align-items:center}
-.portfolio-work .find {width:100%;max-width:332px;border-radius:7px;background:#fff8}
-.portfolio-work .find:focus-within {outline:2px solid #1d1d19;outline-offset:2px}
-.portfolio-work .master-filterrow {display:flex;flex-wrap:wrap;gap:6px 8px;scroll-margin-top:12px}
-.portfolio-work .master-filterrow .filter {
+.portfolio-work #main .index-wrap {padding-top:clamp(24px,4vw,56px)}
+.portfolio-work #main .index-title {display:flex;margin-bottom:28px;align-items:center}
+.portfolio-work #main .find {width:100%;max-width:332px;border-radius:7px;background:#fff8}
+.portfolio-work #main .find:focus-within {outline:2px solid #1d1d19;outline-offset:2px}
+.portfolio-work #main .master-filterrow {display:flex;flex-wrap:wrap;gap:6px 8px;scroll-margin-top:12px}
+.portfolio-work #main .master-filterrow .filter {
  min-height:44px;width:auto;height:auto;flex-direction:row;
  padding:10px 15px;gap:8px;border-radius:6px;
 }
-.portfolio-work .master-filterrow .identity-icon {width:20px;height:19px;flex-basis:20px}
-.portfolio-work .master-filterrow .filter-short {font-size:14px;font-weight:580;white-space:nowrap}
-.portfolio-work .master-filterrow .filter[aria-pressed=true] {box-shadow:none}
+.portfolio-work #main .master-filterrow .filter .identity-icon {width:20px;height:19px;flex-basis:20px}
+.portfolio-work #main .master-filterrow .filter-short {font-size:14px;font-weight:580;white-space:nowrap}
+.portfolio-work #main .master-filterrow .filter[aria-pressed=true] {box-shadow:none;border-color:var(--ink)}
 .work-options,.work-options button,.work-views,.result-actions,.copy-view,.deliverables {display:flex;align-items:center}
 .work-options {justify-content:space-between;gap:8px;margin-block:10px 0}
 .work-options button,.copy-view,.clear-query {min-height:42px;gap:8px;font-size:14px;font-weight:590;color:var(--ink)}
@@ -21,14 +21,14 @@
 .work-views button {width:42px;justify-content:center;color:var(--soft);border-radius:5px}
 .work-views [aria-pressed=true] {background:#e6e5df;color:var(--ink)}
 .work-views button:hover {background:#d8d7d1}
-.portfolio-work .brand-browser {margin:12px 0 0;padding:22px 0;border-bottom:0}
-.portfolio-work .brand-head {margin-bottom:14px}
+.portfolio-work #main .brand-browser {margin:12px 0 0;padding:22px 0;border-bottom:0}
+.portfolio-work #main .brand-head {margin-bottom:14px}
 .deliverables {flex-wrap:wrap;gap:8px;margin-bottom:24px}
 .deliverables h2 {width:100%;font-size:20px;margin-bottom:6px}
-.deliverables button,.portfolio-work .team-filter {display:flex;align-items:center;justify-content:center;padding:9px 13px;line-height:1.3;min-height:40px;border:1px solid #d7d5cb;border-radius:4px;font-size:14px}
+.portfolio-work #main .deliverables button,.portfolio-work #main .team-filter {display:flex;align-items:center;justify-content:center;padding:9px 13px;line-height:1.3;min-height:40px;border:1px solid #d7d5cb;border-radius:4px;font-size:14px}
 .deliverables button:is([aria-pressed=true],:hover) {color:var(--paper);background:var(--ink)}
-.portfolio-work .team-row {margin-top:12px}
-.portfolio-work .results {padding:6px 0;gap:10px;min-height:56px;margin-top:6px;margin-bottom:30px;border-block:1px solid var(--faint)}
+.portfolio-work #main .team-row {margin-top:12px}
+.portfolio-work #main .results {padding:6px 0;gap:10px;min-height:56px;margin-top:6px;margin-bottom:30px;border-block:1px solid var(--faint)}
 .result-actions {flex:none;gap:20px}
 .result-actions button:hover,.brand-switch:hover {text-decoration:underline;text-underline-offset:4px}
 .work-announcement {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -36,7 +36,7 @@
 .share-fallback input {display:block;padding:10px;width:100%;margin-top:6px}
 .portfolio-work #main .work-group-title {border:0;padding:0;letter-spacing:-.02em}
 .portfolio-work #main .stage-bestor img {object-fit:contain}
-.portfolio-work #main [data-layout=list] :is(.project-grid),.portfolio-work #main [data-layout=list].is-filtered {grid-template-columns:minmax(0,1fr);gap:0}
+.portfolio-work #main [data-layout=list] .project-grid,.portfolio-work #main [data-layout=list].is-filtered {grid-template-columns:minmax(0,1fr);gap:0}
 .portfolio-work #main [data-layout=list] .project-tile {
  display:grid;grid-template-columns:clamp(92px,11vw,156px) minmax(0,1fr);align-items:center;
  gap:clamp(16px,2.5vw,46px);border-bottom:1px solid var(--faint);padding:16px 0;
@@ -49,8 +49,8 @@
 .portfolio-work #main [data-layout=list] .work-group {margin-top:40px}
 .portfolio-work #main [data-layout=list] .work-group:first-child {margin-top:0}
 @media(max-width:1200px) {
- .portfolio-work .master-filterrow .filter {padding:9px 11px;gap:6px}
- .portfolio-work .master-filterrow .filter-short {font-size:13px}
+ .portfolio-work #main .master-filterrow .filter {padding:9px 11px;gap:6px}
+ .portfolio-work #main .master-filterrow .filter-short {font-size:13px}
 }
 @media(max-width:900px) {
  .portfolio-work #main [data-layout=list] .project-info>div {display:block}
@@ -58,25 +58,26 @@
  .portfolio-work #main [data-layout=list] .project-info p {margin-top:4px}
 }
 @media(max-width:780px) {
- .portfolio-work .index-title {display:flex;gap:16px;margin-bottom:20px}
- .portfolio-work .find {max-width:52%}
- .portfolio-work .brand-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
- .portfolio-work .master-filterrow {gap:6px}
- .portfolio-work .master-filterrow .filter {min-height:42px;padding:9px 10px}
- .portfolio-work .master-filterrow .identity-icon {display:none}
- .portfolio-work .results {margin-bottom:22px}
+ .portfolio-work #main .index-title {display:flex;gap:16px;margin-bottom:20px}
+ .portfolio-work #main .find {max-width:58%}
+ .portfolio-work #main .brand-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .portfolio-work #main .master-filterrow {gap:6px}
+ .portfolio-work #main .master-filterrow .filter {min-height:42px;padding:9px 10px}
+ .portfolio-work #main .master-filterrow .filter .identity-icon {display:none}
+ .portfolio-work #main .results {margin-bottom:22px}
 }
 @media(max-width:620px) {
- .portfolio-work .index-title {align-items:start;flex-direction:column;gap:18px;margin-bottom:16px}
- .portfolio-work .find {max-width:none;height:44px}
- .portfolio-work .master-filterrow .filter {padding:8px 10px}
- .portfolio-work .master-filterrow .filter-short {font-size:13px}
- .portfolio-work .results {flex-wrap:wrap;font-size:13px;padding-block:7px;gap:0 8px}
+ .portfolio-work #main .index-title {align-items:start;flex-direction:column;gap:18px;margin-bottom:16px}
+ .portfolio-work #main .find {max-width:none;height:44px;width:100%}
+ .portfolio-work #main .master-filterrow .filter {padding:8px 10px}
+ .portfolio-work #main .master-filterrow .filter-short {font-size:13px}
+ .portfolio-work #main .results {flex-wrap:wrap;font-size:13px;padding-block:7px;gap:0 8px}
  .result-actions {margin-left:auto;gap:16px}
- .portfolio-work .brand-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
- .portfolio-work .brand-meta {min-height:0}
- .portfolio-work .brand-meta small {font-size:12px}
- .portfolio-work .brand-meta b {font-size:14px}
+ .portfolio-work #main .brand-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .portfolio-work #main .brand-meta {min-height:0}
+ .portfolio-work #main .brand-meta small {font-size:12px}
+ .portfolio-work #main .brand-meta {overflow-wrap:anywhere}
+ .portfolio-work #main .brand-meta b {font-size:14px}
  .portfolio-work #main [data-layout=list] .project-tile {grid-template-columns:86px minmax(0,1fr);gap:14px}
  .portfolio-work #main [data-layout=list] .project-info h3 {font-size:18px;line-height:1.12}
  .portfolio-work #main [data-layout=list] .project-info p {font-size:12px}
