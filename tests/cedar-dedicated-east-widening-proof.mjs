@@ -148,7 +148,7 @@ function verify(c){const failures=[],q=c.q;let maxGrade=0,maxCurvature=0,minPair
  }return {failures,maxGrade,minRadius:1/maxCurvature};}
 const chosen=[];for(const lane of [0,1]){let winner=null;for(const c of configs.filter(c=>c.lane===lane).sort((a,b)=>a.bad-b.bad).slice(0,6)){const proof=verify(c);console.log('EAST REFINED CANDIDATE',JSON.stringify({lane,offset:c.endOffset,lo:c.lo,hi:c.hi,bad:c.bad,...proof}));if(!proof.failures.length){winner={c,proof};break;}}
  assert(winner,'no full verified route for lane '+lane);chosen.push(winner);}
-const [a,b]=chosen.map(w=>w.c.q.rows),minPair=Math.min(...a.map((p,i)=>dist(p,b[i])));
+const [pairA,pairB]=chosen.map(w=>w.c.q.rows),minPair=Math.min(...pairA.map((p,i)=>dist(p,pairB[i])));
 assert(minPair>=5,'paired direction clearance');assert(stats.retiredReserve>0&&stats.overpassReserve>0&&stats.minRoof>.55);
 console.log('PASS COMPLETE CEDAR 2.3KM DIRECTIONAL ALIGNMENT SURVEY ONLY',JSON.stringify({length,chosen:chosen.map(({c,proof})=>({lane:c.lane,startOffset:c.lane===0?12:8,endOffset:c.endOffset,lo:c.lo,hi:c.hi,slope:c.slope,grade:proof.maxGrade,minRadius:proof.minRadius})),minPair,stats}));
 revised.dispose();eastMesh.dispose();originMesh.dispose();network.dispose();westCorridor.dispose();
