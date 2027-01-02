@@ -1124,3 +1124,9 @@ d05e265072c7ca43ffa61f3b27e405eedebfba118b26bd210089132767ae4a3a  /atlas/manifes
 94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6  /assets/atlas-capital-region-kstlgPjT.webp
 b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f  /assets/atlas-relief-0geZ1azh.webp
 ```
+
+## Orchard Highway Fields integration (Jan 2, review candidate)
+- Seven genuine highway-side parcels and all 6,006 driveway checks clear. First parcel only is integrated; four cultivated fields, 1.3216 hectares, 828 m physical gravel roads, 13 actual runs joining the existing Sylvan highway. Original native crop artwork; lazy local rendering (780 m load, 1040 m unload), no terrain relocation, no new teleport, rail or airport.
+- Independent exact preview a2b68a3aa1d2f502b6ffd40388c1defbac430914 passed 12,152 physical samples, 1,293 road rays, 528 crop rays, maximum mesh discrepancy 0.000003763 m, minimum native road clearance 0.274 m, minimum crop clearance 0.094 m, seam 0.000000489 m. Actual car controllers travelled 332.44 m each direction, zero collisions; walk 63.03 m. Six visible farm draws in low/high isolated scene.
+- Local candidate actual desktop and emulated-mobile public entry, approximately 2.08 km same-world flight, streamed geometry, landing, 130 m walk, reset/exit passed using CPU renderer double. No GPU/mobile hardware FPS assertion. Native browser launch unavailable in local environment because Chromium binary missing; no invented screenshot.
+- Exact actual desktop and mobile map SVGs: old 214 road runs and 123 registry items preserved; 13 new local roads and one built location, total 227 roads / 124 locations. Same 22 highways, 8 rail/metro runs, 29 stations, three airports, all 348 prior walk paths. Hosted bootstrap/search/zoom and offline payload integrity passed against both runtime maps. Existing portfolio and original loader untouched. Production withheld pending full regressions/build and exact deployment verification.
