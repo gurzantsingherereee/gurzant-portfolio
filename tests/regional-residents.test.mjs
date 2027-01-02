@@ -69,6 +69,7 @@ try{
   layer.update(a,0,{heightAboveGround:0});assert(layer.stats.loading>0);assert.equal(layer.obstacles(a).length,0);assert.equal(layer.stats.residents,0);
   for(let i=0;i<100&&layer.stats.loading;i++){await new Promise(r=>setTimeout(r,15));layer.update(a,(i+1)*.03,{heightAboveGround:0})}
   assert(layer.stats.residents>0);assert(layer.stats.residents<=3);assert.equal(layer.stats.loading,0);assert(loads.some(f=>f.endsWith('Wood_Male_01.glb')));assert(loads.some(f=>f==='rocketbox-anims-male.glb'));
+  const visibleRangers=layer.root.children.filter(o=>o.userData.character.realMesh&&o.userData.character.roleKey==='forest-guard');assert(visibleRangers.length>1,'multiple visible distinct rangers');assert.equal(new Set(visibleRangers.map(o=>o.userData.character.realModelId)).size,visibleRangers.length);for(const o of visibleRangers){const kit=o.userData.character.realMesh.getObjectByName('Original AIR fictional forest ranger duty vest and radio');assert(kit&&kit.children.length<=5);assert(kit.children.some(p=>p.name.includes('Fitted olive woodland duty vest')));}
   let skinned=0;layer.root.traverse(o=>{if(o.isSkinnedMesh)skinned++});assert(skinned>0);
   const obj=layer.root.children[0],old=obj.position.clone();
   for(let k=0;k<40;k++)layer.update(a,3+k/24,{heightAboveGround:0});assert(obj.position.distanceTo(old)>.02);

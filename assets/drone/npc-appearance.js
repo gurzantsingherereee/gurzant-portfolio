@@ -17,7 +17,9 @@ const rotated=(xs,n)=>xs.map((_,i)=>xs[(i+n)%xs.length]);
 export function npcModelCandidates(variant,role,identity,primary){
  if(variant==='player')return ['Delivery_Male_01'];
  if(variant==='doctor'||role==='doctor')return rotated(MEDICAL_MODELS,appearanceHash(identity)%MEDICAL_MODELS.length);
- if(variant==='ranger'||role==='forest-guard')return [...FORESTRY_MODELS];
+ // Additional licensed adults can serve as rangers only with the original
+ // duty kit applied by the upgrader. Keep the forestry specialist first.
+ if(variant==='ranger'||role==='forest-guard')return [...FORESTRY_MODELS,...rotated(NPC_CIVILIAN_MODELS,appearanceHash(identity)%NPC_CIVILIAN_MODELS.length)];
  const general=rotated(NPC_CIVILIAN_MODELS,appearanceHash(identity)%NPC_CIVILIAN_MODELS.length);
  // Named roles keep their preferred existing face when available; anonymous
  // pedestrians use their stable identity seed rather than one ambient face.
