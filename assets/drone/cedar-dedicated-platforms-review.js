@@ -5,7 +5,7 @@ import {NATIONAL_EAST_BODY as BODY} from './cedar-sandstone-national.js';
 const require=(v,m)=>{if(!v)throw new Error(m)};
 const side=(p,o,h=0)=>({x:p.x+p.dz*o,y:p.y+h,z:p.z-p.dx*o});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function buildInactiveDedicatedPlatforms(pilot,{profile,roadSample}){
+export function buildInactiveDedicatedPlatforms(pilot,{profile,roadSample,accessOpenings=[]}){
  require(pilot?.candidate&&!pilot.live&&pilot.stationLevels.length===4,'exact inactive dedicated pair required');
  const root=new T.Group(),geos=[],mats=[],platforms=[],evidence=[];
  root.name='INACTIVE four supported level passenger platforms';pilot.root.add(root);
@@ -40,13 +40,19 @@ export function buildInactiveDedicatedPlatforms(pilot,{profile,roadSample}){
  slab(g,section,lo,hi,bottom,'Solid platform underside');
  wall(g,section,lo,top,bottom,'Inner / outer concrete fascia');wall(g,section,hi,top,bottom,'Outer / inner concrete fascia');
  slab(g,section,Math.min(inner,inner+sign*.18),Math.max(inner,inner+sign*.18),top+.006,'Tactile boarding edge',edge);
- const supports=[],outerGuards=[];let supportProbes=0;
+ const supports=[],outerGuards=[];const openings=accessOpenings.filter(o=>o.lane===s.lane&&o.arc>=s.lo&&o.arc<=s.hi);const guarded=d=>!openings.some(o=>Math.abs(d-o.arc)<o.halfWidth);let supportProbes=0;
  for(let d=s.lo+1.5;d<=s.hi-1;d+=5.5){const p=lane.atArc(d);for(const o of [sign*2.1,sign*3.3]){const v=side(p,o),hs=[];for(let x=-.24;x<=.241;x+=.24)for(let z=-.24;z<=.241;z+=.24){const X=v.x+x,Z=v.z+z;require(!pilot.clearanceReason(X,Z,p.y)&&!roadSample(X,Z)&&!profile.waterAt(X,Z,.25),'platform footing conflict');hs.push(profile.heightAt(X,Z));supportProbes++}
  const base=Math.min(...hs)-.1,ceil=p.y+bottom,h=ceil-base;require(h>.2&&h<8.2,'unbounded platform support');const m=meshBox(g,{x:v.x,y:(base+ceil)/2,z:v.z},.48,h,.48,concrete,'Supported platform pier');supports.push({mesh:m,base,ceil,x:v.x,z:v.z})}
- const v=side(p,outer-.07*sign,top+.52);outerGuards.push(meshBox(g,v,.11,1.04,.11,steel,'Outer safety rail post'))}
+ const v=side(p,outer-.07*sign,top+.52);if(guarded(d))outerGuards.push(meshBox(g,v,.11,1.04,.11,steel,'Outer safety rail post'))}
  // Continuous outer guard except the accessible ends; never on boarding edge.
- const railSection=section.slice(6,-6);wall(g,railSection,outer-sign*.07,top+1.0,top+.91,'Outer continuous handrail',steel);
- wall(g,railSection,outer-sign*.07,top+.55,top+.46,'Outer intermediate safety rail',steel);
+ if(!openings.length){const railSection=section.slice(6,-6);wall(g,railSection,outer-sign*.07,top+1.0,top+.91,'Outer continuous handrail',steel);wall(g,railSection,outer-sign*.07,top+.55,top+.46,'Outer intermediate safety rail',steel);}else{const cuts=[s.lo+(s.hi-s.lo)*6/144,s.hi-(s.hi-s.lo)*6/144];
+ for(const o of openings)cuts.push(Math.max(cuts[0],o.arc-o.halfWidth),Math.min(cuts[1],o.arc+o.halfWidth));cuts.sort((a,b)=>a-b);
+ for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i];if(b-a<.001||!guarded((a+b)/2))continue;
+ // Independently sample the exact lane arc, since row d may reference a different chainage.
+ const rows=Array.from({length:Math.ceil((b-a)/.2)+1},(_,j)=>lane.atArc(a+(b-a)*j/Math.ceil((b-a)/.2)));
+ wall(g,rows,outer-sign*.07,top+1.0,top+.91,'Outer continuous handrail',steel);
+ wall(g,rows,outer-sign*.07,top+.55,top+.46,'Outer intermediate safety rail',steel);}}
+ 
  // Check actual rigid coach chord (all passes, not only a stopped midpoint).
  let minGap=Infinity,coachChecks=0;
  for(let d=s.lo-5.1;d<=s.hi+5.1;d+=.25){const a=lane.atArc(d-3.15),b=lane.atArc(d+3.15),L=dist(a,b),dx=(b.x-a.x)/L,dz=(b.z-a.z)/L,c={x:(a.x+b.x)/2,z:(a.z+b.z)/2};
@@ -59,7 +65,7 @@ export function buildInactiveDedicatedPlatforms(pilot,{profile,roadSample}){
  for(const p of supports){ray.set(new T.Vector3(p.x,p.ceil+1,p.z),down);const hit=ray.intersectObject(p.mesh,false)[0];require(hit&&Math.abs(hit.point.y-p.ceil)<.004,'native platform support disconnected')}
  function walkSurface(x,z){ray.set(new T.Vector3(x,s.level+10,z),down);const hit=ray.intersectObject(deck,false)[0];return hit?hit.point.y:null}
  let floorChecks=0;for(const p of section.slice(1,-1)){const v=side(p,(inner+outer)/2,top),y=walkSurface(v.x,v.z);require(y!=null&&Math.abs(y-v.y)<.012,'walk surface missing');floorChecks++}
- platforms.push({lane:s.lane,s,sign,deck,walkSurface,ends:[side(section[0],(inner+outer)/2,top),side(section.at(-1),(inner+outer)/2,top)],outer:side(centre,outer,top),supports});
+ platforms.push({lane:s.lane,s,sign,deck,group:g,walkSurface,ends:[side(section[0],(inner+outer)/2,top),side(section.at(-1),(inner+outer)/2,top)],outer:side(centre,outer,top),supports});
  evidence.push({lane:s.lane,mid:s.mid,length:s.hi-s.lo,grade:s.grade,side:sign,clearanceProbes,supportProbes,piers:supports.length,coachChecks,minGap,meshHits,maxError,floorChecks,ends:platforms.at(-1).ends});
  }
  require(platforms.length===4,'four platforms required');
