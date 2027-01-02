@@ -7,8 +7,8 @@ import {Window} from 'happy-dom';
 import {createServer} from 'vite';
 import {installGLTFTestTransport} from './drone-gltf-fetch.mjs';
 installGLTFTestTransport();
-const desktop=process.argv.includes('--desktop'),target=desktop?60:30,outEast=process.argv.includes('--east-outbound'),returnEast=process.argv.includes('--east-return');
-assert(!(outEast&&returnEast),'run long directions separately');
+const desktop=process.argv.includes('--desktop'),target=desktop?60:30,outEast=process.argv.includes('--east-outbound'),returnEast=process.argv.includes('--east-return'),westEast=process.argv.includes('--west-east'),eastWest=process.argv.includes('--east-west'),longRoute=outEast||returnEast||westEast||eastWest;
+assert([outEast,returnEast,westEast,eastWest].filter(Boolean).length<=1,'run long directions separately');
 const win=new Window({url:'https://air.test/?debug=1'}),doc=win.document;
 for(const [k,v] of Object.entries({window:win,document:doc,navigator:win.navigator,matchMedia:q=>({matches:!desktop&&q.includes('pointer'),addEventListener(){},removeEventListener(){}}),localStorage:win.localStorage}))Object.defineProperty(globalThis,k,{value:v,configurable:true,writable:true});
 Object.defineProperty(doc,'hidden',{value:false,writable:true,configurable:true});
@@ -47,7 +47,7 @@ try{
 
 
  const root=rendererStats.scene.getObjectByName('AIR surveyed country airports');assert(root);const sites=root.userData.airfieldSummary;assert.equal(sites.length,3);assert.deepEqual(sites.map(s=>s.stats.runway),[2000,1000,1200]);
- const capital=sites[0],west=sites[1],east=sites[2],from=returnEast?east:capital,to=outEast?east:returnEast?capital:west;console.log('Exact current rail/terrain-reserved airport sites incl taxi elbows',JSON.stringify(sites.map(s=>({id:s.id,x:s.x,z:s.z,stats:s.stats}))));
+ const capital=sites[0],west=sites[1],east=sites[2],from=westEast?west:(returnEast||eastWest)?east:capital,to=(outEast||westEast)?east:returnEast?capital:west;console.log('Exact current rail/terrain-reserved airport sites incl taxi elbows',JSON.stringify(sites.map(s=>({id:s.id,x:s.x,z:s.z,stats:s.stats}))));
  const phase=()=>overlay.dataset.playerPhase;
  const avatar=()=>rendererStats.scene.getObjectByName('player-walk'),aircraft=()=>rendererStats.scene.getObjectByName('AIR civil passenger charter');
  const key=(type,k)=>q('.flight-canvas').dispatchEvent(new win.KeyboardEvent(type,{key:k,bubbles:true}));
@@ -79,8 +79,9 @@ try{
    step(130);if(phase()!=='air-charter')break;
    const plane=aircraft();assert(plane&&plane.visible);const stage=plane.userData.charterStage;stages.add(stage);const p=plane.position,delta=Math.hypot(p.x-prior.x,p.z-prior.z,p.y-prior.y);assert(delta<19.1,'noncontinuous trip '+delta);distance+=delta;maxStep=Math.max(maxStep,delta);prior=p.clone();lastPos=p.clone();frames++;
    if(i%8===0&&stage!=='Scenic flight'){const site=stage==='Taxi to terminal'||stage==='Landing roll'?to:from,proof=gearProof(plane,site);gear+=proof.n;maxGearErr=Math.max(maxGearErr,proof.err);}
-   const cam=rendererStats.camera.position;assert([cam.x,cam.y,cam.z].every(Number.isFinite));const tiles=terrainRoot.children.filter(o=>o.name.startsWith('Continental physical tile')),horizon=terrainRoot.children.filter(o=>o.name.startsWith('Continental aerial horizon strip'));maxTiles=Math.max(maxTiles,tiles.length);maxHorizon=Math.max(maxHorizon,horizon.length);assert(tiles.length<=55&&horizon.length<=8,'unbounded streamed region');
-   if((outEast||returnEast)&&stage==='Scenic flight'&&i%60===0){
+   const cam=rendererStats.camera.position;assert([cam.x,cam.y,cam.z].every(Number.isFinite));const tiles=terrainRoot.children.filter(o=>o.name.startsWith('Continental physical tile')),horizon=terrainRoot.children.filter(o=>o.name.startsWith('Continental aerial horizon strip'));maxTiles=Math.max(maxTiles,tiles.length);maxHorizon=Math.max(maxHorizon,horizon.length);// Astra's four horizon strips can each be split into one fine and four outer rectangles. Only these named explicit strips may exceed the old pre-Astra limit.
+   const astraStrips=horizon.filter(o=>o.name.includes('-astra')||o.name.includes('-outer-'));assert(tiles.length<=55&&horizon.length<=20&&(!astraStrips.length?horizon.length<=4:astraStrips.length<=20),'unbounded streamed region '+JSON.stringify({tiles:tiles.length,horizon:horizon.map(o=>o.name),pose:{...p}}));
+   if(longRoute&&stage==='Scenic flight'&&i%60===0){
      rendererStats.scene.updateMatrixWorld(true);
      for(const [kind,point] of [['aircraft',p],['camera',cam]]){ray.set(new T.Vector3(point.x,point.y+10,point.z),down);const hit=ray.intersectObjects(tiles,true)[0];assert(hit,'actual terrain tile absent under '+kind);const gap=point.y-hit.point.y;assert(gap>=-.06,'terrain intersection under '+kind+' '+gap);if(kind==='aircraft')minTerrainGap=Math.min(minTerrainGap,gap);else minCameraGap=Math.min(minCameraGap,gap);terrainRays++;}
    }
@@ -91,7 +92,7 @@ try{
   }
   assert.equal(phase(),'flying','actual safe arrival');assert.equal(overlay.dataset.playerMode,'walk');assert(!aircraft(),'aircraft released');for(let i=0;i<10;i++)step();const expected=basis(to).stand,actual=avatar().position;assert(Math.hypot(expected.x-actual.x,expected.z-actual.z)<.7,'correct destination apron');assert(frames*.13>=service.duration-.5&&checkedNoExit&&checkedView);assert.equal(stages.size,5);assert(gear>120);assert(distance>=service.length*.97&&distance<service.length*1.05);const result={id:service.id,duration:service.duration,length:service.length,stats:service.stats,frames,gear,maxGearErr,maxStep,distance,cameraChecks,terrainRays,minTerrainGap:Number.isFinite(minTerrainGap)?minTerrainGap:null,minCameraGap:Number.isFinite(minCameraGap)?minCameraGap:null,maxTiles,maxHorizon,maxHeapMiB:Math.round(maxHeap/1048576),stages:[...stages],arrival:{...actual},arrivalLastPose:{...lastPos}};results.push(result);console.log('Actual charter trip PASSED',JSON.stringify(result));
  }
- fly(from,to);if(!outEast&&!returnEast)fly(west,capital);
+ fly(from,to);if(!longRoute)fly(west,capital);
  menu();click('[data-reset]');for(let i=0;i<10;i++)step();assert.equal(overlay.dataset.playerMode,'drone');click('.flight-quick [data-exit]');stop=null;assert(!q('.drone-interface'));
- console.log(JSON.stringify({status:outEast||returnEast?'actual public East charter direction PASS':'actual public bidirectional civil charter PASS',results,desktop,rendererFrames:rendererStats.renders,resetExit:true,test:'CPU renderer only, not physical hardware FPS'}));
+ console.log(JSON.stringify({status:longRoute?'actual public long charter direction PASS':'actual public bidirectional civil charter PASS',results,desktop,rendererFrames:rendererStats.renders,resetExit:true,test:'CPU renderer only, not physical hardware FPS'}));
 }finally{stop?.();await server.close();win.happyDOM.cancelAsync();}

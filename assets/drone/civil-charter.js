@@ -8,7 +8,7 @@ const boxNear=(b,x,z,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
 export const CHARTER_AIRPORT_IDS=Object.freeze(['capital-airport','west-ridge-airfield','east-reach-airfield']);
 // Only directions that completed the actual public controller route are
 // advertised. Both runtime and atlas exporter consume the same registry.
-export const CHARTER_VERIFIED_ROUTES=Object.freeze([Object.freeze({from:'capital-airport',to:'west-ridge-airfield'}),Object.freeze({from:'west-ridge-airfield',to:'capital-airport'}),Object.freeze({from:'capital-airport',to:'east-reach-airfield'}),Object.freeze({from:'east-reach-airfield',to:'capital-airport'})]);
+export const CHARTER_VERIFIED_ROUTES=Object.freeze([Object.freeze({from:'capital-airport',to:'west-ridge-airfield'}),Object.freeze({from:'west-ridge-airfield',to:'capital-airport'}),Object.freeze({from:'capital-airport',to:'east-reach-airfield'}),Object.freeze({from:'east-reach-airfield',to:'capital-airport'}),Object.freeze({from:'west-ridge-airfield',to:'east-reach-airfield'}),Object.freeze({from:'east-reach-airfield',to:'west-ridge-airfield'})]);
 export const CHARTER_GEOMETRY=Object.freeze({halfSpan:6.25,length:12.2,gearHalfWidth:1.1,gearForward:2.4,clearance:7});
 export const CHARTER_SPEEDS=Object.freeze({taxi:12,roll:43,cruise:140});
 export function charterStand(site){

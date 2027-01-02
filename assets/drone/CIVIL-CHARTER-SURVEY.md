@@ -33,3 +33,13 @@ No new runway, terminal, aircraft asset, terrain geometry, route solver or fligh
 - Current live short service remains unchanged; no direct West↔East route or unsupported atlas flight line. Atlas descriptions come from the same verified route registry and actual physical airport markers.
 
 **How to travel:** Menu → Explore places → Capital Airport or East Reach Airport (optional ordinary drone arrival to the **landside** entrance). Menu → Ride → Walk. Walk around the terminal to the existing yellow boarding square on the actual apron; the tested Capital approach was about 228 m and East about 147 m. Menu → Air charter, select the actual destination airport (Capital→East about 13 minutes; East→Capital about 14 minutes in the rounded menu), then Board passenger charter. Cancel is available only during the four-second stationary boarding wait; the scenic side-view button works during the actual trip. Walk off at the real destination apron once the safe arrival is checked. To travel West↔East, transfer via Capital on these distinct physical services, not a direct flight.
+
+## Direct West Ridge ↔ East Reach — Jan 2 review
+The earlier transfer-only limitation above is superseded by this independently tested direct pair. All three airport pairs are now candidates for direct passenger travel, with the same physical terminals, shared route registry and five-stage continuous journey. No runway, terrain, aircraft model, speed, player controls or portfolio change.
+
+| Direction | Planned route | Actual travelled | Game-time travel | Actual gear rays | Terrain/camera rays |
+|---|---:|---:|---:|---:|---:|
+| West Ridge → East Reach (desktop-emulated) | 87.421 km | 87.452 km | 787.784 s | 1,413 | 162 |
+| East Reach → West Ridge (mobile-emulated) | 87.421 km | 87.452 km | 784.561 s | 1,377 | 162 |
+
+Both routes passed terminal approach (~147 m), stationary cancel, full taxi, takeoff, scenic flight, landing, terminal taxi, exact safe apron exit, Reset and Exit. Minimum outside-airport surveyed air clearance 68.58 m / 68.35 m; actual sampled terrain gaps 9.14 m / 23.34 m including runway approach; camera minimum 22.04 m / 36.43 m. Maximum gear deviation 8.54 mm, frame displacement 18.2 m, active physical tiles 49. Astra peak horizon subdivision has a pre-existing bounded 20-strip implementation: observed nine and ten horizon strips, not a physical tile count. These are actual scene/controller tests with a CPU renderer double, not physical-device FPS or touchscreen tests. Atlas only changes the two airport descriptions; every physical path and marker remains unchanged.
