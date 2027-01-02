@@ -1,49 +1,70 @@
-const hero=document.querySelector('[data-focus-hero]');
-if(hero){
- const slides=Array.from(hero.querySelectorAll('[data-focus-slide]'));
- const thumbs=Array.from(hero.querySelectorAll('[data-focus-index]'));
- const floats=Array.from(hero.querySelectorAll('[data-focus-float]'));
- const live=hero.querySelector('.focus-live');
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let active=0;
- const select=index=>{
-  const next=(index+slides.length)%slides.length;
-  if(next!==active&&!reduced.matches)hero.dataset.impression=hero.dataset.impression==='b'?'a':'b';
-  active=next;
-  for(let i=0;i<slides.length;i++){
-   const selected=i===active;
-   slides[i].hidden=!selected;
-   if(selected&&!reduced.matches){
-    slides[i].classList.remove('is-entering');
-    requestAnimationFrame(()=>slides[i].classList.add('is-entering'));
-   }
-   thumbs[i].setAttribute('aria-pressed',String(selected));
+const hero = document.querySelector('[data-focus-hero]');
+if (hero) {
+  const slides = [...hero.querySelectorAll('[data-focus-slide]')];
+  const thumbs = [...hero.querySelectorAll('[data-focus-index]')];
+  const visual = hero.querySelector('.focus-visual');
+  const story = hero.querySelector('[data-story]');
+  const caption = hero.querySelector('[data-spotlight]');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let active = 0;
+  function select(index) {
+    const next = (index + slides.length) % slides.length;
+    const slide = slides[next];
+    const {project, color, ink, kind, note} = slide.dataset;
+    const move = next !== active && !reduced.matches;
+    active = next;
+    slides.forEach((item, i) => {
+      item.hidden = i !== active;
+      thumbs[i].setAttribute('aria-pressed', String(i === active));
+    });
+    hero.style.setProperty('--focus-color', color);
+    hero.style.setProperty('--focus-ink', ink);
+    caption.href = slide.href;
+    caption.querySelector('[data-editorial-project]').textContent = project;
+    caption.querySelector('[data-kind-label]').textContent = kind;
+    visual.querySelector('[data-editorial-count]').textContent =
+      [active + 1, slides.length].map(n => String(n).padStart(2,'0')).join(' / ');
+    story.textContent = note;
+    hero.querySelector('.focus-live').textContent = project + '. ' + note;
+    if (move && slide.animate) {
+      const timing = {duration: 450, easing: 'cubic-bezier(.2,.78,.2,1)'};
+      slide.animate([{opacity: .38, transform: 'translateY(10px) scale(.98)'}, {opacity: 1, transform: 'none'}], timing);
+      story.animate([{opacity: 0, transform: 'translateY(7px)'}, {opacity: 1, transform: 'none'}], timing);
+    }
   }
-  floats.forEach(product=>{product.hidden=Number(product.dataset.focusFloat)!==active;});
-  hero.style.setProperty('--focus-color',slides[active].dataset.color);
-  hero.style.setProperty('--focus-ink',slides[active].dataset.ink);
-  live.textContent='Featured project: '+slides[active].dataset.project;
- };
- thumbs.forEach((button,index)=>{
-  button.addEventListener('click',()=>select(index));
-  button.addEventListener('keydown',event=>{
-   if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-   event.preventDefault();
-   const next=event.key==='Home'?0:event.key==='End'?slides.length-1:index+(event.key==='ArrowLeft'?-1:1);
-   select(next);thumbs[active].focus({preventScroll:true});
+  select(0);
+  hero.querySelector('.gallery-steps').hidden = false;
+  hero.querySelectorAll('[data-step]').forEach(btn => {
+    btn.addEventListener('click', () => select(active + Number(btn.dataset.step)));
   });
- });
- let scheduled=false,px=0,py=0;
- const clear=()=>{hero.style.setProperty('--focus-mx','0px');hero.style.setProperty('--focus-my','0px');};
- const update=()=>{scheduled=false;if(reduced.matches){clear();return;}const box=hero.getBoundingClientRect();hero.style.setProperty('--focus-mx',((px-box.left)/box.width-.5)*20+'px');hero.style.setProperty('--focus-my',((py-box.top)/box.height-.5)*18+'px');};
- hero.addEventListener('pointermove',event=>{if(event.pointerType!=='mouse'||reduced.matches||innerWidth<=780)return;px=event.clientX;py=event.clientY;if(!scheduled){scheduled=true;requestAnimationFrame(update);}});
- hero.addEventListener('pointerleave',clear);
- reduced.addEventListener?.('change',clear);
- // Mobile and trackpad touch: deliberate swipe changes the campaign without trapping scroll.
- let start=null;
- hero.querySelector('.focus-visual').addEventListener('touchstart',e=>{start=e.touches[0]||null;},{passive:true});
- hero.querySelector('.focus-visual').addEventListener('touchend',e=>{
-  if(!start)return;const end=e.changedTouches[0];const dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;start=null;
-  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.4)select(active+(dx<0?1:-1));
- },{passive:true});
+  thumbs.forEach((button,index) => button.addEventListener('click', () => select(index)));
+  hero.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey || !event.target.closest('.focus-visual,.focus-thumbs')) return;
+    const index = {ArrowLeft:active-1, ArrowRight:active+1, Home:0, End:slides.length-1}[event.key];
+    if (typeof index !== 'number') return;
+    event.preventDefault();
+    select(index);
+    if (thumbs.includes(event.target)) thumbs[active].focus({preventScroll:true});
+    if (slides.includes(event.target)) slides[active].focus({preventScroll:true});
+  });
+  // Capture on the link itself so a normal press still navigates. Vertical scroll stays native.
+  let drag;
+  visual.addEventListener('pointerdown', event => {
+    const slide = event.target.closest('[data-focus-slide]');
+    if (!slide || !event.isPrimary || event.button !== 0) return;
+    drag = {x:event.clientX, y:event.clientY, id:event.pointerId};
+    slide.setPointerCapture(event.pointerId);
+  });
+  visual.addEventListener('pointercancel', () => { drag = null; });
+  visual.addEventListener('pointerup', event => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    drag = null;
+    if (Math.abs(dx) < 42 || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
+    const block = e => { if (e.detail) e.preventDefault(); };
+    visual.addEventListener('click', block, {once:true, capture:true});
+    setTimeout(() => visual.removeEventListener('click', block, true), 320);
+    select(active + (dx < 0 ? 1 : -1));
+  });
+  visual.addEventListener('dragstart', event => event.preventDefault());
 }
