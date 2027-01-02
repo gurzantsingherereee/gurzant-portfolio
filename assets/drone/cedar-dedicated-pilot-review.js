@@ -89,25 +89,34 @@ function permitted(x,z,y){
 
 const smooth=t=>t*t*t*(10+t*(-15+6*t)),selected=[{lane:0,a:12,b:40,lo:1480,hi:1800,slope:.042},{lane:1,a:8,b:16,lo:1320,hi:1800,slope:.04}].map(c=>({...c,...scan(c.lane,d=>lerp(c.a,c.b,smooth(Math.max(0,Math.min(1,(d-c.lo)/(c.hi-c.lo))))),c.slope)}));
 
- // The four actual surveyed station footprints use a 36m flat boarding
- // interval with 7m extra level margin. Regrade only their local approach;
- // the existing grade-separated bridge and previous live tracks are untouched.
+
+ // Solve actual height intervals instead of raising the entire line.
+ // Original bridge, retained pedestrian crossing and middle geometry stay
+ // exact. Level boarding plateaux have 7m margins around each 36m span.
  const stationLevels=[];
  for(const q of selected){
   const rows=q.rows,arc=[0];for(let i=1;i<rows.length;i++)arc.push(arc[i-1]+dist(rows[i],rows[i-1]));
-  const total=arc.at(-1),stops=q.lane===0?[70,total-86]:[54,total-118],original=rows.map(p=>p.y),envelope=original.slice();
+  const total=arc.at(-1),stops=q.lane===0?[70,total-86]:[54,total-118],original=rows.map(p=>p.y),limit=.0445;
   function sample(values,d){d=Math.max(0,Math.min(total,d));let lo=0,hi=arc.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(arc[mid]<=d)lo=mid;else hi=mid;}return lerp(values[lo],values[hi],(d-arc[lo])/(arc[hi]-arc[lo]||1));}
-  for(const mid of stops){let level=Math.max(sample(original,mid-25),sample(original,mid+25));for(let i=0;i<rows.length;i++)if(Math.abs(arc[i]-mid)<=25)level=Math.max(level,original[i]);level+=.08;
-   for(let i=0;i<rows.length;i++){const distance=Math.max(0,Math.abs(arc[i]-mid)-25);envelope[i]=Math.max(envelope[i],level-.035*distance);}
-   stationLevels.push({lane:q.lane,mid,level,lo:mid-18,hi:mid+18});}
-  // Constant arc-length smoothing preserves the grade envelope and full
-  // level span. Blend only within the actual bounded changed support zone.
-  const changed=envelope.map((v,i)=>v>original[i]+1e-8);for(let i=0;i<rows.length;i++){
-   const j0=Math.max(0,i-15),j1=Math.min(rows.length-1,i+15);if(!changed.slice(j0,j1+1).some(Boolean))continue;
-   let sum=0;for(let k=-5;k<=5;k++)sum+=sample(envelope,arc[i]+k);rows[i].y=Math.max(original[i],sum/11);
+  const groundFloor=[],groundCeiling=[];for(let i=0;i<rows.length;i++){const p=rows[i];let lo=-Infinity,hi=Infinity;for(const o of [-2,-1,0,1,2]){const x=p.x+p.dz*o,z=p.z-p.dx*o,h=actualProfile.heightAt(x,z),road=actualRoad(x,z);lo=Math.max(lo,h+.9,road?road.y+5.25:-Infinity);hi=Math.min(hi,h+7.9);}
+  // Already-proved middle is immutable, including both original overpasses.
+  if(arc[i]>=350&&arc[i]<=1850)lo=hi=original[i];groundFloor.push(lo);groundCeiling.push(hi);}
+  let winner=null;
+  for(const off0 of [0,.1,.2,.3,.4,.5,-.1,-.2,-.3,-.4])for(const off1 of [0,.1,.2,.3,.4,.5,-.1,-.2,-.3,-.4]){
+   const levels=[sample(original,stops[0])+off0,sample(original,stops[1])+off1],lo=groundFloor.slice(),hi=groundCeiling.slice();let valid=true;
+   for(let i=0;i<rows.length;i++)for(let k=0;k<2;k++)if(Math.abs(arc[i]-stops[k])<=25){if(levels[k]<lo[i]-1e-7||levels[k]>hi[i]+1e-7)valid=false;lo[i]=hi[i]=levels[k];}if(!valid)continue;
+   for(let i=1;i<rows.length;i++){const d=limit*(arc[i]-arc[i-1]);lo[i]=Math.max(lo[i],lo[i-1]-d);hi[i]=Math.min(hi[i],hi[i-1]+d);}
+   for(let i=rows.length-2;i>=0;i--){const d=limit*(arc[i+1]-arc[i]);lo[i]=Math.max(lo[i],lo[i+1]-d);hi[i]=Math.min(hi[i],hi[i+1]+d);}
+   if(lo.some((v,i)=>v>hi[i]+1e-7))continue;
+   const fitted=original.map((v,i)=>Math.max(lo[i],Math.min(hi[i],v))),smoothed=fitted.map((v,i)=>{let sum=0;for(let k=-5;k<=5;k++)sum+=sample(fitted,arc[i]+k);return Math.max(lo[i],Math.min(hi[i],sum/11));});
+   const movement=smoothed.reduce((n,v,i)=>n+Math.abs(v-original[i]),0),raise=Math.max(...smoothed.map((v,i)=>v-original[i])),cut=Math.max(...smoothed.map((v,i)=>original[i]-v));if(raise>3||cut>2)continue;
+   if(!winner||movement<winner.movement)winner={levels,profile:smoothed,movement,raise,cut,off0,off1};
   }
-  for(const s of stationLevels.filter(s=>s.lane===q.lane))for(let i=0;i<rows.length;i++)if(arc[i]>=s.lo-.6&&arc[i]<=s.hi+.6)assert(Math.abs(rows[i].y-s.level)<1e-7,'boarding grade must be exactly level');
-  const maxRaise=Math.max(...rows.map((p,i)=>p.y-original[i]));assert(maxRaise<3,'bounded regrade');for(let i=0;i<rows.length;i++)if(arc[i]>=450&&arc[i]<=2000)assert(rows[i].y===original[i],'mid-route bridge/source geometry must remain byte-exact');
+  assert(winner,'no feasible station height interval for lane '+q.lane);
+  for(let i=0;i<rows.length;i++)rows[i].y=winner.profile[i];
+  for(let k=0;k<2;k++){const mid=stops[k],level=winner.levels[k],s={lane:q.lane,mid,level,lo:mid-18,hi:mid+18};for(let i=0;i<rows.length;i++)if(arc[i]>=s.lo-.6&&arc[i]<=s.hi+.6)assert(Math.abs(rows[i].y-s.level)<1e-7,'boarding grade must be exactly level');stationLevels.push(s);}
+  for(let i=0;i<rows.length;i++)if(arc[i]>=350&&arc[i]<=1850)assert(rows[i].y===original[i],'mid-route bridge/source geometry must remain byte-exact');
+  console.log('STATION LEVEL INTERVAL FIT',JSON.stringify({lane:q.lane,levels:winner.levels,off0:winner.off0,off1:winner.off1,raise:winner.raise,cut:winner.cut,movement:winner.movement}));
  }
 const side=(p,o,h=0)=>({x:p.x+p.dz*o,z:p.z-p.dx*o,y:p.y+h});
 const interp=(a,b,t)=>{let dx=lerp(a.dx,b.dx,t),dz=lerp(a.dz,b.dz,t),n=Math.hypot(dx,dz);return {x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t),dx:dx/n,dz:dz/n,d:lerp(a.d,b.d,t)}};
