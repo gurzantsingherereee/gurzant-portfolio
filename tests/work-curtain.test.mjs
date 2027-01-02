@@ -33,10 +33,10 @@ test('upper edge moves before lower edge; progress is native-scroll scrubbed, re
   assert.ok(b>a);assert.equal(curtainProgress(h*.70,h,head),a);
  }
 });
-test('homepage only enhancement and existing campaign available',async()=>{
+test('approved loader-only homepage has no curtain and existing campaign available',async()=>{
  const home=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
- assert.ok(home.includes('src="/assets/entrance-cloth.js"'));
- assert.ok(home.includes('href="/assets/entrance-cloth.css"'));
+ assert.ok(!home.includes('src="/assets/entrance-cloth.js"'));
+ assert.ok(!home.includes('href="/assets/entrance-cloth.css"'));
  assert.ok(!home.includes('src="/assets/work-curtain.js"'));
  assert.ok(!home.includes('href="/assets/work-curtain.css"'));
  assert.ok(home.includes('src="/assets/motion/wavex-campaign.webp"'));
