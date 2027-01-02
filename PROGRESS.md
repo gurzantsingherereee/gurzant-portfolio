@@ -1124,3 +1124,6 @@ d05e265072c7ca43ffa61f3b27e405eedebfba118b26bd210089132767ae4a3a  /atlas/manifes
 94dcd98d8c4f26a1de70b316203a0268f7d910675270676ce63c71a366de22b6  /assets/atlas-capital-region-kstlgPjT.webp
 b6231970f046c5ede3f3a4c07e52b5bfc0ee94038801399af837e861b4d5df4f  /assets/atlas-relief-0geZ1azh.webp
 ```
+
+## Orchard agriculture reconnaissance (Jan 2, review only)
+- Railway dedicated pilot remains inactive: first 121 m supported ramp passed, alternative entrance survey for the other three platforms found no valid road access. Preserve exact review separately; do not activate incomplete timetable. Current independent task surveys seven potential genuine north-side agricultural parcels beside existing Sylvan/Orchard highway. All old geography/rail/airport/road/village reservations checked, including physical highway edge and approach grade; no landscaping/terrain change, no fake map markers, no release. Actual farm construction follows only accepted survey.
