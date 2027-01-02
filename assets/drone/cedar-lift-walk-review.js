@@ -24,8 +24,8 @@ function colliders(o){
  const p=o.geometry?.attributes?.position;if(!p||p.count%6!==0)return [];
  const boxes=[];for(let i=0;i<p.count;i+=6){const pts=[];for(let j=0;j<6;j++)pts.push(new T.Vector3().fromBufferAttribute(p,i+j).applyMatrix4(o.matrixWorld));boxes.push(obstacle(o,pts,.025));}return boxes;
 }
-export function createInactiveLiftWalk(native,extension,roadAccess,{profile,roadSample,oldObstacles=()=>[],platforms=null,ramp=null}){
- const parts=[native.root,roadAccess.root,platforms?.root,ramp?.root].filter(Boolean),decks=[...native.bridges.map(b=>b.walkDeck),...native.towers.flatMap(t=>[t.landing,t.cabinFloor,...t.doors.map(d=>d.threshold)]),extension.walkDeck,roadAccess.deck,...(platforms?.platforms||[]).map(p=>p.deck),ramp?.deck].filter(Boolean),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
+export function createInactiveLiftWalk(native,extension,roadAccess,{profile,roadSample,oldObstacles=()=>[],platforms=null,ramp=null,extraRoadAccess=[]}){
+ const parts=[native.root,roadAccess.root,platforms?.root,ramp?.root,...extraRoadAccess.map(a=>a.root)].filter(Boolean),decks=[...native.bridges.map(b=>b.walkDeck),...native.towers.flatMap(t=>[t.landing,t.cabinFloor,...t.doors.map(d=>d.threshold)]),extension.walkDeck,roadAccess.deck,...(platforms?.platforms||[]).map(p=>p.deck),ramp?.deck,...extraRoadAccess.map(a=>a.deck)].filter(Boolean),ray=new T.Raycaster(),down=new T.Vector3(0,-1,0);
  const staticBoxes=[],dynamic=[];
  for(const root of parts){root.updateMatrixWorld(true);root.traverse(o=>{
   if(!o.isMesh||!/gate|interlock|shaft|column|jamb|infill|cabin side|cabin back|brace|upright|guard|handrail|header|roof portal|safety rail|intermediate rail/i.test(o.name))return;
@@ -34,7 +34,6 @@ export function createInactiveLiftWalk(native,extension,roadAccess,{profile,road
  })}
  // Limit native ray queries by static floor bounds, with moving cabin floors
  // refreshed per query. Native geometry is still authoritative.
- const cabinFloors=new Set(native.towers.map(t=>t.cabinFloor));
  const floorBounds=new Map(decks.map(o=>[o,new T.Box3().setFromObject(o)]));
  function surface(x,z,{priorY=null,spawnFromY=null}={}){
   const options=[],hint=Number.isFinite(priorY)?priorY-.025:null,top=Number.isFinite(spawnFromY)?spawnFromY+.05:Number.isFinite(hint)?hint+.55:100;
