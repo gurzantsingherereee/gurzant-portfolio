@@ -2,7 +2,7 @@
 // No copied assets, logos, or claims that these characters are real colleagues.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {appearanceHash} from './npc-appearance.js';
+import {fallbackFaceStyle} from './npc-appearance.js';
 import {attachRealGoldie} from './real-goldie.js';
 export const RESIDENTS=Object.freeze([
  {id:'chai',name:'Harjit',role:'Chai seller',district:'food',project:'haldirams',variant:'chai',topic:'Food storytelling',line:'Sat Sri Akal, Gurzant! At the Haldiram’s gallery you can see how pack, food and headline work together. Which detail catches your eye first?'},
@@ -62,8 +62,8 @@ function makeRig(name,cacheKey=null){
  }
  return {root,child,ball:existing?noop:ball,taper:existing?noop:taper,ring:existing?noop:ring,finish};
 }
-export function makePerson(variant='ambient',clothingOverride=null,identity=null){
- const p=palette[variant]||palette.ambient,[baseSkin,defaultShirt,pants,baseHair,accent]=p,style=identity!=null&&variant!=='player'?appearanceHash(identity)%8:0,skin=style?['#ac795b','#926445','#c68d65','#9d6c50','#c99e79','#7c5139','#b9875d'][style-1]:baseSkin,hair=style===4?'#55483d':style===7?'#66594c':baseHair,shirt=variant==='doctor'||variant==='ranger'?defaultShirt:clothingOverride||defaultShirt;
+export function makePerson(variant='ambient',clothingOverride=null,identity=null,assignedStyle=null){
+ const p=palette[variant]||palette.ambient,[baseSkin,defaultShirt,pants,baseHair,accent]=p,style=variant==='player'?0:(Number.isInteger(assignedStyle)&&assignedStyle>=1&&assignedStyle<=64?assignedStyle:fallbackFaceStyle(identity)),skin=style?['#ac795b','#926445','#c68d65','#9d6c50','#c99e79','#7c5139','#b9875d'][(style-1)%7]:baseSkin,hair=style%8===4?'#55483d':style%8===7?'#66594c':baseHair,shirt=variant==='doctor'||variant==='ranger'?defaultShirt:clothingOverride||defaultShirt;
  const r=makeRig('air-original-person:'+variant,variant+'|'+shirt+'|'+style),{root,child,ball,taper,ring}=r;
  const spine=child('hips',root,0,.91,0),head=child('head',spine,0,.54,0);
  ball(pants,spine,0,-.01,0,.18,.14,.116);taper(shirt,spine,0,.205,0,.208,.156,.39,.62);
@@ -75,18 +75,23 @@ export function makePerson(variant='ambient',clothingOverride=null,identity=null
   ball('#292b2b',knee,0,-.377,-.045,.069,.055,.122);ball('#45484a',knee,0,-.41,-.047,.075,.019,.126);
   const arm=child(side===-1?'leftShoulder':'rightShoulder',spine,side*.20,.35,0),elbow=child(side===-1?'leftElbow':'rightElbow',arm,side*.028,-.255,0);arms.push(arm);elbows.push(elbow);
   ball(shirt,arm,0,-.022,0,.084,.106,.084);taper(shirt,arm,side*.012,-.142,0,.068,.048,.23);
-  taper(variant==='post'||variant==='officer'?shirt:skin,elbow,0,-.108,0,.046,.036,.215);ball(skin,elbow,0,-.24,0,.042,.069,.033);
+  taper(['post','officer','doctor','ranger'].includes(variant)?shirt:skin,elbow,0,-.108,0,.046,.036,.215);ball(skin,elbow,0,-.24,0,.042,.069,.033);
   arm.rotation.z=0;
  }
- const faceWidth=1+(style%3-1)*.045*(style?1:0),faceHeight=1+((style+1)%3-1)*.045*(style?1:0);ball(skin,head,0,.127,0,.108*faceWidth,.139*faceHeight,.099);ball(skin,head,0,.048,-.004,.081*(1+(style%4)*.025),.076,.078);
- ball(skin,head,0,.115,-.096,.025*(1+(style%4)*.07),.035,.031*(1+(style%3)*.05));
+ // Stable facial proportions, not just different colours. Six independent
+ // geometric bits give 64 bounded rest-mesh combinations; player unchanged.
+ const fbits=style?style-1:0,variation=style!==0;
+ const faceWidth=variation?((fbits&1)?1.075:.935):1,faceHeight=variation?((fbits&2)?1.065:.95):1;
+ const eyes=variation?((fbits&4)?.047:.036):.041,jaw=variation?((fbits&8)?.093:.073):.081,nose=variation?((fbits&16)?.031:.021):.025,brow=variation?((fbits&32)?.182:.167):.174;
+ ball(skin,head,0,.127,0,.108*faceWidth,.139*faceHeight,.099);ball(skin,head,0,.048,-.004,jaw,.076,.078);
+ ball(skin,head,0,.115,-.096,nose,.035,.031*(variation&&fbits&16?1.11:1));
  for(const side of [-1,1]){
-  ball(skin,head,side*.107,.115,.002,.021,.040,.026);
-  ball('#ede3d6',head,side*.041,.15,-.088,.025,.015,.01);
-  ball('#28201e',head,side*.041,.15,-.097,.009,.012,.007);
-  ball(hair,head,side*.041,.174,-.087,.035,.008,.009);
+  ball(skin,head,side*.107*faceWidth,.115,.002,.021,.040,.026);
+  ball('#ede3d6',head,side*eyes,.15,-.088,.025,.015,.01);
+  ball('#28201e',head,side*eyes,.15,-.097,.009,.012,.007);
+  ball(hair,head,side*eyes,brow,-.087,.035,.008,.009);
  }
- ball('#704034',head,0,.071,-.084,.037,.009,.012);
+ ball('#704034',head,0,.071,-.084,variation&&fbits&8?.041:.037,.009,.012);
  if(variant==='player'||variant==='chai'){
   // Layered headwear, beard and personal styling (stylised; not a portrait scan).
   const cloth=variant==='player'?'#1f2026':'#a06737';
@@ -102,7 +107,7 @@ export function makePerson(variant='ambient',clothingOverride=null,identity=null
  if(variant==='photographer'){ball('#20272f',spine,0,.20,-.139,.087,.064,.054);ring('#a3a9ac',spine,0,.20,-.193,.04,.009);ball('#33383d',spine,0,.20,-.194,.035,.035,.014);}
  if(variant==='officer'||variant==='post'||variant==='ranger'){ball(accent,spine,0,.055,-.114,.162,.026,.018);ball('#d8cfae',spine,.083,.32,-.132,.021,.034,.007);}
  if(variant==='curator'||variant==='gallery'||variant==='performer'){ball(accent,spine,-.115,.236,-.104,.055,.167,.026,0,0,-.18);}
- if(variant==='doctor'){ring('#31444a',spine,0,.33,-.137,.076,.006,0,0,0);ball('#879ca3',spine,.025,.233,-.145,.018,.018,.008);ball('#c0dbd6',spine,-.09,.36,-.135,.024,.034,.008);}if(style===3||style===6)ball(hair,head,0,.075,-.075,.065,.036,.024);
+ if(variant==='doctor'){for(const side of [-1,1])ball('#d1d7d4',spine,side*.048,.286,-.138,.026,.117,.012,0,0,side*.24);ball('#526d77',spine,.09,.22,-.138,.036,.04,.008);ring('#31444a',spine,0,.33,-.137,.076,.006,0,0,0);ball('#879ca3',spine,.025,.233,-.145,.018,.018,.008);ball('#c0dbd6',spine,-.09,.36,-.135,.024,.034,.008);}if(variant==='ranger'){ball('#3e5940',spine,0,.235,-.105,.16,.17,.04);ball('#b9b17b',spine,-.082,.334,-.149,.022,.027,.006);ball('#252d2e',spine,.095,.337,-.145,.029,.047,.015);taper('#252d2e',spine,.096,.395,-.145,.004,.004,.069);}if(style&&(style%8===3||style%8===6))ball(hair,head,0,.075,-.075,.065,.036,.024);
  const mesh=r.finish(),g=new T.Group();g.name='Resident '+variant;g.add(mesh);
  // Reset neutral limb stance, then animate only near the visitor.
  function animate(time,speed=0,phase=0){

@@ -13,6 +13,7 @@ import {trafficRoutes,railRoutes,vehicleMotion,trainMotion,nearestRailRide,RAIL_
 import {aabb} from './collision.js';
 import {externalTrafficPoses,externalVehicleBounds} from './external-traffic.js';
 import {RESIDENTS,makePerson,makeGoldie} from './npc-characters.js';
+import {fallbackFaceStyle} from './npc-appearance.js';
 import {createBeachPets} from './coastal-beach-pets.js';
 import {beachPetBudget} from './coastal-beach-layout.js';
 import {createHumanUpgrader} from './rocketbox-human.js';
@@ -35,12 +36,16 @@ export function createCityLife(scene,lite,textures=new Map(),colliders=[],traffi
  const box=(g,x,y,z,w,h,d,c)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m(c));o.position.set(x,y,z);g.add(o);return o};
  const sphere=(g,x,y,z,r,c)=>{const o=new T.Mesh(new T.SphereGeometry(r,8,6),m(c));o.position.set(x,y,z);g.add(o);return o};
  const wheel=(g,x,y,z,r)=>{const o=new T.Mesh(new T.CylinderGeometry(r,r,.19,10),m('#202827'));o.rotation.z=Math.PI/2;o.position.set(x,y,z);g.add(o);return o};
- function person(g,x,z,color,variant='ambient',identity=null){const p=makePerson(variant,color,identity);p.position.set(x,0,z);g.add(p);return p}
+ function person(g,x,z,color,variant='ambient',identity=null,faceStyle=null){const p=makePerson(variant,color,identity,faceStyle);p.position.set(x,0,z);g.add(p);return p}
  function spawnResident(g,d,c,x,z,color,ambient=false,beach=null,route=null){
   const validFloor=(wx,wz,opts)=>{const f=route?route.floor(wx,wz):walkSurface(wx,wz,opts);return f&&!['road','raised road','bridge','flyover'].includes(f.kind)?f:null};
   const nearby=colliders.filter(b=>b.maxX>d.x+x-14&&b.minX<d.x+x+14&&b.maxZ>d.z+z-14&&b.minZ<d.z+z+14);
   let place;if(route){const f=validFloor(route.x,route.z,{});if(f&&pedestrianClear({x:route.x,z:route.z,y:f.y+.025},prepareWalkObstacles(nearby)))place={x:route.x,z:route.z,y:f.y+.025}}else if(beach){const f=validFloor(beach.x,beach.z,{});if(f&&pedestrianClear({x:beach.x,z:beach.z,y:f.y+.025},nearby))place={x:beach.x,z:beach.z,y:f.y+.025}}else place=safeWalkSpawn({x:d.x+x,z:d.z+z},nearby,validFloor,8);if(!place)return;
-  const obj=person(g,place.x-d.x,place.z-d.z,color,beach?.variant||c?.variant||'ambient',c?.id||beach?.id||route?.id||d.id+':'+x+':'+z);obj.userData.character.roleKey=c?.roleKey;obj.userData.character.appearanceKey=c?.id||beach?.id||route?.id||d.id+':'+x+':'+z;if(route){obj.name='Surveyed Downtown walker '+route.id;obj.userData.downtownAmbientRoute=route.id;}obj.position.y=place.y;obj.userData.character.floorClearance=.025;obj.rotation.y=(x+z)*.17;if(c){obj.name='NPC '+c.id;obj.userData.residentId=c.id;}if(beach){obj.name='Coastal walker '+beach.id;obj.userData.beachResident=beach.id;}
+  const identity=c?.id||beach?.id||route?.id||d.id+':'+x+':'+z;
+  // Allow distant districts to reuse the bounded meshes; nearby permanent
+  // residents reserve different face geometry before any licensed upgrade.
+  const occupied=new Set(npcs.filter(n=>Math.hypot(n.d.x+n.obj.position.x-place.x,n.d.z+n.obj.position.z-place.z)<100).map(n=>n.obj.userData.character.faceStyle));
+  const obj=person(g,place.x-d.x,place.z-d.z,color,beach?.variant||c?.variant||'ambient',identity,fallbackFaceStyle(identity,occupied));obj.userData.character.roleKey=c?.roleKey;obj.userData.character.appearanceKey=identity;if(route){obj.name='Surveyed Downtown walker '+route.id;obj.userData.downtownAmbientRoute=route.id;}obj.position.y=place.y;obj.userData.character.floorClearance=.025;obj.rotation.y=(x+z)*.17;if(c){obj.name='NPC '+c.id;obj.userData.residentId=c.id;}if(beach){obj.name='Coastal walker '+beach.id;obj.userData.beachResident=beach.id;}
   npcs.push({...c,obj,d,beach,baseX:obj.position.x,baseZ:obj.position.z,ambient,nearby,validFloor,route,phase:(x+z)*.37,lastMotion:-Infinity,motion:characterMotion()});
  }
  const fleetVisuals=createFleetVisuals(),vehicleLamps=createVehicleLampController();

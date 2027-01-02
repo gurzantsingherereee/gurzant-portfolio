@@ -31,7 +31,10 @@ const metadata=new Map(manifest.files.map(x=>[x.id,x]));
 // when a second manager mounts, without ever swapping an already visible face.
 const sceneFaces=new WeakMap();
 function faceRegistry(group){let root=group;while(root.parent)root=root.parent;if(!sceneFaces.has(root))sceneFaces.set(root,new Map());return sceneFaces.get(root);}
-function nearbyFaces(group,registry){const p=group.getWorldPosition(new T.Vector3()),out=new Set(),q=new T.Vector3();for(const [g,id] of registry){if(g===group||id===HUMAN_ROLES.player||!g.parent)continue;g.getWorldPosition(q);if(Math.hypot(q.x-p.x,q.z-p.z)<65&&Math.abs(q.y-p.y)<8)out.add(id)}return out;}
+// Reserve across the scene's bounded active pools, not only their initial
+// 65m radius. Two groups approaching each other must not introduce a clone.
+// A pending load also owns its identity; release on unload or failed decode.
+function reservedFaces(group,registry){const out=new Set();for(const [g,id] of registry){if(g!==group&&g.parent&&id!==HUMAN_ROLES.player)out.add(id);}return out;}
 export const HUMAN_ROLES=Object.freeze(manifest.roles);
 const geometryOf=g=>g.index?g.toNonIndexed():g;
 function merged(parts,material,name){const all=parts.map(geometryOf),geo=mergeGeometries(all,false);for(const g of all)g.dispose();for(const g of parts)if(!all.includes(g))g.dispose();const o=new T.Mesh(geo,material);o.name=name;return o}
@@ -104,15 +107,15 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,l
   const variant=ch.variant,role=ch.roleKey||variant;
   const identity=ch.appearanceKey||group.userData.residentId||group.name+'@'+group.position.x.toFixed(1)+','+group.position.z.toFixed(1);
   const candidates=npcModelCandidates(variant,role,identity,HUMAN_ROLES[variant]||HUMAN_ROLES.ambient);
-  const registry=faceRegistry(group),id=variant==='player'?HUMAN_ROLES.player:chooseNPCModel(candidates,{used:new Set([...active.values()].map(r=>r.id)),nearby:nearbyFaces(group,registry),remembered:remembered.get(group)});
+  const registry=faceRegistry(group),id=variant==='player'?HUMAN_ROLES.player:chooseNPCModel(candidates,{used:new Set([...active.values()].map(r=>r.id)),nearby:reservedFaces(group,registry),remembered:remembered.get(group)});
   const row=metadata.get(id);if(!row)return;remembered.set(group,id);registry.set(group,id);
   const source=request(id),rec={group,id,registry,source,fallback:ch.animate,model:null,cancelled:false,accessories:null,mixer:null};active.set(group,rec);
   Promise.all([source.ready,ch.seatPose?Promise.resolve([]):motion(row.gender)]).then(([src,anims])=>{
-   if(!src||stopped||rec.cancelled||!active.has(group)||(!ch.seatPose&&!anims.some(a=>a.name==='idle')))return;
+   if(!src||stopped||rec.cancelled||!active.has(group)||(!ch.seatPose&&!anims.some(a=>a.name==='idle'))){if(active.get(group)===rec)registry.delete(group);return;}
    const model=rec.model=cloneRig(src);model.name='AIR-real-human-'+variant;model.updateMatrixWorld(true);
    rec.accessories=variant==='player'?originalPagg(model,variant):role==='forest-guard'||variant==='ranger'?forestDutyKit(model):null;model.rotation.y=Math.PI;model.traverse(o=>{if(o.isMesh){o.castShadow=!lite;o.receiveShadow=!lite;if(o.material?.transparent){o.material.alphaTest=Math.max(.02,o.material.alphaTest||0);o.renderOrder=2}}});
    group.add(model);
-   if(ch.seatPose){const result=ch.seatPose(model);if(!result||result.errors.some(e=>e.handError>.04||e.footError>.04)){releaseClone(rec);rec.model=null;rec.accessories=null;return}ch.riderContact=result;ch.mesh.visible=false;ch.realMesh=model;ch.realModelId=id;ch.realPose='riding';ch.animate=()=>{};return}
+   if(ch.seatPose){const result=ch.seatPose(model);if(!result||result.errors.some(e=>e.handError>.04||e.footError>.04)){releaseClone(rec);registry.delete(group);rec.model=null;rec.accessories=null;return}ch.riderContact=result;ch.mesh.visible=false;ch.realMesh=model;ch.realModelId=id;ch.realPose='riding';ch.animate=()=>{};return}
    const mixer=rec.mixer=new T.AnimationMixer(model),actions=new Map(),rows=shoeProfiles[id],trackMap=new Map(anims.map(a=>[a.name,a]));
    source.fits??=new Map();function action(name){
     if(actions.has(name))return actions.get(name);if(!trackMap.has(name))return null;
@@ -138,7 +141,7 @@ export function createHumanUpgrader({lite=true,limit=lite?3:4,floorClearance=0,l
     moveTo(speed>.15?'walk':speakingFor>0?'talk':'idle');
     current.timeScale=speed>.15?T.MathUtils.clamp(speed/.95,.16,1.6):1;blendPose(delta);mixer.update(delta);ground()
    };
-  }).catch(e=>{if(!stopped)console.warn('Optional posed human fallback:',e?.message)});
+  }).catch(e=>{if(active.get(group)===rec&&!ch.realMesh){registry.delete(group);releaseClone(rec);rec.model=null;rec.accessories=null;}if(!stopped)console.warn('Optional posed human fallback:',e?.message)});
  }
  return{
   setActive(groups=[]){if(!enabled||stopped)return;if(groups.length===active.size&&groups.length<=limit&&groups.every(g=>active.has(g)))return;const desired=new Set(groups.filter(Boolean).slice(0,limit));for(const g of active.keys())if(!desired.has(g))remove(g);for(const g of desired)mount(g);trim()},

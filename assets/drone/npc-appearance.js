@@ -6,11 +6,18 @@ export const NPC_CIVILIAN_MODELS=Object.freeze(['Male_Adult_15','Male_Adult_08',
 export const MEDICAL_MODELS=Object.freeze(['Medical_Male_03','Medical_Female_02']);
 export const FORESTRY_MODELS=Object.freeze(['Wood_Male_01']);
 export function appearanceHash(key){let h=2166136261;for(const c of String(key??'')){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0;}
+// Lightweight, stable rest-mesh identity for the original one-draw fallback.
+export function fallbackFaceStyle(identity,occupied=new Set()){
+ if(identity==null)return 0;
+ const first=appearanceHash(identity)%64;
+ for(let i=0;i<64;i++){const style=1+(first+i)%64;if(!occupied.has(style))return style;}
+ return first+1;
+}
 const rotated=(xs,n)=>xs.map((_,i)=>xs[(i+n)%xs.length]);
 export function npcModelCandidates(variant,role,identity,primary){
  if(variant==='player')return ['Delivery_Male_01'];
- if(variant==='doctor'||role==='doctor')return [...rotated(MEDICAL_MODELS,appearanceHash(identity)%MEDICAL_MODELS.length),...rotated(NPC_CIVILIAN_MODELS,appearanceHash(identity)%NPC_CIVILIAN_MODELS.length)];
- if(variant==='ranger'||role==='forest-guard')return [...FORESTRY_MODELS,...rotated(NPC_CIVILIAN_MODELS,appearanceHash(identity)%NPC_CIVILIAN_MODELS.length)];
+ if(variant==='doctor'||role==='doctor')return rotated(MEDICAL_MODELS,appearanceHash(identity)%MEDICAL_MODELS.length);
+ if(variant==='ranger'||role==='forest-guard')return [...FORESTRY_MODELS];
  const general=rotated(NPC_CIVILIAN_MODELS,appearanceHash(identity)%NPC_CIVILIAN_MODELS.length);
  // Named roles keep their preferred existing face when available; anonymous
  // pedestrians use their stable identity seed rather than one ambient face.
@@ -18,7 +25,7 @@ export function npcModelCandidates(variant,role,identity,primary){
 }
 export function chooseNPCModel(candidates,{used=new Set(),nearby=new Set(),remembered=null}={}){
  if(remembered&&candidates.includes(remembered)&&!used.has(remembered)&&!nearby.has(remembered))return remembered;
- return candidates.find(id=>!used.has(id)&&!nearby.has(id))||candidates.find(id=>!used.has(id))||candidates[0];
+ return candidates.find(id=>!used.has(id)&&!nearby.has(id))||null;
 }
 // Original fictional forestry uniform accessories fitted in rest-pose metres.
 // The licensed Wood_Male_01 is a forestry worker, not an official ranger model.

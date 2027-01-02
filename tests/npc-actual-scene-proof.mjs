@@ -11,6 +11,10 @@ try{
  for(const d of DISTRICTS){let s={x:d.x,y:1.5,z:d.z};m.camera.position.set(d.x,4,d.z+4);m.camera.lookAt(d.x,0,d.z);for(let i=0;i<5;i++)m.update(s,time+=.20,m.camera);}
  m.scene.updateMatrixWorld(true);const out=[];
  for(const r of RESIDENTS){const o=m.scene.getObjectByName('NPC '+r.id);assert(o,r.id+' actual resident missing');const p=o.getWorldPosition(new T.Vector3()),s={x:p.x+.1,z:p.z+.1,y:p.y+1.5};m.update(s,time+=.2,m.camera);const found=m.cityLife.nearest(s);assert(found&&found.distance<1,r.id+' accessible interaction');out.push({id:r.id,x:+p.x.toFixed(2),y:+p.y.toFixed(2),z:+p.z.toFixed(2),near:found.id})}
+ // Actual public city spawn uses deterministic distinct fallback face
+ // geometry for nearby resident groups, even if hashed identities collide.
+ const faces=[];m.scene.traverse(o=>{const c=o.userData?.character;if(c?.faceStyle>0&&c.appearanceKey&&o.parent&&(/^(NPC |Resident |Surveyed Downtown walker |Coastal walker )/.test(o.name))){const pos=o.getWorldPosition(new T.Vector3());faces.push({style:c.faceStyle,x:pos.x,z:pos.z,name:o.name});}});
+ let localPairs=0;for(let i=0;i<faces.length;i++)for(let j=0;j<i;j++)if(Math.hypot(faces[i].x-faces[j].x,faces[i].z-faces[j].z)<85){assert.notEqual(faces[i].style,faces[j].style,JSON.stringify([faces[i],faces[j]]));localPairs++}assert(localPairs>0);console.log('Actual city distinct nearby fallback geometry',JSON.stringify({faces:faces.length,localPairs}));
  const first=DISTRICTS[0];m.cityLife.update({x:first.x,y:1.2,z:first.z},time+=.2,{quality:'low',heightAboveGround:1.2,npcBudget:3});const nearBudget=m.cityLife.pedestrianStats();assert(nearBudget.visible<=3);m.cityLife.update({x:first.x,y:65,z:first.z},time+=.2,{quality:'high',heightAboveGround:65,npcBudget:28});assert.equal(m.cityLife.pedestrianStats().visible,0);
  // Grounded pet at the actual district street; the decorative arrival pad
  // was removed. A visible dog on a carriageway must not do a trick in traffic.
