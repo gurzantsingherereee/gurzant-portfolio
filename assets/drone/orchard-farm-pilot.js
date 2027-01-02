@@ -7,7 +7,7 @@ const clamp=t=>Math.max(0,Math.min(1,t)),smooth=t=>t*t*(3-2*t);
 const H=3,EDGE=-8023.98,STEP=1.5;
 function triY(x,z,a,b,c){const u=b.x-a.x,v=b.z-a.z,s=c.x-a.x,t=c.z-a.z,d=u*t-v*s;if(Math.abs(d)<1e-10)return null;const p=((x-a.x)*t-(z-a.z)*s)/d,q=(u*(z-a.z)-v*(x-a.x))/d;return p>=-1e-8&&q>=-1e-8&&p+q<=1.00000001?a.y+p*(b.y-a.y)+q*(c.y-a.y):null;}
 const inside=(b,x,z,r=0)=>x>=b.minX-r&&x<=b.maxX+r&&z>=b.minZ-r&&z<=b.maxZ+r;
-export function planOrchardFarmPilot(base,road,site,{railReserve,airfieldReserve,oldSolids,otherDevelopment}){
+export function planOrchardFarmPilot(base,road,site,{railReserve,airfieldReserve,oldSolids,otherDevelopment,extraPads=[],roadMaterial='gravel'}){
  if(!site?.accepted)return null;
  const {minX,maxX,minZ,maxZ}=site.bounds,C=site.centre,M=-8123,origin={x:C,z:(minZ+maxZ)/2},bounds=site.bounds;
  const xs=[minX,C,maxX],zs=[minZ,M,maxZ],cells=[],triangles=[],bins=new Map(),segments=[],key=(x,z)=>Math.floor(x/8)+','+Math.floor(z/8);
@@ -15,7 +15,7 @@ export function planOrchardFarmPilot(base,road,site,{railReserve,airfieldReserve
  for(const x of xs)for(const z of zs)cells.push({minX:x-H,maxX:x+H,minZ:z-H,maxZ:z+H});
  for(const x of xs)for(let i=1;i<zs.length;i++)cells.push({minX:x-H,maxX:x+H,minZ:zs[i-1]+H,maxZ:zs[i]-H});
  for(const z of zs)for(let i=1;i<xs.length;i++)cells.push({minX:xs[i-1]+H,maxX:xs[i]-H,minZ:z-H,maxZ:z+H});
- cells.push({minX:C-H,maxX:C+H,minZ:maxZ+H,maxZ:EDGE});
+ cells.push({minX:C-H,maxX:C+H,minZ:maxZ+H,maxZ:EDGE},...extraPads);
  for(const x of xs)for(let i=1;i<zs.length;i++)segments.push([[x,zs[i-1]],[x,zs[i]]]);
  for(const z of zs)for(let i=1;i<xs.length;i++)segments.push([[xs[i-1],z],[xs[i],z]]);
  segments.push([[C,maxZ],[C,-8020]]);
@@ -27,7 +27,7 @@ export function planOrchardFarmPilot(base,road,site,{railReserve,airfieldReserve
  for(const a of q){checks++;const tie=z>=maxZ&&Math.abs(a.x-C)<=H+.001&&road.roadNear(a.x,a.z,9.5);if(!Number.isFinite(a.y)||base.waterAt(a.x,a.z,.5)||railReserve(a.x,a.z,.5)||airfieldReserve(a.x,a.z,.5)||otherDevelopment(a.x,a.z,.5)||oldSolids.some(b=>inside(b,a.x,a.z,.5))||(!tie&&base.capitalDevelopmentNear?.(a.x,a.z,.5)))return null;const clearance=a.y-base.heightAt(a.x,a.z);if(!road.roadNear(a.x,a.z,.2)){minClear=Math.min(minClear,clearance);if(clearance<.045)return null;}}
  for(const [a,b] of [[0,1],[0,2],[1,3],[2,3]])maxGrade=Math.max(maxGrade,Math.abs(q[a].y-q[b].y)/Math.hypot(q[a].x-q[b].x,q[a].z-q[b].z));add([q[0],q[1],q[2]]);add([q[2],q[1],q[3]]);}}
  if(maxGrade>.08)return null;
- function sample(x,z){for(const t of bins.get(key(x,z))||[]){const y=triY(x,z,...t);if(y!==null)return{y,kind:'road',material:'gravel',route:'orchard-highway-farm-lane'};}return null;}
+ function sample(x,z){for(const t of bins.get(key(x,z))||[]){const y=triY(x,z,...t);if(y!==null)return{y,kind:'road',material:roadMaterial,route:'orchard-highway-farm-lane'};}return null;}
  const roadNear=(x,z,r=0)=>cells.some(b=>inside(b,x,z,r));
  const developmentNear=(x,z,r=0)=>inside(bounds,x,z,r+4)||roadNear(x,z,r);
  const fields=site.fields;
