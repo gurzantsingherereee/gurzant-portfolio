@@ -88,6 +88,27 @@ function permitted(x,z,y){
 
 
 const smooth=t=>t*t*t*(10+t*(-15+6*t)),selected=[{lane:0,a:12,b:40,lo:1480,hi:1800,slope:.042},{lane:1,a:8,b:16,lo:1320,hi:1800,slope:.04}].map(c=>({...c,...scan(c.lane,d=>lerp(c.a,c.b,smooth(Math.max(0,Math.min(1,(d-c.lo)/(c.hi-c.lo))))),c.slope)}));
+
+ // The four actual surveyed station footprints use a 36m flat boarding
+ // interval with 7m extra level margin. Regrade only their local approach;
+ // the existing grade-separated bridge and previous live tracks are untouched.
+ const stationLevels=[];
+ for(const q of selected){
+  const rows=q.rows,arc=[0];for(let i=1;i<rows.length;i++)arc.push(arc[i-1]+dist(rows[i],rows[i-1]));
+  const total=arc.at(-1),stops=q.lane===0?[70,total-86]:[54,total-118],original=rows.map(p=>p.y),envelope=original.slice();
+  function sample(values,d){d=Math.max(0,Math.min(total,d));let lo=0,hi=arc.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(arc[mid]<=d)lo=mid;else hi=mid;}return lerp(values[lo],values[hi],(d-arc[lo])/(arc[hi]-arc[lo]||1));}
+  for(const mid of stops){let level=Math.max(sample(original,mid-25),sample(original,mid+25));for(let i=0;i<rows.length;i++)if(Math.abs(arc[i]-mid)<=25)level=Math.max(level,original[i]);level+=.08;
+   for(let i=0;i<rows.length;i++){const distance=Math.max(0,Math.abs(arc[i]-mid)-25);envelope[i]=Math.max(envelope[i],level-.035*distance);}
+   stationLevels.push({lane:q.lane,mid,level,lo:mid-18,hi:mid+18});}
+  // Constant arc-length smoothing preserves the grade envelope and full
+  // level span. Blend only within the actual bounded changed support zone.
+  const changed=envelope.map((v,i)=>v>original[i]+1e-8);for(let i=0;i<rows.length;i++){
+   const j0=Math.max(0,i-15),j1=Math.min(rows.length-1,i+15);if(!changed.slice(j0,j1+1).some(Boolean))continue;
+   let sum=0;for(let k=-5;k<=5;k++)sum+=sample(envelope,arc[i]+k);rows[i].y=Math.max(original[i],sum/11);
+  }
+  for(const s of stationLevels.filter(s=>s.lane===q.lane))for(let i=0;i<rows.length;i++)if(arc[i]>=s.lo-.6&&arc[i]<=s.hi+.6)assert(Math.abs(rows[i].y-s.level)<1e-7,'boarding grade must be exactly level');
+  const maxRaise=Math.max(...rows.map((p,i)=>p.y-original[i]));assert(maxRaise<3,'bounded regrade');for(let i=0;i<rows.length;i++)if(arc[i]>=450&&arc[i]<=2000)assert(rows[i].y===original[i],'mid-route bridge/source geometry must remain byte-exact');
+ }
 const side=(p,o,h=0)=>({x:p.x+p.dz*o,z:p.z-p.dx*o,y:p.y+h});
 const interp=(a,b,t)=>{let dx=lerp(a.dx,b.dx,t),dz=lerp(a.dz,b.dz,t),n=Math.hypot(dx,dz);return {x:lerp(a.x,b.x,t),y:lerp(a.y,b.y,t),z:lerp(a.z,b.z,t),dx:dx/n,dz:dz/n,d:lerp(a.d,b.d,t)}};
 const pilotRoot=new T.Group();pilotRoot.name='INACTIVE surveyed 2.3km directional rail pair including roadway viaduct';scene.add(pilotRoot);
@@ -150,5 +171,5 @@ for(const q of selected){
  physicalLanes.push({lane:q.lane,rows,arc,atArc,group,deck,soffit,rails,piers});
  evidence.push({lane:q.lane,length:arc.at(-1),piers:piers.length,ties:ties.length,maxSpan,maxGrade,minRadius,roadMin:Number.isFinite(roadMin)?roadMin:null,roadProbes,meshHits,maxError,trusses,trussBeamTests,trussCoachChecks,minimumBodyGap:Number.isFinite(minimumBodyGap)?minimumBodyGap:null});
 }
-assert(evidence.some(e=>e.roadProbes>0)&&service.candidate&&!service.live&&network.cedarThrough.plan.east===localOriginal.east);console.log('PASS INACTIVE 2.3KM PHYSICAL DIRECTIONAL VIADUCT',JSON.stringify({evidence,stats,notConnected:true,notPublished:true}));return {candidate:true,live:false,root:pilotRoot,lanes:physicalLanes,evidence,stats,clearanceReason:permitted,dispose(){pilotRoot.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());}};
+assert(evidence.some(e=>e.roadProbes>0)&&service.candidate&&!service.live&&network.cedarThrough.plan.east===localOriginal.east);console.log('PASS INACTIVE 2.3KM PHYSICAL DIRECTIONAL VIADUCT',JSON.stringify({evidence,stats,notConnected:true,notPublished:true}));return {candidate:true,live:false,root:pilotRoot,lanes:physicalLanes,evidence,stats,stationLevels,clearanceReason:permitted,dispose(){pilotRoot.removeFromParent();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());}};
 }
